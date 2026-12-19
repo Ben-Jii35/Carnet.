@@ -1,57 +1,70 @@
 import { open } from "@tauri-apps/plugin-dialog";
-import { CodeBlockLowlight } from "@tiptap/extension-code-block-lowlight";
-import { TaskItem, TaskList } from "@tiptap/extension-list";
-import { Placeholder } from "@tiptap/extensions";
-import { EditorContent, useEditor, type Editor as TEditor } from "@tiptap/react";
-import StarterKit from "@tiptap/starter-kit";
-import { common, createLowlight } from "lowlight";
-import { useEffect } from "react";
+import type { Editor as CoreEditor } from "@tiptap/core";
+import DragHandle from "@tiptap/extension-drag-handle-react";
+import { EditorContent, useEditor } from "@tiptap/react";
+import { BubbleMenu } from "@tiptap/react/menus";
+import { useEffect, useMemo, useRef } from "react";
 import { api } from "../../api";
 import { useApp } from "../../stores/app";
+import { Icon } from "../common/Icon";
+import { askText } from "../common/prompt";
 import { flush, schedule } from "./autosave";
-import { SlashCommand } from "./extensions/SlashCommand";
-import { insertImageFiles, insertImageNode, isImageFile, VaultImage } from "./extensions/VaultImage";
-
-const lowlight = createLowlight(common);
+import { buildExtensions, type EditorHooks } from "./extensions";
+import { insertImageFiles, insertImageNode, isImageFile } from "./extensions/VaultImage";
 
 const IMAGE_EXTENSIONS = ["png", "jpg", "jpeg", "gif", "webp", "svg", "bmp", "avif"];
 
-async function pickImage(editor: TEditor) {
+async function pickImage(editor: CoreEditor) {
   const { fail } = useApp.getState();
-  const picked = await open({
-    multiple: true,
-    title: "Insérer une image",
-    filters: [{ name: "Images", extensions: IMAGE_EXTENSIONS }],
-  });
-  const paths = Array.isArray(picked) ? picked : picked ? [picked] : [];
-  for (const p of paths) {
+  const picked = await open({ multiple: true, title: "Insérer une image", filters: [{ name: "Images", extensions: IMAGE_EXTENSIONS }] });
+  for (const p of Array.isArray(picked) ? picked : picked ? [picked] : []) {
     try {
       const info = await api.fileImportPath(p);
-      const name = p.split(/[\\/]/).pop() ?? null;
-      insertImageNode(editor.view, info.id, name);
+      insertImageNode(editor.view, info.id, p.split(/[\\/]/).pop() ?? null);
     } catch (e) {
       fail(e);
     }
   }
 }
 
-export function Editor({ pageId, initial }: { pageId: string; initial: unknown }) {
+async function pickFile(editor: CoreEditor) {
+  const { fail } = useApp.getState();
+  const picked = await open({ multiple: true, title: "Joindre un fichier" });
+  for (const p of Array.isArray(picked) ? picked : picked ? [picked] : []) {
+    try {
+      const info = await api.fileImportPath(p);
+      const name = p.split(/[\\/]/).pop() ?? "fichier";
+      editor.chain().focus().insertContent({ type: "fileBlock", attrs: { fileId: info.id, name, size: info.size } }).run();
+    } catch (e) {
+      fail(e);
+    }
+  }
+}
+
+export function Editor({ pageId, initial, onReady }: { pageId: string; initial: unknown; onReady?: (e: CoreEditor) => void }) {
   const fail = useApp((s) => s.fail);
+  const editorRef = useRef<CoreEditor | null>(null);
+
+  const hooks: EditorHooks = useMemo(
+    () => ({
+      pickImage,
+      pickFile,
+      editMath: async (kind, latex, pos) => {
+        const ed = editorRef.current;
+        if (!ed) return;
+        const next = await askText({ title: "Modifier l'équation", label: "LaTeX (vide = supprimer)", initial: latex, multiline: kind === "block" });
+        if (next === null) return;
+        const c = ed.chain().setNodeSelection(pos);
+        if (!next.trim()) (kind === "block" ? c.deleteBlockMath({ pos }) : c.deleteInlineMath({ pos })).run();
+        else (kind === "block" ? c.updateBlockMath({ latex: next, pos }) : c.updateInlineMath({ latex: next, pos })).run();
+      },
+    }),
+    [],
+  );
 
   const editor = useEditor(
     {
-      extensions: [
-        StarterKit.configure({ codeBlock: false, link: { openOnClick: false } }),
-        CodeBlockLowlight.configure({ lowlight, defaultLanguage: null }),
-        TaskList,
-        TaskItem.configure({ nested: true }),
-        VaultImage,
-        Placeholder.configure({
-          placeholder: ({ node }) =>
-            node.type.name === "heading" ? "Titre" : "Écris, ou tape « / » pour insérer un bloc…",
-        }),
-        SlashCommand.configure({ pickImage }),
-      ],
+      extensions: buildExtensions(hooks),
       content: initial as object,
       autofocus: false,
       editorProps: {
@@ -72,6 +85,10 @@ export function Editor({ pageId, initial }: { pageId: string; initial: unknown }
           return true;
         },
       },
+      onCreate: ({ editor }) => {
+        editorRef.current = editor;
+        onReady?.(editor);
+      },
       onUpdate: ({ editor }) => {
         schedule(pageId, () => api.pageSaveContent(pageId, editor.getJSON()).catch(fail));
       },
@@ -82,5 +99,31 @@ export function Editor({ pageId, initial }: { pageId: string; initial: unknown }
   // Quitter la page = enregistrer tout de suite ce qui est en attente.
   useEffect(() => () => void flush(pageId), [pageId]);
 
-  return <EditorContent editor={editor} className="editor" />;
+  if (!editor) return null;
+  return (
+    <>
+      <DragHandle editor={editor}>
+        <div className="drag-grip" title="Glisser pour déplacer le bloc">
+          <Icon name="grip" size={16} />
+        </div>
+      </DragHandle>
+      <BubbleMenu
+        editor={editor}
+        pluginKey="tableMenu"
+        shouldShow={({ editor }) => editor.isActive("table")}
+        options={{ placement: "top-start" }}
+        className="table-menu"
+      >
+        <button onClick={() => editor.chain().focus().addRowAfter().run()}>+ Ligne</button>
+        <button onClick={() => editor.chain().focus().addColumnAfter().run()}>+ Colonne</button>
+        <button onClick={() => editor.chain().focus().deleteRow().run()}>− Ligne</button>
+        <button onClick={() => editor.chain().focus().deleteColumn().run()}>− Colonne</button>
+        <button onClick={() => editor.chain().focus().toggleHeaderRow().run()}>En-tête</button>
+        <button className="danger-text" onClick={() => editor.chain().focus().deleteTable().run()}>
+          Supprimer
+        </button>
+      </BubbleMenu>
+      <EditorContent editor={editor} className="editor" />
+    </>
+  );
 }

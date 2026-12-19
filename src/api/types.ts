@@ -9,6 +9,8 @@ export interface PageMeta {
   position: number;
   isFavorite: boolean;
   isLocked: boolean;
+  isTemplate: boolean;
+  coverFile: string | null;
   createdAt: number;
   updatedAt: number;
   trashedAt: number | null;
@@ -94,4 +96,10 @@ export interface BackupEntry {
   path: string;
   size: number;
   createdAt: number;
+}
+
+export interface ImportedMarkdown {
+  title: string;
+  markdown: string;
+  images: number;
 }

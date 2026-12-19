@@ -1,0 +1,65 @@
+import type { Editor } from "@tiptap/core";
+import { CodeBlockLowlight } from "@tiptap/extension-code-block-lowlight";
+import { Details, DetailsContent, DetailsSummary } from "@tiptap/extension-details";
+import { TaskItem, TaskList } from "@tiptap/extension-list";
+import { Mathematics } from "@tiptap/extension-mathematics";
+import { TableKit } from "@tiptap/extension-table";
+import { Placeholder } from "@tiptap/extensions";
+import { Markdown } from "@tiptap/markdown";
+import StarterKit from "@tiptap/starter-kit";
+import { common, createLowlight } from "lowlight";
+import { Callout } from "./Callout";
+import { Embed } from "./Embed";
+import { FileBlock } from "./FileBlock";
+import { PageLink } from "./PageLink";
+import { SlashCommand } from "./SlashCommand";
+import { VaultImage } from "./VaultImage";
+
+const lowlight = createLowlight(common);
+
+export interface EditorHooks {
+  pickImage: (editor: Editor) => void;
+  pickFile: (editor: Editor) => void;
+  editMath: (kind: "inline" | "block", latex: string, pos: number) => void;
+}
+
+/**
+ * Schéma du document, partagé par l'éditeur et par la conversion Markdown.
+ * `hooks` absent = mode sans interface (conversion).
+ */
+export function buildExtensions(hooks?: EditorHooks) {
+  const base = [
+    StarterKit.configure({ codeBlock: false, link: { openOnClick: false } }),
+    CodeBlockLowlight.configure({ lowlight, defaultLanguage: null }),
+    TaskList,
+    TaskItem.configure({ nested: true }),
+    VaultImage,
+    Callout,
+    Details.configure({ persist: true }),
+    DetailsSummary,
+    DetailsContent,
+    TableKit.configure({ table: { resizable: true } }),
+    Mathematics.configure({
+      katexOptions: { throwOnError: false },
+      inlineOptions: { onClick: (node, pos) => hooks?.editMath("inline", node.attrs.latex, pos) },
+      blockOptions: { onClick: (node, pos) => hooks?.editMath("block", node.attrs.latex, pos) },
+    }),
+    FileBlock,
+    Embed,
+    PageLink,
+    Markdown,
+  ];
+  if (!hooks) return base;
+  return [
+    ...base,
+    Placeholder.configure({
+      includeChildren: true,
+      placeholder: ({ node }) => {
+        if (node.type.name === "heading") return "Titre";
+        if (node.type.name === "detailsSummary") return "Titre du bloc dépliable";
+        return "Écris, ou tape « / » pour insérer un bloc…";
+      },
+    }),
+    SlashCommand.configure({ hooks }),
+  ];
+}

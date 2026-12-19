@@ -19,6 +19,9 @@ export const api = {
   pageRename: (id: string, title: string) => invoke<T.PageMeta>("page_rename", { id, title }),
   pageSetIcon: (id: string, icon: string | null) => invoke<T.PageMeta>("page_set_icon", { id, icon }),
   pageSetFavorite: (id: string, favorite: boolean) => invoke<T.PageMeta>("page_set_favorite", { id, favorite }),
+  pageSetTemplate: (id: string, template: boolean) => invoke<T.PageMeta>("page_set_template", { id, template }),
+  pageSetCover: (id: string, fileId: string | null) => invoke<T.PageMeta>("page_set_cover", { id, fileId }),
+  pageBacklinks: (id: string) => invoke<T.PageMeta[]>("page_backlinks", { id }),
   pageMove: (id: string, parentId: string | null, index: number) =>
     invoke<T.PageMeta>("page_move", { id, parentId, index }),
   pageTrash: (id: string) => invoke<void>("page_trash", { id }),
@@ -35,6 +38,10 @@ export const api = {
     invoke<T.FileInfo>("file_import_bytes", new Uint8Array(await file.arrayBuffer()), {
       headers: { "x-file-name": encodeURIComponent(file.name || "image.png") },
     }),
+  fileInfo: (id: string) => invoke<T.FileInfo>("file_info", { id }),
+  fileOpen: (id: string) => invoke<void>("file_open", { id }),
+  markdownExport: (markdown: string, dest: string) => invoke<number>("markdown_export", { markdown, dest }),
+  markdownImport: (path: string) => invoke<T.ImportedMarkdown>("markdown_import", { path }),
   filesScan: () => invoke<T.CleanupReport>("files_scan"),
   filesCleanup: () => invoke<T.CleanupReport>("files_cleanup"),
 
@@ -48,6 +55,8 @@ export const api = {
 
 /** URL servie par le schéma `carnet://` pour un fichier du coffre. */
 export function fileUrl(fileId: string): string {
+  // Hors de Tauri (tests, conversion sans interface) : URL symbolique.
+  if (typeof window === "undefined" || !("__TAURI_INTERNALS__" in window)) return `carnet://localhost/${fileId}`;
   return convertFileSrc(fileId, "carnet");
 }
 

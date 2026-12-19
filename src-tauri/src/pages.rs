@@ -21,6 +21,8 @@ pub struct PageMeta {
     pub position: f64,
     pub is_favorite: bool,
     pub is_locked: bool,
+    pub is_template: bool,
+    pub cover_file: Option<String>,
     pub created_at: i64,
     pub updated_at: i64,
     pub trashed_at: Option<i64>,
@@ -36,7 +38,7 @@ pub struct PageContent {
 }
 
 const META_COLS: &str = "id, parent_id, kind, title, icon, position, is_favorite, is_locked, \
-                         created_at, updated_at, trashed_at";
+                         created_at, updated_at, trashed_at, is_template, cover_file";
 
 fn row_to_meta(r: &Row) -> rusqlite::Result<PageMeta> {
     Ok(PageMeta {
@@ -51,6 +53,8 @@ fn row_to_meta(r: &Row) -> rusqlite::Result<PageMeta> {
         created_at: r.get(8)?,
         updated_at: r.get(9)?,
         trashed_at: r.get(10)?,
+        is_template: r.get::<_, i64>(11)? != 0,
+        cover_file: r.get(12)?,
     })
 }
 
@@ -122,6 +126,44 @@ pub fn set_icon(conn: &Connection, id: &str, icon: Option<&str>) -> Result<PageM
         params![id, icon, now_ms()],
     )?;
     get(conn, id)
+}
+
+pub fn set_template(conn: &Connection, id: &str, template: bool) -> Result<PageMeta> {
+    conn.execute("UPDATE pages SET is_template = ?2 WHERE id = ?1", params![id, template as i64])?;
+    get(conn, id)
+}
+
+/// Définit (ou retire) l'image de couverture. Le fichier compte comme une référence de la page.
+pub fn set_cover(conn: &mut Connection, id: &str, file_id: Option<&str>) -> Result<PageMeta> {
+    let tx = conn.transaction()?;
+    tx.execute(
+        "UPDATE pages SET cover_file = ?2, updated_at = ?3 WHERE id = ?1",
+        params![id, file_id, now_ms()],
+    )?;
+    let data: Option<Vec<u8>> = tx
+        .query_row("SELECT data FROM page_content WHERE page_id = ?1 AND format = ?2", params![id, FORMAT_TIPTAP], |r| r.get(0))
+        .optional()?;
+    let mut ids = match data {
+        Some(d) => extract_file_ids(&serde_json::from_slice(&d)?),
+        None => BTreeSet::new(),
+    };
+    if let Some(f) = file_id {
+        ids.insert(f.to_string());
+    }
+    files::set_page_refs(&tx, id, &ids)?;
+    tx.commit()?;
+    get(conn, id)
+}
+
+/// Pages vivantes qui contiennent un lien vers `id`.
+pub fn backlinks(conn: &Connection, id: &str) -> Result<Vec<PageMeta>> {
+    let cols = META_COLS.split(", ").map(|c| format!("p.{}", c.trim())).collect::<Vec<_>>().join(", ");
+    let mut stmt = conn.prepare(&format!(
+        "SELECT {cols} FROM page_links l JOIN pages p ON p.id = l.source_id
+         WHERE l.target_id = ?1 AND p.trashed_at IS NULL AND p.id != ?1 ORDER BY p.title"
+    ))?;
+    let rows = stmt.query_map([id], row_to_meta)?;
+    Ok(rows.collect::<rusqlite::Result<_>>()?)
 }
 
 pub fn set_favorite(conn: &Connection, id: &str, favorite: bool) -> Result<PageMeta> {
@@ -232,7 +274,10 @@ pub fn save_content(conn: &mut Connection, id: &str, doc: &Value) -> Result<()> 
         return Err(AppError::Invalid("Page verrouillée".into()));
     }
     let text = extract_text(doc);
-    let file_ids = extract_file_ids(doc);
+    let mut file_ids = extract_file_ids(doc);
+    if let Some(c) = &page.cover_file {
+        file_ids.insert(c.clone());
+    }
     let links = extract_page_links(doc);
     let tx = conn.transaction()?;
     tx.execute(

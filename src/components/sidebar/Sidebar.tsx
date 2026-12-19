@@ -5,7 +5,32 @@ import { useApp } from "../../stores/app";
 import { buildTree, displayTitle, isSelfOrDescendant, type TreeNode } from "../../stores/tree";
 import { ContextMenu, type MenuItem } from "../common/ContextMenu";
 import { Icon } from "../common/Icon";
+import { open } from "@tauri-apps/plugin-dialog";
+import { markdownToDoc } from "../editor/markdown";
+import { BUILTIN_TEMPLATES, createFromTemplate } from "../../stores/templates";
 import { VaultSwitcher } from "./VaultSwitcher";
+
+async function importMarkdown() {
+  const { upsertPage, openPage, fail, toast } = useApp.getState();
+  const picked = await open({ multiple: true, title: "Importer du Markdown", filters: [{ name: "Markdown", extensions: ["md", "markdown", "txt"] }] });
+  const paths = Array.isArray(picked) ? picked : picked ? [picked] : [];
+  let last: string | null = null;
+  for (const path of paths) {
+    try {
+      const imp = await api.markdownImport(path);
+      const page = await api.pageCreate(null, imp.title);
+      await api.pageSaveContent(page.id, markdownToDoc(imp.markdown));
+      upsertPage(page);
+      last = page.id;
+    } catch (e) {
+      fail(e);
+    }
+  }
+  if (last) {
+    openPage(last);
+    toast(`${paths.length} fichier(s) importé(s)`);
+  }
+}
 
 type DropPos = "before" | "inside" | "after";
 
@@ -16,6 +41,14 @@ export function Sidebar() {
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [menu, setMenu] = useState<{ x: number; y: number; page: PageMeta } | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
+  const [newMenu, setNewMenu] = useState<{ x: number; y: number } | null>(null);
+  const userTemplates = pages.filter((p) => p.isTemplate && p.trashedAt === null);
+  const newItems: MenuItem[] = [
+    { label: "Page vide", onClick: () => createPage(null) },
+    ...BUILTIN_TEMPLATES.map((t) => ({ label: `Modèle : ${t.title}`, onClick: () => createFromTemplate(t) })),
+    ...userTemplates.map((t) => ({ label: `Modèle : ${displayTitle(t)}`, onClick: () => createFromTemplate(t) })),
+    { label: "Importer du Markdown…", onClick: importMarkdown },
+  ];
 
   const toggle = (id: string, force?: boolean) =>
     setExpanded((s) => {
@@ -34,9 +67,21 @@ export function Sidebar() {
         <button className="side-btn" onClick={() => setSearchOpen(true)}>
           <Icon name="search" className="ico" /> Rechercher <kbd>Ctrl K</kbd>
         </button>
-        <button className="side-btn" onClick={() => createPage(null)}>
-          <Icon name="plus" className="ico" /> Nouvelle page
-        </button>
+        <div className="side-split">
+          <button className="side-btn grow" onClick={() => createPage(null)}>
+            <Icon name="plus" className="ico" /> Nouvelle page
+          </button>
+          <button
+            className="side-btn narrow-btn"
+            title="Modèles et import"
+            onClick={(e) => {
+              const r = e.currentTarget.getBoundingClientRect();
+              setNewMenu({ x: r.left - 180, y: r.bottom + 4 });
+            }}
+          >
+            <Icon name="chevronDown" size={14} />
+          </button>
+        </div>
       </nav>
 
       <div className="sidebar-scroll">
@@ -88,6 +133,7 @@ export function Sidebar() {
         </button>
       </nav>
 
+      {newMenu && <ContextMenu {...newMenu} items={newItems} onClose={() => setNewMenu(null)} />}
       {menu && (
         <PageMenu
           {...menu}

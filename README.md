@@ -2,15 +2,19 @@
 
 Application de prise de notes **100 % locale**, open source (MIT) : éditeur par blocs façon Notion, et bientôt dessins (Excalidraw) et cartes mentales. Tes données restent dans un dossier sur ton ordinateur.
 
-> Version actuelle : **0.1.0 (V1)**. Voir le [CHANGELOG](CHANGELOG.md) et le [plan des versions](docs/ARCHITECTURE.md#7-plan-des-versions).
+> Version actuelle : **0.2.0 (V2)**. Voir le [CHANGELOG](CHANGELOG.md) et le [plan des versions](docs/ARCHITECTURE.md#7-plan-des-versions).
 
-## Fonctionnalités (V1)
+## Fonctionnalités
 
 - **Coffres** : un coffre = un dossier autonome (`vault.db`, `vault.json`, `files/`, `backups/`). Création, ouverture, bascule entre plusieurs coffres.
 - **Pages imbriquées** dans la barre latérale : créer, renommer (double-clic), déplacer par glisser-déposer, favoris, icônes, corbeille avec restauration.
 - **Éditeur par blocs** : texte, titres, listes à puces / numérotées, cases à cocher, citations, code avec coloration, séparateurs, images.
   - Menu **`/`** pour insérer un bloc.
   - Raccourcis Markdown : `#`, `##`, `###`, `-`, `1.`, `[ ]`, `>`, ` ``` `, `---`, `**gras**`, `*italique*`, `` `code` ``.
+- **Blocs avancés** : encadrés, blocs dépliables, tableaux, équations LaTeX, pièces jointes, intégrations (vidéos, cartes, pages web), glisser-déposer des blocs avec la poignée à gauche.
+- **Liens entre pages** : tape `@` ou `[[` pour lier une page (ou en créer une). Chaque page affiche ses rétroliens.
+- **Couvertures, icônes et modèles** : modèles fournis (journal, réunion, projet) et pages personnelles réutilisables comme modèles (menu « Nouvelle page »).
+- **Import / export Markdown** (avec les images) et **export PDF** (menu ⋯ de la page → Exporter en PDF / imprimer).
 - **Enregistrement automatique** en continu (pas de bouton « Enregistrer »).
 - **Images** : collage, glisser-déposer ou `/image`. Copiées dans `files/images/<sha256>.<ext>`. Une image retirée de toutes les pages part dans la corbeille ; elle est effacée du disque quand on vide la corbeille. Un fichier utilisé par plusieurs pages n'est supprimé qu'au retrait de la dernière référence.
 - **Nettoyage** (Réglages) : détecte fichiers inutilisés, fichiers inconnus, fichiers manquants et références cassées.
@@ -26,6 +30,7 @@ Application de prise de notes **100 % locale**, open source (MIT) : éditeur par
 | `Ctrl N` | Nouvelle page |
 | `Ctrl \` | Replier / épingler la barre latérale |
 | `/` | Insérer un bloc |
+| `@` ou `[[` | Lien vers une page |
 | `Entrée` dans le titre | Aller au contenu |
 
 ## Installation

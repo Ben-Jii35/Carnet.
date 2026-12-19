@@ -9,7 +9,10 @@ use rusqlite::Connection;
 use std::path::Path;
 
 /// Migrations dans l'ordre. L'index + 1 est la version du schéma.
-const MIGRATIONS: &[&str] = &[include_str!("migrations/001_initial.sql")];
+const MIGRATIONS: &[&str] = &[
+    include_str!("migrations/001_initial.sql"),
+    include_str!("migrations/002_templates.sql"),
+];
 
 /// Version de schéma attendue par cette version de l'application.
 pub const SCHEMA_VERSION: i64 = MIGRATIONS.len() as i64;

@@ -18,6 +18,16 @@ export const VaultImage = Image.extend({
       },
     };
   },
+  renderMarkdown: (node) => {
+    const alt = String(node.attrs?.alt ?? "").replace(/[\[\]]/g, "");
+    const src = node.attrs?.fileId ? `carnet-file:${node.attrs.fileId}` : (node.attrs?.src ?? "");
+    return `![${alt}](${src})`;
+  },
+  parseMarkdown: (token, helpers) => {
+    const href = String(token.href ?? "");
+    const fileId = href.startsWith("carnet-file:") ? href.slice("carnet-file:".length) : null;
+    return helpers.createNode("image", { src: fileId ? null : href, fileId, alt: token.text ?? null });
+  },
 }).configure({ inline: false, allowBase64: false });
 
 export function isImageFile(f: File) {

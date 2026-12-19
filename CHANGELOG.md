@@ -2,7 +2,18 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions selon [SemVer](https://semver.org/lang/fr/).
 
-## [Non publié]
+## [0.2.0] — V2 — 2026-12-19
+
+### Ajouté
+- Éditeur : encadrés (note, conseil, attention, danger), blocs dépliables, tableaux (lignes, colonnes, en-tête, redimensionnement), équations LaTeX (KaTeX) en bloc et en ligne, pièces jointes, intégrations (YouTube, Vimeo, pages web en cadre isolé), poignée de glisser-déposer des blocs.
+- Liens entre pages avec `@` ou `[[`, création de page à la volée, titres suivis en direct, section des rétroliens.
+- Image de couverture (comptée dans les références de fichiers).
+- Modèles : 3 modèles fournis (journal, réunion, projet) et toute page peut devenir un modèle.
+- Import Markdown (images locales copiées dans le coffre) et export Markdown (images dans `assets/`).
+- Export PDF via l'impression (feuille de style dédiée).
+- Migration de schéma 2 (`is_template`), testée sur un coffre V1.
+
+## [0.1.1] — 2026-12-19
 
 ### Ajouté
 - Build macOS : `.dmg` universel (Intel + Apple Silicon) produit par la CI.

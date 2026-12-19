@@ -18,7 +18,7 @@ export function ContextMenu({ x, y, items, onClose }: { x: number; y: number; it
       window.removeEventListener("keydown", key);
     };
   }, [onClose]);
-  const left = Math.min(x, window.innerWidth - 220);
+  const left = Math.max(8, Math.min(x, window.innerWidth - 240));
   const top = Math.min(y, window.innerHeight - items.length * 34 - 16);
   return (
     <div ref={ref} className="menu" style={{ left, top }} role="menu">

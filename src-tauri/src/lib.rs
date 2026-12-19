@@ -6,6 +6,7 @@ pub mod commands;
 pub mod db;
 pub mod error;
 pub mod files;
+pub mod markdown;
 pub mod pages;
 pub mod search;
 pub mod state;
@@ -73,6 +74,13 @@ pub fn run() {
             commands::page_rename,
             commands::page_set_icon,
             commands::page_set_favorite,
+            commands::page_set_template,
+            commands::page_set_cover,
+            commands::page_backlinks,
+            commands::file_info,
+            commands::file_open,
+            commands::markdown_export,
+            commands::markdown_import,
             commands::page_move,
             commands::page_trash,
             commands::page_restore,
