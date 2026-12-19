@@ -58,6 +58,13 @@ jobs:
               src-tauri/target/release/bundle/deb/*.deb
               src-tauri/target/release/bundle/appimage/*.AppImage
               src-tauri/target/release/bundle/rpm/*.rpm
+          - name: macOS (.dmg universel)
+            os: macos-latest
+            bundles: app,dmg
+            target: universal-apple-darwin
+            artifact: carnet-macos
+            paths: |
+              src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
           - name: Windows (.exe, .msi)
             os: windows-latest
             bundles: nsis,msi
@@ -74,6 +81,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev patchelf rpm
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ runner.os == 'macOS' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
@@ -83,7 +92,8 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Build des paquets
-        run: npx tauri build --bundles ${{ matrix.bundles }}
+        shell: bash
+        run: npx tauri build --bundles ${{ matrix.bundles }} ${{ matrix.target && format('--target {0}', matrix.target) || '' }}
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.artifact }}

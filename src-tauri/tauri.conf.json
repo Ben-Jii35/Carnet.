@@ -31,7 +31,9 @@
       "appimage",
       "rpm",
       "nsis",
-      "msi"
+      "msi",
+      "app",
+      "dmg"
     ],
     "category": "Productivity",
     "shortDescription": "Notes, dessins et cartes mentales, 100 % local",
@@ -61,6 +63,9 @@
           "/usr/share/metainfo/app.carnet.desktop.metainfo.xml": "../packaging/linux/app.carnet.desktop.metainfo.xml"
         }
       }
+    },
+    "macOS": {
+      "minimumSystemVersion": "10.15"
     }
   }
 }

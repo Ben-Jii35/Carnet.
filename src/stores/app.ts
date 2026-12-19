@@ -18,6 +18,11 @@ interface AppStore {
   view: View;
   searchOpen: boolean;
   toasts: Toast[];
+  /** Barre latérale épinglée (visible) ou repliée (apparaît au survol du bord gauche). */
+  sidebarPinned: boolean;
+  sidebarPeek: boolean;
+  toggleSidebar: () => void;
+  setSidebarPeek: (peek: boolean) => void;
 
   init: () => Promise<void>;
   setVault: (v: VaultInfo | null) => Promise<void>;
@@ -44,6 +49,16 @@ export const useApp = create<AppStore>((set, get) => ({
   view: { kind: "home" },
   searchOpen: false,
   toasts: [],
+  sidebarPinned: localStorage.getItem("carnet.sidebarPinned") !== "0",
+  sidebarPeek: false,
+
+  toggleSidebar: () =>
+    set((s) => {
+      const pinned = !s.sidebarPinned;
+      localStorage.setItem("carnet.sidebarPinned", pinned ? "1" : "0");
+      return { sidebarPinned: pinned, sidebarPeek: false };
+    }),
+  setSidebarPeek: (sidebarPeek) => set({ sidebarPeek }),
 
   init: async () => {
     if (initStarted) return;
