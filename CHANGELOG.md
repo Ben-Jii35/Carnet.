@@ -2,6 +2,11 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions selon [SemVer](https://semver.org/lang/fr/).
 
+## [Non publié]
+
+### Ajouté
+- Build macOS : `.dmg` universel (Intel + Apple Silicon) produit par la CI.
+
 ## [0.1.0] — V1 — 2026-12-19
 
 ### Ajouté

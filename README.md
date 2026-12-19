@@ -35,6 +35,7 @@ Les paquets sont produits par la CI à chaque commit sur `main` (onglet **Action
 - **AppImage** : `chmod +x Carnet_0.1.0_amd64.AppImage && ./Carnet_0.1.0_amd64.AppImage`
 - **Fedora / openSUSE** : `sudo dnf install ./Carnet-0.1.0-1.x86_64.rpm`
 - **Windows** : installateur `.exe` (NSIS) ou `.msi`.
+- **macOS** (10.15+, Intel et Apple Silicon) : ouvrir le `.dmg` et glisser Carnet dans Applications. L'app n'est pas encore signée par Apple : au premier lancement, clic droit sur Carnet → **Ouvrir**, ou `xattr -dr com.apple.quarantine /Applications/Carnet.app`.
 
 ## Développement
 
@@ -45,7 +46,7 @@ Prérequis : [Rust](https://rustup.rs) stable, Node.js 22, et sous Linux les bib
 sudo apt install libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev patchelf
 ```
 
-Sous Windows, WebView2 est déjà présent sur Windows 10/11 ; il faut les *Build Tools* de Visual Studio (C++).
+Sous macOS, il suffit des outils Xcode en ligne de commande (`xcode-select --install`). Sous Windows, WebView2 est déjà présent sur Windows 10/11 ; il faut les *Build Tools* de Visual Studio (C++).
 
 ```bash
 npm install
@@ -65,6 +66,8 @@ cd src-tauri && cargo test   # tests Rust : coffre, fichiers, corbeille, recherc
 ```bash
 npx tauri build --bundles deb,appimage     # Linux
 npx tauri build --bundles nsis,msi         # Windows
+rustup target add aarch64-apple-darwin x86_64-apple-darwin
+npx tauri build --bundles app,dmg --target universal-apple-darwin   # macOS
 ```
 
 Les paquets sont dans `src-tauri/target/release/bundle/`.
