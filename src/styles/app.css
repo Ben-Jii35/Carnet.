@@ -805,3 +805,16 @@ button.chip:hover { color: var(--fg); border-color: var(--accent); }
   color: var(--fg-muted); background: var(--bg-elev); border: 1px solid var(--border); opacity: 0.6; }
 .focus-exit:hover { opacity: 1; color: var(--fg); }
 .page:has(.outline) .find-bar { right: 262px; }
+/* Historique des versions */
+.modal.history { width: min(980px, 94vw); height: min(680px, 88vh); display: flex; flex-direction: column; gap: 12px; padding: 18px 20px; }
+.history-head { display: flex; align-items: center; justify-content: space-between; }
+.history-head h2 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 18px; }
+.history-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 260px 1fr; gap: 14px; }
+.history-list { overflow: auto; display: flex; flex-direction: column; gap: 2px; border-right: 1px solid var(--border); padding-right: 10px; }
+.history-item { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 7px 10px; border-radius: 7px; text-align: left; }
+.history-item:hover { background: var(--bg-hover); }
+.history-item.active { background: var(--bg-active); }
+.history-date { font-weight: 500; font-size: 14px; }
+.history-date::first-letter { text-transform: uppercase; }
+.history-preview { overflow: auto; padding: 4px 12px 20px; border-radius: 8px; background: var(--bg); }
+.editor.readonly { pointer-events: none; }

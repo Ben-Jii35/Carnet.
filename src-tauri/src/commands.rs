@@ -199,6 +199,26 @@ pub fn page_get_content(state: St, id: String) -> Result<PageContent> {
 }
 
 #[tauri::command]
+pub fn versions_list(state: St, page_id: String) -> Result<Vec<crate::versions::VersionMeta>> {
+    state.with_vault(|v| crate::versions::list(&v.conn, &page_id))
+}
+
+#[tauri::command]
+pub fn version_get(state: St, id: i64) -> Result<PageContent> {
+    state.with_vault(|v| crate::versions::get(&v.conn, id))
+}
+
+#[tauri::command]
+pub fn version_restore(state: St, id: i64) -> Result<String> {
+    state.with_vault(|v| crate::versions::restore(&mut v.conn, id))
+}
+
+#[tauri::command]
+pub fn page_duplicate(state: St, id: String) -> Result<PageMeta> {
+    state.with_vault(|v| pages::duplicate(&mut v.conn, &id))
+}
+
+#[tauri::command]
 pub fn page_save_content(state: St, id: String, doc: serde_json::Value) -> Result<()> {
     state.with_vault(|v| {
         if pages::get(&v.conn, &id)?.is_locked {

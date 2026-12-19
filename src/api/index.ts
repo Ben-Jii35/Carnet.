@@ -31,6 +31,11 @@ export const api = {
   pageGetContent: (id: string) => invoke<T.PageContent>("page_get_content", { id }),
   pageSaveContent: (id: string, doc: unknown) => invoke<void>("page_save_content", { id, doc }),
 
+  versionsList: (pageId: string) => invoke<T.VersionMeta[]>("versions_list", { pageId }),
+  versionGet: (id: number) => invoke<T.PageContent>("version_get", { id }),
+  versionRestore: (id: number) => invoke<string>("version_restore", { id }),
+  pageDuplicate: (id: string) => invoke<T.PageMeta>("page_duplicate", { id }),
+
   trashList: () => invoke<T.TrashContent>("trash_list"),
   trashEmpty: () => invoke<T.EmptyReport>("trash_empty"),
 
