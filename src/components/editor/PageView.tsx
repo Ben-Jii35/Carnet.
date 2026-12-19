@@ -17,6 +17,7 @@ import type { DrawingHandle } from "../drawing/DrawingView";
 import { MindMapView, type MindMapHandle } from "../mindmap/MindMapView";
 import { FolderView } from "../folder/FolderView";
 import { PageProps } from "../categories/PageProps";
+import { Outline } from "../outline/Outline";
 import { fromTiptapDoc, toMarkdownList, toSvg, toTiptapDoc } from "../mindmap/model";
 
 // Excalidraw est lourd : chargé seulement à l'ouverture d'un dessin.
@@ -59,6 +60,15 @@ export function PageView({ id }: { id: string }) {
   const isLockedPage = !!page?.isLocked;
   const locked = isLockedPage && !unlocked.has(id);
   const [aiOpen, setAiOpen] = useState(false);
+  const [editor, setEditor] = useState<CoreEditor | null>(null);
+  const [outlineOpen, setOutlineOpen] = useState(() => localStorage.getItem("carnet.outline") === "1");
+  const toggleOutline = useCallback((force?: boolean) => {
+    setOutlineOpen((o) => {
+      const next = force ?? !o;
+      localStorage.setItem("carnet.outline", next ? "1" : "0");
+      return next;
+    });
+  }, []);
   const [lockDialog, setLockDialog] = useState<"enable" | "change" | "disable" | null>(null);
   const [content, setContent] = useState<PageContent | null>(null);
   const [title, setTitle] = useState(page?.title ?? "");
@@ -100,10 +110,14 @@ export function PageView({ id }: { id: string }) {
         e.preventDefault();
         setAiOpen((o) => !o);
       }
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "o") {
+        e.preventDefault();
+        toggleOutline();
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [toggleOutline]);
 
   // Activité sur une page déverrouillée : repousse le reverrouillage automatique.
   useEffect(() => {
@@ -257,6 +271,7 @@ export function PageView({ id }: { id: string }) {
 
   const canvas = page.kind === "drawing" || page.kind === "mindmap";
   const folder = page.kind === "folder";
+  const isDoc = page.kind === "document" && !locked;
   const items: MenuItem[] = folder
     ? [
         { label: "Nouvelle page dans le dossier", onClick: () => createPage(id) },
@@ -335,6 +350,15 @@ export function PageView({ id }: { id: string }) {
         </nav>
         <div className="row">
           <SaveIndicator />
+          {isDoc && (
+            <button
+              className={`icon-btn${outlineOpen ? " on" : ""}`}
+              title="Sommaire et statistiques (Ctrl Maj O)"
+              onClick={() => toggleOutline()}
+            >
+              <Icon name="outline" size={17} />
+            </button>
+          )}
           {!folder && (
             <button className={`icon-btn${aiOpen ? " on" : ""}`} title="Assistant IA (Ctrl J)" onClick={() => setAiOpen((o) => !o)}>
               <Icon name="sparkle" size={17} />
@@ -440,7 +464,15 @@ export function PageView({ id }: { id: string }) {
             <div className="mindmap loading" />
           )
         ) : content ? (
-          <Editor key={id} pageId={id} initial={content.data} onReady={(e) => (editorRef.current = e)} />
+          <Editor
+            key={id}
+            pageId={id}
+            initial={content.data}
+            onReady={(e) => {
+              editorRef.current = e;
+              setEditor(e);
+            }}
+          />
         ) : (
           <div className="editor loading" />
         )}
@@ -458,6 +490,7 @@ export function PageView({ id }: { id: string }) {
         )}
       </div>
       {menu && <ContextMenu {...menu} items={items} onClose={() => setMenu(null)} />}
+      {outlineOpen && isDoc && !aiOpen && <Outline key={`ol-${id}`} editor={editor} onClose={() => toggleOutline(false)} />}
       {aiOpen && !folder && <AiPanel key={id} page={page} editor={editorRef.current} onClose={() => setAiOpen(false)} />}
       {lockDialog === "enable" && <EnableLockDialog page={page} onClose={() => setLockDialog(null)} />}
       {lockDialog === "change" && <ChangePasswordDialog page={page} onClose={() => setLockDialog(null)} />}

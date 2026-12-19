@@ -324,6 +324,7 @@ const SHORTCUTS: [string, string][] = [
   ["Ctrl ,", "Ouvrir les paramètres"],
   ["Ctrl \\", "Afficher ou replier la barre latérale"],
   ["Ctrl J", "Assistant IA sur la page"],
+  ["Ctrl Maj O", "Sommaire et statistiques de la page"],
   ["/", "Menu des blocs dans l'éditeur"],
   ["@", "Lier une autre page"],
   ["Ctrl Z / Ctrl Y", "Annuler / rétablir (carte mentale)"],
