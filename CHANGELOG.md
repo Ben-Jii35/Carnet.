@@ -9,9 +9,10 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 - **Barre latérale personnalisable** : afficher ou masquer chaque module (Rechercher, Nouvelle page, Accueil, Tâches, Calendrier, Favoris, Catégories, Pages, Corbeille) et changer leur ordre. Clic droit sur un module pour le masquer ou le déplacer. Options pour la pastille des tâches et les compteurs des catégories.
 - **Au démarrage** : afficher l'accueil ou reprendre la dernière page ouverte.
 - Raccourci `Ctrl ,` pour ouvrir les paramètres.
+- **Accueil plus utile** : barre de capture (tâche en langage naturel avec aperçu de l'échéance et de la priorité, recherche, **note du jour** rangée dans un dossier « Journal »), « Reprendre » la dernière page, agenda des 7 prochains jours (en retard, aujourd'hui, jours suivants), **bloc-notes** transformable en page.
 
 ### Modifié
-- **Réglages → Paramètres** : vrai menu rangé par catégories (Général, Barre latérale, Accueil, Raccourcis clavier, Coffre et sauvegardes, Catégories et propriétés, Pages verrouillées, Assistant IA, À propos), avec recherche d'un réglage.
+- **Réglages → Paramètres** : vrai menu rangé par catégories (Général, Barre latérale, Accueil, Raccourcis clavier, Coffre et sauvegardes, Catégories et propriétés, Pages verrouillées, Assistant IA, À propos), avec recherche d'un réglage. Le menu reprend le style de la barre latérale.
 
 ## [0.8.0] — V8 — 2026-12-19
 

@@ -26,13 +26,13 @@ Application de prise de notes **100 % locale**, open source (MIT) : éditeur par
 - **Dessins** : pages tableau blanc Excalidraw (formes, flèches, texte, main levée, images), export PNG / SVG.
 - **Cartes mentales** : ajout au clavier (`Tab` enfant, `Entrée` sœur, `F2`, flèches, `Espace` pour replier), couleurs par branche, glisser-déposer pour réorganiser, mise en page automatique, collage d'un plan, export PNG / SVG / Markdown, conversion liste à puces ↔ carte.
 - **Pages verrouillées** : menu ⋯ → « Verrouiller avec un mot de passe ». Contenu, images et pièces jointes chiffrés (Argon2id + XChaCha20-Poly1305), reverrouillage automatique après inactivité. ⚠️ Un mot de passe oublié rend la page **irrécupérable**.
-- **Assistant IA** (`Ctrl J`) : résumer, reformuler, traduire, continuer, questions sur la page ou le coffre, carte mentale générée. Anthropic, OpenAI, Mistral ou modèle local (Ollama, LM Studio, serveur compatible OpenAI), à régler dans Réglages → Intelligence artificielle. Les clés API vont dans le trousseau du système. Les pages verrouillées ne sont **jamais** envoyées à l'IA.
+- **Assistant IA** (`Ctrl J`) : résumer, reformuler, traduire, continuer, questions sur la page ou le coffre, carte mentale générée. Anthropic, OpenAI, Mistral ou modèle local (Ollama, LM Studio, serveur compatible OpenAI), à régler dans Paramètres → Assistant IA. Les clés API vont dans le trousseau du système. Les pages verrouillées ne sont **jamais** envoyées à l'IA.
 - **Dossiers** pour ranger les pages (menu « Nouvelle page » → Dossier).
 - **Tâches et calendrier** en haut de la barre latérale : saisie rapide (« demain 14h ! »), vues mois et semaine, répétitions, glisser-déposer. Import, abonnement (`webcal://`) et export **.ics** compatibles Google Agenda, Apple Calendrier, Outlook et Thunderbird.
-- **Catégories et propriétés** : étiquettes de couleur sur pages, tâches et événements, champs libres (texte, nombre, date, case, lien, choix) sur n'importe quelle page, gérés dans Réglages.
+- **Catégories et propriétés** : étiquettes de couleur sur pages, tâches et événements, champs libres (texte, nombre, date, case, lien, choix) sur n'importe quelle page, gérés dans Paramètres.
 - **Enregistrement automatique** en continu (pas de bouton « Enregistrer »).
 - **Images** : collage, glisser-déposer ou `/image`. Copiées dans `files/images/<sha256>.<ext>`. Une image retirée de toutes les pages part dans la corbeille ; elle est effacée du disque quand on vide la corbeille. Un fichier utilisé par plusieurs pages n'est supprimé qu'au retrait de la dernière référence.
-- **Nettoyage** (Réglages) : détecte fichiers inutilisés, fichiers inconnus, fichiers manquants et références cassées.
+- **Nettoyage** (Paramètres → Coffre et sauvegardes) : détecte fichiers inutilisés, fichiers inconnus, fichiers manquants et références cassées.
 - **Sauvegardes** : automatiques (intervalle en minutes / heures / jours, à la fermeture), dossier au choix, rotation, restauration depuis l'interface. Archive ZIP horodatée contenant une copie cohérente de la base (API backup SQLite) et `files/`.
 - **Recherche plein texte** (`Ctrl K`), insensible aux accents.
 - **Thème** clair / sombre / système. Interface en français.

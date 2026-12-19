@@ -44,7 +44,9 @@ export function SettingsView({ tab }: { tab?: SettingsTab }) {
   return (
     <div className="settings">
       <nav className="settings-nav" aria-label="Catégories des paramètres">
-        <h1>Paramètres</h1>
+        <h1 className="settings-nav-title">
+          <Icon name="settings" size={16} /> Paramètres
+        </h1>
         <div className="settings-search">
           <Icon name="search" size={14} />
           <input

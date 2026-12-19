@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { greeting, relativeTime } from "./format";
+import { agendaDays, greeting, journalTitle, relativeTime } from "./format";
 
 describe("accueil", () => {
   const now = new Date(2026, 11, 19, 15, 0).getTime();
@@ -13,5 +13,29 @@ describe("accueil", () => {
   it("salue selon l'heure", () => {
     expect(greeting(new Date(2026, 0, 1, 9))).toBe("Bonjour");
     expect(greeting(new Date(2026, 0, 1, 21))).toBe("Bonsoir");
+  });
+});
+
+describe("agenda de l'accueil", () => {
+  const now = new Date(2026, 11, 19, 15, 0);
+  const task = (id: string, due: string | null, done = false) => ({
+    id, uid: id, title: id, notes: "", done, priority: 0, due, pageId: null, position: 0, createdAt: 0, updatedAt: 0, completedAt: null,
+  });
+  const ev = (id: string, start: string, end: string, allDay = false) => ({
+    eventId: id, calendarId: "c", title: id, location: "", start, end, allDay, recurring: false, readOnly: false, color: "#000", pageId: null,
+  });
+  it("regroupe par jour, sépare le retard et omet les jours vides", () => {
+    const r = agendaDays(
+      [task("hier", "2026-12-18"), task("ce matin", "2026-12-19T09:00:00"), task("ce soir", "2026-12-19T20:00:00"), task("lundi", "2026-12-21"), task("fait", "2026-12-19", true), task("loin", "2027-01-10"), task("sans", null)],
+      [ev("réunion", "2026-12-22T10:00:00", "2026-12-22T11:00:00"), ev("congé", "2026-12-23", "2026-12-24", true)],
+      now,
+    );
+    expect(r.overdue.map((t) => t.id)).toEqual(["hier", "ce matin"]);
+    expect(r.days.map((d) => d.label)).toEqual(["Aujourd'hui", "Lundi 21 décembre", "Mardi 22 décembre", "Mercredi 23 décembre"]);
+    expect(r.days[0].tasks.map((t) => t.id)).toEqual(["ce soir"]);
+    expect(r.days[3].events.map((e) => e.title)).toEqual(["congé"]);
+  });
+  it("titre de la note du jour", () => {
+    expect(journalTitle(now)).toBe("Samedi 19 décembre 2026");
   });
 });
