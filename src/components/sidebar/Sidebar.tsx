@@ -4,6 +4,7 @@ import type { PageMeta } from "../../api/types";
 import { useApp } from "../../stores/app";
 import { buildTree, displayTitle, isSelfOrDescendant, type TreeNode } from "../../stores/tree";
 import { ContextMenu, type MenuItem } from "../common/ContextMenu";
+import { Icon } from "../common/Icon";
 import { VaultSwitcher } from "./VaultSwitcher";
 
 type DropPos = "before" | "inside" | "after";
@@ -31,10 +32,10 @@ export function Sidebar() {
       <VaultSwitcher />
       <nav className="sidebar-actions">
         <button className="side-btn" onClick={() => setSearchOpen(true)}>
-          <span className="ico">⌕</span> Rechercher <kbd>Ctrl K</kbd>
+          <Icon name="search" className="ico" /> Rechercher <kbd>Ctrl K</kbd>
         </button>
         <button className="side-btn" onClick={() => createPage(null)}>
-          <span className="ico">＋</span> Nouvelle page
+          <Icon name="plus" className="ico" /> Nouvelle page
         </button>
       </nav>
 
@@ -49,7 +50,7 @@ export function Sidebar() {
                 onClick={() => openPage(p.id)}
                 style={{ paddingLeft: 12 }}
               >
-                <span className="tree-icon">{p.icon ?? "★"}</span>
+                <span className="tree-icon">{p.icon ?? <Icon name="star" size={14} />}</span>
                 <span className="tree-title">{displayTitle(p)}</span>
               </button>
             ))}
@@ -77,13 +78,13 @@ export function Sidebar() {
 
       <nav className="sidebar-footer">
         <button className={`side-btn${view.kind === "trash" ? " active" : ""}`} onClick={() => setView({ kind: "trash" })}>
-          <span className="ico">🗑</span> Corbeille
+          <Icon name="trash" className="ico" /> Corbeille
         </button>
         <button
           className={`side-btn${view.kind === "settings" ? " active" : ""}`}
           onClick={() => setView({ kind: "settings" })}
         >
-          <span className="ico">⚙</span> Réglages
+          <Icon name="settings" className="ico" /> Réglages
         </button>
       </nav>
 
@@ -222,9 +223,9 @@ function TreeItem(props: {
             toggle(p.id);
           }}
         >
-          {isOpen ? "▾" : "▸"}
+          <Icon name={isOpen ? "chevronDown" : "chevronRight"} size={13} />
         </button>
-        <span className="tree-icon">{p.icon ?? "📄"}</span>
+        <span className="tree-icon">{p.icon ?? <Icon name="page" size={15} />}</span>
         {renaming === p.id ? (
           <input
             className="tree-rename"
@@ -249,7 +250,7 @@ function TreeItem(props: {
               onMenu(e, p);
             }}
           >
-            ⋯
+            <Icon name="more" size={15} />
           </button>
           <button
             title="Nouvelle sous-page"
@@ -258,7 +259,7 @@ function TreeItem(props: {
               createPage(p.id).then(() => toggle(p.id, true));
             }}
           >
-            ＋
+            <Icon name="plus" size={14} />
           </button>
         </span>
       </div>

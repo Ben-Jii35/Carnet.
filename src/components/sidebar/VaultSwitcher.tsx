@@ -3,10 +3,11 @@ import { useState } from "react";
 import { api } from "../../api";
 import { useApp } from "../../stores/app";
 import { ContextMenu, type MenuItem } from "../common/ContextMenu";
+import { Icon } from "../common/Icon";
 
 /** Nom du coffre courant + bascule vers un autre coffre. */
 export function VaultSwitcher() {
-  const { vault, config, setVault, fail } = useApp();
+  const { vault, config, setVault, fail, sidebarPinned, toggleSidebar } = useApp();
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   if (!vault) return null;
 
@@ -27,7 +28,7 @@ export function VaultSwitcher() {
   ];
 
   return (
-    <>
+    <div className="vault-row">
       <button
         className="vault-switcher"
         title={vault.path}
@@ -38,9 +39,16 @@ export function VaultSwitcher() {
       >
         <span className="vault-badge">{vault.name.slice(0, 1).toUpperCase()}</span>
         <span className="vault-name">{vault.name}</span>
-        <span className="muted">⌄</span>
+        <Icon name="chevronDown" size={14} className="muted" />
+      </button>
+      <button
+        className="pin-btn"
+        title={sidebarPinned ? "Replier la barre latérale (Ctrl \\)" : "Épingler la barre latérale (Ctrl \\)"}
+        onClick={toggleSidebar}
+      >
+        <Icon name="panelLeft" size={16} />
       </button>
       {menu && <ContextMenu {...menu} items={items} onClose={() => setMenu(null)} />}
-    </>
+    </div>
   );
 }

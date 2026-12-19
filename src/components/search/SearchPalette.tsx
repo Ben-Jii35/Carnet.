@@ -71,7 +71,7 @@ export function SearchPalette() {
               onClick={() => go(h)}
             >
               <span className="hit-title">
-                {h.icon ?? "📄"} {displayTitle(h)}
+                {h.icon ? `${h.icon} ` : ""}{displayTitle(h)}
               </span>
               {h.snippet && <Snippet text={h.snippet} />}
             </button>

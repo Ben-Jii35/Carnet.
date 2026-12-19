@@ -26,7 +26,15 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["deb", "appimage", "rpm", "nsis", "msi"],
+    "targets": [
+      "deb",
+      "appimage",
+      "rpm",
+      "nsis",
+      "msi",
+      "app",
+      "dmg"
+    ],
     "category": "Productivity",
     "shortDescription": "Notes, dessins et cartes mentales, 100 % local",
     "longDescription": "Carnet. est une application de prise de notes locale et open source : éditeur par blocs, pages imbriquées, recherche plein texte, sauvegardes automatiques.",
@@ -43,6 +51,9 @@
       "deb": {
         "section": "editors"
       }
+    },
+    "macOS": {
+      "minimumSystemVersion": "10.15"
     }
   }
 }

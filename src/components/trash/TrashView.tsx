@@ -63,7 +63,7 @@ export function TrashView() {
             {trash.pages.map((p) => (
               <li key={p.id} className="list-row">
                 <span>
-                  {p.icon ?? "📄"} {displayTitle(p)}
+                  {p.icon ? `${p.icon} ` : ""}{displayTitle(p)}
                   <span className="muted small"> · supprimée le {fmtDate(p.trashedAt)}</span>
                 </span>
                 <span className="row">
@@ -93,7 +93,7 @@ export function TrashView() {
             {trash.files.map((f) => (
               <li key={f.id} className="list-row">
                 <span>
-                  🖼 {f.originalName ?? `${f.id.slice(0, 12)}….${f.ext}`}
+                  {f.originalName ?? `${f.id.slice(0, 12)}….${f.ext}`}
                   <span className="muted small"> · {fmtSize(f.size)}</span>
                 </span>
               </li>
