@@ -1,3 +1,86 @@
 # Carnet.
 
-Application de notes de bureau, locale et open source.
+Application de prise de notes **100 % locale**, open source (MIT) : éditeur par blocs façon Notion, et bientôt dessins (Excalidraw) et cartes mentales. Tes données restent dans un dossier sur ton ordinateur.
+
+> Version actuelle : **0.1.0 (V1)**. Voir le [CHANGELOG](CHANGELOG.md) et le [plan des versions](docs/ARCHITECTURE.md#7-plan-des-versions).
+
+## Fonctionnalités (V1)
+
+- **Coffres** : un coffre = un dossier autonome (`vault.db`, `vault.json`, `files/`, `backups/`). Création, ouverture, bascule entre plusieurs coffres.
+- **Pages imbriquées** dans la barre latérale : créer, renommer (double-clic), déplacer par glisser-déposer, favoris, icônes, corbeille avec restauration.
+- **Éditeur par blocs** : texte, titres, listes à puces / numérotées, cases à cocher, citations, code avec coloration, séparateurs, images.
+  - Menu **`/`** pour insérer un bloc.
+  - Raccourcis Markdown : `#`, `##`, `###`, `-`, `1.`, `[ ]`, `>`, ` ``` `, `---`, `**gras**`, `*italique*`, `` `code` ``.
+- **Enregistrement automatique** en continu (pas de bouton « Enregistrer »).
+- **Images** : collage, glisser-déposer ou `/image`. Copiées dans `files/images/<sha256>.<ext>`. Une image retirée de toutes les pages part dans la corbeille ; elle est effacée du disque quand on vide la corbeille. Un fichier utilisé par plusieurs pages n'est supprimé qu'au retrait de la dernière référence.
+- **Nettoyage** (Réglages) : détecte fichiers inutilisés, fichiers inconnus, fichiers manquants et références cassées.
+- **Sauvegardes** : automatiques (intervalle en minutes / heures / jours, à la fermeture), dossier au choix, rotation, restauration depuis l'interface. Archive ZIP horodatée contenant une copie cohérente de la base (API backup SQLite) et `files/`.
+- **Recherche plein texte** (`Ctrl K`), insensible aux accents.
+- **Thème** clair / sombre / système. Interface en français.
+
+### Raccourcis
+
+| Raccourci | Action |
+|---|---|
+| `Ctrl K` | Rechercher |
+| `Ctrl N` | Nouvelle page |
+| `/` | Insérer un bloc |
+| `Entrée` dans le titre | Aller au contenu |
+
+## Installation
+
+Les paquets sont produits par la CI à chaque commit sur `main` (onglet **Actions** → dernier run → *Artifacts*) et attachés aux releases.
+
+- **Debian / Ubuntu** : `sudo apt install ./Carnet_0.1.0_amd64.deb`
+- **AppImage** : `chmod +x Carnet_0.1.0_amd64.AppImage && ./Carnet_0.1.0_amd64.AppImage`
+- **Fedora / openSUSE** : `sudo dnf install ./Carnet-0.1.0-1.x86_64.rpm`
+- **Windows** : installateur `.exe` (NSIS) ou `.msi`.
+
+## Développement
+
+Prérequis : [Rust](https://rustup.rs) stable, Node.js 22, et sous Linux les bibliothèques WebKitGTK :
+
+```bash
+# Debian / Ubuntu
+sudo apt install libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+```
+
+Sous Windows, WebView2 est déjà présent sur Windows 10/11 ; il faut les *Build Tools* de Visual Studio (C++).
+
+```bash
+npm install
+npm run tauri dev        # lance l'application en mode développement
+```
+
+### Tests
+
+```bash
+npm run typecheck        # TypeScript
+npm test                 # tests front (vitest)
+cd src-tauri && cargo test   # tests Rust : coffre, fichiers, corbeille, recherche, sauvegarde
+```
+
+### Construire les paquets
+
+```bash
+npx tauri build --bundles deb,appimage     # Linux
+npx tauri build --bundles nsis,msi         # Windows
+```
+
+Les paquets sont dans `src-tauri/target/release/bundle/`.
+
+## Architecture
+
+Tauri 2 (Rust) + React / TypeScript / Vite, éditeur TipTap, SQLite (FTS5). Le cœur Rust est seul à lire et écrire la base et les fichiers ; le front passe par des commandes typées (`src/api/`). Détails, schéma de la base et plan des versions : [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+```
+src/           front React (composants, stores, éditeur)
+src-tauri/     cœur Rust (coffre, base, fichiers, sauvegardes) + tests
+docs/          architecture
+```
+
+**Règle d'or** : toute évolution du schéma passe par une nouvelle migration dans `src-tauri/src/db/migrations/`. On ne modifie jamais une migration publiée.
+
+## Licence
+
+MIT — voir [LICENSE](LICENSE).

@@ -1,0 +1,150 @@
+import { create } from "zustand";
+import { api, errorMessage } from "../api";
+import type { AppConfig, PageMeta, Theme, VaultInfo } from "../api/types";
+
+export type View = { kind: "page"; id: string } | { kind: "trash" } | { kind: "settings" } | { kind: "home" };
+
+interface Toast {
+  id: number;
+  text: string;
+  tone: "info" | "error";
+}
+
+interface AppStore {
+  ready: boolean;
+  config: AppConfig;
+  vault: VaultInfo | null;
+  pages: PageMeta[];
+  view: View;
+  searchOpen: boolean;
+  toasts: Toast[];
+
+  init: () => Promise<void>;
+  setVault: (v: VaultInfo | null) => Promise<void>;
+  refreshPages: () => Promise<void>;
+  upsertPage: (p: PageMeta) => void;
+  openPage: (id: string) => void;
+  setView: (v: View) => void;
+  createPage: (parentId: string | null) => Promise<PageMeta | undefined>;
+  trashPage: (id: string) => Promise<void>;
+  setTheme: (t: Theme) => void;
+  setSearchOpen: (open: boolean) => void;
+  toast: (text: string, tone?: Toast["tone"]) => void;
+  fail: (e: unknown) => void;
+}
+
+let toastId = 0;
+let initStarted = false;
+
+export const useApp = create<AppStore>((set, get) => ({
+  ready: false,
+  config: { vaults: [], lastVault: null, theme: "system" },
+  vault: null,
+  pages: [],
+  view: { kind: "home" },
+  searchOpen: false,
+  toasts: [],
+
+  init: async () => {
+    if (initStarted) return;
+    initStarted = true;
+    try {
+      const b = await api.bootstrap();
+      set({ config: b.config });
+      applyTheme(b.config.theme ?? "system");
+      if (b.error) get().toast(b.error, "error");
+      await get().setVault(b.vault);
+    } catch (e) {
+      get().fail(e);
+    } finally {
+      set({ ready: true });
+    }
+  },
+
+  setVault: async (vault) => {
+    set({ vault, pages: [], view: { kind: "home" } });
+    if (!vault) return;
+    await get().refreshPages();
+    const first = get().pages.find((p) => p.trashedAt === null && p.parentId === null);
+    if (first) set({ view: { kind: "page", id: first.id } });
+    // Met à jour la liste des coffres connus.
+    try {
+      const b = await api.bootstrap();
+      set({ config: b.config });
+    } catch {
+      /* sans importance */
+    }
+  },
+
+  refreshPages: async () => {
+    try {
+      set({ pages: await api.pagesList() });
+    } catch (e) {
+      get().fail(e);
+    }
+  },
+
+  upsertPage: (p) =>
+    set((s) => ({
+      pages: s.pages.some((x) => x.id === p.id) ? s.pages.map((x) => (x.id === p.id ? p : x)) : [...s.pages, p],
+    })),
+
+  openPage: (id) => set({ view: { kind: "page", id }, searchOpen: false }),
+  setView: (view) => set({ view }),
+
+  createPage: async (parentId) => {
+    try {
+      const p = await api.pageCreate(parentId);
+      get().upsertPage(p);
+      get().openPage(p.id);
+      return p;
+    } catch (e) {
+      get().fail(e);
+    }
+  },
+
+  trashPage: async (id) => {
+    try {
+      await api.pageTrash(id);
+      await get().refreshPages();
+      const v = get().view;
+      if (v.kind === "page") {
+        const cur = get().pages.find((p) => p.id === v.id);
+        if (!cur || cur.trashedAt !== null) set({ view: { kind: "home" } });
+      }
+      get().toast("Page déplacée dans la corbeille");
+    } catch (e) {
+      get().fail(e);
+    }
+  },
+
+  setTheme: (theme) => {
+    applyTheme(theme);
+    set((s) => ({ config: { ...s.config, theme } }));
+    api.setTheme(theme).catch(get().fail);
+  },
+
+  setSearchOpen: (searchOpen) => set({ searchOpen }),
+
+  toast: (text, tone = "info") => {
+    const id = ++toastId;
+    set((s) => ({ toasts: [...s.toasts, { id, text, tone }] }));
+    setTimeout(() => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })), tone === "error" ? 7000 : 3500);
+  },
+
+  fail: (e) => {
+    console.error(e);
+    get().toast(errorMessage(e), "error");
+  },
+}));
+
+const media = typeof window !== "undefined" ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+let currentTheme: Theme = "system";
+
+export function applyTheme(theme: Theme) {
+  currentTheme = theme;
+  const dark = theme === "dark" || (theme === "system" && !!media?.matches);
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
+}
+
+media?.addEventListener("change", () => applyTheme(currentTheme));
