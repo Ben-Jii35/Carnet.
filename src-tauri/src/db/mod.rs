@@ -1,0 +1,54 @@
+//! Connexion SQLite et migrations versionnées.
+//!
+//! Chaque migration est un fichier SQL numéroté. `PRAGMA user_version` mémorise
+//! la dernière migration appliquée. On n'édite **jamais** une migration publiée :
+//! toute évolution du schéma ajoute un nouveau fichier.
+
+use crate::error::{AppError, Result};
+use rusqlite::Connection;
+use std::path::Path;
+
+/// Migrations dans l'ordre. L'index + 1 est la version du schéma.
+const MIGRATIONS: &[&str] = &[include_str!("migrations/001_initial.sql")];
+
+/// Version de schéma attendue par cette version de l'application.
+pub const SCHEMA_VERSION: i64 = MIGRATIONS.len() as i64;
+
+pub fn open(path: &Path) -> Result<Connection> {
+    let mut conn = Connection::open(path)?;
+    configure(&conn)?;
+    migrate(&mut conn)?;
+    Ok(conn)
+}
+
+pub fn configure(conn: &Connection) -> Result<()> {
+    conn.execute_batch(
+        "PRAGMA journal_mode = WAL;
+         PRAGMA synchronous = NORMAL;
+         PRAGMA foreign_keys = ON;
+         PRAGMA busy_timeout = 5000;",
+    )?;
+    Ok(())
+}
+
+pub fn schema_version(conn: &Connection) -> Result<i64> {
+    Ok(conn.query_row("PRAGMA user_version", [], |r| r.get(0))?)
+}
+
+/// Applique les migrations manquantes, chacune dans sa transaction.
+pub fn migrate(conn: &mut Connection) -> Result<()> {
+    let current = schema_version(conn)?;
+    if current > SCHEMA_VERSION {
+        return Err(AppError::Invalid(format!(
+            "Ce coffre a été créé par une version plus récente de Carnet (schéma {current}, \
+             cette version gère jusqu'au schéma {SCHEMA_VERSION}). Mets l'application à jour."
+        )));
+    }
+    for (i, sql) in MIGRATIONS.iter().enumerate().skip(current as usize) {
+        let tx = conn.transaction()?;
+        tx.execute_batch(sql)?;
+        tx.pragma_update(None, "user_version", (i + 1) as i64)?;
+        tx.commit()?;
+    }
+    Ok(())
+}

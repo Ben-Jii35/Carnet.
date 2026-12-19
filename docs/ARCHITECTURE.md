@@ -29,25 +29,27 @@ Carnet.-/
 │   ├── stores/                  # Zustand : vault, pages, settings, ui
 │   ├── components/
 │   │   ├── onboarding/          # Assistant premier lancement
-│   │   ├── sidebar/             # Arborescence, favoris, corbeille
-│   │   ├── editor/              # TipTap + extensions (slash menu, image, drag handle…)
+│   │   ├── sidebar/             # Arborescence, favoris, bascule de coffre
+│   │   ├── editor/              # Page « document » : TipTap + extensions (menu /, images), autosave
 │   │   ├── search/              # Palette de recherche (Ctrl+K)
-│   │   └── settings/            # Réglages, sauvegardes
-│   ├── pages/                   # Un « moteur » par type de page : document, drawing, mindmap…
-│   ├── i18n/fr.ts               # Textes de l'interface (français)
+│   │   ├── trash/               # Corbeille
+│   │   ├── settings/            # Réglages, sauvegardes, nettoyage
+│   │   └── common/              # Modales, menus contextuels
 │   └── styles/                  # Thème clair / sombre (variables CSS)
 ├── src-tauri/
 │   ├── src/
 │   │   ├── main.rs, lib.rs      # Bootstrap Tauri, enregistrement des commandes
-│   │   ├── commands/            # Couche fine : sérialisation, erreurs → front
-│   │   ├── vault/               # Création / ouverture / structure / vault.json
-│   │   ├── db/                  # Connexion, migrations/, requêtes
-│   │   ├── pages.rs             # Pages, arbre, corbeille
+│   │   ├── commands.rs          # Couche fine : sérialisation, erreurs → front
+│   │   ├── vault.rs             # Création / ouverture / structure / vault.json
+│   │   ├── db/                  # Connexion, migrations/
+│   │   ├── pages.rs             # Pages, arbre, contenu et données dérivées
+│   │   ├── trash.rs             # Corbeille
 │   │   ├── files.rs             # Import, comptage de références, nettoyage
 │   │   ├── search.rs            # FTS5
 │   │   ├── backup.rs            # Sauvegarde, rotation, restauration, planificateur
-│   │   ├── protocol.rs          # Schéma URI `carnet://` pour servir les fichiers du coffre
+│   │   ├── state.rs             # État partagé + planificateur de sauvegardes
 │   │   └── app_config.rs        # Liste des coffres connus (dossier config de l'OS)
+│   │                            # (lib.rs sert aussi le schéma `carnet://`)
 │   ├── tests/                   # Tests d'intégration Rust (coffre, fichiers, backup)
 │   ├── icons/
 │   └── tauri.conf.json
@@ -150,7 +152,7 @@ CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);  -- réglages
 
 ## 6. Préparé pour la suite
 
-- **Types de page** : `pages.kind` + `page_content.format`. Le front choisit le moteur selon `kind` (`src/pages/`). Ajouter Dessin ou Carte mentale = un nouveau moteur, sans toucher au reste.
+- **Types de page** : `pages.kind` + `page_content.format`. Le front choisira le moteur selon `kind` (un dossier par moteur sous `src/components/`). Ajouter Dessin ou Carte mentale = un nouveau moteur, sans toucher au reste.
 - **Chiffrement (V5)** : sel et paramètres Argon2id par page dans une table `page_keys`, contenu chiffré XChaCha20-Poly1305 dans `page_content.data` (`format = 'encrypted'`), `text` vidé et page retirée de `pages_fts`. Les pièces jointes chiffrées sont stockées sous `files/attachments/<uuid>.bin` (le hash du clair ne doit pas fuiter) et déchiffrées par le schéma `carnet://`.
 - **IA (V6)** : module Rust `ai/` avec un trait `Provider` (OpenAI-compatible, Anthropic, Ollama/LM Studio). Clés dans le trousseau via `keyring`. Le module refuse toute page `is_locked = 1` au niveau Rust, pas seulement dans l'UI.
 
@@ -158,7 +160,7 @@ CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);  -- réglages
 
 | Version | Contenu |
 |---|---|
-| **V1** (en cours) | Projet Tauri Linux/Windows · assistant premier lancement · créer/ouvrir/basculer de coffre · arborescence (créer, renommer, déplacer, supprimer, corbeille, favoris) · éditeur par blocs de base (texte, titres, listes, cases, code coloré, citations, séparateur, images) avec menu `/` et raccourcis Markdown · enregistrement continu · images dans `files/images/` avec suppression synchronisée + nettoyage · sauvegarde auto + restauration · recherche plein texte · thème clair/sombre · CI qui produit `.deb` + AppImage. |
+| **V1** (livrée, 0.1.0) | Projet Tauri Linux/Windows · assistant premier lancement · créer/ouvrir/basculer de coffre · arborescence (créer, renommer, déplacer, supprimer, corbeille, favoris) · éditeur par blocs de base (texte, titres, listes, cases, code coloré, citations, séparateur, images) avec menu `/` et raccourcis Markdown · enregistrement continu · images dans `files/images/` avec suppression synchronisée + nettoyage · sauvegarde auto + restauration · recherche plein texte · thème clair/sombre · CI qui produit `.deb` + AppImage. |
 | V2 | Éditeur complet (callouts, toggles, tableaux, fichiers, embeds, équations KaTeX, glisser-déposer de blocs) · liens `[[ ]]`/`@` et rétroliens · icônes et couvertures · modèles · import/export Markdown, export PDF. |
 | V3 | Bases de données (propriétés typées, vues tableau/kanban/liste/galerie/calendrier, filtres, tris, groupes, formules) · packaging complet (`.rpm`, `.msi`/NSIS, PKGBUILD AUR, AppStream). |
 | V4 | Pages « Dessin » (Excalidraw) et « Carte mentale » (React Flow + mise en page auto, conversion liste ↔ carte, export image). |
