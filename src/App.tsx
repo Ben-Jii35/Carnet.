@@ -8,6 +8,7 @@ import { SettingsView } from "./components/settings/SettingsView";
 import { Sidebar } from "./components/sidebar/Sidebar";
 import { TrashView } from "./components/trash/TrashView";
 import { Icon } from "./components/common/Icon";
+import { PromptHost } from "./components/common/prompt";
 import { useApp } from "./stores/app";
 
 function Home() {
@@ -98,6 +99,7 @@ export default function App() {
           {searchOpen && <SearchPalette />}
         </div>
       )}
+      <PromptHost />
       <Toasts />
     </>
   );

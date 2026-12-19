@@ -140,6 +140,21 @@ pub fn page_set_favorite(state: St, id: String, favorite: bool) -> Result<PageMe
 }
 
 #[tauri::command]
+pub fn page_set_template(state: St, id: String, template: bool) -> Result<PageMeta> {
+    state.with_vault(|v| pages::set_template(&v.conn, &id, template))
+}
+
+#[tauri::command]
+pub fn page_set_cover(state: St, id: String, file_id: Option<String>) -> Result<PageMeta> {
+    state.with_vault(|v| pages::set_cover(&mut v.conn, &id, file_id.as_deref()))
+}
+
+#[tauri::command]
+pub fn page_backlinks(state: St, id: String) -> Result<Vec<PageMeta>> {
+    state.with_vault(|v| pages::backlinks(&v.conn, &id))
+}
+
+#[tauri::command]
 pub fn page_move(state: St, id: String, parent_id: Option<String>, index: usize) -> Result<PageMeta> {
     state.with_vault(|v| pages::move_page(&v.conn, &id, parent_id.as_deref(), index))
 }
@@ -205,6 +220,34 @@ pub fn file_import_bytes(state: St, request: tauri::ipc::Request) -> Result<File
         .map(crate::util::percent_decode)
         .unwrap_or_else(|| "fichier.bin".into());
     state.with_vault(|v| files::import_bytes(v, &name, bytes))
+}
+
+#[tauri::command]
+pub fn file_info(state: St, id: String) -> Result<FileInfo> {
+    state.with_vault(|v| files::get(&v.conn, &id)?.ok_or_else(|| AppError::NotFound(id.clone())))
+}
+
+/// Ouvre un fichier du coffre avec l'application par défaut du système.
+#[tauri::command]
+pub fn file_open(app: tauri::AppHandle, state: St, id: String) -> Result<()> {
+    use tauri_plugin_opener::OpenerExt;
+    let path = state.with_vault(|v| {
+        let f = files::get(&v.conn, &id)?.ok_or_else(|| AppError::NotFound(id.clone()))?;
+        Ok(files::file_path(&v.files_dir(), &f))
+    })?;
+    app.opener()
+        .open_path(path.to_string_lossy(), None::<&str>)
+        .map_err(|e| AppError::Invalid(format!("Impossible d'ouvrir le fichier : {e}")))
+}
+
+#[tauri::command]
+pub fn markdown_export(state: St, markdown: String, dest: String) -> Result<usize> {
+    state.with_vault(|v| crate::markdown::export(v, &markdown, &PathBuf::from(dest)))
+}
+
+#[tauri::command]
+pub fn markdown_import(state: St, path: String) -> Result<crate::markdown::ImportedMarkdown> {
+    state.with_vault(|v| crate::markdown::import(v, &PathBuf::from(path)))
 }
 
 #[tauri::command]

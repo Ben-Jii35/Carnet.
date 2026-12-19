@@ -1,7 +1,8 @@
-import { Extension, type Editor } from "@tiptap/core";
+import { Extension } from "@tiptap/core";
 import { ReactRenderer } from "@tiptap/react";
 import Suggestion, { type SuggestionKeyDownProps, type SuggestionProps } from "@tiptap/suggestion";
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
+import type { EditorHooks } from "./index";
 import { filterSlashItems, slashItems, type SlashItem } from "./slashItems";
 
 interface MenuHandle {
@@ -77,13 +78,18 @@ function place(el: HTMLElement, rect: DOMRect | null | undefined) {
   el.style.left = `${Math.min(rect.left, window.innerWidth - 300)}px`;
 }
 
-export const SlashCommand = Extension.create<{ pickImage: (editor: Editor) => void }>({
+export const SlashCommand = Extension.create<{ hooks: EditorHooks | null }>({
   name: "slashCommand",
   addOptions() {
-    return { pickImage: () => {} };
+    return { hooks: null };
   },
   addProseMirrorPlugins() {
-    const all = slashItems(this.options.pickImage);
+    const h = this.options.hooks;
+    const all = slashItems({
+      pickImage: (e) => h?.pickImage(e),
+      pickFile: (e) => h?.pickFile(e),
+      editMath: (k, l, p) => h?.editMath(k, l, p),
+    });
     return [
       Suggestion<SlashItem>({
         editor: this.editor,

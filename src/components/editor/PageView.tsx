@@ -1,21 +1,32 @@
+import { open, save } from "@tauri-apps/plugin-dialog";
+import type { Editor as CoreEditor } from "@tiptap/core";
 import { useEffect, useRef, useState } from "react";
-import { api } from "../../api";
-import type { PageContent } from "../../api/types";
+import { api, fileUrl } from "../../api";
+import type { PageContent, PageMeta } from "../../api/types";
 import { useApp } from "../../stores/app";
 import { ancestors, displayTitle } from "../../stores/tree";
-import { schedule } from "./autosave";
+import { ContextMenu, type MenuItem } from "../common/ContextMenu";
+import { Icon } from "../common/Icon";
+import { flush, schedule } from "./autosave";
 import { Editor } from "./Editor";
+import { docToMarkdown } from "./markdown";
 import { SaveIndicator } from "./SaveIndicator";
 
 const EMOJIS = "📄 📝 📒 📚 💡 ✅ 📌 🎯 🚀 🧠 🗂 📅 💼 🏠 ✈️ 🍳 🎵 🎨 🔬 💻 🌱 ⭐ ❤️ 🔥".split(" ");
+const IMAGE_EXTENSIONS = ["png", "jpg", "jpeg", "gif", "webp", "avif"];
+
+const safeFileName = (s: string) => s.replace(/[<>:"/\\|?*\u0000-\u001f]/g, "_").trim() || "page";
 
 export function PageView({ id }: { id: string }) {
-  const { pages, upsertPage, openPage, fail } = useApp();
+  const { pages, upsertPage, openPage, fail, toast } = useApp();
   const page = pages.find((p) => p.id === id);
   const [content, setContent] = useState<PageContent | null>(null);
   const [title, setTitle] = useState(page?.title ?? "");
   const [emojiOpen, setEmojiOpen] = useState(false);
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const [backlinks, setBacklinks] = useState<PageMeta[]>([]);
   const titleRef = useRef<HTMLTextAreaElement>(null);
+  const editorRef = useRef<CoreEditor | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -26,11 +37,11 @@ export function PageView({ id }: { id: string }) {
       .then((c) => {
         if (!alive) return;
         setContent(c);
-        // Nouvelle page vide : le curseur va dans le titre.
         const p = useApp.getState().pages.find((x) => x.id === id);
         if (p && !p.title) setTimeout(() => titleRef.current?.focus(), 0);
       })
       .catch(fail);
+    api.pageBacklinks(id).then((b) => alive && setBacklinks(b)).catch(() => {});
     return () => {
       alive = false;
     };
@@ -58,30 +69,125 @@ export function PageView({ id }: { id: string }) {
     api.pageSetIcon(id, icon).then(upsertPage).catch(fail);
   };
 
+  const pickCover = async () => {
+    const f = await open({ title: "Image de couverture", filters: [{ name: "Images", extensions: IMAGE_EXTENSIONS }] });
+    if (typeof f !== "string") return;
+    try {
+      await flush(id);
+      const info = await api.fileImportPath(f);
+      upsertPage(await api.pageSetCover(id, info.id));
+    } catch (e) {
+      fail(e);
+    }
+  };
+
+  const removeCover = async () => {
+    await flush(id);
+    api.pageSetCover(id, null).then(upsertPage).catch(fail);
+  };
+
+  const exportMarkdown = async () => {
+    const doc = editorRef.current?.getJSON() ?? content?.data;
+    const dest = await save({
+      title: "Exporter en Markdown",
+      defaultPath: `${safeFileName(displayTitle(page))}.md`,
+      filters: [{ name: "Markdown", extensions: ["md"] }],
+    });
+    if (!dest) return;
+    try {
+      const md = `# ${displayTitle(page)}\n\n${docToMarkdown(doc)}\n`;
+      const n = await api.markdownExport(md, dest);
+      toast(n ? `Exporté avec ${n} image(s) dans assets/` : "Page exportée en Markdown");
+    } catch (e) {
+      fail(e);
+    }
+  };
+
+  const items: MenuItem[] = [
+    { label: "Exporter en Markdown…", onClick: exportMarkdown },
+    { label: "Exporter en PDF / imprimer…", onClick: () => window.print() },
+    {
+      label: page.isTemplate ? "Ne plus utiliser comme modèle" : "Utiliser comme modèle",
+      onClick: () =>
+        api
+          .pageSetTemplate(id, !page.isTemplate)
+          .then((p) => {
+            upsertPage(p);
+            toast(p.isTemplate ? "Page ajoutée aux modèles (menu « Nouvelle page »)" : "Page retirée des modèles");
+          })
+          .catch(fail),
+    },
+    {
+      label: page.coverFile ? "Changer la couverture…" : "Ajouter une couverture…",
+      onClick: pickCover,
+    },
+  ];
+
   const crumbs = ancestors(pages, id);
 
   return (
     <div className="page">
       <header className="page-topbar">
         <nav className="crumbs">
+          {page.isTemplate && <span className="badge">Modèle</span>}
           {crumbs.map((c) => (
             <span key={c.id}>
               <button className="crumb" onClick={() => openPage(c.id)}>
-                {c.icon ?? ""} {displayTitle(c)}
+                {c.icon ? `${c.icon} ` : ""}
+                {displayTitle(c)}
               </button>
               <span className="crumb-sep">/</span>
             </span>
           ))}
           <span className="crumb current">{displayTitle({ title })}</span>
         </nav>
-        <SaveIndicator />
+        <div className="row">
+          <SaveIndicator />
+          <button
+            className="icon-btn"
+            title="Options de la page"
+            onClick={(e) => {
+              const r = e.currentTarget.getBoundingClientRect();
+              setMenu({ x: r.right - 220, y: r.bottom + 4 });
+            }}
+          >
+            <Icon name="more" size={18} />
+          </button>
+        </div>
       </header>
-      <div className="page-body">
-        <div className="page-head">
-          <div className="icon-slot">
-            <button className={`page-icon${page.icon ? "" : " placeholder"}`} onClick={() => setEmojiOpen((o) => !o)}>
-              {page.icon ?? "＋ Icône"}
+      {page.coverFile && (
+        <div className="cover">
+          <img src={fileUrl(page.coverFile)} alt="" />
+          <div className="cover-actions">
+            <button className="btn small" onClick={pickCover}>
+              Changer
             </button>
+            <button className="btn small" onClick={removeCover}>
+              Retirer
+            </button>
+          </div>
+        </div>
+      )}
+      <div className={`page-body${page.coverFile ? " with-cover" : ""}`}>
+        <div className="page-head">
+          <div className="page-head-actions">
+            {!page.icon && (
+              <button className="ghost-action" onClick={() => setEmojiOpen((o) => !o)}>
+                Ajouter une icône
+              </button>
+            )}
+            {!page.coverFile && (
+              <button className="ghost-action" onClick={pickCover}>
+                Ajouter une couverture
+              </button>
+            )}
+          </div>
+          <div className="icon-slot">
+            {page.icon && (
+              <button className="page-icon" onClick={() => setEmojiOpen((o) => !o)}>
+                {page.icon}
+              </button>
+            )}
             {emojiOpen && (
               <div className="emoji-grid">
                 {EMOJIS.map((e) => (
@@ -107,13 +213,30 @@ export function PageView({ id }: { id: string }) {
             onKeyDown={(e) => {
               if (e.key === "Enter" || e.key === "ArrowDown") {
                 e.preventDefault();
-                (document.querySelector(".editor .ProseMirror") as HTMLElement | null)?.focus();
+                editorRef.current?.commands.focus("start");
               }
             }}
           />
         </div>
-        {content ? <Editor key={id} pageId={id} initial={content.data} /> : <div className="editor loading" />}
+        {content ? (
+          <Editor key={id} pageId={id} initial={content.data} onReady={(e) => (editorRef.current = e)} />
+        ) : (
+          <div className="editor loading" />
+        )}
+        {backlinks.length > 0 && (
+          <section className="backlinks">
+            <h4>Pages qui mentionnent celle-ci</h4>
+            {backlinks.map((b) => (
+              <button key={b.id} className="backlink" onClick={() => openPage(b.id)}>
+                <Icon name="link" size={14} />
+                {b.icon ? `${b.icon} ` : ""}
+                {displayTitle(b)}
+              </button>
+            ))}
+          </section>
+        )}
       </div>
+      {menu && <ContextMenu {...menu} items={items} onClose={() => setMenu(null)} />}
     </div>
   );
 }

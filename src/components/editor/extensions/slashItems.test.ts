@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { filterSlashItems, slashItems } from "./slashItems";
 
+const noop = () => {};
+
 describe("filterSlashItems", () => {
-  const items = slashItems(() => {});
+  const items = slashItems({ pickImage: noop, pickFile: noop, editMath: noop });
   it("renvoie tout sans requête", () => expect(filterSlashItems(items, "")).toHaveLength(items.length));
   it("ignore les accents et la casse", () => {
     expect(filterSlashItems(items, "SÉPAR").map((i) => i.title)).toEqual(["Séparateur"]);
@@ -10,5 +12,6 @@ describe("filterSlashItems", () => {
   });
   it("cherche aussi dans les mots-clés", () => {
     expect(filterSlashItems(items, "h2").map((i) => i.title)).toEqual(["Titre 2"]);
+    expect(filterSlashItems(items, "youtube").map((i) => i.title)).toEqual(["Intégration"]);
   });
 });

@@ -1,6 +1,6 @@
 [package]
 name = "carnet"
-version = "0.1.0"
+version = "0.2.0"
 description = "Carnet. — notes, dessins et cartes mentales, 100 % local"
 authors = ["Ben-J"]
 license = "MIT"

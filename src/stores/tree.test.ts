@@ -3,7 +3,7 @@ import type { PageMeta } from "../api/types";
 import { ancestors, buildTree, isSelfOrDescendant } from "./tree";
 
 const page = (id: string, parentId: string | null, position: number, trashed = false): PageMeta => ({
-  id, parentId, position, kind: "document", title: id, icon: null, isFavorite: false, isLocked: false,
+  id, parentId, position, kind: "document", title: id, icon: null, isFavorite: false, isLocked: false, isTemplate: false, coverFile: null,
   createdAt: 0, updatedAt: 0, trashedAt: trashed ? 1 : null,
 });
 

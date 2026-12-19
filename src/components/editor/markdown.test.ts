@@ -1,0 +1,32 @@
+// @vitest-environment jsdom
+import { describe, expect, it } from "vitest";
+import { docToMarkdown, markdownToDoc } from "./markdown";
+
+const ID = "a".repeat(64);
+
+describe("conversion Markdown", () => {
+  it("exporte les blocs de base, les images du coffre et les liens de page", () => {
+    const md = docToMarkdown({
+      type: "doc",
+      content: [
+        { type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "Titre" }] },
+        { type: "paragraph", content: [{ type: "text", text: "Voir " }, { type: "pageLink", attrs: { pageId: "p1", label: "Autre" } }] },
+        { type: "image", attrs: { fileId: ID, alt: "photo" } },
+        { type: "taskList", content: [{ type: "taskItem", attrs: { checked: true }, content: [{ type: "paragraph", content: [{ type: "text", text: "fait" }] }] }] },
+      ],
+    });
+    expect(md).toContain("## Titre");
+    expect(md).toContain("[[Autre]]");
+    expect(md).toContain(`![photo](carnet-file:${ID})`);
+    expect(md).toMatch(/- \[x\] fait/);
+  });
+
+  it("importe le Markdown et retrouve les images du coffre", () => {
+    const doc = markdownToDoc(`# H1\n\nTexte **gras**\n\n![x](carnet-file:${ID})\n\n| a | b |\n|---|---|\n| 1 | 2 |\n`);
+    const types = (doc.content ?? []).map((n) => n.type);
+    expect(types).toContain("heading");
+    expect(types).toContain("table");
+    const img = JSON.stringify(doc);
+    expect(img).toContain(`"fileId":"${ID}"`);
+  });
+});

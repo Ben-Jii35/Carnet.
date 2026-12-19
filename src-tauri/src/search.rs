@@ -32,7 +32,7 @@ pub fn search(conn: &Connection, input: &str, limit: usize) -> Result<Vec<Search
         "SELECT f.page_id, p.title, p.icon,
                 snippet(pages_fts, 1, '[[', ']]', '…', 12)
          FROM pages_fts f JOIN pages p ON p.id = f.page_id
-         WHERE pages_fts MATCH ?1 AND p.trashed_at IS NULL AND p.is_locked = 0
+         WHERE pages_fts MATCH ?1 AND p.trashed_at IS NULL AND p.is_locked = 0 AND p.is_template = 0
          ORDER BY bm25(pages_fts, 10.0, 1.0)
          LIMIT ?2",
     )?;

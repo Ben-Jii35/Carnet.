@@ -1,4 +1,6 @@
 import type { Editor, Range } from "@tiptap/core";
+import { askText } from "../../common/prompt";
+import type { EditorHooks } from "./index";
 
 export interface SlashItem {
   title: string;
@@ -8,8 +10,29 @@ export interface SlashItem {
   run: (editor: Editor, range: Range) => void;
 }
 
+async function askEmbed(editor: Editor) {
+  const url = await askText({ title: "Intégrer une page web", label: "Adresse (YouTube, Vimeo, carte, site…)", placeholder: "https://" });
+  if (url && !editor.chain().focus().setEmbed(url).run()) {
+    const { useApp } = await import("../../../stores/app");
+    useApp.getState().toast("Adresse invalide", "error");
+  }
+}
+
+async function askMath(editor: Editor, block: boolean) {
+  const latex = await askText({
+    title: block ? "Équation" : "Équation en ligne",
+    label: "LaTeX",
+    placeholder: "E = mc^2",
+    multiline: block,
+    confirmLabel: "Insérer",
+  });
+  if (!latex?.trim()) return;
+  const c = editor.chain().focus();
+  (block ? c.insertBlockMath({ latex }) : c.insertInlineMath({ latex })).run();
+}
+
 /** Catalogue des blocs insérables avec « / ». */
-export function slashItems(pickImage: (editor: Editor) => void): SlashItem[] {
+export function slashItems(hooks: EditorHooks): SlashItem[] {
   const chain = (e: Editor, r: Range) => e.chain().focus().deleteRange(r);
   return [
     { title: "Texte", hint: "Paragraphe simple", icon: "¶", keywords: ["texte", "paragraphe", "text"],
@@ -24,18 +47,46 @@ export function slashItems(pickImage: (editor: Editor) => void): SlashItem[] {
       run: (e, r) => chain(e, r).toggleBulletList().run() },
     { title: "Liste numérotée", hint: "( 1. )", icon: "1.", keywords: ["liste", "numero", "ordered", "ol"],
       run: (e, r) => chain(e, r).toggleOrderedList().run() },
-    { title: "Cases à cocher", hint: "Liste de tâches  ( [ ] )", icon: "☑", keywords: ["tache", "case", "todo", "check"],
+    { title: "Cases à cocher", hint: "Liste de tâches  ( [ ] )", icon: "☐", keywords: ["tache", "case", "todo", "check"],
       run: (e, r) => chain(e, r).toggleTaskList().run() },
-    { title: "Citation", hint: "( > )", icon: "❝", keywords: ["citation", "quote"],
+    { title: "Bloc dépliable", hint: "Contenu masqué sous un titre", icon: "▸", keywords: ["toggle", "deplier", "details", "replier"],
+      run: (e, r) => chain(e, r).setDetails().updateAttributes("details", { open: true }).run() },
+    { title: "Encadré", hint: "Note, conseil, attention", icon: "!", keywords: ["callout", "encadre", "note", "alerte"],
+      run: (e, r) => chain(e, r).setCallout().run() },
+    { title: "Citation", hint: "( > )", icon: "“", keywords: ["citation", "quote"],
       run: (e, r) => chain(e, r).toggleBlockquote().run() },
-    { title: "Code", hint: "Bloc de code coloré  ( ``` )", icon: "</>", keywords: ["code", "programme"],
+    { title: "Code", hint: "Bloc de code coloré  ( ``` )", icon: "{}", keywords: ["code", "programme"],
       run: (e, r) => chain(e, r).toggleCodeBlock().run() },
+    { title: "Tableau", hint: "3 × 3 avec en-tête", icon: "▦", keywords: ["tableau", "table", "grille"],
+      run: (e, r) => chain(e, r).insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run() },
     { title: "Séparateur", hint: "( --- )", icon: "—", keywords: ["separateur", "ligne", "hr", "divider"],
       run: (e, r) => chain(e, r).setHorizontalRule().run() },
-    { title: "Image", hint: "Depuis un fichier", icon: "🖼", keywords: ["image", "photo", "img"],
+    { title: "Lien vers une page", hint: "( @ ou [[ )", icon: "↗", keywords: ["lien", "page", "mention", "link"],
+      run: (e, r) => chain(e, r).insertContent("@").run() },
+    { title: "Image", hint: "Depuis un fichier", icon: "▣", keywords: ["image", "photo", "img"],
       run: (e, r) => {
         chain(e, r).run();
-        pickImage(e);
+        hooks.pickImage(e);
+      } },
+    { title: "Fichier", hint: "Pièce jointe", icon: "⎘", keywords: ["fichier", "piece", "jointe", "pdf", "document"],
+      run: (e, r) => {
+        chain(e, r).run();
+        hooks.pickFile(e);
+      } },
+    { title: "Équation", hint: "Bloc LaTeX  ( $$ )", icon: "∑", keywords: ["equation", "math", "latex", "formule"],
+      run: (e, r) => {
+        chain(e, r).run();
+        void askMath(e, true);
+      } },
+    { title: "Équation en ligne", hint: "LaTeX dans le texte  ( $ )", icon: "x²", keywords: ["equation", "math", "latex", "inline"],
+      run: (e, r) => {
+        chain(e, r).run();
+        void askMath(e, false);
+      } },
+    { title: "Intégration", hint: "Vidéo, carte, page web", icon: "◫", keywords: ["integration", "embed", "video", "youtube", "iframe"],
+      run: (e, r) => {
+        chain(e, r).run();
+        void askEmbed(e);
       } },
   ];
 }
