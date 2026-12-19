@@ -1,0 +1,280 @@
+//! Commandes Tauri appelées par le front. Couche fine : la logique est dans les modules.
+
+use crate::app_config::{AppConfig, KnownVault};
+use crate::backup::{self, BackupEntry};
+use crate::error::{AppError, Result};
+use crate::files::{self, CleanupReport, FileInfo};
+use crate::pages::{self, PageContent, PageMeta};
+use crate::search::{self, SearchHit};
+use crate::state::AppState;
+use crate::trash::{self, EmptyReport, TrashContent};
+use crate::vault::{self, BackupSettings, Vault, VaultInfo};
+use serde::Serialize;
+use std::path::PathBuf;
+use std::sync::Arc;
+use tauri::State;
+
+type St<'a> = State<'a, Arc<AppState>>;
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Bootstrap {
+    pub config: AppConfig,
+    pub vault: Option<VaultInfo>,
+    pub error: Option<String>,
+}
+
+fn set_vault(state: &AppState, v: Vault) -> Result<VaultInfo> {
+    let info = v.info();
+    {
+        let mut c = state.config.lock().map_err(|_| AppError::Invalid("verrou".into()))?;
+        c.touch(&info.path, &info.name);
+    }
+    state.save_config()?;
+    *state.vault.lock().map_err(|_| AppError::Invalid("verrou".into()))? = Some(v);
+    *state.last_backup.lock().map_err(|_| AppError::Invalid("verrou".into()))? = None;
+    Ok(info)
+}
+
+/// Au démarrage : rouvre le dernier coffre s'il existe encore.
+#[tauri::command]
+pub fn bootstrap(state: St) -> Result<Bootstrap> {
+    let last = state.config.lock().map_err(|_| AppError::Invalid("verrou".into()))?.last_vault.clone();
+    let mut error = None;
+    let mut vault = None;
+    if state.vault.lock().map_err(|_| AppError::Invalid("verrou".into()))?.is_some() {
+        vault = Some(state.with_vault(|v| Ok(v.info()))?);
+    } else if let Some(p) = last {
+        match Vault::open(&PathBuf::from(&p)) {
+            Ok(v) => vault = Some(set_vault(&state, v)?),
+            Err(e) => error = Some(format!("Impossible de rouvrir le coffre {p} : {e}")),
+        }
+    }
+    let config = state.config.lock().map_err(|_| AppError::Invalid("verrou".into()))?.clone();
+    Ok(Bootstrap { config, vault, error })
+}
+
+#[tauri::command]
+pub fn vault_create(state: St, parent: String, name: String) -> Result<VaultInfo> {
+    let v = Vault::create(&PathBuf::from(parent), &name)?;
+    set_vault(&state, v)
+}
+
+#[tauri::command]
+pub fn vault_open(state: St, path: String) -> Result<VaultInfo> {
+    let v = Vault::open(&PathBuf::from(path))?;
+    set_vault(&state, v)
+}
+
+#[tauri::command]
+pub fn vault_close(state: St) -> Result<()> {
+    *state.vault.lock().map_err(|_| AppError::Invalid("verrou".into()))? = None;
+    let mut c = state.config.lock().map_err(|_| AppError::Invalid("verrou".into()))?;
+    c.last_vault = None;
+    drop(c);
+    state.save_config()
+}
+
+#[tauri::command]
+pub fn vault_forget(state: St, path: String) -> Result<Vec<KnownVault>> {
+    let mut c = state.config.lock().map_err(|_| AppError::Invalid("verrou".into()))?;
+    c.forget(&path);
+    let list = c.vaults.clone();
+    drop(c);
+    state.save_config()?;
+    Ok(list)
+}
+
+#[tauri::command]
+pub fn vault_is_valid(path: String) -> bool {
+    vault::is_vault(&PathBuf::from(path))
+}
+
+#[tauri::command]
+pub fn vault_rename(state: St, name: String) -> Result<VaultInfo> {
+    let info = state.with_vault(|v| {
+        let name = name.trim();
+        if name.is_empty() {
+            return Err(AppError::Invalid("Le nom du coffre est vide".into()));
+        }
+        v.config.name = name.to_string();
+        v.save_config()?;
+        Ok(v.info())
+    })?;
+    state.config.lock().map_err(|_| AppError::Invalid("verrou".into()))?.touch(&info.path, &info.name);
+    state.save_config()?;
+    Ok(info)
+}
+
+#[tauri::command]
+pub fn set_theme(state: St, theme: String) -> Result<()> {
+    state.config.lock().map_err(|_| AppError::Invalid("verrou".into()))?.theme = Some(theme);
+    state.save_config()
+}
+
+// ---------- Pages ----------
+
+#[tauri::command]
+pub fn pages_list(state: St) -> Result<Vec<PageMeta>> {
+    state.with_vault(|v| pages::list(&v.conn))
+}
+
+#[tauri::command]
+pub fn page_create(state: St, parent_id: Option<String>, title: Option<String>) -> Result<PageMeta> {
+    state.with_vault(|v| pages::create(&v.conn, parent_id.as_deref(), title.as_deref().unwrap_or(""), "document"))
+}
+
+#[tauri::command]
+pub fn page_rename(state: St, id: String, title: String) -> Result<PageMeta> {
+    state.with_vault(|v| pages::rename(&v.conn, &id, &title))
+}
+
+#[tauri::command]
+pub fn page_set_icon(state: St, id: String, icon: Option<String>) -> Result<PageMeta> {
+    state.with_vault(|v| pages::set_icon(&v.conn, &id, icon.as_deref()))
+}
+
+#[tauri::command]
+pub fn page_set_favorite(state: St, id: String, favorite: bool) -> Result<PageMeta> {
+    state.with_vault(|v| pages::set_favorite(&v.conn, &id, favorite))
+}
+
+#[tauri::command]
+pub fn page_move(state: St, id: String, parent_id: Option<String>, index: usize) -> Result<PageMeta> {
+    state.with_vault(|v| pages::move_page(&v.conn, &id, parent_id.as_deref(), index))
+}
+
+#[tauri::command]
+pub fn page_trash(state: St, id: String) -> Result<()> {
+    state.with_vault(|v| pages::trash(&v.conn, &id))
+}
+
+#[tauri::command]
+pub fn page_restore(state: St, id: String) -> Result<PageMeta> {
+    state.with_vault(|v| pages::restore(&v.conn, &id))
+}
+
+#[tauri::command]
+pub fn page_purge(state: St, id: String) -> Result<usize> {
+    state.with_vault(|v| {
+        pages::purge(&v.conn, &id)?;
+        files::purge_orphans(v)
+    })
+}
+
+#[tauri::command]
+pub fn page_get_content(state: St, id: String) -> Result<PageContent> {
+    state.with_vault(|v| pages::get_content(&v.conn, &id))
+}
+
+#[tauri::command]
+pub fn page_save_content(state: St, id: String, doc: serde_json::Value) -> Result<()> {
+    state.with_vault(|v| pages::save_content(&mut v.conn, &id, &doc))
+}
+
+// ---------- Corbeille ----------
+
+#[tauri::command]
+pub fn trash_list(state: St) -> Result<TrashContent> {
+    state.with_vault(|v| trash::list(&v.conn))
+}
+
+#[tauri::command]
+pub fn trash_empty(state: St) -> Result<EmptyReport> {
+    state.with_vault(trash::empty)
+}
+
+// ---------- Fichiers ----------
+
+#[tauri::command]
+pub fn file_import_path(state: St, path: String) -> Result<FileInfo> {
+    state.with_vault(|v| files::import_path(v, &PathBuf::from(path)))
+}
+
+/// Import d'octets bruts (collage, glisser-déposer). Le corps de la requête est binaire
+/// et le nom du fichier est passé, encodé en URI, dans l'en-tête `x-file-name`.
+#[tauri::command]
+pub fn file_import_bytes(state: St, request: tauri::ipc::Request) -> Result<FileInfo> {
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
+        return Err(AppError::Invalid("Corps binaire attendu".into()));
+    };
+    let name = request
+        .headers()
+        .get("x-file-name")
+        .and_then(|h| h.to_str().ok())
+        .map(crate::util::percent_decode)
+        .unwrap_or_else(|| "fichier.bin".into());
+    state.with_vault(|v| files::import_bytes(v, &name, bytes))
+}
+
+#[tauri::command]
+pub fn files_scan(state: St) -> Result<CleanupReport> {
+    state.with_vault(|v| files::scan(v))
+}
+
+#[tauri::command]
+pub fn files_cleanup(state: St) -> Result<CleanupReport> {
+    state.with_vault(|v| files::cleanup(v))
+}
+
+// ---------- Recherche ----------
+
+#[tauri::command]
+pub fn search(state: St, query: String) -> Result<Vec<SearchHit>> {
+    state.with_vault(|v| search::search(&v.conn, &query, 30))
+}
+
+// ---------- Sauvegardes ----------
+
+#[tauri::command]
+pub fn backup_settings_set(state: St, settings: BackupSettings) -> Result<VaultInfo> {
+    state.with_vault(|v| {
+        if settings.keep == 0 {
+            return Err(AppError::Invalid("Il faut conserver au moins une sauvegarde".into()));
+        }
+        v.config.settings.backup = settings;
+        v.save_config()?;
+        Ok(v.info())
+    })
+}
+
+#[tauri::command]
+pub fn backup_now(state: St) -> Result<BackupEntry> {
+    let e = state.with_vault(|v| backup::create(v))?;
+    *state.last_backup.lock().map_err(|_| AppError::Invalid("verrou".into()))? = Some(std::time::Instant::now());
+    Ok(e)
+}
+
+#[tauri::command]
+pub fn backup_list(state: St) -> Result<Vec<BackupEntry>> {
+    state.with_vault(|v| backup::list(v))
+}
+
+#[tauri::command]
+pub fn backup_restore(state: St, path: String) -> Result<VaultInfo> {
+    let mut guard = state.vault.lock().map_err(|_| AppError::Invalid("verrou".into()))?;
+    let v = guard.take().ok_or(AppError::NoVault)?;
+    let root = v.root.clone();
+    match backup::restore(v, &PathBuf::from(path)) {
+        Ok((nv, _safety)) => {
+            let info = nv.info();
+            *guard = Some(nv);
+            Ok(info)
+        }
+        Err(e) => {
+            // Le coffre a été fermé : on le rouvre tel quel.
+            *guard = Vault::open(&root).ok();
+            Err(e)
+        }
+    }
+}
+
+/// Appelé à la fermeture de la fenêtre.
+pub fn on_exit(state: &AppState) {
+    let _ = state.with_vault(|v| {
+        if v.config.settings.backup.enabled && v.config.settings.backup.on_close {
+            backup::create(v)?;
+        }
+        Ok(())
+    });
+}
