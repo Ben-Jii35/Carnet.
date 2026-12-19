@@ -1,6 +1,6 @@
 # Identité visuelle de Carnet.
 
-Un carnet fermé, son élastique, et le point final du nom : rien de plus.
+Un carnet fermé, son élastique, et le C de Carnet en Fraunces : rien de plus. Le point orange vit dans le nom.
 
 | Fichier | Usage |
 |---|---|
