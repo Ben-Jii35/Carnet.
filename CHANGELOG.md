@@ -11,7 +11,13 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 - Raccourci `Ctrl ,` pour ouvrir les paramètres.
 - **Accueil = poste de pilotage** : capture rapide en trois modes (tâche ou événement en langage naturel, note ajoutée à la note du jour sans quitter l'accueil), compteurs cliquables, « Reprendre », création rapide et note du jour, agenda de la semaine (en retard, jours suivants, tâches sans date) avec report et suppression au survol, événements modifiables en un clic, mini-calendrier (clic = voir ce jour, double-clic = nouvel événement), pages récentes, favoris, bloc-notes transformable en page.
 - **Palette de commandes** (`Ctrl K`) : pages récentes, recherche par titre et dans le contenu, et actions (créer, note du jour, naviguer, thème, barre latérale, sections des paramètres). Préfixe `>` pour les actions seules.
+- **Sommaire de page** (`Ctrl Maj O`) : titres cliquables avec le titre courant suivi pendant le défilement, nombre de mots et de caractères, temps de lecture, progression des cases à cocher.
+- **Rechercher / remplacer dans la page** (`Ctrl F`, `Ctrl H`) : surlignage de toutes les occurrences, navigation, respect de la casse, remplacer un ou tout.
+- **Mode focus** (`Ctrl Maj F`, Échap pour quitter) : barre latérale masquée, barre du haut qui n'apparaît qu'au survol.
 - **Apparence** : couleur d'accent (7 teintes), taille du texte, largeur et police des pages.
+
+### Corrigé
+- L'assistant IA et le sommaire utilisent toujours l'instance d'éditeur réellement affichée.
 
 ### Modifié
 - **Réglages → Paramètres** : vrai menu rangé par catégories (Général, Barre latérale, Accueil, Raccourcis clavier, Coffre et sauvegardes, Catégories et propriétés, Pages verrouillées, Assistant IA, À propos), avec recherche d'un réglage. Mêmes icônes que dans le reste de l'application.

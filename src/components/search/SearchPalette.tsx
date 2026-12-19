@@ -57,6 +57,7 @@ function actions(): Action[] {
     { label: "Ouvrir la corbeille", icon: "trash", run: () => s.setView({ kind: "trash" }) },
     { label: dark ? "Passer au thème clair" : "Passer au thème sombre", icon: "palette", run: () => s.setTheme(dark ? "light" : "dark") },
     { label: s.sidebarPinned ? "Replier la barre latérale" : "Afficher la barre latérale", icon: "panelLeft", hint: "Ctrl \\", run: s.toggleSidebar },
+    { label: s.focusMode ? "Quitter le mode focus" : "Mode focus (écriture sans distraction)", icon: "eye", hint: "Ctrl Maj F", run: () => s.setFocusMode(!s.focusMode) },
     ...(s.unlocked.size > 0
       ? [{ label: "Reverrouiller toutes les pages", icon: "lock" as IconName, run: () => void s.relockAll().catch(s.fail) }]
       : []),

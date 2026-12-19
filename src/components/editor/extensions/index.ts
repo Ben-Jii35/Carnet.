@@ -11,6 +11,7 @@ import { common, createLowlight } from "lowlight";
 import { Callout } from "./Callout";
 import { Embed } from "./Embed";
 import { FileBlock } from "./FileBlock";
+import { FindReplace } from "./FindReplace";
 import { PageLink } from "./PageLink";
 import { SlashCommand } from "./SlashCommand";
 import { VaultImage } from "./VaultImage";
@@ -52,6 +53,7 @@ export function buildExtensions(hooks?: EditorHooks) {
   if (!hooks) return base;
   return [
     ...base,
+    FindReplace,
     Placeholder.configure({
       includeChildren: true,
       placeholder: ({ node }) => {

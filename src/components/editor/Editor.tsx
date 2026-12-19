@@ -97,6 +97,14 @@ export function Editor({ pageId, initial, onReady }: { pageId: string; initial: 
     [pageId],
   );
 
+  // En mode strict, React recrée l'éditeur : on transmet toujours l'instance vivante.
+  useEffect(() => {
+    if (editor && !editor.isDestroyed) {
+      editorRef.current = editor;
+      onReady?.(editor);
+    }
+  }, [editor]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Quitter la page = enregistrer tout de suite ce qui est en attente.
   useEffect(() => () => void flush(pageId), [pageId]);
 

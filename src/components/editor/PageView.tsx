@@ -18,6 +18,7 @@ import { MindMapView, type MindMapHandle } from "../mindmap/MindMapView";
 import { FolderView } from "../folder/FolderView";
 import { PageProps } from "../categories/PageProps";
 import { Outline } from "../outline/Outline";
+import { FindBar } from "./FindBar";
 import { fromTiptapDoc, toMarkdownList, toSvg, toTiptapDoc } from "../mindmap/model";
 
 // Excalidraw est lourd : chargé seulement à l'ouverture d'un dessin.
@@ -60,7 +61,11 @@ export function PageView({ id }: { id: string }) {
   const isLockedPage = !!page?.isLocked;
   const locked = isLockedPage && !unlocked.has(id);
   const [aiOpen, setAiOpen] = useState(false);
-  const [editor, setEditor] = useState<CoreEditor | null>(null);
+  const [editorState, setEditor] = useState<CoreEditor | null>(null);
+  // L'instance réellement montée (en mode strict React peut en créer une seconde).
+  const mounted = (document.querySelector(".editor .ProseMirror") as (HTMLElement & { editor?: CoreEditor }) | null)?.editor;
+  const editor = mounted && !mounted.isDestroyed ? mounted : editorState;
+  const [find, setFind] = useState<null | "find" | "replace">(null);
   const [outlineOpen, setOutlineOpen] = useState(() => localStorage.getItem("carnet.outline") === "1");
   const toggleOutline = useCallback((force?: boolean) => {
     setOutlineOpen((o) => {
@@ -109,6 +114,11 @@ export function PageView({ id }: { id: string }) {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "j") {
         e.preventDefault();
         setAiOpen((o) => !o);
+      }
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && (e.key.toLowerCase() === "f" || e.key.toLowerCase() === "h")) {
+        if (!document.querySelector(".editor .ProseMirror")) return;
+        e.preventDefault();
+        setFind(e.key.toLowerCase() === "h" ? "replace" : "find");
       }
       if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "o") {
         e.preventDefault();
@@ -436,7 +446,7 @@ export function PageView({ id }: { id: string }) {
             onKeyDown={(e) => {
               if (e.key === "Enter" || e.key === "ArrowDown") {
                 e.preventDefault();
-                editorRef.current?.commands.focus("start");
+                (editor ?? editorRef.current)?.commands.focus("start");
               }
             }}
           />
@@ -490,8 +500,9 @@ export function PageView({ id }: { id: string }) {
         )}
       </div>
       {menu && <ContextMenu {...menu} items={items} onClose={() => setMenu(null)} />}
+      {find && isDoc && editor && <FindBar key={`fb-${id}`} editor={editor} withReplace={find === "replace"} onClose={() => setFind(null)} />}
       {outlineOpen && isDoc && !aiOpen && <Outline key={`ol-${id}`} editor={editor} onClose={() => toggleOutline(false)} />}
-      {aiOpen && !folder && <AiPanel key={id} page={page} editor={editorRef.current} onClose={() => setAiOpen(false)} />}
+      {aiOpen && !folder && <AiPanel key={id} page={page} editor={editor ?? editorRef.current} onClose={() => setAiOpen(false)} />}
       {lockDialog === "enable" && <EnableLockDialog page={page} onClose={() => setLockDialog(null)} />}
       {lockDialog === "change" && <ChangePasswordDialog page={page} onClose={() => setLockDialog(null)} />}
       {lockDialog === "disable" && <DisableLockDialog page={page} onClose={() => setLockDialog(null)} />}
