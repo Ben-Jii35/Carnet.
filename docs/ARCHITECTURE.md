@@ -1,0 +1,168 @@
+# Carnet. — Architecture
+
+Application de notes de bureau, 100 % locale et mono-utilisateur : éditeur par blocs façon Notion, dessins (Excalidraw) et cartes mentales, dans des « coffres » stockés sur disque.
+
+## 1. Choix techniques
+
+| Couche | Choix | Pourquoi |
+|---|---|---|
+| Shell applicatif | **Tauri 2** (Rust) | Binaire léger (~10 Mo), WebView système, génère nativement `.deb`, `.rpm`, AppImage, `.msi`/NSIS. |
+| Front | **React 19 + TypeScript + Vite** | Écosystème le plus large pour TipTap, Excalidraw, React Flow. |
+| Éditeur par blocs | **TipTap 3** (ProseMirror, MIT) | Contrôle total du schéma (indispensable pour les futurs blocs base de données, carte mentale intégrée, équations…). BlockNote est plus « clé en main » mais une partie de ses paquets est sous GPL/licence commerciale ; TipTap reste MIT de bout en bout. Menu `/`, poignée de glisser-déposer et raccourcis Markdown sont fournis par des extensions TipTap ou écrits par nous. |
+| État front | **Zustand** | Simple, peu de code, suffisant pour une app mono-utilisateur. |
+| Données | **SQLite via `rusqlite`** (feature `bundled`) | SQLite embarqué (même version partout, FTS5 inclus), API de backup en ligne. |
+| Recherche | **FTS5** (`unicode61 remove_diacritics 2`) | Recherche plein texte rapide, insensible aux accents. |
+| Migrations | Migrations SQL versionnées, `PRAGMA user_version` | Aucune évolution de schéma sans migration ; testées à chaque build. |
+| Fichiers | Stockage par **hash SHA-256 + extension** | Noms stables, sans conflit, dédoublonnage gratuit. |
+| Sauvegarde | API backup SQLite + archive ZIP (`zip`) | Copie cohérente même pendant une écriture. |
+| Plus tard | Excalidraw (`@excalidraw/excalidraw`, MIT), React Flow (`@xyflow/react`, MIT) + `elkjs`/`d3-hierarchy`, `argon2` + `chacha20poly1305`, `keyring` | Voir §6. |
+
+**Rust fait autorité sur les données.** Le front ne touche jamais au disque ni à SQLite : il appelle des commandes Tauri typées (`invoke`). Cela permet le chiffrement côté Rust (la clé ne quitte pas le processus natif) et garantit l'intégrité du coffre.
+
+## 2. Arborescence du projet
+
+```
+Carnet.-/
+├── src/                         # Front React
+│   ├── main.tsx, App.tsx
+│   ├── api/                     # Wrappers typés des commandes Tauri (un seul point d'entrée)
+│   ├── stores/                  # Zustand : vault, pages, settings, ui
+│   ├── components/
+│   │   ├── onboarding/          # Assistant premier lancement
+│   │   ├── sidebar/             # Arborescence, favoris, corbeille
+│   │   ├── editor/              # TipTap + extensions (slash menu, image, drag handle…)
+│   │   ├── search/              # Palette de recherche (Ctrl+K)
+│   │   └── settings/            # Réglages, sauvegardes
+│   ├── pages/                   # Un « moteur » par type de page : document, drawing, mindmap…
+│   ├── i18n/fr.ts               # Textes de l'interface (français)
+│   └── styles/                  # Thème clair / sombre (variables CSS)
+├── src-tauri/
+│   ├── src/
+│   │   ├── main.rs, lib.rs      # Bootstrap Tauri, enregistrement des commandes
+│   │   ├── commands/            # Couche fine : sérialisation, erreurs → front
+│   │   ├── vault/               # Création / ouverture / structure / vault.json
+│   │   ├── db/                  # Connexion, migrations/, requêtes
+│   │   ├── pages.rs             # Pages, arbre, corbeille
+│   │   ├── files.rs             # Import, comptage de références, nettoyage
+│   │   ├── search.rs            # FTS5
+│   │   ├── backup.rs            # Sauvegarde, rotation, restauration, planificateur
+│   │   ├── protocol.rs          # Schéma URI `carnet://` pour servir les fichiers du coffre
+│   │   └── app_config.rs        # Liste des coffres connus (dossier config de l'OS)
+│   ├── tests/                   # Tests d'intégration Rust (coffre, fichiers, backup)
+│   ├── icons/
+│   └── tauri.conf.json
+├── packaging/                   # .desktop, AppStream metainfo, PKGBUILD (V3)
+├── .github/workflows/           # CI : tests + build des paquets
+├── docs/ARCHITECTURE.md
+├── README.md, CHANGELOG.md, LICENSE
+```
+
+## 3. Le coffre sur disque
+
+```
+MonCoffre/
+├── vault.db          # SQLite (WAL)
+├── vault.json        # { "id", "name", "schemaVersion", "createdAt", "settings": {...} }
+├── files/
+│   ├── images/       # <sha256>.<ext>
+│   ├── documents/
+│   ├── drawings/
+│   └── attachments/
+└── backups/          # carnet-<nom>-AAAAMMJJ-HHMMSS.zip
+```
+
+La liste des coffres connus et le dernier ouvert sont dans le dossier de configuration de l'OS (`~/.config/app.carnet/` ou `%APPDATA%\app.carnet\`), **pas** dans le coffre : un coffre reste un dossier autonome, déplaçable et sauvegardable tel quel.
+
+Les fichiers sont servis à la WebView par un schéma URI maison `carnet://file/<id>`, et non par chemin direct : plus tard, ce même point d'entrée déchiffrera à la volée les pièces jointes des pages verrouillées.
+
+## 4. Schéma de la base (V1, migration 001)
+
+```sql
+CREATE TABLE pages (
+  id           TEXT PRIMARY KEY,           -- UUID v7 (triable dans le temps)
+  parent_id    TEXT REFERENCES pages(id),
+  kind         TEXT NOT NULL DEFAULT 'document',  -- document | drawing | mindmap | database (futurs)
+  title        TEXT NOT NULL DEFAULT '',
+  icon         TEXT,                        -- emoji
+  cover_file   TEXT REFERENCES files(id),
+  position     REAL NOT NULL,               -- ordre entre frères (fractionnel : insertion sans renumérotation)
+  is_favorite  INTEGER NOT NULL DEFAULT 0,
+  is_locked    INTEGER NOT NULL DEFAULT 0,  -- V4 : contenu chiffré
+  created_at   INTEGER NOT NULL,
+  updated_at   INTEGER NOT NULL,
+  trashed_at   INTEGER                      -- NULL = vivante ; non NULL = dans la corbeille
+);
+
+CREATE TABLE page_content (
+  page_id   TEXT PRIMARY KEY REFERENCES pages(id) ON DELETE CASCADE,
+  format    TEXT NOT NULL,      -- 'tiptap-json' | 'excalidraw-json' | 'mindmap-json' | 'encrypted'
+  data      BLOB NOT NULL,      -- JSON (ou blob chiffré + nonce en V4)
+  text      TEXT NOT NULL DEFAULT ''  -- texte brut extrait, pour la recherche et l'IA
+);
+
+CREATE TABLE files (
+  id          TEXT PRIMARY KEY,     -- sha256 hex
+  category    TEXT NOT NULL,        -- images | documents | drawings | attachments
+  ext         TEXT NOT NULL,
+  mime        TEXT NOT NULL,
+  size        INTEGER NOT NULL,
+  original_name TEXT,
+  created_at  INTEGER NOT NULL,
+  orphaned_at INTEGER                -- plus aucune référence : candidat à la suppression
+);
+
+CREATE TABLE file_refs (            -- comptage de références
+  page_id TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,
+  file_id TEXT NOT NULL REFERENCES files(id),
+  PRIMARY KEY (page_id, file_id)
+);
+
+CREATE TABLE page_links (           -- liens [[ ]] / @ et rétroliens (V2)
+  source_id TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,
+  target_id TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,
+  PRIMARY KEY (source_id, target_id)
+);
+
+CREATE VIRTUAL TABLE pages_fts USING fts5(
+  title, text, page_id UNINDEXED,
+  tokenize = 'unicode61 remove_diacritics 2'
+);
+
+CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);  -- réglages internes (JSON)
+```
+
+**Pourquoi le contenu est un document JSON par page et non une ligne par bloc ?** L'éditeur (ProseMirror) manipule un document ; découper en lignes à chaque frappe coûte cher et complique l'annulation. Les besoins « par bloc » (recherche, liens, fichiers, IA) sont couverts par des **tables dérivées** recalculées à chaque enregistrement (`page_content.text`, `file_refs`, `page_links`, `pages_fts`). Les bases de données Notion (V3) auront, elles, leurs propres tables relationnelles (`db_properties`, `db_rows`, `db_views`).
+
+### Cycle de vie d'un fichier (synchronisation avec le dossier)
+
+1. Import d'une image → hash SHA-256 → copie vers `files/images/<hash>.<ext>` (si déjà présente : dédoublonnage) → ligne `files`.
+2. À chaque enregistrement d'une page, Rust extrait les fichiers référencés du JSON et **remplace** les `file_refs` de la page.
+3. Un fichier dont le nombre de références tombe à 0 reçoit `orphaned_at` : il apparaît dans la corbeille (restaurable : il suffit de le réutiliser ou d'annuler).
+4. Une page mise à la corbeille garde ses références : ses images restent sur disque.
+5. **Vider la corbeille** supprime définitivement les pages, leurs références, puis efface du disque tous les fichiers sans référence.
+6. **Nettoyage** (manuel) : détecte les fichiers sur disque absents de la base, les lignes `files` dont le fichier a disparu, et les références cassées.
+
+## 5. Enregistrement et sauvegarde
+
+- **Enregistrement continu** : l'éditeur envoie le document 500 ms après la dernière frappe (debounce) et à la perte de focus / fermeture. Écriture dans une transaction unique (contenu + tables dérivées + FTS). SQLite en mode WAL.
+- **Sauvegarde** : réglages dans `vault.json` (actif, intervalle en minutes, à la fermeture, dossier, nombre conservé). Un thread Rust planifie les sauvegardes. Chaque sauvegarde : `rusqlite::backup` vers un fichier temporaire → ZIP horodaté avec `vault.db`, `vault.json`, `files/` → rotation.
+- **Restauration** : vérification de l'archive → sauvegarde de sécurité de l'état actuel → fermeture de la base → remplacement de `vault.db` et `files/` → réouverture (et migrations si l'archive est plus ancienne).
+
+## 6. Préparé pour la suite
+
+- **Types de page** : `pages.kind` + `page_content.format`. Le front choisit le moteur selon `kind` (`src/pages/`). Ajouter Dessin ou Carte mentale = un nouveau moteur, sans toucher au reste.
+- **Chiffrement (V5)** : sel et paramètres Argon2id par page dans une table `page_keys`, contenu chiffré XChaCha20-Poly1305 dans `page_content.data` (`format = 'encrypted'`), `text` vidé et page retirée de `pages_fts`. Les pièces jointes chiffrées sont stockées sous `files/attachments/<uuid>.bin` (le hash du clair ne doit pas fuiter) et déchiffrées par le schéma `carnet://`.
+- **IA (V6)** : module Rust `ai/` avec un trait `Provider` (OpenAI-compatible, Anthropic, Ollama/LM Studio). Clés dans le trousseau via `keyring`. Le module refuse toute page `is_locked = 1` au niveau Rust, pas seulement dans l'UI.
+
+## 7. Plan des versions
+
+| Version | Contenu |
+|---|---|
+| **V1** (en cours) | Projet Tauri Linux/Windows · assistant premier lancement · créer/ouvrir/basculer de coffre · arborescence (créer, renommer, déplacer, supprimer, corbeille, favoris) · éditeur par blocs de base (texte, titres, listes, cases, code coloré, citations, séparateur, images) avec menu `/` et raccourcis Markdown · enregistrement continu · images dans `files/images/` avec suppression synchronisée + nettoyage · sauvegarde auto + restauration · recherche plein texte · thème clair/sombre · CI qui produit `.deb` + AppImage. |
+| V2 | Éditeur complet (callouts, toggles, tableaux, fichiers, embeds, équations KaTeX, glisser-déposer de blocs) · liens `[[ ]]`/`@` et rétroliens · icônes et couvertures · modèles · import/export Markdown, export PDF. |
+| V3 | Bases de données (propriétés typées, vues tableau/kanban/liste/galerie/calendrier, filtres, tris, groupes, formules) · packaging complet (`.rpm`, `.msi`/NSIS, PKGBUILD AUR, AppStream). |
+| V4 | Pages « Dessin » (Excalidraw) et « Carte mentale » (React Flow + mise en page auto, conversion liste ↔ carte, export image). |
+| V5 | Verrouillage par mot de passe (Argon2id + XChaCha20-Poly1305, pièces jointes chiffrées, verrouillage auto). |
+| V6 | IA intégrée (API ou locale), jamais sur les pages verrouillées. |
+
+L'ordre V3/V4/V5 pourra être revu selon tes retours.
