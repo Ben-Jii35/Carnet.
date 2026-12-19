@@ -1,0 +1,193 @@
+import type { Database, DbView, Filter, Sort, ViewConfig } from "../../api/types";
+import { Popover, usePopover } from "../common/Popover";
+import { filterOps, groupable, TITLE } from "./logic";
+
+const propName = (db: Database, id: string) => (id === TITLE ? "Nom" : db.properties.find((p) => p.id === id)?.name ?? "?");
+
+function PropSelect({ db, value, onChange, filter }: { db: Database; value: string; onChange: (v: string) => void; filter?: (t: string) => boolean }) {
+  return (
+    <select value={value} onChange={(e) => onChange(e.target.value)}>
+      <option value={TITLE}>Nom</option>
+      {db.properties
+        .filter((p) => !filter || filter(p.type))
+        .map((p) => (
+          <option key={p.id} value={p.id}>
+            {p.name}
+          </option>
+        ))}
+    </select>
+  );
+}
+
+function FilterRow({ db, f, onChange, onRemove }: { db: Database; f: Filter; onChange: (f: Filter) => void; onRemove: () => void }) {
+  const prop = db.properties.find((p) => p.id === f.propertyId);
+  const ops = filterOps(prop);
+  const op = ops.find((o) => o.op === f.op) ?? ops[0];
+  return (
+    <div className="filter-row">
+      <PropSelect db={db} value={f.propertyId} onChange={(propertyId) => onChange({ propertyId, op: filterOps(db.properties.find((p) => p.id === propertyId))[0].op })} />
+      <select value={op.op} onChange={(e) => onChange({ ...f, op: e.target.value })}>
+        {ops.map((o) => (
+          <option key={o.op} value={o.op}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+      {op.needsValue &&
+        (prop?.type === "select" || prop?.type === "multi_select" ? (
+          <select value={String(f.value ?? "")} onChange={(e) => onChange({ ...f, op: op.op, value: e.target.value })}>
+            <option value="">…</option>
+            {(prop.options.choices ?? []).map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <input
+            type={prop?.type === "number" ? "number" : prop?.type === "date" ? "date" : "text"}
+            defaultValue={String(f.value ?? "")}
+            placeholder="Valeur"
+            onChange={(e) => onChange({ ...f, op: op.op, value: e.target.value })}
+          />
+        ))}
+      <button className="icon-btn small" title="Retirer" onClick={onRemove}>
+        ×
+      </button>
+    </div>
+  );
+}
+
+export function Toolbar({
+  db, view, onConfig, onNewRow,
+}: { db: Database; view: DbView; onConfig: (c: ViewConfig) => void; onNewRow: () => void }) {
+  const cfg = view.config;
+  const filters = cfg.filters ?? [];
+  const sorts = cfg.sorts ?? [];
+  const fp = usePopover();
+  const sp = usePopover();
+  const gp = usePopover();
+  const pp = usePopover();
+  const groupOpts = groupable(db);
+  const dateProps = db.properties.filter((p) => p.type === "date");
+
+  return (
+    <div className="db-toolbar">
+      <button className={`tool-btn${filters.length ? " on" : ""}`} onClick={fp.open}>
+        Filtrer{filters.length ? ` · ${filters.length}` : ""}
+      </button>
+      <button className={`tool-btn${sorts.length ? " on" : ""}`} onClick={sp.open}>
+        Trier{sorts.length ? ` · ${sorts.length}` : ""}
+      </button>
+      {(view.type === "board" || view.type === "table" || view.type === "list") && (
+        <button className={`tool-btn${cfg.groupBy ? " on" : ""}`} onClick={gp.open}>
+          {view.type === "board" ? "Colonnes" : "Grouper"}
+          {cfg.groupBy ? ` · ${propName(db, cfg.groupBy)}` : ""}
+        </button>
+      )}
+      {view.type === "calendar" && (
+        <select
+          className="tool-select"
+          value={cfg.dateProperty ?? dateProps[0]?.id ?? ""}
+          onChange={(e) => onConfig({ ...cfg, dateProperty: e.target.value })}
+        >
+          {dateProps.length === 0 && <option value="">Aucune propriété date</option>}
+          {dateProps.map((p) => (
+            <option key={p.id} value={p.id}>
+              Par {p.name}
+            </option>
+          ))}
+        </select>
+      )}
+      <button className="tool-btn" onClick={pp.open}>
+        Propriétés
+      </button>
+      <span className="grow" />
+      <button className="btn small primary" onClick={onNewRow}>
+        Nouvelle ligne
+      </button>
+
+      {fp.anchor && (
+        <Popover anchor={fp.anchor} onClose={fp.close} width={480}>
+          <div className="stack pad-s">
+            {filters.length === 0 && <p className="muted small">Aucun filtre. Les lignes doivent passer tous les filtres.</p>}
+            {filters.map((f, i) => (
+              <FilterRow
+                key={i}
+                db={db}
+                f={f}
+                onChange={(nf) => onConfig({ ...cfg, filters: filters.map((x, j) => (j === i ? nf : x)) })}
+                onRemove={() => onConfig({ ...cfg, filters: filters.filter((_, j) => j !== i) })}
+              />
+            ))}
+            <button className="btn small ghost" onClick={() => onConfig({ ...cfg, filters: [...filters, { propertyId: TITLE, op: "contains", value: "" }] })}>
+              + Ajouter un filtre
+            </button>
+          </div>
+        </Popover>
+      )}
+      {sp.anchor && (
+        <Popover anchor={sp.anchor} onClose={sp.close} width={360}>
+          <div className="stack pad-s">
+            {sorts.map((s, i) => (
+              <div key={i} className="filter-row">
+                <PropSelect db={db} value={s.propertyId} onChange={(propertyId) => onConfig({ ...cfg, sorts: sorts.map((x, j) => (j === i ? { ...x, propertyId } : x)) })} />
+                <select
+                  value={s.direction}
+                  onChange={(e) => onConfig({ ...cfg, sorts: sorts.map((x, j) => (j === i ? { ...x, direction: e.target.value as Sort["direction"] } : x)) })}
+                >
+                  <option value="asc">Croissant</option>
+                  <option value="desc">Décroissant</option>
+                </select>
+                <button className="icon-btn small" onClick={() => onConfig({ ...cfg, sorts: sorts.filter((_, j) => j !== i) })}>
+                  ×
+                </button>
+              </div>
+            ))}
+            <button className="btn small ghost" onClick={() => onConfig({ ...cfg, sorts: [...sorts, { propertyId: TITLE, direction: "asc" }] })}>
+              + Ajouter un tri
+            </button>
+          </div>
+        </Popover>
+      )}
+      {gp.anchor && (
+        <Popover anchor={gp.anchor} onClose={gp.close} width={240}>
+          <div className="picker">
+            {view.type !== "board" && (
+              <button className={`picker-row${!cfg.groupBy ? " on" : ""}`} onClick={() => onConfig({ ...cfg, groupBy: null })}>
+                Aucun groupe
+              </button>
+            )}
+            {groupOpts.length === 0 && <p className="muted small pad">Ajoute une propriété Sélection pour grouper.</p>}
+            {groupOpts.map((p) => (
+              <button key={p.id} className={`picker-row${cfg.groupBy === p.id ? " on" : ""}`} onClick={() => onConfig({ ...cfg, groupBy: p.id })}>
+                {p.name}
+              </button>
+            ))}
+          </div>
+        </Popover>
+      )}
+      {pp.anchor && (
+        <Popover anchor={pp.anchor} onClose={pp.close} width={240}>
+          <div className="picker">
+            {db.properties.map((p) => {
+              const hidden = (cfg.hidden ?? []).includes(p.id);
+              return (
+                <label key={p.id} className="picker-row">
+                  <input
+                    type="checkbox"
+                    checked={!hidden}
+                    onChange={() =>
+                      onConfig({ ...cfg, hidden: hidden ? (cfg.hidden ?? []).filter((x) => x !== p.id) : [...(cfg.hidden ?? []), p.id] })
+                    }
+                  />
+                  {p.name}
+                </label>
+              );
+            })}
+          </div>
+        </Popover>
+      )}
+    </div>
+  );
+}

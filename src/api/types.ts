@@ -103,3 +103,72 @@ export interface ImportedMarkdown {
   markdown: string;
   images: number;
 }
+
+// ---------- Bases de données ----------
+
+export type PropertyType =
+  | "text" | "number" | "date" | "select" | "multi_select" | "checkbox" | "url" | "relation" | "formula";
+
+export interface Choice {
+  id: string;
+  name: string;
+  color: string;
+}
+
+export interface PropertyOptions {
+  choices?: Choice[];
+  databaseId?: string; // relation
+  expression?: string; // formule
+  format?: "number" | "percent" | "euro";
+}
+
+export interface Property {
+  id: string;
+  databaseId: string;
+  name: string;
+  type: PropertyType;
+  options: PropertyOptions;
+  position: number;
+}
+
+export type ViewType = "table" | "board" | "list" | "gallery" | "calendar";
+
+export interface Filter {
+  propertyId: string; // "title" pour le titre
+  op: string;
+  value?: unknown;
+}
+
+export interface Sort {
+  propertyId: string;
+  direction: "asc" | "desc";
+}
+
+export interface ViewConfig {
+  filters?: Filter[];
+  sorts?: Sort[];
+  groupBy?: string | null;
+  dateProperty?: string | null;
+  hidden?: string[];
+}
+
+export interface DbView {
+  id: string;
+  databaseId: string;
+  name: string;
+  type: ViewType;
+  config: ViewConfig;
+  position: number;
+}
+
+export interface Row {
+  page: PageMeta;
+  values: Record<string, unknown>;
+}
+
+export interface Database {
+  page: PageMeta;
+  properties: Property[];
+  views: DbView[];
+  rows: Row[];
+}

@@ -1,0 +1,42 @@
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+
+/** Panneau flottant ancré sous un élément, fermé au clic extérieur ou avec Échap. */
+export function Popover({
+  anchor, onClose, children, width = 260, className = "",
+}: { anchor: DOMRect; onClose: () => void; children: ReactNode; width?: number; className?: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState({ left: anchor.left, top: anchor.bottom + 4 });
+  useLayoutEffect(() => {
+    const h = ref.current?.offsetHeight ?? 200;
+    const top = anchor.bottom + 4 + h > window.innerHeight ? Math.max(8, anchor.top - h - 4) : anchor.bottom + 4;
+    setPos({ left: Math.max(8, Math.min(anchor.left, window.innerWidth - width - 8)), top });
+  }, [anchor, width]);
+  useEffect(() => {
+    const down = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && onClose();
+    const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const t = setTimeout(() => window.addEventListener("mousedown", down), 0);
+    window.addEventListener("keydown", key);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener("mousedown", down);
+      window.removeEventListener("keydown", key);
+    };
+  }, [onClose]);
+  return createPortal(
+    <div ref={ref} className={`popover ${className}`} style={{ ...pos, width }}>
+      {children}
+    </div>,
+    document.body,
+  );
+}
+
+/** Hook utilitaire : ouvre un popover sous l'élément cliqué. */
+export function usePopover() {
+  const [anchor, setAnchor] = useState<DOMRect | null>(null);
+  return {
+    anchor,
+    open: (e: { currentTarget: Element }) => setAnchor(e.currentTarget.getBoundingClientRect()),
+    close: () => setAnchor(null),
+  };
+}

@@ -12,6 +12,7 @@ use std::path::Path;
 const MIGRATIONS: &[&str] = &[
     include_str!("migrations/001_initial.sql"),
     include_str!("migrations/002_templates.sql"),
+    include_str!("migrations/003_databases.sql"),
 ];
 
 /// Version de schéma attendue par cette version de l'application.

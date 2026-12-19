@@ -2,6 +2,16 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions selon [SemVer](https://semver.org/lang/fr/).
 
+## [0.3.0] — V3 — 2026-12-19
+
+### Ajouté
+- Bases de données : une base est une page dont les lignes sont des pages. Propriétés texte, nombre (nombre, %, €), date, sélection, multi-sélection, case à cocher, URL, relation et formule.
+- Vues tableau, kanban (glisser-déposer entre colonnes), liste, galerie (couvertures) et calendrier (glisser-déposer entre jours), avec filtres, tris, groupes et propriétés masquées, mémorisés par vue.
+- Langage de formules (`prop`, `if`, `concat`, `round`, `dateBetween`, `dateAdd`…).
+- Propriétés d'une ligne affichées et modifiables en tête de sa page.
+- Packaging : métadonnées AppStream installées par les paquets `.deb`, `.rpm` et AppImage, fichier `.desktop`, `PKGBUILD` AUR (`carnet-bin`) et script de mise à jour. Validation AppStream dans la CI.
+- Migration de schéma 3 (tables `db_properties`, `db_values`, `db_views`).
+
 ## [0.2.0] — V2 — 2026-12-19
 
 ### Ajouté

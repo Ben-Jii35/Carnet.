@@ -16,7 +16,12 @@ fn v1_vault_is_migrated_without_data_loss() {
     let (_dir, v) = new_vault();
     let p = pages::create(&v.conn, None, "Ancienne page", "document").unwrap();
     // On ramène la base à l'état exact du schéma 1.
-    v.conn.execute_batch("ALTER TABLE pages DROP COLUMN is_template; PRAGMA user_version = 1;").unwrap();
+    v.conn
+        .execute_batch(
+            "DROP TABLE db_values; DROP TABLE db_views; DROP TABLE db_properties;
+             ALTER TABLE pages DROP COLUMN is_template; PRAGMA user_version = 1;",
+        )
+        .unwrap();
     let root = v.root.clone();
     drop(v);
     let v = Vault::open(&root).unwrap();

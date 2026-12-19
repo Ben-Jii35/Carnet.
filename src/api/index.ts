@@ -45,6 +45,25 @@ export const api = {
   filesScan: () => invoke<T.CleanupReport>("files_scan"),
   filesCleanup: () => invoke<T.CleanupReport>("files_cleanup"),
 
+  dbCreate: (parentId: string | null, title = "") => invoke<T.Database>("db_create", { parentId, title }),
+  dbGet: (id: string) => invoke<T.Database>("db_get", { id }),
+  dbAddProperty: (databaseId: string, name: string, kind: T.PropertyType, options: T.PropertyOptions = {}) =>
+    invoke<T.Property>("db_add_property", { databaseId, name, kind, options }),
+  dbUpdateProperty: (id: string, name: string, kind: T.PropertyType, options: T.PropertyOptions) =>
+    invoke<void>("db_update_property", { id, name, kind, options }),
+  dbDeleteProperty: (id: string) => invoke<void>("db_delete_property", { id }),
+  dbMoveProperty: (id: string, position: number) => invoke<void>("db_move_property", { id, position }),
+  dbAddView: (databaseId: string, name: string, kind: T.ViewType, config: T.ViewConfig = {}) =>
+    invoke<T.DbView>("db_add_view", { databaseId, name, kind, config }),
+  dbUpdateView: (id: string, name: string, kind: T.ViewType, config: T.ViewConfig) =>
+    invoke<void>("db_update_view", { id, name, kind, config }),
+  dbDeleteView: (id: string) => invoke<void>("db_delete_view", { id }),
+  dbAddRow: (databaseId: string, title = "", values: Record<string, unknown> = {}) =>
+    invoke<T.Row>("db_add_row", { databaseId, title, values }),
+  dbSetValue: (pageId: string, propertyId: string, value: unknown) =>
+    invoke<void>("db_set_value", { pageId, propertyId, value: value ?? null }),
+  dbRowOf: (pageId: string) => invoke<{ properties: T.Property[]; row: T.Row } | null>("db_row_of", { pageId }),
+
   search: (query: string) => invoke<T.SearchHit[]>("search", { query }),
 
   backupSettingsSet: (settings: T.BackupSettings) => invoke<T.VaultInfo>("backup_settings_set", { settings }),

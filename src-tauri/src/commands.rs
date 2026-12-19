@@ -321,3 +321,78 @@ pub fn on_exit(state: &AppState) {
         Ok(())
     });
 }
+
+// ---------- Bases de données ----------
+
+use crate::databases::{self, Database, Property, Row, View};
+use serde_json::Value;
+use std::collections::HashMap;
+
+#[tauri::command]
+pub fn db_create(state: St, parent_id: Option<String>, title: Option<String>) -> Result<Database> {
+    state.with_vault(|v| databases::create(&mut v.conn, parent_id.as_deref(), title.as_deref().unwrap_or("")))
+}
+
+#[tauri::command]
+pub fn db_get(state: St, id: String) -> Result<Database> {
+    state.with_vault(|v| databases::get(&v.conn, &id))
+}
+
+#[tauri::command]
+pub fn db_add_property(state: St, database_id: String, name: String, kind: String, options: Value) -> Result<Property> {
+    state.with_vault(|v| databases::add_property(&v.conn, &database_id, &name, &kind, &options))
+}
+
+#[tauri::command]
+pub fn db_update_property(state: St, id: String, name: String, kind: String, options: Value) -> Result<()> {
+    state.with_vault(|v| databases::update_property(&v.conn, &id, &name, &kind, &options))
+}
+
+#[tauri::command]
+pub fn db_delete_property(state: St, id: String) -> Result<()> {
+    state.with_vault(|v| databases::delete_property(&v.conn, &id))
+}
+
+#[tauri::command]
+pub fn db_move_property(state: St, id: String, position: f64) -> Result<()> {
+    state.with_vault(|v| databases::move_property(&v.conn, &id, position))
+}
+
+#[tauri::command]
+pub fn db_add_view(state: St, database_id: String, name: String, kind: String, config: Value) -> Result<View> {
+    state.with_vault(|v| databases::add_view(&v.conn, &database_id, &name, &kind, &config))
+}
+
+#[tauri::command]
+pub fn db_update_view(state: St, id: String, name: String, kind: String, config: Value) -> Result<()> {
+    state.with_vault(|v| databases::update_view(&v.conn, &id, &name, &kind, &config))
+}
+
+#[tauri::command]
+pub fn db_delete_view(state: St, id: String) -> Result<()> {
+    state.with_vault(|v| databases::delete_view(&v.conn, &id))
+}
+
+#[tauri::command]
+pub fn db_add_row(state: St, database_id: String, title: Option<String>, values: Option<HashMap<String, Value>>) -> Result<Row> {
+    state.with_vault(|v| {
+        databases::add_row(&mut v.conn, &database_id, title.as_deref().unwrap_or(""), &values.unwrap_or_default())
+    })
+}
+
+#[tauri::command]
+pub fn db_set_value(state: St, page_id: String, property_id: String, value: Value) -> Result<()> {
+    state.with_vault(|v| databases::set_value(&v.conn, &page_id, &property_id, &value))
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RowOf {
+    pub properties: Vec<Property>,
+    pub row: Row,
+}
+
+#[tauri::command]
+pub fn db_row_of(state: St, page_id: String) -> Result<Option<RowOf>> {
+    state.with_vault(|v| Ok(databases::row_of(&v.conn, &page_id)?.map(|(properties, row)| RowOf { properties, row })))
+}

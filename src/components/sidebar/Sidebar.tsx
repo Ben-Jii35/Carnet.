@@ -10,6 +10,17 @@ import { markdownToDoc } from "../editor/markdown";
 import { BUILTIN_TEMPLATES, createFromTemplate } from "../../stores/templates";
 import { VaultSwitcher } from "./VaultSwitcher";
 
+async function createDatabase(parentId: string | null) {
+  const { upsertPage, openPage, fail } = useApp.getState();
+  try {
+    const db = await api.dbCreate(parentId, "");
+    upsertPage(db.page);
+    openPage(db.page.id);
+  } catch (e) {
+    fail(e);
+  }
+}
+
 async function importMarkdown() {
   const { upsertPage, openPage, fail, toast } = useApp.getState();
   const picked = await open({ multiple: true, title: "Importer du Markdown", filters: [{ name: "Markdown", extensions: ["md", "markdown", "txt"] }] });
@@ -45,6 +56,7 @@ export function Sidebar() {
   const userTemplates = pages.filter((p) => p.isTemplate && p.trashedAt === null);
   const newItems: MenuItem[] = [
     { label: "Page vide", onClick: () => createPage(null) },
+    { label: "Base de données", onClick: () => createDatabase(null) },
     ...BUILTIN_TEMPLATES.map((t) => ({ label: `Modèle : ${t.title}`, onClick: () => createFromTemplate(t) })),
     ...userTemplates.map((t) => ({ label: `Modèle : ${displayTitle(t)}`, onClick: () => createFromTemplate(t) })),
     { label: "Importer du Markdown…", onClick: importMarkdown },
@@ -151,7 +163,12 @@ function PageMenu({
 }: { x: number; y: number; page: PageMeta; onClose: () => void; onRename: () => void; onChildCreated: () => void }) {
   const { createPage, trashPage, upsertPage, fail } = useApp();
   const items: MenuItem[] = [
-    { label: "Nouvelle sous-page", onClick: () => createPage(page.id).then(onChildCreated) },
+    ...(page.kind === "database"
+      ? []
+      : [
+          { label: "Nouvelle sous-page", onClick: () => createPage(page.id).then(onChildCreated) },
+          { label: "Nouvelle base de données ici", onClick: () => createDatabase(page.id).then(onChildCreated) },
+        ]),
     { label: "Renommer", onClick: onRename },
     {
       label: page.isFavorite ? "Retirer des favoris" : "Ajouter aux favoris",
@@ -271,7 +288,7 @@ function TreeItem(props: {
         >
           <Icon name={isOpen ? "chevronDown" : "chevronRight"} size={13} />
         </button>
-        <span className="tree-icon">{p.icon ?? <Icon name="page" size={15} />}</span>
+        <span className="tree-icon">{p.icon ?? <Icon name={p.kind === "database" ? "table" : "page"} size={15} />}</span>
         {renaming === p.id ? (
           <input
             className="tree-rename"

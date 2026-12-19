@@ -53,7 +53,7 @@ Carnet.-/
 │   ├── tests/                   # Tests d'intégration Rust (coffre, fichiers, backup)
 │   ├── icons/
 │   └── tauri.conf.json
-├── packaging/                   # .desktop, AppStream metainfo, PKGBUILD (V3)
+├── packaging/                   # linux/ (.desktop, AppStream), aur/ (PKGBUILD)
 ├── .github/workflows/           # CI : tests + build des paquets
 ├── docs/ARCHITECTURE.md
 ├── README.md, CHANGELOG.md, LICENSE
@@ -135,6 +135,10 @@ CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);  -- réglages
 
 **Pourquoi le contenu est un document JSON par page et non une ligne par bloc ?** L'éditeur (ProseMirror) manipule un document ; découper en lignes à chaque frappe coûte cher et complique l'annulation. Les besoins « par bloc » (recherche, liens, fichiers, IA) sont couverts par des **tables dérivées** recalculées à chaque enregistrement (`page_content.text`, `file_refs`, `page_links`, `pages_fts`). Les bases de données Notion (V3) auront, elles, leurs propres tables relationnelles (`db_properties`, `db_rows`, `db_views`).
 
+### Bases de données (migration 003)
+
+Une base est une page `kind = 'database'` ; chaque ligne est une page enfant (on l'ouvre comme n'importe quelle page). `db_properties` décrit les colonnes (type + options JSON : choix, base liée, expression de formule, format), `db_values` stocke une valeur JSON par (ligne, propriété), `db_views` les vues (type + configuration JSON : filtres, tris, groupe, propriété date, colonnes masquées). Filtres, tris, groupes et formules sont évalués côté interface (`src/components/database/logic.ts`, `formula.ts`), testés unitairement.
+
 ### Cycle de vie d'un fichier (synchronisation avec le dossier)
 
 1. Import d'une image → hash SHA-256 → copie vers `files/images/<hash>.<ext>` (si déjà présente : dédoublonnage) → ligne `files`.
@@ -162,7 +166,7 @@ CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);  -- réglages
 |---|---|
 | **V1** (livrée, 0.1.0) | Projet Tauri Linux/Windows · assistant premier lancement · créer/ouvrir/basculer de coffre · arborescence (créer, renommer, déplacer, supprimer, corbeille, favoris) · éditeur par blocs de base (texte, titres, listes, cases, code coloré, citations, séparateur, images) avec menu `/` et raccourcis Markdown · enregistrement continu · images dans `files/images/` avec suppression synchronisée + nettoyage · sauvegarde auto + restauration · recherche plein texte · thème clair/sombre · CI qui produit `.deb` + AppImage. |
 | V2 (livrée, 0.2.0) | Éditeur complet (callouts, toggles, tableaux, fichiers, embeds, équations KaTeX, glisser-déposer de blocs) · liens `[[ ]]`/`@` et rétroliens · icônes et couvertures · modèles · import/export Markdown, export PDF. |
-| V3 | Bases de données (propriétés typées, vues tableau/kanban/liste/galerie/calendrier, filtres, tris, groupes, formules) · packaging complet (`.rpm`, `.msi`/NSIS, PKGBUILD AUR, AppStream). |
+| V3 (livrée, 0.3.0) | Bases de données (propriétés typées, vues tableau/kanban/liste/galerie/calendrier, filtres, tris, groupes, formules) · packaging complet (`.rpm`, `.msi`/NSIS, PKGBUILD AUR, AppStream). |
 | V4 | Pages « Dessin » (Excalidraw) et « Carte mentale » (React Flow + mise en page auto, conversion liste ↔ carte, export image). |
 | V5 | Verrouillage par mot de passe (Argon2id + XChaCha20-Poly1305, pièces jointes chiffrées, verrouillage auto). |
 | V6 | IA intégrée (API ou locale), jamais sur les pages verrouillées. |
