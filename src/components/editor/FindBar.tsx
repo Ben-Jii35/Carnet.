@@ -1,0 +1,100 @@
+import type { Editor } from "@tiptap/core";
+import { useEffect, useRef, useState } from "react";
+import { Icon } from "../common/Icon";
+import { findKey } from "./extensions/FindReplace";
+
+/** Barre « Rechercher / remplacer » de la page (Ctrl F, Ctrl H). */
+export function FindBar({ editor, withReplace, onClose }: { editor: Editor; withReplace: boolean; onClose: () => void }) {
+  const [query, setQuery] = useState(() => {
+    const { from, to } = editor.state.selection;
+    const sel = editor.state.doc.textBetween(from, to);
+    return sel && sel.length < 80 && !sel.includes("\n") ? sel : "";
+  });
+  const [replace, setReplace] = useState("");
+  const [showReplace, setShowReplace] = useState(withReplace);
+  const [caseSensitive, setCase] = useState(false);
+  const [, tick] = useState(0);
+  const input = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    editor.commands.setFind(query, caseSensitive);
+  }, [editor, query, caseSensitive]);
+  useEffect(() => {
+    const r = () => tick((x) => x + 1);
+    editor.on("transaction", r);
+    input.current?.select();
+    return () => {
+      editor.off("transaction", r);
+      if (!editor.isDestroyed) editor.commands.setFind("");
+    };
+  }, [editor]);
+  useEffect(() => setShowReplace((x) => x || withReplace), [withReplace]);
+
+  const s = findKey.getState(editor.state);
+  const count = s?.matches.length ?? 0;
+  const close = () => {
+    onClose();
+    editor.commands.focus();
+  };
+
+  return (
+    <div className="find-bar" role="search" onKeyDown={(e) => e.key === "Escape" && close()}>
+      <div className="find-row">
+        <Icon name="search" size={14} className="muted" />
+        <input
+          ref={input}
+          autoFocus
+          value={query}
+          placeholder="Rechercher dans la page"
+          aria-label="Rechercher dans la page"
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              editor.commands.findStep(e.shiftKey ? -1 : 1);
+            }
+          }}
+        />
+        <span className="find-count">{query ? (count ? `${(s?.current ?? 0) + 1}/${count}` : "0") : ""}</span>
+        <button className={`icon-btn tiny${caseSensitive ? " on" : ""}`} title="Respecter la casse" onClick={() => setCase((c) => !c)}>
+          <span className="find-aa">Aa</span>
+        </button>
+        <button className="icon-btn tiny" title="Précédent (Maj Entrée)" disabled={!count} onClick={() => editor.commands.findStep(-1)}>
+          <Icon name="arrowUp" size={13} />
+        </button>
+        <button className="icon-btn tiny" title="Suivant (Entrée)" disabled={!count} onClick={() => editor.commands.findStep(1)}>
+          <Icon name="arrowDown" size={13} />
+        </button>
+        <button className={`icon-btn tiny${showReplace ? " on" : ""}`} title="Remplacer (Ctrl H)" onClick={() => setShowReplace((x) => !x)}>
+          <Icon name="repeat" size={13} />
+        </button>
+        <button className="icon-btn tiny" title="Fermer (Échap)" onClick={close}>
+          <Icon name="close" size={13} />
+        </button>
+      </div>
+      {showReplace && (
+        <div className="find-row">
+          <Icon name="pen" size={14} className="muted" />
+          <input
+            value={replace}
+            placeholder="Remplacer par"
+            aria-label="Remplacer par"
+            onChange={(e) => setReplace(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                editor.commands.replaceCurrent(replace);
+              }
+            }}
+          />
+          <button className="btn small" disabled={!count} onClick={() => editor.commands.replaceCurrent(replace)}>
+            Remplacer
+          </button>
+          <button className="btn small" disabled={!count} onClick={() => editor.commands.replaceAll(replace)}>
+            Tout
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

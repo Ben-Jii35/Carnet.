@@ -29,7 +29,7 @@ function Toasts() {
 }
 
 export default function App() {
-  const { ready, vault, view, searchOpen, init, setSearchOpen, createPage, sidebarPinned, sidebarPeek, toggleSidebar, setSidebarPeek } =
+  const { ready, vault, view, searchOpen, init, setSearchOpen, createPage, sidebarPinned, sidebarPeek, toggleSidebar, setSidebarPeek, focusMode } =
     useApp();
 
   useEffect(() => {
@@ -49,6 +49,14 @@ export default function App() {
       if (mod && e.key.toLowerCase() === "k") {
         e.preventDefault();
         if (useApp.getState().vault) setSearchOpen(!useApp.getState().searchOpen);
+      }
+      if (mod && e.shiftKey && e.key.toLowerCase() === "f" && useApp.getState().vault) {
+        e.preventDefault();
+        const st = useApp.getState();
+        st.setFocusMode(!st.focusMode);
+      }
+      if (e.key === "Escape" && useApp.getState().focusMode && !document.querySelector(".modal-backdrop, .find-bar")) {
+        useApp.getState().setFocusMode(false);
       }
       if (mod && e.key === "," && useApp.getState().vault) {
         e.preventDefault();
@@ -74,8 +82,13 @@ export default function App() {
       {!vault ? (
         <Onboarding />
       ) : (
-        <div className={`layout${sidebarPinned ? "" : " collapsed"}${sidebarPeek ? " peek" : ""}`}>
-          {!sidebarPinned && (
+        <div className={`layout${sidebarPinned && !focusMode ? "" : " collapsed"}${sidebarPeek && !focusMode ? " peek" : ""}${focusMode ? " focus" : ""}`}>
+          {focusMode && (
+            <button className="focus-exit" onClick={() => useApp.getState().setFocusMode(false)} title="Quitter le mode focus (Échap)">
+              Mode focus · Échap pour quitter
+            </button>
+          )}
+          {!sidebarPinned && !focusMode && (
             <>
               <div className="sidebar-hotzone" onMouseEnter={() => setSidebarPeek(true)} />
               <button className="sidebar-open" title="Afficher la barre latérale (Ctrl \\)" onClick={toggleSidebar}>

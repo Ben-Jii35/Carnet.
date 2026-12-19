@@ -41,6 +41,9 @@ interface AppStore {
   /** Barre latérale épinglée (visible) ou repliée (apparaît au survol du bord gauche). */
   sidebarPinned: boolean;
   sidebarPeek: boolean;
+  /** Mode focus : barre latérale et barre du haut masquées, écriture seule. */
+  focusMode: boolean;
+  setFocusMode: (on: boolean) => void;
   /** Pages verrouillées actuellement déverrouillées (clé en mémoire côté Rust). */
   unlocked: Set<string>;
   setUnlocked: (id: string, open: boolean) => void;
@@ -75,6 +78,8 @@ export const useApp = create<AppStore>((set, get) => ({
   toasts: [],
   sidebarPinned: localStorage.getItem("carnet.sidebarPinned") !== "0",
   sidebarPeek: false,
+  focusMode: false,
+  setFocusMode: (focusMode) => set({ focusMode, sidebarPeek: false }),
   unlocked: new Set(),
   setUnlocked: (id, open) =>
     set((s) => {

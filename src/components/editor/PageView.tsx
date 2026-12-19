@@ -17,6 +17,8 @@ import type { DrawingHandle } from "../drawing/DrawingView";
 import { MindMapView, type MindMapHandle } from "../mindmap/MindMapView";
 import { FolderView } from "../folder/FolderView";
 import { PageProps } from "../categories/PageProps";
+import { Outline } from "../outline/Outline";
+import { FindBar } from "./FindBar";
 import { fromTiptapDoc, toMarkdownList, toSvg, toTiptapDoc } from "../mindmap/model";
 
 // Excalidraw est lourd : chargé seulement à l'ouverture d'un dessin.
@@ -59,6 +61,19 @@ export function PageView({ id }: { id: string }) {
   const isLockedPage = !!page?.isLocked;
   const locked = isLockedPage && !unlocked.has(id);
   const [aiOpen, setAiOpen] = useState(false);
+  const [editorState, setEditor] = useState<CoreEditor | null>(null);
+  // L'instance réellement montée (en mode strict React peut en créer une seconde).
+  const mounted = (document.querySelector(".editor .ProseMirror") as (HTMLElement & { editor?: CoreEditor }) | null)?.editor;
+  const editor = mounted && !mounted.isDestroyed ? mounted : editorState;
+  const [find, setFind] = useState<null | "find" | "replace">(null);
+  const [outlineOpen, setOutlineOpen] = useState(() => localStorage.getItem("carnet.outline") === "1");
+  const toggleOutline = useCallback((force?: boolean) => {
+    setOutlineOpen((o) => {
+      const next = force ?? !o;
+      localStorage.setItem("carnet.outline", next ? "1" : "0");
+      return next;
+    });
+  }, []);
   const [lockDialog, setLockDialog] = useState<"enable" | "change" | "disable" | null>(null);
   const [content, setContent] = useState<PageContent | null>(null);
   const [title, setTitle] = useState(page?.title ?? "");
@@ -100,10 +115,19 @@ export function PageView({ id }: { id: string }) {
         e.preventDefault();
         setAiOpen((o) => !o);
       }
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && (e.key.toLowerCase() === "f" || e.key.toLowerCase() === "h")) {
+        if (!document.querySelector(".editor .ProseMirror")) return;
+        e.preventDefault();
+        setFind(e.key.toLowerCase() === "h" ? "replace" : "find");
+      }
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "o") {
+        e.preventDefault();
+        toggleOutline();
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [toggleOutline]);
 
   // Activité sur une page déverrouillée : repousse le reverrouillage automatique.
   useEffect(() => {
@@ -257,6 +281,7 @@ export function PageView({ id }: { id: string }) {
 
   const canvas = page.kind === "drawing" || page.kind === "mindmap";
   const folder = page.kind === "folder";
+  const isDoc = page.kind === "document" && !locked;
   const items: MenuItem[] = folder
     ? [
         { label: "Nouvelle page dans le dossier", onClick: () => createPage(id) },
@@ -335,6 +360,15 @@ export function PageView({ id }: { id: string }) {
         </nav>
         <div className="row">
           <SaveIndicator />
+          {isDoc && (
+            <button
+              className={`icon-btn${outlineOpen ? " on" : ""}`}
+              title="Sommaire et statistiques (Ctrl Maj O)"
+              onClick={() => toggleOutline()}
+            >
+              <Icon name="outline" size={17} />
+            </button>
+          )}
           {!folder && (
             <button className={`icon-btn${aiOpen ? " on" : ""}`} title="Assistant IA (Ctrl J)" onClick={() => setAiOpen((o) => !o)}>
               <Icon name="sparkle" size={17} />
@@ -412,7 +446,7 @@ export function PageView({ id }: { id: string }) {
             onKeyDown={(e) => {
               if (e.key === "Enter" || e.key === "ArrowDown") {
                 e.preventDefault();
-                editorRef.current?.commands.focus("start");
+                (editor ?? editorRef.current)?.commands.focus("start");
               }
             }}
           />
@@ -440,7 +474,15 @@ export function PageView({ id }: { id: string }) {
             <div className="mindmap loading" />
           )
         ) : content ? (
-          <Editor key={id} pageId={id} initial={content.data} onReady={(e) => (editorRef.current = e)} />
+          <Editor
+            key={id}
+            pageId={id}
+            initial={content.data}
+            onReady={(e) => {
+              editorRef.current = e;
+              setEditor(e);
+            }}
+          />
         ) : (
           <div className="editor loading" />
         )}
@@ -458,7 +500,9 @@ export function PageView({ id }: { id: string }) {
         )}
       </div>
       {menu && <ContextMenu {...menu} items={items} onClose={() => setMenu(null)} />}
-      {aiOpen && !folder && <AiPanel key={id} page={page} editor={editorRef.current} onClose={() => setAiOpen(false)} />}
+      {find && isDoc && editor && <FindBar key={`fb-${id}`} editor={editor} withReplace={find === "replace"} onClose={() => setFind(null)} />}
+      {outlineOpen && isDoc && !aiOpen && <Outline key={`ol-${id}`} editor={editor} onClose={() => toggleOutline(false)} />}
+      {aiOpen && !folder && <AiPanel key={id} page={page} editor={editor ?? editorRef.current} onClose={() => setAiOpen(false)} />}
       {lockDialog === "enable" && <EnableLockDialog page={page} onClose={() => setLockDialog(null)} />}
       {lockDialog === "change" && <ChangePasswordDialog page={page} onClose={() => setLockDialog(null)} />}
       {lockDialog === "disable" && <DisableLockDialog page={page} onClose={() => setLockDialog(null)} />}

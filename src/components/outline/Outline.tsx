@@ -1,0 +1,101 @@
+import type { Editor } from "@tiptap/core";
+import { useEffect, useState } from "react";
+import { Icon } from "../common/Icon";
+import { docStats, type DocStats } from "./stats";
+
+/** DOM de l'éditeur, ou null tant qu'il n'est pas monté. */
+function editorDom(editor: Editor | null): HTMLElement | null {
+  if (!editor || editor.isDestroyed) return null;
+  try {
+    return editor.view.dom;
+  } catch {
+    return null;
+  }
+}
+
+/** Sommaire de la page et statistiques, mis à jour pendant la frappe. */
+export function Outline({ editor, onClose }: { editor: Editor | null; onClose: () => void }) {
+  const [stats, setStats] = useState<DocStats | null>(null);
+  const [active, setActive] = useState(-1);
+
+  useEffect(() => {
+    if (!editor) return;
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const update = () => {
+      clearTimeout(t);
+      t = setTimeout(() => setStats(docStats(editor.getJSON())), 150);
+    };
+    setStats(docStats(editor.getJSON()));
+    editor.on("update", update);
+    return () => {
+      clearTimeout(t);
+      editor.off("update", update);
+    };
+  }, [editor]);
+
+  // Titre courant : le dernier passé au-dessus du haut de la zone visible.
+  useEffect(() => {
+    if (!editor) return;
+    const scroller = document.querySelector(".main");
+    const onScroll = () => {
+      const hs = Array.from(editorDom(editor)?.querySelectorAll("h1, h2, h3") ?? []);
+      let cur = -1;
+      hs.forEach((h, i) => {
+        if (h.getBoundingClientRect().top < 140) cur = i;
+      });
+      setActive(cur);
+    };
+    onScroll();
+    scroller?.addEventListener("scroll", onScroll, { passive: true });
+    return () => scroller?.removeEventListener("scroll", onScroll);
+  }, [editor, stats]);
+
+  const go = (index: number) => {
+    const h = editorDom(editor)?.querySelectorAll("h1, h2, h3")[index];
+    h?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
+  const minLevel = stats?.headings.length ? Math.min(...stats.headings.map((h) => h.level)) : 1;
+
+  return (
+    <aside className="outline" aria-label="Sommaire">
+      <div className="outline-head">
+        <span className="side-heading">Sommaire</span>
+        <button className="icon-btn tiny" title="Masquer le sommaire" onClick={onClose}>
+          <Icon name="close" size={13} />
+        </button>
+      </div>
+      {stats && stats.headings.length === 0 && <p className="muted small pad-x">Ajoute des titres (# , ## , ###) pour construire le sommaire.</p>}
+      <nav className="outline-list">
+        {stats?.headings.map((h) => (
+          <button
+            key={h.index}
+            className={`outline-item${active === h.index ? " active" : ""}`}
+            style={{ paddingLeft: 8 + (h.level - minLevel) * 12 }}
+            onClick={() => go(h.index)}
+            title={h.text}
+          >
+            {h.text || "Titre vide"}
+          </button>
+        ))}
+      </nav>
+      {stats && (
+        <div className="outline-stats">
+          <span>
+            {stats.words.toLocaleString("fr-FR")} mot{stats.words > 1 ? "s" : ""}
+          </span>
+          <span>{stats.chars.toLocaleString("fr-FR")} caractères</span>
+          {stats.minutes > 0 && <span>≈ {stats.minutes} min de lecture</span>}
+          {stats.tasksTotal > 0 && (
+            <span>
+              {stats.tasksDone}/{stats.tasksTotal} cases cochées
+              <span className="outline-bar">
+                <span style={{ width: `${(stats.tasksDone / stats.tasksTotal) * 100}%` }} />
+              </span>
+            </span>
+          )}
+        </div>
+      )}
+    </aside>
+  );
+}
