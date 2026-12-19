@@ -325,6 +325,16 @@ pub fn markdown_export(state: St, markdown: String, dest: String) -> Result<usiz
     state.with_vault(|v| crate::markdown::export(v, &markdown, &PathBuf::from(dest)))
 }
 
+#[tauri::command(async)]
+pub fn markdown_export_vault(state: St, dir: String, entries: Vec<crate::markdown::ExportEntry>) -> Result<usize> {
+    state.with_vault(|v| crate::markdown::export_many(v, &PathBuf::from(dir), &entries))
+}
+
+#[tauri::command(async)]
+pub fn markdown_import_dir(state: St, path: String) -> Result<Vec<crate::markdown::ImportedFile>> {
+    state.with_vault(|v| crate::markdown::import_dir(v, &PathBuf::from(path)))
+}
+
 #[tauri::command]
 pub fn markdown_import(state: St, path: String) -> Result<crate::markdown::ImportedMarkdown> {
     state.with_vault(|v| crate::markdown::import(v, &PathBuf::from(path)))

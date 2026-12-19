@@ -23,6 +23,7 @@ import { Icon, type IconName } from "../common/Icon";
 import { AiSettings } from "./AiSettings";
 import { CategoriesSettings } from "../categories/CategoriesSettings";
 import { flushAll } from "../editor/autosave";
+import { exportVault, importFolder } from "../../stores/vaultExport";
 import { Confirm } from "../common/Modal";
 
 type Unit = "minutes" | "heures" | "jours";
@@ -158,10 +159,11 @@ const SECTIONS: Section[] = [
     icon: "folder",
     group: "Coffre",
     description: "Nom et emplacement du coffre, sauvegardes automatiques et nettoyage des fichiers.",
-    keywords: "renommer dossier sauvegarde restaurer backup nettoyage fichiers orphelins",
+    keywords: "renommer dossier sauvegarde restaurer backup nettoyage fichiers orphelins export import markdown obsidian notion",
     Component: () => (
       <>
         <VaultSection />
+        <PortabilitySection />
         <BackupSection />
         <Maintenance />
       </>
@@ -488,6 +490,35 @@ function VaultSection() {
         </button>
         <button className="btn ghost" onClick={() => api.vaultClose().then(() => setVault(null)).catch(fail)}>
           Fermer le coffre
+        </button>
+      </div>
+    </section>
+  );
+}
+
+function PortabilitySection() {
+  const [busy, setBusy] = useState(false);
+  const run = (f: () => Promise<unknown>) => async () => {
+    setBusy(true);
+    try {
+      await f();
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section className="card">
+      <h3>Exporter et importer</h3>
+      <p className="muted small">
+        Tes notes restent à toi : exporte tout le coffre en fichiers Markdown (arborescence et images comprises), ou importe un dossier
+        venu d'Obsidian, de Notion (export Markdown) ou d'un autre outil. Les pages verrouillées ne sont jamais exportées en clair.
+      </p>
+      <div className="row wrap">
+        <button className="btn" disabled={busy} onClick={run(exportVault)}>
+          <Icon name="download" size={14} /> Exporter tout en Markdown…
+        </button>
+        <button className="btn" disabled={busy} onClick={run(importFolder)}>
+          <Icon name="upload" size={14} /> Importer un dossier…
         </button>
       </div>
     </section>

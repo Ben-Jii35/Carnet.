@@ -110,3 +110,30 @@ fn duplicate_copies_content_next_to_original() {
     let folder = pages::create(&v.conn, None, "Dossier", "folder").unwrap();
     assert!(pages::duplicate(&mut v.conn, &folder.id).is_err());
 }
+
+#[test]
+fn export_and_import_markdown_tree() {
+    use carnet_lib::markdown::{self, ExportEntry};
+    let (_dir, v) = new_vault();
+    let out = TempDir::new().unwrap();
+    let entries = vec![
+        ExportEntry { path: "Accueil.md".into(), markdown: "# Accueil\n\nBonjour".into() },
+        ExportEntry { path: "Projets/Site.md".into(), markdown: "Le site".into() },
+    ];
+    assert_eq!(markdown::export_many(&v, out.path(), &entries).unwrap(), 2);
+    assert!(out.path().join("Projets/Site.md").is_file());
+    assert!(markdown::export_many(&v, out.path(), &[ExportEntry { path: "../evil.md".into(), markdown: String::new() }]).is_err());
+    assert_eq!(markdown::safe_relative("a/./b:c.md").unwrap(), std::path::PathBuf::from("a/b_c.md"));
+
+    std::fs::create_dir_all(out.path().join(".obsidian")).unwrap();
+    std::fs::write(out.path().join(".obsidian/x.md"), "caché").unwrap();
+    std::fs::create_dir_all(out.path().join("Notes 0123456789abcdef0123456789abcdef")).unwrap();
+    std::fs::write(out.path().join("Notes 0123456789abcdef0123456789abcdef/Idée 0123456789abcdef0123456789abcdef.md"), "texte").unwrap();
+    let files = markdown::import_dir(&v, out.path()).unwrap();
+    let names: Vec<_> = files.iter().map(|f| (f.folders.join("/"), f.title.clone())).collect();
+    assert_eq!(
+        names,
+        [("".to_string(), "Accueil".to_string()), ("Notes".to_string(), "Idée".to_string()), ("Projets".to_string(), "Site".to_string())]
+    );
+    assert_eq!(files[0].markdown.trim(), "Bonjour");
+}

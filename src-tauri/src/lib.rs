@@ -115,6 +115,8 @@ pub fn run() {
             commands::markdown_export,
             commands::export_write,
             commands::markdown_import,
+            commands::markdown_export_vault,
+            commands::markdown_import_dir,
             commands::page_move,
             commands::page_trash,
             commands::page_restore,

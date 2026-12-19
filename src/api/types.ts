@@ -346,3 +346,9 @@ export interface VersionMeta {
   title: string;
   words: number;
 }
+
+export interface ImportedFile {
+  folders: string[];
+  title: string;
+  markdown: string;
+}
