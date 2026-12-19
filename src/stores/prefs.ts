@@ -51,20 +51,53 @@ export interface SidebarLayout {
   categoryCounts: boolean;
 }
 
-export type HomeBlockId = "quick" | "today" | "recent" | "favorites";
+export type HomeBlockId = "capture" | "resume" | "quick" | "today" | "recent" | "favorites" | "scratch";
 export const HOME_BLOCKS: { id: HomeBlockId; label: string }[] = [
-  { id: "quick", label: "Création rapide" },
-  { id: "today", label: "Aujourd'hui (tâches et événements)" },
+  { id: "capture", label: "Capture rapide (tâche, événement, note)" },
+  { id: "resume", label: "Reprendre la dernière page" },
+  { id: "quick", label: "Création rapide et note du jour" },
+  { id: "today", label: "Agenda de la semaine et mini-calendrier" },
   { id: "recent", label: "Pages récentes" },
   { id: "favorites", label: "Favoris" },
+  { id: "scratch", label: "Bloc-notes" },
 ];
 
 export type StartView = "home" | "last";
+
+export const ACCENTS = [
+  { id: "orange", label: "Orange", color: "#e86f3d" },
+  { id: "blue", label: "Bleu", color: "#3b7dd8" },
+  { id: "green", label: "Vert", color: "#3f8f5f" },
+  { id: "violet", label: "Violet", color: "#8b5cd6" },
+  { id: "pink", label: "Rose", color: "#d6457f" },
+  { id: "teal", label: "Turquoise", color: "#1f9a9a" },
+  { id: "graphite", label: "Graphite", color: "#5b5f66" },
+] as const;
+export type AccentId = (typeof ACCENTS)[number]["id"];
+export type TextSize = "small" | "normal" | "large";
+export type PageWidth = "narrow" | "normal" | "wide";
+export type EditorFont = "sans" | "serif" | "mono";
+
+export interface Appearance {
+  accent: AccentId;
+  textSize: TextSize;
+  pageWidth: PageWidth;
+  editorFont: EditorFont;
+}
+
+export const TEXT_SIZES: Record<TextSize, string> = { small: "14px", normal: "15px", large: "17px" };
+export const PAGE_WIDTHS: Record<PageWidth, string> = { narrow: "640px", normal: "760px", wide: "1000px" };
+export const EDITOR_FONTS: Record<EditorFont, string> = {
+  sans: "var(--font)",
+  serif: '"Iowan Old Style", "Charter", "Georgia", "Noto Serif", serif',
+  mono: "var(--mono)",
+};
 
 export interface Prefs {
   sidebar: SidebarLayout;
   homeHidden: HomeBlockId[];
   startView: StartView;
+  appearance: Appearance;
 }
 
 export const DEFAULT_PREFS: Prefs = {
@@ -76,16 +109,34 @@ export const DEFAULT_PREFS: Prefs = {
   },
   homeHidden: [],
   startView: "home",
+  appearance: { accent: "orange", textSize: "normal", pageWidth: "normal", editorFont: "sans" },
 };
 
+/** Applique l'apparence au document : couleur d'accent, taille du texte, largeur et police des pages. */
+export function applyAppearance(a: Appearance) {
+  if (typeof document === "undefined") return;
+  const root = document.documentElement;
+  root.dataset.accent = a.accent;
+  root.style.setProperty("--editor-size", TEXT_SIZES[a.textSize]);
+  root.style.setProperty("--page-width", PAGE_WIDTHS[a.pageWidth]);
+  root.style.setProperty("--editor-font", EDITOR_FONTS[a.editorFont]);
+}
+
 const KEY = "carnet.prefs";
+const pick = <T extends string>(v: unknown, allowed: readonly T[], def: T): T => (allowed.includes(v as T) ? (v as T) : def);
 const isModule = (x: unknown): x is SidebarModuleId => SIDEBAR_MODULES.some((m) => m.id === x);
 
 /** Remet d'aplomb des préférences lues sur le disque (anciennes versions, valeurs inconnues). */
 export function normalizePrefs(raw: unknown): Prefs {
-  type Loose = { sidebar?: { order?: unknown; hidden?: unknown; taskBadge?: boolean; categoryCounts?: boolean }; homeHidden?: unknown; startView?: unknown };
+  type Loose = {
+    sidebar?: { order?: unknown; hidden?: unknown; taskBadge?: boolean; categoryCounts?: boolean };
+    homeHidden?: unknown;
+    startView?: unknown;
+    appearance?: Partial<Record<keyof Appearance, unknown>>;
+  };
   const r = (raw && typeof raw === "object" ? raw : {}) as Loose;
   const sb = r.sidebar ?? {};
+  const ap = r.appearance ?? {};
   const order: SidebarModuleId[] = Array.isArray(sb.order) ? sb.order.filter(isModule) : [];
   const uniq = [...new Set(order)];
   // Un module ajouté par une nouvelle version prend sa place par défaut à la fin de sa zone.
@@ -99,6 +150,12 @@ export function normalizePrefs(raw: unknown): Prefs {
     },
     homeHidden: Array.isArray(r.homeHidden) ? r.homeHidden.filter((b): b is HomeBlockId => HOME_BLOCKS.some((x) => x.id === b)) : [],
     startView: r.startView === "last" ? "last" : "home",
+    appearance: {
+      accent: pick(ap.accent, ACCENTS.map((x) => x.id), "orange"),
+      textSize: pick(ap.textSize, Object.keys(TEXT_SIZES) as TextSize[], "normal"),
+      pageWidth: pick(ap.pageWidth, Object.keys(PAGE_WIDTHS) as PageWidth[], "normal"),
+      editorFont: pick(ap.editorFont, Object.keys(EDITOR_FONTS) as EditorFont[], "sans"),
+    },
   };
 }
 
@@ -142,20 +199,23 @@ interface PrefsStore extends Prefs {
   resetSidebar: () => void;
   setHomeBlock: (id: HomeBlockId, visible: boolean) => void;
   setStartView: (v: StartView) => void;
+  setAppearance: (patch: Partial<Appearance>) => void;
 }
 
 export const usePrefs = create<PrefsStore>((set, get) => {
   const save = (patch: Partial<Prefs>) => {
     set(patch);
-    const { sidebar, homeHidden, startView } = get();
+    const { sidebar, homeHidden, startView, appearance } = get();
     try {
-      localStorage.setItem(KEY, JSON.stringify({ sidebar, homeHidden, startView }));
+      localStorage.setItem(KEY, JSON.stringify({ sidebar, homeHidden, startView, appearance }));
     } catch {
       /* stockage plein ou indisponible : la préférence reste pour la session */
     }
   };
+  const initial = load();
+  applyAppearance(initial.appearance);
   return {
-    ...load(),
+    ...initial,
     setSidebar: (sidebar) => save({ sidebar }),
     resetSidebar: () => save({ sidebar: DEFAULT_PREFS.sidebar }),
     setHomeBlock: (id, visible) => {
@@ -163,6 +223,11 @@ export const usePrefs = create<PrefsStore>((set, get) => {
       save({ homeHidden: visible ? rest : [...rest, id] });
     },
     setStartView: (startView) => save({ startView }),
+    setAppearance: (patch) => {
+      const appearance = { ...get().appearance, ...patch };
+      applyAppearance(appearance);
+      save({ appearance });
+    },
   };
 });
 

@@ -6,6 +6,7 @@ import { api } from "../../api";
 import type { BackupEntry, BackupSettings, CleanupReport, Theme } from "../../api/types";
 import { useApp, type SettingsTab } from "../../stores/app";
 import {
+  ACCENTS,
   HOME_BLOCKS,
   ZONE_LABELS,
   moduleDef,
@@ -13,7 +14,10 @@ import {
   toggleModule,
   usePrefs,
   zoneModules,
+  type EditorFont,
+  type PageWidth,
   type SidebarZone,
+  type TextSize,
 } from "../../stores/prefs";
 import { Icon, type IconName } from "../common/Icon";
 import { AiSettings } from "./AiSettings";
@@ -81,7 +85,9 @@ export function SettingsView({ tab }: { tab?: SettingsTab }) {
       </nav>
       <div className="settings-content" key={current.id}>
         <header className="settings-head">
-          <h2>{current.label}</h2>
+          <h2>
+            <Icon name={current.icon} size={24} className="muted" /> {current.label}
+          </h2>
           <p className="muted">{current.description}</p>
         </header>
         <current.Component />
@@ -108,10 +114,10 @@ const SECTIONS: Section[] = [
   {
     id: "general",
     label: "Général",
-    icon: "palette",
+    icon: "settings",
     group: "Application",
-    description: "Thème, démarrage et comportement de la fenêtre.",
-    keywords: "apparence theme clair sombre systeme demarrage ouverture derniere page",
+    description: "Thème, couleur, taille du texte, police et démarrage.",
+    keywords: "apparence theme clair sombre systeme couleur accent taille texte police largeur demarrage ouverture derniere page",
     Component: () => (
       <>
         <Appearance />
@@ -122,7 +128,7 @@ const SECTIONS: Section[] = [
   {
     id: "sidebar",
     label: "Barre latérale",
-    icon: "sidebar",
+    icon: "panelLeft",
     group: "Application",
     description: "Choisis les modules affichés, leur ordre et le comportement de la barre.",
     keywords: "modules masquer cacher ordre reorganiser taches calendrier favoris categories corbeille epingler replier",
@@ -149,7 +155,7 @@ const SECTIONS: Section[] = [
   {
     id: "vault",
     label: "Coffre et sauvegardes",
-    icon: "archive",
+    icon: "folder",
     group: "Coffre",
     description: "Nom et emplacement du coffre, sauvegardes automatiques et nettoyage des fichiers.",
     keywords: "renommer dossier sauvegarde restaurer backup nettoyage fichiers orphelins",
@@ -173,7 +179,7 @@ const SECTIONS: Section[] = [
   {
     id: "security",
     label: "Pages verrouillées",
-    icon: "shield",
+    icon: "lock",
     group: "Coffre",
     description: "Chiffrement des pages et reverrouillage automatique.",
     keywords: "securite mot de passe verrou chiffrement",
@@ -361,23 +367,81 @@ function About() {
   );
 }
 
+function Seg<T extends string>({ value, options, onChange }: { value: T; options: [T, string][]; onChange: (v: T) => void }) {
+  return (
+    <div className="segmented">
+      {options.map(([v, l]) => (
+        <button key={v} className={value === v ? "on" : ""} onClick={() => onChange(v)}>
+          {l}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function Appearance() {
   const { config, setTheme } = useApp();
-  const theme = config.theme ?? "system";
-  const opts: [Theme, string][] = [
-    ["system", "Système"],
-    ["light", "Clair"],
-    ["dark", "Sombre"],
-  ];
+  const { appearance: a, setAppearance } = usePrefs();
   return (
     <section className="card">
       <h3>Apparence</h3>
-      <div className="segmented">
-        {opts.map(([v, l]) => (
-          <button key={v} className={theme === v ? "on" : ""} onClick={() => setTheme(v)}>
-            {l}
-          </button>
-        ))}
+      <div className="appearance-grid">
+        <span>Thème</span>
+        <Seg<Theme>
+          value={config.theme ?? "system"}
+          onChange={setTheme}
+          options={[
+            ["system", "Système"],
+            ["light", "Clair"],
+            ["dark", "Sombre"],
+          ]}
+        />
+        <span>Couleur d'accent</span>
+        <div className="accent-row" role="radiogroup" aria-label="Couleur d'accent">
+          {ACCENTS.map((x) => (
+            <button
+              key={x.id}
+              role="radio"
+              aria-checked={a.accent === x.id}
+              title={x.label}
+              className={`accent-swatch${a.accent === x.id ? " on" : ""}`}
+              style={{ ["--sw" as string]: x.color }}
+              onClick={() => setAppearance({ accent: x.id })}
+            >
+              {a.accent === x.id && <Icon name="check" size={14} />}
+            </button>
+          ))}
+        </div>
+        <span>Taille du texte</span>
+        <Seg<TextSize>
+          value={a.textSize}
+          onChange={(textSize) => setAppearance({ textSize })}
+          options={[
+            ["small", "Petite"],
+            ["normal", "Normale"],
+            ["large", "Grande"],
+          ]}
+        />
+        <span>Largeur des pages</span>
+        <Seg<PageWidth>
+          value={a.pageWidth}
+          onChange={(pageWidth) => setAppearance({ pageWidth })}
+          options={[
+            ["narrow", "Étroite"],
+            ["normal", "Normale"],
+            ["wide", "Large"],
+          ]}
+        />
+        <span>Police des pages</span>
+        <Seg<EditorFont>
+          value={a.editorFont}
+          onChange={(editorFont) => setAppearance({ editorFont })}
+          options={[
+            ["sans", "Sans empattement"],
+            ["serif", "Avec empattement"],
+            ["mono", "Machine à écrire"],
+          ]}
+        />
       </div>
     </section>
   );

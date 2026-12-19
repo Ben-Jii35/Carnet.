@@ -1,4 +1,5 @@
-import { startOfDay } from "../agenda/dates";
+import type { Occurrence, Task } from "../../api/types";
+import { addDays, dayLabel, parseLocal, sameDay, startOfDay, taskGroup } from "../agenda/dates";
 
 /** « il y a 5 min », « hier », « 12 déc. »… */
 export function relativeTime(ms: number, now = Date.now()): string {
@@ -17,4 +18,55 @@ export function relativeTime(ms: number, now = Date.now()): string {
 export function greeting(d = new Date()): string {
   const h = d.getHours();
   return h >= 5 && h < 18 ? "Bonjour" : "Bonsoir";
+}
+
+const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** Titre de la note du jour : « Samedi 19 décembre 2026 ». */
+export function journalTitle(d = new Date()): string {
+  return capitalize(`${dayLabel(d)} ${d.getFullYear()}`);
+}
+
+export interface AgendaDay {
+  date: Date;
+  label: string;
+  events: Occurrence[];
+  tasks: Task[];
+}
+
+/**
+ * Regroupe tâches non faites et événements par jour sur `days` jours à partir d'aujourd'hui.
+ * Les tâches en retard sont rendues à part ; les jours vides sont omis (sauf aujourd'hui).
+ */
+export function agendaDays(
+  tasks: Task[],
+  events: Occurrence[],
+  now = new Date(),
+  days = 7,
+  from: Date = now,
+): { overdue: Task[]; days: AgendaDay[] } {
+  const t0 = startOfDay(from);
+  const isToday = sameDay(t0, now);
+  const open = tasks.filter((t) => !t.done && t.due);
+  // Le retard n'a de sens que si la plage commence aujourd'hui.
+  const overdue = isToday
+    ? open.filter((t) => taskGroup(t.due, now) === "overdue").sort((a, b) => a.due!.localeCompare(b.due!) || b.priority - a.priority)
+    : [];
+  const out: AgendaDay[] = [];
+  for (let i = 0; i < days; i++) {
+    const day = addDays(t0, i);
+    const next = addDays(t0, i + 1);
+    const ev = events
+      .filter((o) => parseLocal(o.start) < next && (parseLocal(o.end) > day || (o.allDay && parseLocal(o.start) >= day)))
+      .sort((a, b) => Number(b.allDay) - Number(a.allDay) || a.start.localeCompare(b.start));
+    const tk = open
+      .filter((t) => sameDay(parseLocal(t.due!), day) && !overdue.includes(t))
+      .sort((a, b) => a.due!.localeCompare(b.due!) || b.priority - a.priority);
+    if (i === 0 || ev.length || tk.length) {
+      const diff = Math.round((day.getTime() - startOfDay(now).getTime()) / 86_400_000);
+      const label = diff === 0 ? "Aujourd'hui" : diff === 1 ? "Demain" : diff === -1 ? "Hier" : capitalize(dayLabel(day));
+      out.push({ date: day, label, events: ev, tasks: tk });
+    }
+  }
+  return { overdue, days: out };
 }

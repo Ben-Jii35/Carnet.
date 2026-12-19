@@ -9,9 +9,12 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 - **Barre latérale personnalisable** : afficher ou masquer chaque module (Rechercher, Nouvelle page, Accueil, Tâches, Calendrier, Favoris, Catégories, Pages, Corbeille) et changer leur ordre. Clic droit sur un module pour le masquer ou le déplacer. Options pour la pastille des tâches et les compteurs des catégories.
 - **Au démarrage** : afficher l'accueil ou reprendre la dernière page ouverte.
 - Raccourci `Ctrl ,` pour ouvrir les paramètres.
+- **Accueil = poste de pilotage** : capture rapide en trois modes (tâche ou événement en langage naturel, note ajoutée à la note du jour sans quitter l'accueil), compteurs cliquables, « Reprendre », création rapide et note du jour, agenda de la semaine (en retard, jours suivants, tâches sans date) avec report et suppression au survol, événements modifiables en un clic, mini-calendrier (clic = voir ce jour, double-clic = nouvel événement), pages récentes, favoris, bloc-notes transformable en page.
+- **Palette de commandes** (`Ctrl K`) : pages récentes, recherche par titre et dans le contenu, et actions (créer, note du jour, naviguer, thème, barre latérale, sections des paramètres). Préfixe `>` pour les actions seules.
+- **Apparence** : couleur d'accent (7 teintes), taille du texte, largeur et police des pages.
 
 ### Modifié
-- **Réglages → Paramètres** : vrai menu rangé par catégories (Général, Barre latérale, Accueil, Raccourcis clavier, Coffre et sauvegardes, Catégories et propriétés, Pages verrouillées, Assistant IA, À propos), avec recherche d'un réglage.
+- **Réglages → Paramètres** : vrai menu rangé par catégories (Général, Barre latérale, Accueil, Raccourcis clavier, Coffre et sauvegardes, Catégories et propriétés, Pages verrouillées, Assistant IA, À propos), avec recherche d'un réglage. Mêmes icônes que dans le reste de l'application.
 
 ## [0.8.0] — V8 — 2026-12-19
 
