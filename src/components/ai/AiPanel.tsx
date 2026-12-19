@@ -156,7 +156,7 @@ export function AiPanel({
         <div className="ai-empty">
           <p>Aucun fournisseur configuré.</p>
           <p className="muted small">Utilise une API (Anthropic, OpenAI, Mistral) ou un modèle local (Ollama, LM Studio).</p>
-          <button className="btn primary" onClick={() => setView({ kind: "settings" })}>
+          <button className="btn primary" onClick={() => setView({ kind: "settings", tab: "ai" })}>
             Configurer l'IA
           </button>
         </div>

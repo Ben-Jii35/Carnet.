@@ -13,18 +13,7 @@ import { CategoryView } from "./components/categories/CategoryView";
 import { Icon } from "./components/common/Icon";
 import { PromptHost } from "./components/common/prompt";
 import { useApp } from "./stores/app";
-
-function Home() {
-  const createPage = useApp((s) => s.createPage);
-  return (
-    <div className="empty-state">
-      <p>Aucune page ouverte.</p>
-      <button className="btn primary" onClick={() => createPage(null)}>
-        Créer une page
-      </button>
-    </div>
-  );
-}
+import { HomeView } from "./components/home/HomeView";
 
 function Toasts() {
   const toasts = useApp((s) => s.toasts);
@@ -61,6 +50,10 @@ export default function App() {
         e.preventDefault();
         if (useApp.getState().vault) setSearchOpen(!useApp.getState().searchOpen);
       }
+      if (mod && e.key === "," && useApp.getState().vault) {
+        e.preventDefault();
+        useApp.getState().setView({ kind: "settings" });
+      }
       if (mod && e.key === "\\") {
         e.preventDefault();
         useApp.getState().toggleSidebar();
@@ -96,8 +89,8 @@ export default function App() {
           <main className="main">
             {view.kind === "page" && <PageView id={view.id} />}
             {view.kind === "trash" && <TrashView />}
-            {view.kind === "settings" && <SettingsView />}
-            {view.kind === "home" && <Home />}
+            {view.kind === "settings" && <SettingsView tab={view.tab} />}
+            {view.kind === "home" && <HomeView />}
             {view.kind === "tasks" && <TasksView />}
             {view.kind === "calendar" && <CalendarView />}
             {view.kind === "category" && <CategoryView id={view.id} />}

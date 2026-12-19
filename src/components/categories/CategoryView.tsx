@@ -47,7 +47,7 @@ export function CategoryView({ id }: { id: string }) {
           <h1 className="cat-title" style={{ ["--cat" as string]: cat.color }}>
             <span className="cat-dot big" /> {cat.name}
           </h1>
-          <button className="btn small ghost" onClick={() => setView({ kind: "settings" })}>
+          <button className="btn small ghost" onClick={() => setView({ kind: "settings", tab: "organisation" })}>
             Gérer les catégories
           </button>
         </div>

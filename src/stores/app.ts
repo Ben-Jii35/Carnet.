@@ -2,11 +2,23 @@ import { create } from "zustand";
 import { api, errorMessage } from "../api";
 import { flushAll } from "../components/editor/autosave";
 import type { AppConfig, PageKind, PageMeta, Theme, VaultInfo } from "../api/types";
+import { lastPageKey, usePrefs } from "./prefs";
+
+export type SettingsTab =
+  | "general"
+  | "sidebar"
+  | "home"
+  | "vault"
+  | "organisation"
+  | "security"
+  | "ai"
+  | "shortcuts"
+  | "about";
 
 export type View =
   | { kind: "page"; id: string }
   | { kind: "trash" }
-  | { kind: "settings" }
+  | { kind: "settings"; tab?: SettingsTab }
   | { kind: "home" }
   | { kind: "tasks" }
   | { kind: "calendar" }
@@ -109,8 +121,12 @@ export const useApp = create<AppStore>((set, get) => ({
     set({ vault, pages: [], view: { kind: "home" }, unlocked: new Set() });
     if (!vault) return;
     await get().refreshPages();
-    const first = get().pages.find((p) => p.trashedAt === null && p.parentId === null);
-    if (first) set({ view: { kind: "page", id: first.id } });
+    // Démarrage : l'accueil, ou la dernière page ouverte si on l'a demandé dans les réglages.
+    if (usePrefs.getState().startView === "last") {
+      const last = localStorage.getItem(lastPageKey(vault.id));
+      const page = last ? get().pages.find((p) => p.id === last && p.trashedAt === null) : undefined;
+      if (page) set({ view: { kind: "page", id: page.id } });
+    }
     // Met à jour la liste des coffres connus.
     try {
       const b = await api.bootstrap();
@@ -133,7 +149,11 @@ export const useApp = create<AppStore>((set, get) => ({
       pages: s.pages.some((x) => x.id === p.id) ? s.pages.map((x) => (x.id === p.id ? p : x)) : [...s.pages, p],
     })),
 
-  openPage: (id) => set({ view: { kind: "page", id }, searchOpen: false }),
+  openPage: (id) => {
+    const v = get().vault;
+    if (v) localStorage.setItem(lastPageKey(v.id), id);
+    set({ view: { kind: "page", id }, searchOpen: false });
+  },
   setView: (view) => set({ view }),
 
   createPage: async (parentId, kind = "document") => {
