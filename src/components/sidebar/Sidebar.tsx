@@ -4,7 +4,7 @@ import type { PageMeta } from "../../api/types";
 import { useApp } from "../../stores/app";
 import { buildTree, displayTitle, isSelfOrDescendant, type TreeNode } from "../../stores/tree";
 import { ContextMenu, type MenuItem } from "../common/ContextMenu";
-import { Icon } from "../common/Icon";
+import { Icon, kindIcon } from "../common/Icon";
 import { open } from "@tauri-apps/plugin-dialog";
 import { markdownToDoc } from "../editor/markdown";
 import { BUILTIN_TEMPLATES, createFromTemplate } from "../../stores/templates";
@@ -57,6 +57,8 @@ export function Sidebar() {
   const newItems: MenuItem[] = [
     { label: "Page vide", onClick: () => createPage(null) },
     { label: "Base de données", onClick: () => createDatabase(null) },
+    { label: "Dessin", onClick: () => createPage(null, "drawing") },
+    { label: "Carte mentale", onClick: () => createPage(null, "mindmap") },
     ...BUILTIN_TEMPLATES.map((t) => ({ label: `Modèle : ${t.title}`, onClick: () => createFromTemplate(t) })),
     ...userTemplates.map((t) => ({ label: `Modèle : ${displayTitle(t)}`, onClick: () => createFromTemplate(t) })),
     { label: "Importer du Markdown…", onClick: importMarkdown },
@@ -163,11 +165,13 @@ function PageMenu({
 }: { x: number; y: number; page: PageMeta; onClose: () => void; onRename: () => void; onChildCreated: () => void }) {
   const { createPage, trashPage, upsertPage, fail } = useApp();
   const items: MenuItem[] = [
-    ...(page.kind === "database"
+    ...(page.kind !== "document"
       ? []
       : [
           { label: "Nouvelle sous-page", onClick: () => createPage(page.id).then(onChildCreated) },
           { label: "Nouvelle base de données ici", onClick: () => createDatabase(page.id).then(onChildCreated) },
+          { label: "Nouveau dessin ici", onClick: () => createPage(page.id, "drawing").then(onChildCreated) },
+          { label: "Nouvelle carte mentale ici", onClick: () => createPage(page.id, "mindmap").then(onChildCreated) },
         ]),
     { label: "Renommer", onClick: onRename },
     {
@@ -288,7 +292,7 @@ function TreeItem(props: {
         >
           <Icon name={isOpen ? "chevronDown" : "chevronRight"} size={13} />
         </button>
-        <span className="tree-icon">{p.icon ?? <Icon name={p.kind === "database" ? "table" : "page"} size={15} />}</span>
+        <span className="tree-icon">{p.icon ?? <Icon name={kindIcon(p.kind)} size={15} />}</span>
         {renaming === p.id ? (
           <input
             className="tree-rename"

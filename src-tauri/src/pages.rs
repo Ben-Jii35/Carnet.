@@ -9,6 +9,34 @@ use serde_json::Value;
 use std::collections::BTreeSet;
 
 pub const FORMAT_TIPTAP: &str = "tiptap-json";
+pub const FORMAT_EXCALIDRAW: &str = "excalidraw-json";
+pub const FORMAT_MINDMAP: &str = "mindmap-json";
+
+/// Types de pages et leur format de contenu.
+pub const KIND_DOCUMENT: &str = "document";
+pub const KIND_DRAWING: &str = "drawing";
+pub const KIND_MINDMAP: &str = "mindmap";
+
+/// Format de contenu associé à un type de page. Les bases de données gardent
+/// un document TipTap (description) : leurs lignes sont des pages enfants.
+pub fn format_for_kind(kind: &str) -> &'static str {
+    match kind {
+        KIND_DRAWING => FORMAT_EXCALIDRAW,
+        KIND_MINDMAP => FORMAT_MINDMAP,
+        _ => FORMAT_TIPTAP,
+    }
+}
+
+/// Contenu vide d'un nouveau type de page.
+pub fn empty_content(kind: &str) -> Value {
+    match kind {
+        KIND_DRAWING => serde_json::json!({ "elements": [], "appState": {}, "files": {} }),
+        KIND_MINDMAP => serde_json::json!({
+            "root": { "id": "root", "text": "", "children": [] }
+        }),
+        _ => serde_json::json!({ "type": "doc", "content": [{ "type": "paragraph" }] }),
+    }
+}
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -82,6 +110,9 @@ fn next_position(conn: &Connection, parent_id: Option<&str>) -> Result<f64> {
 }
 
 pub fn create(conn: &Connection, parent_id: Option<&str>, title: &str, kind: &str) -> Result<PageMeta> {
+    if !matches!(kind, KIND_DOCUMENT | KIND_DRAWING | KIND_MINDMAP | "database") {
+        return Err(AppError::Invalid(format!("Type de page inconnu : {kind}")));
+    }
     if let Some(p) = parent_id {
         let parent = get(conn, p)?;
         if parent.trashed_at.is_some() {
@@ -96,10 +127,10 @@ pub fn create(conn: &Connection, parent_id: Option<&str>, title: &str, kind: &st
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6)",
         params![id, parent_id, kind, title, pos, now],
     )?;
-    let empty = serde_json::json!({ "type": "doc", "content": [{ "type": "paragraph" }] });
+    let empty = empty_content(kind);
     conn.execute(
         "INSERT INTO page_content (page_id, format, data, text) VALUES (?1, ?2, ?3, '')",
-        params![id, FORMAT_TIPTAP, serde_json::to_vec(&empty)?],
+        params![id, format_for_kind(kind), serde_json::to_vec(&empty)?],
     )?;
     conn.execute(
         "INSERT INTO pages_fts (title, text, page_id) VALUES (?1, '', ?2)",
@@ -140,11 +171,11 @@ pub fn set_cover(conn: &mut Connection, id: &str, file_id: Option<&str>) -> Resu
         "UPDATE pages SET cover_file = ?2, updated_at = ?3 WHERE id = ?1",
         params![id, file_id, now_ms()],
     )?;
-    let data: Option<Vec<u8>> = tx
-        .query_row("SELECT data FROM page_content WHERE page_id = ?1 AND format = ?2", params![id, FORMAT_TIPTAP], |r| r.get(0))
+    let data: Option<(String, Vec<u8>)> = tx
+        .query_row("SELECT format, data FROM page_content WHERE page_id = ?1", [id], |r| Ok((r.get(0)?, r.get(1)?)))
         .optional()?;
     let mut ids = match data {
-        Some(d) => extract_file_ids(&serde_json::from_slice(&d)?),
+        Some((format, d)) => derive(&format, &serde_json::from_slice(&d)?).file_ids,
         None => BTreeSet::new(),
     };
     if let Some(f) = file_id {
@@ -273,17 +304,17 @@ pub fn save_content(conn: &mut Connection, id: &str, doc: &Value) -> Result<()> 
     if page.is_locked {
         return Err(AppError::Invalid("Page verrouillée".into()));
     }
-    let text = extract_text(doc);
-    let mut file_ids = extract_file_ids(doc);
+    let format = format_for_kind(&page.kind);
+    validate(format, doc)?;
+    let Derived { text, mut file_ids, links } = derive(format, doc);
     if let Some(c) = &page.cover_file {
         file_ids.insert(c.clone());
     }
-    let links = extract_page_links(doc);
     let tx = conn.transaction()?;
     tx.execute(
         "INSERT INTO page_content (page_id, format, data, text) VALUES (?1, ?2, ?3, ?4)
          ON CONFLICT(page_id) DO UPDATE SET format = excluded.format, data = excluded.data, text = excluded.text",
-        params![id, FORMAT_TIPTAP, serde_json::to_vec(doc)?, text],
+        params![id, format, serde_json::to_vec(doc)?, text],
     )?;
     tx.execute("UPDATE pages SET updated_at = ?2 WHERE id = ?1", params![id, now_ms()])?;
     tx.execute("DELETE FROM pages_fts WHERE page_id = ?1", [id])?;
@@ -302,6 +333,117 @@ pub fn save_content(conn: &mut Connection, id: &str, doc: &Value) -> Result<()> 
     }
     tx.commit()?;
     Ok(())
+}
+
+/// Données dérivées d'un contenu : texte indexé, fichiers référencés, liens.
+pub struct Derived {
+    pub text: String,
+    pub file_ids: BTreeSet<String>,
+    pub links: BTreeSet<String>,
+}
+
+/// Refuse un contenu dont la forme ne correspond pas au format (protège le coffre
+/// contre un enregistrement corrompu venu de l'interface).
+fn validate(format: &str, doc: &Value) -> Result<()> {
+    let ok = match format {
+        FORMAT_EXCALIDRAW => doc.get("elements").is_some_and(Value::is_array),
+        FORMAT_MINDMAP => doc.pointer("/root/id").is_some_and(Value::is_string),
+        _ => doc.get("type").and_then(Value::as_str) == Some("doc"),
+    };
+    if ok { Ok(()) } else { Err(AppError::Invalid(format!("Contenu invalide pour le format {format}"))) }
+}
+
+pub fn derive(format: &str, doc: &Value) -> Derived {
+    match format {
+        FORMAT_EXCALIDRAW => Derived {
+            text: drawing_text(doc),
+            file_ids: drawing_file_ids(doc),
+            links: BTreeSet::new(),
+        },
+        FORMAT_MINDMAP => Derived {
+            text: mindmap_text(doc),
+            file_ids: BTreeSet::new(),
+            links: extract_page_links_mindmap(doc),
+        },
+        _ => Derived { text: extract_text(doc), file_ids: extract_file_ids(doc), links: extract_page_links(doc) },
+    }
+}
+
+/// Textes d'un dessin Excalidraw (éléments texte non supprimés), un par ligne.
+pub fn drawing_text(doc: &Value) -> String {
+    let mut lines = Vec::new();
+    for el in doc.get("elements").and_then(Value::as_array).into_iter().flatten() {
+        if el.get("isDeleted").and_then(Value::as_bool) == Some(true) {
+            continue;
+        }
+        if let Some(t) = el.get("text").and_then(Value::as_str) {
+            if !t.trim().is_empty() {
+                lines.push(t.trim().to_string());
+            }
+        }
+    }
+    lines.join("\n")
+}
+
+/// Fichiers du coffre utilisés par les images d'un dessin : `files.<id>.vaultFileId`,
+/// limité aux images encore présentes dans la scène.
+pub fn drawing_file_ids(doc: &Value) -> BTreeSet<String> {
+    let used: BTreeSet<&str> = doc
+        .get("elements")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter(|e| e.get("isDeleted").and_then(Value::as_bool) != Some(true))
+        .filter_map(|e| e.get("fileId").and_then(Value::as_str))
+        .collect();
+    let mut ids = BTreeSet::new();
+    if let Some(files) = doc.get("files").and_then(Value::as_object) {
+        for (k, f) in files {
+            if !used.contains(k.as_str()) {
+                continue;
+            }
+            if let Some(v) = f.get("vaultFileId").and_then(Value::as_str) {
+                ids.insert(v.to_string());
+            }
+        }
+    }
+    ids
+}
+
+/// Texte d'une carte mentale : un nœud par ligne, indenté selon sa profondeur.
+pub fn mindmap_text(doc: &Value) -> String {
+    fn walk(n: &Value, depth: usize, out: &mut Vec<String>) {
+        let t = n.get("text").and_then(Value::as_str).unwrap_or("").trim();
+        if !t.is_empty() {
+            out.push(format!("{}{}", "  ".repeat(depth), t));
+        }
+        for c in n.get("children").and_then(Value::as_array).into_iter().flatten() {
+            walk(c, depth + 1, out);
+        }
+    }
+    let mut out = Vec::new();
+    if let Some(root) = doc.get("root") {
+        walk(root, 0, &mut out);
+    }
+    out.join("\n")
+}
+
+fn extract_page_links_mindmap(doc: &Value) -> BTreeSet<String> {
+    fn walk(n: &Value, out: &mut BTreeSet<String>) {
+        if let Some(p) = n.get("pageId").and_then(Value::as_str) {
+            if !p.is_empty() {
+                out.insert(p.to_string());
+            }
+        }
+        for c in n.get("children").and_then(Value::as_array).into_iter().flatten() {
+            walk(c, out);
+        }
+    }
+    let mut out = BTreeSet::new();
+    if let Some(root) = doc.get("root") {
+        walk(root, &mut out);
+    }
+    out
 }
 
 /// Types de nœuds TipTap considérés comme des blocs (saut de ligne dans le texte brut).

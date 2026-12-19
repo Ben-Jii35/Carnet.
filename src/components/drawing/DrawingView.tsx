@@ -1,0 +1,190 @@
+import { Excalidraw, MainMenu, exportToBlob, exportToSvg, getSceneVersion } from "@excalidraw/excalidraw";
+import "@excalidraw/excalidraw/index.css";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { api, fileUrl } from "../../api";
+import { useApp } from "../../stores/app";
+import { schedule } from "../editor/autosave";
+
+// Polices servies par l'application (voir vite.config.ts) : aucun accès réseau.
+(window as unknown as { EXCALIDRAW_ASSET_PATH: string }).EXCALIDRAW_ASSET_PATH = `${window.location.origin}/excalidraw/`;
+
+type AnyObj = Record<string, unknown>;
+/** Image d'un dessin : le contenu est un fichier du coffre, pas un dataURL dans le JSON. */
+type StoredFile = { vaultFileId: string; mimeType: string; created?: number };
+export type DrawingScene = { elements: AnyObj[]; appState: AnyObj; files: Record<string, StoredFile> };
+
+export type DrawingHandle = {
+  exportPng: () => Promise<Blob>;
+  exportSvg: () => Promise<string>;
+};
+
+// Seuls ces réglages sont conservés : le reste (sélection, outil, zoom) est propre à la session.
+const KEPT_APP_STATE = ["viewBackgroundColor", "gridModeEnabled", "currentItemFontFamily", "currentItemStrokeColor"] as const;
+
+function pickAppState(s: AnyObj): AnyObj {
+  const out: AnyObj = {};
+  for (const k of KEPT_APP_STATE) if (s[k] !== undefined) out[k] = s[k];
+  return out;
+}
+
+async function dataUrlFromVault(id: string): Promise<string> {
+  const blob = await (await fetch(fileUrl(id))).blob();
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result));
+    r.onerror = () => reject(r.error);
+    r.readAsDataURL(blob);
+  });
+}
+
+function dataUrlToFile(dataURL: string, name: string): File {
+  const [head, b64] = dataURL.split(",");
+  const mime = /data:([^;]+)/.exec(head)?.[1] ?? "application/octet-stream";
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  const ext = mime.split("/")[1]?.replace("svg+xml", "svg").replace("jpeg", "jpg") ?? "bin";
+  return new File([bytes], `${name}.${ext}`, { type: mime });
+}
+
+function useDark(): boolean {
+  const theme = useApp((s) => s.config.theme);
+  const [dark, setDark] = useState(() => document.documentElement.dataset.theme === "dark");
+  useEffect(() => {
+    setDark(document.documentElement.dataset.theme === "dark");
+    const obs = new MutationObserver(() => setDark(document.documentElement.dataset.theme === "dark"));
+    obs.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    return () => obs.disconnect();
+  }, [theme]);
+  return dark;
+}
+
+export default function DrawingView({
+  pageId,
+  initial,
+  onReady,
+}: {
+  pageId: string;
+  initial: unknown;
+  onReady?: (h: DrawingHandle) => void;
+}) {
+  const fail = useApp((s) => s.fail);
+  const dark = useDark();
+  const scene = (initial ?? {}) as Partial<DrawingScene>;
+  const [loaded, setLoaded] = useState<AnyObj | null>(null);
+  const stored = useRef<Record<string, StoredFile>>({ ...(scene.files ?? {}) });
+  const uploading = useRef(new Map<string, Promise<void>>());
+  const lastVersion = useRef<number>(-1);
+  const apiRef = useRef<{ getSceneElements: () => readonly AnyObj[]; getAppState: () => AnyObj; getFiles: () => AnyObj } | null>(null);
+
+  // Chargement : les images sont relues depuis le coffre avant d'ouvrir la scène.
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      const files: AnyObj = {};
+      for (const [id, f] of Object.entries(stored.current)) {
+        try {
+          files[id] = { id, mimeType: f.mimeType, dataURL: await dataUrlFromVault(f.vaultFileId), created: f.created ?? Date.now() };
+        } catch {
+          // Fichier manquant : l'image apparaîtra vide, la scène reste utilisable.
+        }
+      }
+      if (!alive) return;
+      lastVersion.current = getSceneVersion((scene.elements ?? []) as never);
+      setLoaded({
+        elements: scene.elements ?? [],
+        appState: { ...(scene.appState ?? {}), collaborators: new Map() },
+        files,
+        scrollToContent: true,
+      });
+    })();
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pageId]);
+
+  const save = useCallback(async () => {
+    const a = apiRef.current;
+    if (!a) return;
+    await Promise.all(uploading.current.values());
+    const elements = a.getSceneElements() as AnyObj[];
+    const used = new Set(elements.map((e) => e.fileId).filter(Boolean) as string[]);
+    const files: Record<string, StoredFile> = {};
+    for (const id of used) if (stored.current[id]) files[id] = stored.current[id];
+    const doc: DrawingScene = { elements: elements.map((e) => ({ ...e })), appState: pickAppState(a.getAppState()), files };
+    await api.pageSaveContent(pageId, doc);
+  }, [pageId]);
+
+  const onChange = useCallback(
+    (elements: readonly AnyObj[], _appState: AnyObj, files: AnyObj) => {
+      // Nouvelles images : copiées dans le coffre (dédupliquées par empreinte).
+      for (const [id, f] of Object.entries(files as Record<string, { dataURL?: string; mimeType?: string; created?: number }>)) {
+        if (stored.current[id] || uploading.current.has(id) || !f.dataURL) continue;
+        const job = api
+          .fileImportBytes(dataUrlToFile(f.dataURL, "dessin"))
+          .then((info) => {
+            stored.current[id] = { vaultFileId: info.id, mimeType: f.mimeType ?? info.mime, created: f.created };
+            schedule(pageId, () => save().catch(fail), 300);
+          })
+          .catch(fail)
+          .finally(() => uploading.current.delete(id));
+        uploading.current.set(id, job);
+      }
+      const v = getSceneVersion(elements as never);
+      if (v === lastVersion.current) return;
+      lastVersion.current = v;
+      schedule(pageId, () => save().catch(fail), 700);
+    },
+    [pageId, save, fail],
+  );
+
+  useEffect(() => {
+    onReady?.({
+      exportPng: async () => {
+        const a = apiRef.current!;
+        return exportToBlob({
+          elements: a.getSceneElements() as never,
+          appState: { ...a.getAppState(), exportBackground: true, exportWithDarkMode: false } as never,
+          files: a.getFiles() as never,
+          mimeType: "image/png",
+          exportPadding: 24,
+          getDimensions: (w: number, h: number) => ({ width: w * 2, height: h * 2, scale: 2 }),
+        });
+      },
+      exportSvg: async () => {
+        const a = apiRef.current!;
+        const svg = await exportToSvg({
+          elements: a.getSceneElements() as never,
+          appState: { ...a.getAppState(), exportBackground: true, exportWithDarkMode: false } as never,
+          files: a.getFiles() as never,
+          exportPadding: 24,
+        });
+        return new XMLSerializer().serializeToString(svg);
+      },
+    });
+  }, [onReady]);
+
+  if (!loaded) return <div className="drawing loading" />;
+  return (
+    <div className="drawing">
+      <Excalidraw
+        excalidrawAPI={(a) => (apiRef.current = a as never)}
+        initialData={loaded as never}
+        onChange={onChange as never}
+        langCode="fr-FR"
+        theme={dark ? "dark" : "light"}
+        UIOptions={{
+          canvasActions: { loadScene: false, saveToActiveFile: false, export: false, saveAsImage: false, toggleTheme: false },
+          tools: { image: true },
+        }}
+      >
+        <MainMenu>
+          <MainMenu.DefaultItems.ClearCanvas />
+          <MainMenu.DefaultItems.ChangeCanvasBackground />
+          <MainMenu.DefaultItems.Help />
+        </MainMenu>
+      </Excalidraw>
+    </div>
+  );
+}

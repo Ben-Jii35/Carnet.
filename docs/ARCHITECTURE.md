@@ -167,8 +167,18 @@ Une base est une page `kind = 'database'` ; chaque ligne est une page enfant (on
 | **V1** (livrée, 0.1.0) | Projet Tauri Linux/Windows · assistant premier lancement · créer/ouvrir/basculer de coffre · arborescence (créer, renommer, déplacer, supprimer, corbeille, favoris) · éditeur par blocs de base (texte, titres, listes, cases, code coloré, citations, séparateur, images) avec menu `/` et raccourcis Markdown · enregistrement continu · images dans `files/images/` avec suppression synchronisée + nettoyage · sauvegarde auto + restauration · recherche plein texte · thème clair/sombre · CI qui produit `.deb` + AppImage. |
 | V2 (livrée, 0.2.0) | Éditeur complet (callouts, toggles, tableaux, fichiers, embeds, équations KaTeX, glisser-déposer de blocs) · liens `[[ ]]`/`@` et rétroliens · icônes et couvertures · modèles · import/export Markdown, export PDF. |
 | V3 (livrée, 0.3.0) | Bases de données (propriétés typées, vues tableau/kanban/liste/galerie/calendrier, filtres, tris, groupes, formules) · packaging complet (`.rpm`, `.msi`/NSIS, PKGBUILD AUR, AppStream). |
-| V4 | Pages « Dessin » (Excalidraw) et « Carte mentale » (React Flow + mise en page auto, conversion liste ↔ carte, export image). |
+| V4 (livrée, 0.4.0) | Pages « Dessin » (Excalidraw) et « Carte mentale » (moteur maison : mise en page auto, clavier, replis, couleurs, glisser-déposer, conversion liste ↔ carte, export PNG/SVG). |
 | V5 | Verrouillage par mot de passe (Argon2id + XChaCha20-Poly1305, pièces jointes chiffrées, verrouillage auto). |
 | V6 | IA intégrée (API ou locale), jamais sur les pages verrouillées. |
 
 L'ordre V3/V4/V5 pourra être revu selon tes retours.
+
+### Pages dessin et carte mentale (V4)
+
+| Type (`pages.kind`) | Format (`page_content.format`) | Contenu |
+|---|---|---|
+| `document`, `database` | `tiptap-json` | document TipTap |
+| `drawing` | `excalidraw-json` | `{ elements, appState, files }` ; `files.<id>.vaultFileId` pointe vers un fichier du coffre (pas de dataURL dans la page) |
+| `mindmap` | `mindmap-json` | `{ root: { id, text, color?, collapsed?, pageId?, children[] } }` |
+
+`pages::derive(format, doc)` calcule pour chaque format le texte indexé, les fichiers référencés et les liens. Les positions des nœuds d'une carte ne sont pas enregistrées : la mise en page est recalculée à l'affichage, ce qui garde le format simple et les conversions sans perte. Excalidraw est chargé à la demande et ses polices sont servies par l'application (`/excalidraw/fonts`).

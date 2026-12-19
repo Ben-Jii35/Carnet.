@@ -87,7 +87,9 @@ export async function createFromTemplate(tpl: BuiltinTemplate | PageMeta, parent
       title = tpl.title;
       icon = tpl.icon;
     }
-    let page = await api.pageCreate(parentId, title);
+    // Un modèle garde son type (dessin, carte mentale) ; une base sert de page texte.
+    const kind = "key" in tpl || tpl.kind === "database" ? "document" : tpl.kind;
+    let page = await api.pageCreate(parentId, title, kind);
     await api.pageSaveContent(page.id, doc);
     if (icon) page = await api.pageSetIcon(page.id, icon);
     upsertPage(page);

@@ -1,9 +1,12 @@
+/** Types de pages : texte (TipTap), base de données, dessin (Excalidraw), carte mentale. */
+export type PageKind = "document" | "database" | "drawing" | "mindmap";
+
 // Types miroirs des structures Rust (sérialisées en camelCase).
 
 export interface PageMeta {
   id: string;
   parentId: string | null;
-  kind: string;
+  kind: PageKind;
   title: string;
   icon: string | null;
   position: number;

@@ -18,6 +18,7 @@
       <li>Éditeur par blocs : titres, listes, cases à cocher, tableaux, code, équations, images</li>
       <li>Pages imbriquées, liens entre pages et rétroliens</li>
       <li>Bases de données avec vues tableau, kanban, liste, galerie et calendrier</li>
+      <li>Tableaux blancs (Excalidraw) et cartes mentales</li>
       <li>Recherche plein texte et sauvegardes automatiques</li>
       <li>Import et export Markdown, export PDF</li>
     </ul>
@@ -45,6 +46,9 @@
     <binary>carnet</binary>
   </provides>
   <releases>
+    <release version="0.4.0" date="2026-12-19">
+      <description><p>Pages dessin (Excalidraw) et cartes mentales, conversion liste et carte, export PNG et SVG.</p></description>
+    </release>
     <release version="0.3.0" date="2026-12-19">
       <description><p>Bases de données (tableau, kanban, liste, galerie, calendrier), formules, packaging complet.</p></description>
     </release>

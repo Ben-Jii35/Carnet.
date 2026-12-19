@@ -2,6 +2,17 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions selon [SemVer](https://semver.org/lang/fr/).
 
+## [0.4.0] — V4 — 2026-12-19
+
+### Ajouté
+- Pages « Dessin » : tableau blanc Excalidraw intégré (formes, flèches, texte, main levée, images), en français, suivant le thème clair ou sombre. Les polices sont embarquées : rien n'est chargé depuis Internet.
+- Les images d'un dessin sont des fichiers du coffre (dédupliqués, comptés dans les références, nettoyés comme les autres) et non des données recopiées dans la page.
+- Pages « Carte mentale » : mise en page automatique équilibrée, ajout rapide au clavier (`Tab` enfant, `Entrée` sœur, `F2` renommer, flèches pour naviguer, `Espace` replier, `Suppr`), couleurs par branche, glisser-déposer pour rattacher ou réordonner, annuler/rétablir, zoom et déplacement, collage d'un plan à puces.
+- Conversion liste à puces ↔ carte mentale (titres et listes d'une page deviennent les branches ; une carte devient une page liste).
+- Export PNG et SVG des dessins et des cartes ; export d'une carte en liste Markdown.
+- Le texte des dessins et des cartes est indexé par la recherche ; une carte peut contenir des liens vers des pages (rétroliens).
+- Aucun changement de schéma : les nouveaux types utilisent les colonnes `pages.kind` et `page_content.format` prévues dès la V1. Le contenu enregistré est validé selon le type de page.
+
 ## [0.3.0] — V3 — 2026-12-19
 
 ### Ajouté

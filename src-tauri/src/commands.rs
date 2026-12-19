@@ -120,8 +120,12 @@ pub fn pages_list(state: St) -> Result<Vec<PageMeta>> {
 }
 
 #[tauri::command]
-pub fn page_create(state: St, parent_id: Option<String>, title: Option<String>) -> Result<PageMeta> {
-    state.with_vault(|v| pages::create(&v.conn, parent_id.as_deref(), title.as_deref().unwrap_or(""), "document"))
+pub fn page_create(state: St, parent_id: Option<String>, title: Option<String>, kind: Option<String>) -> Result<PageMeta> {
+    let kind = kind.as_deref().unwrap_or(pages::KIND_DOCUMENT);
+    if kind == "database" {
+        return Err(crate::error::AppError::Invalid("Utiliser db_create".into()));
+    }
+    state.with_vault(|v| pages::create(&v.conn, parent_id.as_deref(), title.as_deref().unwrap_or(""), kind))
 }
 
 #[tauri::command]
@@ -220,6 +224,23 @@ pub fn file_import_bytes(state: St, request: tauri::ipc::Request) -> Result<File
         .map(crate::util::percent_decode)
         .unwrap_or_else(|| "fichier.bin".into());
     state.with_vault(|v| files::import_bytes(v, &name, bytes))
+}
+
+/// Écrit un export (PNG, SVG…) à l'emplacement choisi par l'utilisateur dans la boîte
+/// « Enregistrer sous ». Corps binaire, chemin encodé en URI dans `x-dest`.
+#[tauri::command]
+pub fn export_write(request: tauri::ipc::Request) -> Result<()> {
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
+        return Err(AppError::Invalid("Corps binaire attendu".into()));
+    };
+    let dest = request
+        .headers()
+        .get("x-dest")
+        .and_then(|h| h.to_str().ok())
+        .map(crate::util::percent_decode)
+        .ok_or_else(|| AppError::Invalid("Destination manquante".into()))?;
+    std::fs::write(&dest, bytes)?;
+    Ok(())
 }
 
 #[tauri::command]

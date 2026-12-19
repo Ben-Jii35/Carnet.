@@ -15,7 +15,8 @@ export const api = {
   setTheme: (theme: T.Theme) => invoke<void>("set_theme", { theme }),
 
   pagesList: () => invoke<T.PageMeta[]>("pages_list"),
-  pageCreate: (parentId: string | null, title = "") => invoke<T.PageMeta>("page_create", { parentId, title }),
+  pageCreate: (parentId: string | null, title = "", kind: T.PageKind = "document") =>
+    invoke<T.PageMeta>("page_create", { parentId, title, kind }),
   pageRename: (id: string, title: string) => invoke<T.PageMeta>("page_rename", { id, title }),
   pageSetIcon: (id: string, icon: string | null) => invoke<T.PageMeta>("page_set_icon", { id, icon }),
   pageSetFavorite: (id: string, favorite: boolean) => invoke<T.PageMeta>("page_set_favorite", { id, favorite }),
@@ -37,6 +38,10 @@ export const api = {
   fileImportBytes: async (file: File) =>
     invoke<T.FileInfo>("file_import_bytes", new Uint8Array(await file.arrayBuffer()), {
       headers: { "x-file-name": encodeURIComponent(file.name || "image.png") },
+    }),
+  exportWrite: async (dest: string, data: Blob | string) =>
+    invoke<void>("export_write", typeof data === "string" ? new TextEncoder().encode(data) : new Uint8Array(await data.arrayBuffer()), {
+      headers: { "x-dest": encodeURIComponent(dest) },
     }),
   fileInfo: (id: string) => invoke<T.FileInfo>("file_info", { id }),
   fileOpen: (id: string) => invoke<void>("file_open", { id }),
