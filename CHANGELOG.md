@@ -2,6 +2,15 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions selon [SemVer](https://semver.org/lang/fr/).
 
+## [0.7.0] — V7 — 2026-12-19
+
+### Ajouté
+- **Dossiers** : un nouveau type de page qui sert à ranger. Il affiche son contenu (pages, sous-dossiers), accepte le glisser-déposer et propose de créer page, dossier, base, dessin ou carte mentale à l'intérieur.
+- **Tâches** (en haut de la barre latérale) : saisie rapide en langage naturel (« Appeler Léa demain 14h !! » donne l'échéance et la priorité), groupes En retard / Aujourd'hui / Demain / 7 prochains jours / Plus tard / Sans date, priorité, notes, page liée, compteur des tâches du jour.
+- **Calendrier** : vues mois et semaine, événements sur la journée ou avec horaires, répétitions (jour, semaine, mois, année, jours ouvrés, et règles RRULE importées), suppression d'une seule occurrence, glisser-déposer des événements et des tâches, note liée à un événement, plusieurs calendriers avec couleurs et masquage.
+- **iCalendar (.ics)** : import d'un fichier (événements et tâches VTODO), abonnement par adresse `https://` ou `webcal://` (lecture seule, actualisé à l'ouverture et à la demande), export d'un calendrier ou de tout (événements et tâches). Fuseaux horaires convertis vers l'heure locale.
+- Migration de schéma 5 (`tasks`, `calendars`, `events`).
+
 ## [0.6.0] — V6 — 2026-12-19
 
 ### Ajouté

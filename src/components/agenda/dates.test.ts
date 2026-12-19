@@ -1,0 +1,53 @@
+import { describe, expect, it } from "vitest";
+import { dueLabel, layoutDay, monthGrid, parseLocal, parseQuickTask, startOfWeek, taskGroup, toDateStr, toDateTimeStr } from "./dates";
+
+// Samedi 19 décembre 2026, 10 h.
+const NOW = new Date(2026, 11, 19, 10, 0);
+
+describe("dates", () => {
+  it("convertit et revient", () => {
+    expect(toDateStr(parseLocal("2026-03-05"))).toBe("2026-03-05");
+    expect(toDateTimeStr(parseLocal("2026-03-05T07:45:00"))).toBe("2026-03-05T07:45:00");
+  });
+
+  it("grille du mois commençant le lundi", () => {
+    const g = monthGrid(2026, 11);
+    expect(g).toHaveLength(42);
+    expect(toDateStr(g[0])).toBe("2026-11-30");
+    expect(g.every((d, i) => (d.getDay() + 6) % 7 === i % 7)).toBe(true);
+    expect(toDateStr(startOfWeek(NOW))).toBe("2026-12-14");
+  });
+
+  it("groupe les tâches par échéance", () => {
+    expect(taskGroup(null, NOW)).toBe("none");
+    expect(taskGroup("2026-12-18", NOW)).toBe("overdue");
+    expect(taskGroup("2026-12-19T09:00:00", NOW)).toBe("overdue");
+    expect(taskGroup("2026-12-19T18:00:00", NOW)).toBe("today");
+    expect(taskGroup("2026-12-19", NOW)).toBe("today");
+    expect(taskGroup("2026-12-20", NOW)).toBe("tomorrow");
+    expect(taskGroup("2026-12-24", NOW)).toBe("week");
+    expect(taskGroup("2027-01-10", NOW)).toBe("later");
+  });
+
+  it("libellés d'échéance", () => {
+    expect(dueLabel("2026-12-19T14:00:00", NOW)).toBe("aujourd'hui 14:00");
+    expect(dueLabel("2026-12-20", NOW)).toBe("demain");
+    expect(dueLabel("2026-12-22", NOW)).toBe("mardi");
+    expect(dueLabel("2026-12-30", NOW)).toBe("mer. 30 déc.");
+    expect(dueLabel("2027-01-04", NOW)).toMatch(/^lun\. 4 janv\. 2027$/);
+  });
+
+  it("saisie rapide", () => {
+    expect(parseQuickTask("Appeler Léa demain 14h !!", NOW)).toEqual({ title: "Appeler Léa", due: "2026-12-20T14:00:00", priority: 2 });
+    expect(parseQuickTask("Rendre le rapport lundi", NOW)).toEqual({ title: "Rendre le rapport", due: "2026-12-21", priority: 0 });
+    expect(parseQuickTask("Sport samedi 18h30", NOW).due).toBe("2026-12-26T18:30:00");
+    expect(parseQuickTask("Lire 2 chapitres", NOW)).toEqual({ title: "Lire 2 chapitres", due: null, priority: 0 });
+    expect(parseQuickTask("Payer ! aujourd'hui", NOW)).toEqual({ title: "Payer", due: "2026-12-19", priority: 1 });
+  });
+
+  it("place côte à côte les événements qui se chevauchent", () => {
+    const h = (a: number, b: number) => ({ start: new Date(2026, 0, 1, a), end: new Date(2026, 0, 1, b) });
+    const out = layoutDay([h(9, 11), h(10, 12), h(13, 14)]);
+    expect(out.map((o) => [o.col, o.cols])).toEqual([[0, 2], [1, 2], [0, 1]]);
+  });
+});

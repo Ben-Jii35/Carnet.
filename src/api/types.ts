@@ -1,5 +1,5 @@
 /** Types de pages : texte (TipTap), base de données, dessin (Excalidraw), carte mentale. */
-export type PageKind = "document" | "database" | "drawing" | "mindmap";
+export type PageKind = "document" | "database" | "drawing" | "mindmap" | "folder";
 
 // Types miroirs des structures Rust (sérialisées en camelCase).
 
@@ -220,4 +220,92 @@ export interface AiRequest {
   task: AiTask;
   pageId: string | null;
   selection: string | null;
+}
+
+// --- Tâches et calendrier (V7). Dates locales : "AAAA-MM-JJ" ou "AAAA-MM-JJTHH:MM:SS".
+
+export interface Task {
+  id: string;
+  uid: string;
+  title: string;
+  notes: string;
+  done: boolean;
+  /** 0 aucune, 1 basse, 2 moyenne, 3 haute. */
+  priority: number;
+  due: string | null;
+  pageId: string | null;
+  position: number;
+  createdAt: number;
+  updatedAt: number;
+  completedAt: number | null;
+}
+
+export interface TaskInput {
+  title: string;
+  notes: string;
+  done: boolean;
+  priority: number;
+  due: string | null;
+  pageId: string | null;
+}
+
+export interface Calendar {
+  id: string;
+  name: string;
+  color: string;
+  source: "local" | "import" | "subscription";
+  url: string | null;
+  visible: boolean;
+  refreshedAt: number | null;
+  readOnly: boolean;
+  eventCount: number;
+}
+
+export interface AgendaEvent {
+  id: string;
+  calendarId: string;
+  uid: string;
+  recurrenceId: string;
+  title: string;
+  description: string;
+  location: string;
+  start: string;
+  /** Fin exclusive pour une journée entière (comme en iCalendar). */
+  end: string | null;
+  allDay: boolean;
+  rrule: string | null;
+  exdates: string[];
+  pageId: string | null;
+}
+
+export interface EventInput {
+  calendarId: string;
+  title: string;
+  description: string;
+  location: string;
+  start: string;
+  end: string | null;
+  allDay: boolean;
+  rrule: string | null;
+  pageId: string | null;
+}
+
+export interface Occurrence {
+  eventId: string;
+  calendarId: string;
+  title: string;
+  location: string;
+  start: string;
+  end: string;
+  allDay: boolean;
+  recurring: boolean;
+  readOnly: boolean;
+  color: string;
+  pageId: string | null;
+}
+
+export interface ImportReport {
+  calendarId: string | null;
+  events: number;
+  tasks: number;
 }

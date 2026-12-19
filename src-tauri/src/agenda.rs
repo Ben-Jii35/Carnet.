@@ -1,0 +1,713 @@
+//! Tâches, calendriers et événements (V7), import / abonnement / export iCalendar.
+
+use crate::error::{AppError, Result};
+use crate::ical::{self, IcsEvent, IcsTodo};
+use crate::util::{new_id, now_ms};
+use chrono::{Duration, NaiveDateTime};
+use rusqlite::{params, Connection, OptionalExtension, Row};
+use serde::{Deserialize, Serialize};
+
+pub const SOURCE_LOCAL: &str = "local";
+pub const SOURCE_IMPORT: &str = "import";
+pub const SOURCE_SUBSCRIPTION: &str = "subscription";
+const DEFAULT_COLORS: [&str; 6] = ["#d9730d", "#2f7fc1", "#448361", "#9065b0", "#c14c8a", "#787774"];
+
+fn valid_date(s: &str) -> bool {
+    ical::parse_floating(s).is_some()
+}
+
+fn check_date(s: Option<&str>) -> Result<()> {
+    match s {
+        Some(d) if !valid_date(d) => Err(AppError::Invalid(format!("Date invalide : {d}"))),
+        _ => Ok(()),
+    }
+}
+
+fn check_page(conn: &Connection, page_id: Option<&str>) -> Result<()> {
+    if let Some(p) = page_id {
+        let ok: bool = conn
+            .query_row("SELECT 1 FROM pages WHERE id = ?1", [p], |_| Ok(true))
+            .optional()?
+            .unwrap_or(false);
+        if !ok {
+            return Err(AppError::NotFound("page".into()));
+        }
+    }
+    Ok(())
+}
+
+// ---------------------------------------------------------------------------
+// Tâches
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Task {
+    pub id: String,
+    pub uid: String,
+    pub title: String,
+    pub notes: String,
+    pub done: bool,
+    pub priority: i64,
+    pub due: Option<String>,
+    pub page_id: Option<String>,
+    pub position: f64,
+    pub created_at: i64,
+    pub updated_at: i64,
+    pub completed_at: Option<i64>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TaskInput {
+    pub title: String,
+    #[serde(default)]
+    pub notes: String,
+    #[serde(default)]
+    pub done: bool,
+    #[serde(default)]
+    pub priority: i64,
+    #[serde(default)]
+    pub due: Option<String>,
+    #[serde(default)]
+    pub page_id: Option<String>,
+}
+
+const TASK_COLS: &str = "id, uid, title, notes, done, priority, due, page_id, position, created_at, updated_at, completed_at";
+
+fn task_row(r: &Row) -> rusqlite::Result<Task> {
+    Ok(Task {
+        id: r.get(0)?,
+        uid: r.get(1)?,
+        title: r.get(2)?,
+        notes: r.get(3)?,
+        done: r.get::<_, i64>(4)? != 0,
+        priority: r.get(5)?,
+        due: r.get(6)?,
+        page_id: r.get(7)?,
+        position: r.get(8)?,
+        created_at: r.get(9)?,
+        updated_at: r.get(10)?,
+        completed_at: r.get(11)?,
+    })
+}
+
+pub fn task_list(conn: &Connection) -> Result<Vec<Task>> {
+    let mut st = conn.prepare(&format!(
+        "SELECT {TASK_COLS} FROM tasks ORDER BY done, due IS NULL, due, priority DESC, position"
+    ))?;
+    let rows = st.query_map([], task_row)?.collect::<rusqlite::Result<Vec<_>>>()?;
+    Ok(rows)
+}
+
+pub fn task_get(conn: &Connection, id: &str) -> Result<Task> {
+    conn.query_row(&format!("SELECT {TASK_COLS} FROM tasks WHERE id = ?1"), [id], task_row)
+        .optional()?
+        .ok_or_else(|| AppError::NotFound("tâche".into()))
+}
+
+fn validate_task(conn: &Connection, t: &TaskInput) -> Result<()> {
+    if t.title.trim().is_empty() {
+        return Err(AppError::Invalid("Le titre de la tâche est vide.".into()));
+    }
+    if !(0..=3).contains(&t.priority) {
+        return Err(AppError::Invalid("Priorité invalide.".into()));
+    }
+    check_date(t.due.as_deref())?;
+    check_page(conn, t.page_id.as_deref())
+}
+
+pub fn task_create(conn: &Connection, t: &TaskInput) -> Result<Task> {
+    validate_task(conn, t)?;
+    let id = new_id();
+    let now = now_ms();
+    let pos: f64 = conn.query_row("SELECT COALESCE(MAX(position), 0) + 1 FROM tasks", [], |r| r.get(0))?;
+    conn.execute(
+        "INSERT INTO tasks (id, uid, title, notes, done, priority, due, page_id, position, created_at, updated_at, completed_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?10, ?11)",
+        params![
+            id,
+            format!("{id}@carnet"),
+            t.title.trim(),
+            t.notes,
+            t.done as i64,
+            t.priority,
+            t.due,
+            t.page_id,
+            pos,
+            now,
+            t.done.then_some(now)
+        ],
+    )?;
+    task_get(conn, &id)
+}
+
+pub fn task_update(conn: &Connection, id: &str, t: &TaskInput) -> Result<Task> {
+    validate_task(conn, t)?;
+    let old = task_get(conn, id)?;
+    let now = now_ms();
+    let completed = match (old.done, t.done) {
+        (false, true) => Some(now),
+        (true, true) => old.completed_at,
+        _ => None,
+    };
+    conn.execute(
+        "UPDATE tasks SET title = ?2, notes = ?3, done = ?4, priority = ?5, due = ?6, page_id = ?7,
+         updated_at = ?8, completed_at = ?9 WHERE id = ?1",
+        params![id, t.title.trim(), t.notes, t.done as i64, t.priority, t.due, t.page_id, now, completed],
+    )?;
+    task_get(conn, id)
+}
+
+pub fn task_delete(conn: &Connection, id: &str) -> Result<()> {
+    conn.execute("DELETE FROM tasks WHERE id = ?1", [id])?;
+    Ok(())
+}
+
+/// Supprime les tâches terminées. Renvoie leur nombre.
+pub fn task_clear_done(conn: &Connection) -> Result<usize> {
+    Ok(conn.execute("DELETE FROM tasks WHERE done = 1", [])?)
+}
+
+// ---------------------------------------------------------------------------
+// Calendriers
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Calendar {
+    pub id: String,
+    pub name: String,
+    pub color: String,
+    pub source: String,
+    pub url: Option<String>,
+    pub visible: bool,
+    pub refreshed_at: Option<i64>,
+    pub read_only: bool,
+    pub event_count: i64,
+}
+
+fn calendar_row(r: &Row) -> rusqlite::Result<Calendar> {
+    let source: String = r.get(3)?;
+    Ok(Calendar {
+        id: r.get(0)?,
+        name: r.get(1)?,
+        color: r.get(2)?,
+        read_only: source == SOURCE_SUBSCRIPTION,
+        source,
+        url: r.get(4)?,
+        visible: r.get::<_, i64>(5)? != 0,
+        refreshed_at: r.get(6)?,
+        event_count: r.get(7)?,
+    })
+}
+
+const CAL_SELECT: &str = "SELECT c.id, c.name, c.color, c.source, c.url, c.visible, c.refreshed_at,
+    (SELECT COUNT(*) FROM events e WHERE e.calendar_id = c.id) FROM calendars c";
+
+/// Liste les calendriers ; crée « Personnel » au premier appel.
+pub fn calendar_list(conn: &Connection) -> Result<Vec<Calendar>> {
+    let n: i64 = conn.query_row("SELECT COUNT(*) FROM calendars", [], |r| r.get(0))?;
+    if n == 0 {
+        insert_calendar(conn, "Personnel", DEFAULT_COLORS[0], SOURCE_LOCAL, None)?;
+    }
+    let mut st = conn.prepare(&format!("{CAL_SELECT} ORDER BY c.position"))?;
+    let rows = st.query_map([], calendar_row)?.collect::<rusqlite::Result<Vec<_>>>()?;
+    Ok(rows)
+}
+
+pub fn calendar_get(conn: &Connection, id: &str) -> Result<Calendar> {
+    conn.query_row(&format!("{CAL_SELECT} WHERE c.id = ?1"), [id], calendar_row)
+        .optional()?
+        .ok_or_else(|| AppError::NotFound("calendrier".into()))
+}
+
+fn insert_calendar(conn: &Connection, name: &str, color: &str, source: &str, url: Option<&str>) -> Result<String> {
+    let id = new_id();
+    let pos: f64 = conn.query_row("SELECT COALESCE(MAX(position), 0) + 1 FROM calendars", [], |r| r.get(0))?;
+    conn.execute(
+        "INSERT INTO calendars (id, name, color, source, url, visible, refreshed_at, position, created_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, 1, NULL, ?6, ?7)",
+        params![id, name.trim(), color, source, url, pos, now_ms()],
+    )?;
+    Ok(id)
+}
+
+fn next_color(conn: &Connection) -> Result<&'static str> {
+    let n: i64 = conn.query_row("SELECT COUNT(*) FROM calendars", [], |r| r.get(0))?;
+    Ok(DEFAULT_COLORS[(n as usize) % DEFAULT_COLORS.len()])
+}
+
+fn check_color(c: &str) -> Result<()> {
+    let ok = c.len() == 7 && c.starts_with('#') && c[1..].chars().all(|x| x.is_ascii_hexdigit());
+    if ok { Ok(()) } else { Err(AppError::Invalid("Couleur invalide.".into())) }
+}
+
+pub fn calendar_create(conn: &Connection, name: &str) -> Result<Calendar> {
+    if name.trim().is_empty() {
+        return Err(AppError::Invalid("Le nom du calendrier est vide.".into()));
+    }
+    let color = next_color(conn)?;
+    let id = insert_calendar(conn, name, color, SOURCE_LOCAL, None)?;
+    calendar_get(conn, &id)
+}
+
+pub fn calendar_update(conn: &Connection, id: &str, name: &str, color: &str, visible: bool) -> Result<Calendar> {
+    check_color(color)?;
+    if name.trim().is_empty() {
+        return Err(AppError::Invalid("Le nom du calendrier est vide.".into()));
+    }
+    let n = conn.execute(
+        "UPDATE calendars SET name = ?2, color = ?3, visible = ?4 WHERE id = ?1",
+        params![id, name.trim(), color, visible as i64],
+    )?;
+    if n == 0 {
+        return Err(AppError::NotFound("calendrier".into()));
+    }
+    calendar_get(conn, id)
+}
+
+pub fn calendar_delete(conn: &Connection, id: &str) -> Result<()> {
+    conn.execute("DELETE FROM calendars WHERE id = ?1", [id])?;
+    Ok(())
+}
+
+// ---------------------------------------------------------------------------
+// Événements
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Event {
+    pub id: String,
+    pub calendar_id: String,
+    pub uid: String,
+    pub recurrence_id: String,
+    pub title: String,
+    pub description: String,
+    pub location: String,
+    pub start: String,
+    pub end: Option<String>,
+    pub all_day: bool,
+    pub rrule: Option<String>,
+    pub exdates: Vec<String>,
+    pub page_id: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EventInput {
+    pub calendar_id: String,
+    pub title: String,
+    #[serde(default)]
+    pub description: String,
+    #[serde(default)]
+    pub location: String,
+    pub start: String,
+    #[serde(default)]
+    pub end: Option<String>,
+    #[serde(default)]
+    pub all_day: bool,
+    #[serde(default)]
+    pub rrule: Option<String>,
+    #[serde(default)]
+    pub page_id: Option<String>,
+}
+
+const EVENT_COLS: &str =
+    "id, calendar_id, uid, recurrence_id, title, description, location, start, end, all_day, rrule, exdates, page_id";
+
+fn event_row(r: &Row) -> rusqlite::Result<Event> {
+    let ex: String = r.get(11)?;
+    Ok(Event {
+        id: r.get(0)?,
+        calendar_id: r.get(1)?,
+        uid: r.get(2)?,
+        recurrence_id: r.get(3)?,
+        title: r.get(4)?,
+        description: r.get(5)?,
+        location: r.get(6)?,
+        start: r.get(7)?,
+        end: r.get(8)?,
+        all_day: r.get::<_, i64>(9)? != 0,
+        rrule: r.get(10)?,
+        exdates: serde_json::from_str(&ex).unwrap_or_default(),
+        page_id: r.get(12)?,
+    })
+}
+
+pub fn event_get(conn: &Connection, id: &str) -> Result<Event> {
+    conn.query_row(&format!("SELECT {EVENT_COLS} FROM events WHERE id = ?1"), [id], event_row)
+        .optional()?
+        .ok_or_else(|| AppError::NotFound("événement".into()))
+}
+
+fn writable_calendar(conn: &Connection, id: &str) -> Result<()> {
+    if calendar_get(conn, id)?.read_only {
+        return Err(AppError::Invalid("Ce calendrier est un abonnement : il est en lecture seule.".into()));
+    }
+    Ok(())
+}
+
+fn validate_event(conn: &Connection, e: &EventInput) -> Result<()> {
+    if e.title.trim().is_empty() {
+        return Err(AppError::Invalid("Le titre de l'événement est vide.".into()));
+    }
+    check_date(Some(&e.start))?;
+    check_date(e.end.as_deref())?;
+    if let (Some(s), Some(end)) = (ical::parse_floating(&e.start), e.end.as_deref().and_then(ical::parse_floating)) {
+        if end < s {
+            return Err(AppError::Invalid("La fin est avant le début.".into()));
+        }
+    }
+    if let Some(r) = &e.rrule {
+        if ical::parse_rrule(r).is_none() {
+            return Err(AppError::Invalid("Règle de répétition non prise en charge.".into()));
+        }
+    }
+    writable_calendar(conn, &e.calendar_id)?;
+    check_page(conn, e.page_id.as_deref())
+}
+
+/// Normalise les dates selon « journée entière ». Pour une journée entière, la fin
+/// est exclusive (comme en iCalendar) : un événement d'un jour finit le lendemain.
+fn normalize(e: &EventInput) -> (String, Option<String>) {
+    let s = ical::parse_floating(&e.start).unwrap();
+    let start = ical::format_floating(s, e.all_day);
+    let end = e.end.as_deref().and_then(ical::parse_floating).map(|d| ical::format_floating(d, e.all_day));
+    let end = if e.all_day && end.as_deref().is_none_or(|x| x <= start.as_str()) {
+        Some(ical::format_floating(s + Duration::days(1), true))
+    } else {
+        end
+    };
+    (start, end)
+}
+
+pub fn event_create(conn: &Connection, e: &EventInput) -> Result<Event> {
+    validate_event(conn, e)?;
+    let (start, end) = normalize(e);
+    let id = new_id();
+    let now = now_ms();
+    conn.execute(
+        "INSERT INTO events (id, calendar_id, uid, recurrence_id, title, description, location, start, end, all_day, rrule, exdates, page_id, created_at, updated_at)
+         VALUES (?1, ?2, ?3, '', ?4, ?5, ?6, ?7, ?8, ?9, ?10, '[]', ?11, ?12, ?12)",
+        params![
+            id,
+            e.calendar_id,
+            format!("{id}@carnet"),
+            e.title.trim(),
+            e.description,
+            e.location,
+            start,
+            end,
+            e.all_day as i64,
+            e.rrule,
+            e.page_id,
+            now
+        ],
+    )?;
+    event_get(conn, &id)
+}
+
+pub fn event_update(conn: &Connection, id: &str, e: &EventInput) -> Result<Event> {
+    let old = event_get(conn, id)?;
+    writable_calendar(conn, &old.calendar_id)?;
+    validate_event(conn, e)?;
+    let (start, end) = normalize(e);
+    // Une série qui change de début ou de règle perd ses exclusions devenues sans objet.
+    let keep_ex = old.start == start && old.rrule == e.rrule;
+    conn.execute(
+        "UPDATE events SET calendar_id = ?2, title = ?3, description = ?4, location = ?5, start = ?6, end = ?7,
+         all_day = ?8, rrule = ?9, page_id = ?10, exdates = CASE WHEN ?11 THEN exdates ELSE '[]' END, updated_at = ?12
+         WHERE id = ?1",
+        params![
+            id,
+            e.calendar_id,
+            e.title.trim(),
+            e.description,
+            e.location,
+            start,
+            end,
+            e.all_day as i64,
+            e.rrule,
+            e.page_id,
+            keep_ex,
+            now_ms()
+        ],
+    )?;
+    event_get(conn, id)
+}
+
+pub fn event_delete(conn: &Connection, id: &str) -> Result<()> {
+    let old = event_get(conn, id)?;
+    writable_calendar(conn, &old.calendar_id)?;
+    conn.execute("DELETE FROM events WHERE id = ?1", [id])?;
+    Ok(())
+}
+
+/// Retire une seule occurrence d'une série (ajoute une date d'exclusion).
+pub fn event_skip_occurrence(conn: &Connection, id: &str, occurrence: &str) -> Result<Event> {
+    let mut ev = event_get(conn, id)?;
+    writable_calendar(conn, &ev.calendar_id)?;
+    check_date(Some(occurrence))?;
+    if !ev.exdates.iter().any(|x| x == occurrence) {
+        ev.exdates.push(occurrence.to_string());
+    }
+    conn.execute(
+        "UPDATE events SET exdates = ?2, updated_at = ?3 WHERE id = ?1",
+        params![id, serde_json::to_string(&ev.exdates)?, now_ms()],
+    )?;
+    event_get(conn, id)
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Occurrence {
+    pub event_id: String,
+    pub calendar_id: String,
+    pub title: String,
+    pub location: String,
+    pub start: String,
+    pub end: String,
+    pub all_day: bool,
+    pub recurring: bool,
+    pub read_only: bool,
+    pub color: String,
+    pub page_id: Option<String>,
+}
+
+fn default_end(start: NaiveDateTime, all_day: bool) -> NaiveDateTime {
+    if all_day { start + Duration::days(1) } else { start + Duration::hours(1) }
+}
+
+/// Occurrences des calendriers visibles qui chevauchent [from, to[.
+pub fn range(conn: &Connection, from: &str, to: &str) -> Result<Vec<Occurrence>> {
+    let (Some(f), Some(t)) = (ical::parse_floating(from), ical::parse_floating(to)) else {
+        return Err(AppError::Invalid("Plage de dates invalide.".into()));
+    };
+    let mut st = conn.prepare(&format!(
+        "SELECT {}, c.color, c.source FROM events e JOIN calendars c ON c.id = e.calendar_id WHERE c.visible = 1",
+        EVENT_COLS.split(", ").map(|c| format!("e.{c}")).collect::<Vec<_>>().join(", ")
+    ))?;
+    let rows = st
+        .query_map([], |r| Ok((event_row(r)?, r.get::<_, String>(13)?, r.get::<_, String>(14)?)))?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+
+    // Occurrences modifiées d'une série : elles remplacent la date d'origine.
+    let mut overridden: std::collections::HashSet<(String, String, NaiveDateTime)> = Default::default();
+    for (e, _, _) in &rows {
+        if let Some(rid) = (!e.recurrence_id.is_empty()).then(|| ical::parse_floating(&e.recurrence_id)).flatten() {
+            overridden.insert((e.calendar_id.clone(), e.uid.clone(), rid));
+        }
+    }
+
+    let mut out = Vec::new();
+    for (e, color, source) in rows {
+        let Some(s) = ical::parse_floating(&e.start) else { continue };
+        let end = e.end.as_deref().and_then(ical::parse_floating).filter(|x| *x > s).unwrap_or_else(|| default_end(s, e.all_day));
+        let dur = end - s;
+        let rule = e.rrule.as_deref().filter(|_| e.recurrence_id.is_empty()).and_then(ical::parse_rrule);
+        let starts: Vec<NaiveDateTime> = match &rule {
+            Some(r) => {
+                let ex: Vec<NaiveDateTime> = e.exdates.iter().filter_map(|x| ical::parse_floating(x)).collect();
+                ical::occurrences(s, dur, r, &ex, f, t)
+                    .into_iter()
+                    .filter(|d| !overridden.contains(&(e.calendar_id.clone(), e.uid.clone(), *d)))
+                    .collect()
+            }
+            None if s < t && end > f => vec![s],
+            None => vec![],
+        };
+        for o in starts {
+            out.push(Occurrence {
+                event_id: e.id.clone(),
+                calendar_id: e.calendar_id.clone(),
+                title: e.title.clone(),
+                location: e.location.clone(),
+                start: ical::format_floating(o, e.all_day),
+                end: ical::format_floating(o + dur, e.all_day),
+                all_day: e.all_day,
+                recurring: rule.is_some(),
+                read_only: source == SOURCE_SUBSCRIPTION,
+                color: color.clone(),
+                page_id: e.page_id.clone(),
+            });
+        }
+    }
+    out.sort_by(|a, b| (!a.all_day, &a.start).cmp(&(!b.all_day, &b.start)));
+    Ok(out)
+}
+
+// ---------------------------------------------------------------------------
+// iCalendar
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ImportReport {
+    pub calendar_id: Option<String>,
+    pub events: usize,
+    pub tasks: usize,
+}
+
+fn insert_ics_events(conn: &Connection, calendar_id: &str, events: &[IcsEvent]) -> Result<usize> {
+    let now = now_ms();
+    let mut st = conn.prepare(
+        "INSERT OR REPLACE INTO events (id, calendar_id, uid, recurrence_id, title, description, location, start, end, all_day, rrule, exdates, page_id, created_at, updated_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, NULL, ?13, ?13)",
+    )?;
+    let mut n = 0;
+    for e in events {
+        // Une règle illisible est ignorée : l'événement reste visible une fois.
+        let rrule = e.rrule.as_deref().filter(|r| ical::parse_rrule(r).is_some());
+        st.execute(params![
+            new_id(),
+            calendar_id,
+            e.uid,
+            e.recurrence_id,
+            if e.summary.trim().is_empty() { "(Sans titre)" } else { e.summary.trim() },
+            e.description,
+            e.location,
+            e.start,
+            e.end,
+            e.all_day as i64,
+            rrule,
+            serde_json::to_string(&e.exdates)?,
+            now
+        ])?;
+        n += 1;
+    }
+    Ok(n)
+}
+
+/// Importe le texte d'un .ics : les événements dans un nouveau calendrier,
+/// les tâches (VTODO) dans la liste de tâches (mises à jour si déjà importées).
+pub fn import_ics(conn: &mut Connection, text: &str, fallback_name: &str) -> Result<ImportReport> {
+    let cal = ical::parse(text);
+    if cal.events.is_empty() && cal.todos.is_empty() {
+        return Err(AppError::Invalid("Aucun événement ni tâche dans ce fichier.".into()));
+    }
+    let tx = conn.transaction()?;
+    let mut report = ImportReport { calendar_id: None, events: 0, tasks: 0 };
+    if !cal.events.is_empty() {
+        let name = cal.name.clone().filter(|n| !n.trim().is_empty()).unwrap_or_else(|| fallback_name.to_string());
+        let color = next_color(&tx)?;
+        let id = insert_calendar(&tx, &name, color, SOURCE_IMPORT, None)?;
+        report.events = insert_ics_events(&tx, &id, &cal.events)?;
+        report.calendar_id = Some(id);
+    }
+    report.tasks = import_todos(&tx, &cal.todos)?;
+    tx.commit()?;
+    Ok(report)
+}
+
+fn import_todos(conn: &Connection, todos: &[IcsTodo]) -> Result<usize> {
+    let now = now_ms();
+    let mut n = 0;
+    for t in todos {
+        let title = if t.summary.trim().is_empty() { "(Sans titre)" } else { t.summary.trim() };
+        let existing: Option<String> = conn.query_row("SELECT id FROM tasks WHERE uid = ?1", [&t.uid], |r| r.get(0)).optional()?;
+        match existing {
+            Some(id) => {
+                conn.execute(
+                    "UPDATE tasks SET title = ?2, notes = ?3, done = ?4, priority = ?5, due = ?6, updated_at = ?7,
+                     completed_at = CASE WHEN ?4 = 1 THEN COALESCE(completed_at, ?7) ELSE NULL END WHERE id = ?1",
+                    params![id, title, t.description, t.completed as i64, t.priority, t.due, now],
+                )?;
+            }
+            None => {
+                let pos: f64 = conn.query_row("SELECT COALESCE(MAX(position), 0) + 1 FROM tasks", [], |r| r.get(0))?;
+                conn.execute(
+                    "INSERT INTO tasks (id, uid, title, notes, done, priority, due, page_id, position, created_at, updated_at, completed_at)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, NULL, ?8, ?9, ?9, ?10)",
+                    params![new_id(), t.uid, title, t.description, t.completed as i64, t.priority, t.due, pos, now, t.completed.then_some(now)],
+                )?;
+            }
+        }
+        n += 1;
+    }
+    Ok(n)
+}
+
+/// Adresse d'abonnement normalisée (`webcal://` → `https://`). Seuls http et https sont acceptés.
+pub fn normalize_url(url: &str) -> Result<String> {
+    let u = url.trim();
+    let u = if let Some(rest) = u.strip_prefix("webcal://").or_else(|| u.strip_prefix("webcals://")) {
+        format!("https://{rest}")
+    } else {
+        u.to_string()
+    };
+    if !(u.starts_with("https://") || u.starts_with("http://")) || u.len() < 12 {
+        return Err(AppError::Invalid("Adresse invalide : elle doit commencer par https://, http:// ou webcal://".into()));
+    }
+    Ok(u)
+}
+
+/// Crée un abonnement à partir d'un .ics déjà téléchargé.
+pub fn subscribe(conn: &mut Connection, url: &str, name: Option<&str>, text: &str) -> Result<Calendar> {
+    let cal = ical::parse(text);
+    if !text.contains("BEGIN:VCALENDAR") {
+        return Err(AppError::Invalid("Cette adresse ne renvoie pas un calendrier iCalendar.".into()));
+    }
+    let tx = conn.transaction()?;
+    let name = name
+        .map(str::to_string)
+        .filter(|n| !n.trim().is_empty())
+        .or(cal.name.clone())
+        .unwrap_or_else(|| "Abonnement".into());
+    let color = next_color(&tx)?;
+    let id = insert_calendar(&tx, &name, color, SOURCE_SUBSCRIPTION, Some(url))?;
+    insert_ics_events(&tx, &id, &cal.events)?;
+    tx.execute("UPDATE calendars SET refreshed_at = ?2 WHERE id = ?1", params![id, now_ms()])?;
+    tx.commit()?;
+    calendar_get(conn, &id)
+}
+
+/// Remplace les événements d'un abonnement par la version téléchargée.
+pub fn refresh_subscription(conn: &mut Connection, id: &str, text: &str) -> Result<Calendar> {
+    let c = calendar_get(conn, id)?;
+    if c.source != SOURCE_SUBSCRIPTION {
+        return Err(AppError::Invalid("Ce calendrier n'est pas un abonnement.".into()));
+    }
+    if !text.contains("BEGIN:VCALENDAR") {
+        return Err(AppError::Invalid("L'adresse ne renvoie plus un calendrier iCalendar.".into()));
+    }
+    let cal = ical::parse(text);
+    let tx = conn.transaction()?;
+    tx.execute("DELETE FROM events WHERE calendar_id = ?1", [id])?;
+    insert_ics_events(&tx, id, &cal.events)?;
+    tx.execute("UPDATE calendars SET refreshed_at = ?2 WHERE id = ?1", params![id, now_ms()])?;
+    tx.commit()?;
+    calendar_get(conn, id)
+}
+
+/// Produit un .ics avec les calendriers demandés (tous si vide) et, au choix, les tâches.
+pub fn export_ics(conn: &Connection, calendar_ids: &[String], include_tasks: bool) -> Result<String> {
+    let cals = calendar_list(conn)?;
+    let chosen: Vec<&Calendar> = cals.iter().filter(|c| calendar_ids.is_empty() || calendar_ids.contains(&c.id)).collect();
+    let mut events = Vec::new();
+    for c in &chosen {
+        let mut st = conn.prepare(&format!("SELECT {EVENT_COLS} FROM events WHERE calendar_id = ?1 ORDER BY start"))?;
+        for e in st.query_map([&c.id], event_row)? {
+            let e = e?;
+            events.push(IcsEvent {
+                uid: e.uid,
+                recurrence_id: e.recurrence_id,
+                summary: e.title,
+                description: e.description,
+                location: e.location,
+                start: e.start,
+                end: e.end,
+                all_day: e.all_day,
+                rrule: e.rrule,
+                exdates: e.exdates,
+            });
+        }
+    }
+    let todos: Vec<IcsTodo> = if include_tasks {
+        task_list(conn)?
+            .into_iter()
+            .map(|t| IcsTodo { uid: t.uid, summary: t.title, description: t.notes, due: t.due, completed: t.done, priority: t.priority })
+            .collect()
+    } else {
+        vec![]
+    };
+    let name = if chosen.len() == 1 && !include_tasks { chosen[0].name.clone() } else { "Carnet".to_string() };
+    Ok(ical::write(&name, &events, &todos))
+}

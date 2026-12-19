@@ -1,0 +1,167 @@
+// Dates locales « flottantes » partagées avec le cœur Rust :
+// "AAAA-MM-JJ" (journée entière) ou "AAAA-MM-JJTHH:MM:SS".
+
+const pad = (n: number) => String(n).padStart(2, "0");
+
+export function toDateStr(d: Date): string {
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+export function toDateTimeStr(d: Date): string {
+  return `${toDateStr(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}:00`;
+}
+
+export function parseLocal(s: string): Date {
+  const [date, time = "00:00:00"] = s.split("T");
+  const [y, m, d] = date.split("-").map(Number);
+  const [hh, mm, ss] = time.split(":").map(Number);
+  return new Date(y, m - 1, d, hh || 0, mm || 0, ss || 0);
+}
+
+export const hasTime = (s: string) => s.includes("T");
+
+export function addDays(d: Date, n: number): Date {
+  const x = new Date(d);
+  x.setDate(x.getDate() + n);
+  return x;
+}
+
+export function startOfDay(d: Date): Date {
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+}
+
+/** Lundi de la semaine de `d`. */
+export function startOfWeek(d: Date): Date {
+  const x = startOfDay(d);
+  return addDays(x, -((x.getDay() + 6) % 7));
+}
+
+export const sameDay = (a: Date, b: Date) =>
+  a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+
+/** 6 semaines (42 jours) couvrant le mois, du lundi au dimanche. */
+export function monthGrid(year: number, month: number): Date[] {
+  const first = startOfWeek(new Date(year, month, 1));
+  return Array.from({ length: 42 }, (_, i) => addDays(first, i));
+}
+
+export const WEEKDAYS_SHORT = ["lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."];
+const MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+const DAYS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
+
+export const monthLabel = (y: number, m: number) => `${MONTHS[m]} ${y}`;
+export const timeLabel = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+export const dayLabel = (d: Date) => `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
+const MONTHS_SHORT = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+export const shortDate = (d: Date) => `${d.getDate()} ${MONTHS_SHORT[d.getMonth()]}`;
+
+export function weekLabel(monday: Date): string {
+  const sunday = addDays(monday, 6);
+  if (monday.getMonth() === sunday.getMonth()) return `${monday.getDate()} – ${sunday.getDate()} ${monthLabel(sunday.getFullYear(), sunday.getMonth())}`;
+  return `${monday.getDate()} ${MONTHS[monday.getMonth()]} – ${sunday.getDate()} ${monthLabel(sunday.getFullYear(), sunday.getMonth())}`;
+}
+
+/** Libellé court d'une échéance relative à aujourd'hui : « aujourd'hui 14:00 », « demain », « lun. 22 déc. ». */
+export function dueLabel(due: string, today = new Date()): string {
+  const d = parseLocal(due);
+  const t0 = startOfDay(today);
+  const diff = Math.round((startOfDay(d).getTime() - t0.getTime()) / 86_400_000);
+  let day: string;
+  if (diff === 0) day = "aujourd'hui";
+  else if (diff === 1) day = "demain";
+  else if (diff === -1) day = "hier";
+  else if (diff > 1 && diff < 7) day = DAYS[d.getDay()];
+  else day = `${WEEKDAYS_SHORT[(d.getDay() + 6) % 7]} ${shortDate(d)}${d.getFullYear() !== today.getFullYear() ? ` ${d.getFullYear()}` : ""}`;
+  return hasTime(due) ? `${day} ${timeLabel(d)}` : day;
+}
+
+export type TaskGroup = "overdue" | "today" | "tomorrow" | "week" | "later" | "none";
+export const GROUP_LABELS: Record<TaskGroup, string> = {
+  overdue: "En retard",
+  today: "Aujourd'hui",
+  tomorrow: "Demain",
+  week: "7 prochains jours",
+  later: "Plus tard",
+  none: "Sans date",
+};
+
+export function taskGroup(due: string | null, now = new Date()): TaskGroup {
+  if (!due) return "none";
+  const d = parseLocal(due);
+  const t0 = startOfDay(now);
+  const diff = Math.floor((startOfDay(d).getTime() - t0.getTime()) / 86_400_000);
+  if (diff < 0 || (diff === 0 && hasTime(due) && d < now)) return "overdue";
+  if (diff === 0) return "today";
+  if (diff === 1) return "tomorrow";
+  if (diff < 7) return "week";
+  return "later";
+}
+
+const WEEKDAY_WORDS: Record<string, number> = { dimanche: 0, lundi: 1, mardi: 2, mercredi: 3, jeudi: 4, vendredi: 5, samedi: 6 };
+
+/**
+ * Saisie rapide : « Appeler Léa demain 14h !! » → titre, échéance, priorité.
+ * Reconnaît aujourd'hui, demain, après-demain, un jour de la semaine, « 14h », « 14h30 », « 9:15 », et ! / !! / !!!.
+ */
+export function parseQuickTask(text: string, now = new Date()): { title: string; due: string | null; priority: number } {
+  let rest = ` ${text} `;
+  let priority = 0;
+  rest = rest.replace(/\s(!{1,3})(?=\s)/, (_, b: string) => {
+    priority = b.length;
+    return " ";
+  });
+  let day: Date | null = null;
+  const take = (re: RegExp, f: (m: RegExpMatchArray) => void) => {
+    const m = rest.match(re);
+    if (m) {
+      f(m);
+      rest = rest.replace(re, " ");
+    }
+  };
+  take(/\s(après-demain|apres-demain)(?=\s)/i, () => (day = addDays(startOfDay(now), 2)));
+  take(/\s(aujourd'hui|aujourd’hui)(?=\s)/i, () => (day = startOfDay(now)));
+  take(/\s(demain)(?=\s)/i, () => (day = addDays(startOfDay(now), 1)));
+  if (!day)
+    take(/\s(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?=\s)/i, (m) => {
+      const target = WEEKDAY_WORDS[m[1].toLowerCase()];
+      const delta = (target - now.getDay() + 7) % 7 || 7;
+      day = addDays(startOfDay(now), delta);
+    });
+  let time = null as [number, number] | null;
+  take(/\s(?:à\s)?([01]?\d|2[0-3])(?:h|:)([0-5]\d)?(?=\s)/i, (m) => (time = [Number(m[1]), Number(m[2] ?? 0)]));
+  if (time && !day) day = startOfDay(now);
+  const title = rest.replace(/\s+/g, " ").trim();
+  if (!day) return { title, due: null, priority };
+  const d = day as Date;
+  const tm = time as [number, number] | null;
+  if (tm) {
+    const [h, mi] = tm;
+    d.setHours(h, mi);
+    return { title, due: toDateTimeStr(d), priority };
+  }
+  return { title, due: toDateStr(d), priority };
+}
+
+/** Disposition des événements d'une journée en colonnes quand ils se chevauchent. */
+export function layoutDay<T extends { start: Date; end: Date }>(items: T[]): (T & { col: number; cols: number })[] {
+  const sorted = [...items].sort((a, b) => a.start.getTime() - b.start.getTime() || b.end.getTime() - a.end.getTime());
+  const out: (T & { col: number; cols: number })[] = [];
+  let cluster: (T & { col: number; cols: number })[] = [];
+  let clusterEnd = 0;
+  const flush = () => {
+    const cols = Math.max(1, ...cluster.map((c) => c.col + 1));
+    cluster.forEach((c) => (c.cols = cols));
+    out.push(...cluster);
+    cluster = [];
+  };
+  for (const it of sorted) {
+    if (cluster.length && it.start.getTime() >= clusterEnd) flush();
+    const used = new Set(cluster.filter((c) => c.end.getTime() > it.start.getTime()).map((c) => c.col));
+    let col = 0;
+    while (used.has(col)) col++;
+    cluster.push({ ...it, col, cols: 1 });
+    clusterEnd = Math.max(clusterEnd, it.end.getTime());
+  }
+  if (cluster.length) flush();
+  return out;
+}

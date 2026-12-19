@@ -47,6 +47,9 @@
     <binary>carnet</binary>
   </provides>
   <releases>
+    <release version="0.7.0" date="2026-12-19">
+      <description><p>Dossiers, tâches et calendrier avec import, abonnement et export iCalendar (.ics).</p></description>
+    </release>
     <release version="0.6.0" date="2026-12-19">
       <description><p>Assistant IA (Anthropic, OpenAI, Mistral ou modèle local), clés dans le trousseau du système, pages verrouillées jamais envoyées.</p></description>
     </release>

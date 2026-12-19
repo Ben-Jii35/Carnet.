@@ -22,6 +22,13 @@ const PATHS = {
   table: "M3 5h18v14H3zM3 10h18M3 15h18M9 5v14M15 5v14",
   pen: "M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5Z",
   mindmap: "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6ZM5 4a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm14 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4ZM5 16a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm14 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4ZM6.6 7.2l3 3M17.4 7.2l-3 3M6.6 16.8l3-3M17.4 16.8l-3-3",
+  folder: "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z",
+  tasks: "M4 5h4v4H4zM4 15h4v4H4zM11 7h9M11 17h9M5 7l1 1 2-2",
+  calendar: "M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Zm-2 5h18M8 3v4M16 3v4",
+  check: "M5 12.5 10 17.5 19 7",
+  refresh: "M20 11a8 8 0 0 0-14.9-3.5M4 4v4h4M4 13a8 8 0 0 0 14.9 3.5M20 20v-4h-4",
+  close: "M6 6l12 12M18 6 6 18",
+  repeat: "M17 2l3 3-3 3M4 11V9a4 4 0 0 1 4-4h12M7 22l-3-3 3-3M20 13v2a4 4 0 0 1-4 4H4",
   image: "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm4 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4Zm12 4-5-5L5 21",
 } as const;
 
@@ -29,7 +36,7 @@ export type IconName = keyof typeof PATHS;
 
 /** Icône par défaut d'un type de page. */
 export function kindIcon(kind: string): IconName {
-  return kind === "database" ? "table" : kind === "drawing" ? "pen" : kind === "mindmap" ? "mindmap" : "page";
+  return kind === "database" ? "table" : kind === "drawing" ? "pen" : kind === "mindmap" ? "mindmap" : kind === "folder" ? "folder" : "page";
 }
 
 export function Icon({ name, size = 16, className }: { name: IconName; size?: number; className?: string }) {

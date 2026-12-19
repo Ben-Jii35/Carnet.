@@ -3,7 +3,13 @@ import { api, errorMessage } from "../api";
 import { flushAll } from "../components/editor/autosave";
 import type { AppConfig, PageKind, PageMeta, Theme, VaultInfo } from "../api/types";
 
-export type View = { kind: "page"; id: string } | { kind: "trash" } | { kind: "settings" } | { kind: "home" };
+export type View =
+  | { kind: "page"; id: string }
+  | { kind: "trash" }
+  | { kind: "settings" }
+  | { kind: "home" }
+  | { kind: "tasks" }
+  | { kind: "calendar" };
 
 interface Toast {
   id: number;
@@ -131,7 +137,7 @@ export const useApp = create<AppStore>((set, get) => ({
 
   createPage: async (parentId, kind = "document") => {
     try {
-      const p = await api.pageCreate(parentId, "", kind);
+      const p = await api.pageCreate(parentId, kind === "folder" ? "Nouveau dossier" : "", kind);
       get().upsertPage(p);
       get().openPage(p.id);
       return p;

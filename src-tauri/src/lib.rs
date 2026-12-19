@@ -1,5 +1,6 @@
 //! Carnet. — cœur Rust de l'application.
 
+pub mod agenda;
 pub mod ai;
 pub mod app_config;
 pub mod backup;
@@ -9,6 +10,7 @@ pub mod databases;
 pub mod db;
 pub mod error;
 pub mod files;
+pub mod ical;
 pub mod locked;
 pub mod markdown;
 pub mod pages;
@@ -146,6 +148,25 @@ pub fn run() {
             commands::ai_models,
             commands::ai_run,
             commands::ai_cancel,
+            commands::tasks_list,
+            commands::task_create,
+            commands::task_update,
+            commands::task_delete,
+            commands::task_clear_done,
+            commands::calendars_list,
+            commands::calendar_create,
+            commands::calendar_update,
+            commands::calendar_delete,
+            commands::event_get,
+            commands::event_create,
+            commands::event_update,
+            commands::event_delete,
+            commands::event_skip_occurrence,
+            commands::agenda_range,
+            commands::ics_import,
+            commands::ics_subscribe,
+            commands::ics_refresh,
+            commands::ics_export,
         ])
         .build(tauri::generate_context!())
         .expect("erreur au démarrage de Carnet")

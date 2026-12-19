@@ -96,6 +96,29 @@ export const api = {
     invoke<string>("ai_run", { requestId, providerId, request }),
   aiCancel: (requestId: string) => invoke<void>("ai_cancel", { requestId }),
 
+  tasksList: () => invoke<T.Task[]>("tasks_list"),
+  taskCreate: (task: T.TaskInput) => invoke<T.Task>("task_create", { task }),
+  taskUpdate: (id: string, task: T.TaskInput) => invoke<T.Task>("task_update", { id, task }),
+  taskDelete: (id: string) => invoke<void>("task_delete", { id }),
+  taskClearDone: () => invoke<number>("task_clear_done"),
+  calendarsList: () => invoke<T.Calendar[]>("calendars_list"),
+  calendarCreate: (name: string) => invoke<T.Calendar>("calendar_create", { name }),
+  calendarUpdate: (id: string, name: string, color: string, visible: boolean) =>
+    invoke<T.Calendar>("calendar_update", { id, name, color, visible }),
+  calendarDelete: (id: string) => invoke<void>("calendar_delete", { id }),
+  eventGet: (id: string) => invoke<T.AgendaEvent>("event_get", { id }),
+  eventCreate: (event: T.EventInput) => invoke<T.AgendaEvent>("event_create", { event }),
+  eventUpdate: (id: string, event: T.EventInput) => invoke<T.AgendaEvent>("event_update", { id, event }),
+  eventDelete: (id: string) => invoke<void>("event_delete", { id }),
+  eventSkipOccurrence: (id: string, occurrence: string) =>
+    invoke<T.AgendaEvent>("event_skip_occurrence", { id, occurrence }),
+  agendaRange: (from: string, to: string) => invoke<T.Occurrence[]>("agenda_range", { from, to }),
+  icsImport: (path: string) => invoke<T.ImportReport>("ics_import", { path }),
+  icsSubscribe: (url: string, name: string | null) => invoke<T.Calendar>("ics_subscribe", { url, name }),
+  icsRefresh: (id: string) => invoke<T.Calendar>("ics_refresh", { id }),
+  icsExport: (path: string, calendarIds: string[], includeTasks: boolean) =>
+    invoke<void>("ics_export", { path, calendarIds, includeTasks }),
+
   search: (query: string) => invoke<T.SearchHit[]>("search", { query }),
 
   backupSettingsSet: (settings: T.BackupSettings) => invoke<T.VaultInfo>("backup_settings_set", { settings }),

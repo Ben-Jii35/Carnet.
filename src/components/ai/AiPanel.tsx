@@ -46,7 +46,7 @@ export function AiPanel({
   const [lastAction, setLastAction] = useState<Action | null>(null);
   const outRef = useRef<HTMLDivElement>(null);
   const locked = page.isLocked;
-  const pageActionsAllowed = !locked && page.kind !== "database";
+  const pageActionsAllowed = !locked && page.kind !== "database" && page.kind !== "folder";
 
   useEffect(() => {
     api.aiProviders().then(setProviders).catch(fail);

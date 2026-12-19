@@ -1,4 +1,6 @@
-import { useMemo, useState, type DragEvent, type MouseEvent } from "react";
+import { useEffect, useMemo, useState, type DragEvent, type MouseEvent } from "react";
+import { useAgenda } from "../../stores/agenda";
+import { taskGroup } from "../agenda/dates";
 import { api } from "../../api";
 import type { PageMeta } from "../../api/types";
 import { useApp } from "../../stores/app";
@@ -46,7 +48,12 @@ async function importMarkdown() {
 type DropPos = "before" | "inside" | "after";
 
 export function Sidebar() {
-  const { pages, view, openPage, createPage, setView, setSearchOpen } = useApp();
+  const { pages, view, vault, openPage, createPage, setView, setSearchOpen } = useApp();
+  const { tasks, loadTasks } = useAgenda();
+  useEffect(() => {
+    if (vault) loadTasks();
+  }, [vault?.path, loadTasks]); // eslint-disable-line react-hooks/exhaustive-deps
+  const dueNow = tasks.filter((t) => !t.done && ["overdue", "today"].includes(taskGroup(t.due))).length;
   const tree = useMemo(() => buildTree(pages), [pages]);
   const favorites = pages.filter((p) => p.isFavorite && p.trashedAt === null);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
@@ -56,6 +63,7 @@ export function Sidebar() {
   const userTemplates = pages.filter((p) => p.isTemplate && p.trashedAt === null);
   const newItems: MenuItem[] = [
     { label: "Page vide", onClick: () => createPage(null) },
+    { label: "Dossier", onClick: () => createPage(null, "folder") },
     { label: "Base de données", onClick: () => createDatabase(null) },
     { label: "Dessin", onClick: () => createPage(null, "drawing") },
     { label: "Carte mentale", onClick: () => createPage(null, "mindmap") },
@@ -96,6 +104,13 @@ export function Sidebar() {
             <Icon name="chevronDown" size={14} />
           </button>
         </div>
+        <button className={`side-btn${view.kind === "tasks" ? " active" : ""}`} onClick={() => setView({ kind: "tasks" })}>
+          <Icon name="tasks" className="ico" /> Tâches
+          {dueNow > 0 && <span className="side-count" title="En retard ou pour aujourd'hui">{dueNow}</span>}
+        </button>
+        <button className={`side-btn${view.kind === "calendar" ? " active" : ""}`} onClick={() => setView({ kind: "calendar" })}>
+          <Icon name="calendar" className="ico" /> Calendrier
+        </button>
       </nav>
 
       <div className="sidebar-scroll">
@@ -165,10 +180,11 @@ function PageMenu({
 }: { x: number; y: number; page: PageMeta; onClose: () => void; onRename: () => void; onChildCreated: () => void }) {
   const { createPage, trashPage, upsertPage, fail } = useApp();
   const items: MenuItem[] = [
-    ...(page.kind !== "document"
+    ...(page.kind !== "document" && page.kind !== "folder"
       ? []
       : [
-          { label: "Nouvelle sous-page", onClick: () => createPage(page.id).then(onChildCreated) },
+          { label: page.kind === "folder" ? "Nouvelle page dans le dossier" : "Nouvelle sous-page", onClick: () => createPage(page.id).then(onChildCreated) },
+          { label: "Nouveau dossier ici", onClick: () => createPage(page.id, "folder").then(onChildCreated) },
           { label: "Nouvelle base de données ici", onClick: () => createDatabase(page.id).then(onChildCreated) },
           { label: "Nouveau dessin ici", onClick: () => createPage(page.id, "drawing").then(onChildCreated) },
           { label: "Nouvelle carte mentale ici", onClick: () => createPage(page.id, "mindmap").then(onChildCreated) },
@@ -275,7 +291,10 @@ function TreeItem(props: {
         }}
         onDragLeave={() => setDrop(null)}
         onDrop={onDrop}
-        onClick={() => openPage(p.id)}
+        onClick={() => {
+          openPage(p.id);
+          if (p.kind === "folder") toggle(p.id, true);
+        }}
         onContextMenu={(e) => {
           e.preventDefault();
           onMenu(e, p);
