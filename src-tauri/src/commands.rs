@@ -835,3 +835,68 @@ pub fn ics_export(state: St, path: String, calendar_ids: Vec<String>, include_ta
     std::fs::write(PathBuf::from(path), text)?;
     Ok(())
 }
+
+// ---------------------------------------------------------------------------
+// Catégories et propriétés de page (V8)
+
+use crate::categories::{self, Category, ItemType, PageProperty};
+
+#[tauri::command]
+pub fn categories_list(state: St) -> Result<Vec<Category>> {
+    state.with_vault(|v| categories::list(&v.conn))
+}
+
+#[tauri::command]
+pub fn category_create(state: St, name: String, color: Option<String>) -> Result<Category> {
+    state.with_vault(|v| categories::create(&v.conn, &name, color.as_deref()))
+}
+
+#[tauri::command]
+pub fn category_update(state: St, id: String, name: String, color: String) -> Result<Category> {
+    state.with_vault(|v| categories::update(&v.conn, &id, &name, &color))
+}
+
+#[tauri::command]
+pub fn category_delete(state: St, id: String) -> Result<()> {
+    state.with_vault(|v| categories::delete(&v.conn, &id))
+}
+
+#[tauri::command]
+pub fn item_categories_set(state: St, item_type: ItemType, item_id: String, ids: Vec<String>) -> Result<()> {
+    state.with_vault(|v| categories::set_item(&mut v.conn, item_type, &item_id, &ids))
+}
+
+#[tauri::command]
+pub fn categories_assignments(state: St, item_type: ItemType) -> Result<std::collections::HashMap<String, Vec<String>>> {
+    state.with_vault(|v| categories::assignments(&v.conn, item_type))
+}
+
+#[tauri::command]
+pub fn page_properties_list(state: St) -> Result<Vec<PageProperty>> {
+    state.with_vault(|v| categories::properties(&v.conn))
+}
+
+#[tauri::command]
+pub fn page_property_create(state: St, name: String, kind: String, options: serde_json::Value) -> Result<PageProperty> {
+    state.with_vault(|v| categories::property_create(&v.conn, &name, &kind, &options))
+}
+
+#[tauri::command]
+pub fn page_property_update(state: St, id: String, name: String, kind: String, options: serde_json::Value) -> Result<PageProperty> {
+    state.with_vault(|v| categories::property_update(&mut v.conn, &id, &name, &kind, &options))
+}
+
+#[tauri::command]
+pub fn page_property_delete(state: St, id: String) -> Result<()> {
+    state.with_vault(|v| categories::property_delete(&v.conn, &id))
+}
+
+#[tauri::command]
+pub fn page_property_values(state: St, page_id: String) -> Result<std::collections::HashMap<String, serde_json::Value>> {
+    state.with_vault(|v| categories::page_values(&v.conn, &page_id))
+}
+
+#[tauri::command]
+pub fn page_property_set(state: St, page_id: String, property_id: String, value: serde_json::Value) -> Result<()> {
+    state.with_vault(|v| categories::set_page_value(&v.conn, &page_id, &property_id, &value))
+}

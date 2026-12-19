@@ -5,6 +5,8 @@ import { useAgenda } from "../../stores/agenda";
 import { useApp } from "../../stores/app";
 import { displayTitle } from "../../stores/tree";
 import { Icon } from "../common/Icon";
+import { useCategories } from "../../stores/categories";
+import { CategoryChips, CategoryPicker } from "../categories/CategoryPicker";
 import { dueLabel, GROUP_LABELS, hasTime, parseQuickTask, taskGroup, type TaskGroup } from "./dates";
 
 const GROUP_ORDER: TaskGroup[] = ["overdue", "today", "tomorrow", "week", "later", "none"];
@@ -37,6 +39,7 @@ function TaskRow({ task, selected, onSelect }: { task: Task; selected: boolean; 
       <TaskCheck task={task} />
       <span className="task-title">{task.title}</span>
       <span className="task-meta">
+        <CategoryChips itemType="task" itemId={task.id} max={2} />
         {task.priority > 0 && (
           <span className={`prio p${task.priority}`} title={`Priorité ${PRIORITY_LABELS[task.priority].toLowerCase()}`}>
             {"!".repeat(task.priority)}
@@ -110,6 +113,8 @@ export function TaskDetail({ task, onClose }: { task: Task; onClose: () => void 
             </option>
           ))}
         </select>
+        <label>Catégories</label>
+        <CategoryPicker itemType="task" itemId={task.id} label="Ajouter" />
         <label htmlFor="task-page">Page liée</label>
         <div className="row">
           <select id="task-page" className="input grow" value={task.pageId ?? ""} onChange={(e) => updateTask(task.id, { pageId: e.target.value || null })}>
@@ -150,13 +155,16 @@ export function TaskDetail({ task, onClose }: { task: Task; onClose: () => void 
   );
 }
 
-export function QuickAdd({ due, pageId, autoFocus }: { due?: string; pageId?: string; autoFocus?: boolean }) {
+export function QuickAdd({ due, pageId, autoFocus, categoryId }: { due?: string; pageId?: string; autoFocus?: boolean; categoryId?: string }) {
   const createTask = useAgenda((s) => s.createTask);
+  const setItem = useCategories((s) => s.setItem);
   const [text, setText] = useState("");
   const parsed = useMemo(() => parseQuickTask(text), [text]);
   const submit = async () => {
     if (!parsed.title) return;
-    await createTask({ title: parsed.title, notes: "", done: false, priority: parsed.priority, due: parsed.due ?? due ?? null, pageId: pageId ?? null });
+    const t = await createTask({ title: parsed.title, notes: "", done: false, priority: parsed.priority, due: parsed.due ?? due ?? null, pageId: pageId ?? null });
+    // Dans une vue filtrée, la nouvelle tâche prend la catégorie affichée.
+    if (t && categoryId) await setItem("task", t.id, [categoryId]);
     setText("");
   };
   return (
@@ -181,7 +189,10 @@ export function QuickAdd({ due, pageId, autoFocus }: { due?: string; pageId?: st
 }
 
 export function TasksView() {
-  const { tasks, loadTasks } = useAgenda();
+  const { tasks: allTasks, loadTasks } = useAgenda();
+  const { categories, byType } = useCategories();
+  const [filter, setFilter] = useState<string | null>(null);
+  const tasks = filter ? allTasks.filter((t) => (byType.task[t.id] ?? []).includes(filter)) : allTasks;
   const [tab, setTab] = useState<"todo" | "done">("todo");
   const [selected, setSelected] = useState<string | null>(null);
   const [, tick] = useState(0);
@@ -224,9 +235,21 @@ export function TasksView() {
             </button>
           </div>
         </div>
+        {categories.length > 0 && (
+          <div className="cat-filter">
+            <button className={`chip${filter === null ? " on" : ""}`} onClick={() => setFilter(null)}>
+              Toutes
+            </button>
+            {categories.filter((c) => c.tasks > 0 || c.id === filter).map((c) => (
+              <button key={c.id} className={`chip${filter === c.id ? " on" : ""}`} onClick={() => setFilter(filter === c.id ? null : c.id)}>
+                <span className="cat-dot" style={{ ["--cat" as string]: c.color }} /> {c.name}
+              </button>
+            ))}
+          </div>
+        )}
         {tab === "todo" ? (
           <>
-            <QuickAdd autoFocus />
+            <QuickAdd autoFocus categoryId={filter ?? undefined} />
             {groups.length === 0 && <p className="muted pad">Rien à faire pour l'instant.</p>}
             {groups.map(({ g, items }) => (
               <section key={g} className="task-group">

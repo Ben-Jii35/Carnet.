@@ -309,3 +309,32 @@ export interface ImportReport {
   events: number;
   tasks: number;
 }
+
+// --- Catégories et propriétés de page (V8)
+
+export type ItemType = "page" | "task" | "event";
+
+export interface Category {
+  id: string;
+  name: string;
+  color: string;
+  pages: number;
+  tasks: number;
+  events: number;
+}
+
+export type PagePropertyType = "text" | "number" | "date" | "checkbox" | "url" | "select";
+
+export interface PagePropertyChoice {
+  id: string;
+  name: string;
+  color: string;
+}
+
+export interface PageProperty {
+  id: string;
+  name: string;
+  type: PagePropertyType;
+  options: { choices?: PagePropertyChoice[] };
+  used: number;
+}

@@ -4,6 +4,7 @@ pub mod agenda;
 pub mod ai;
 pub mod app_config;
 pub mod backup;
+pub mod categories;
 pub mod commands;
 pub mod crypto;
 pub mod databases;
@@ -167,6 +168,18 @@ pub fn run() {
             commands::ics_subscribe,
             commands::ics_refresh,
             commands::ics_export,
+            commands::categories_list,
+            commands::category_create,
+            commands::category_update,
+            commands::category_delete,
+            commands::item_categories_set,
+            commands::categories_assignments,
+            commands::page_properties_list,
+            commands::page_property_create,
+            commands::page_property_update,
+            commands::page_property_delete,
+            commands::page_property_values,
+            commands::page_property_set,
         ])
         .build(tauri::generate_context!())
         .expect("erreur au démarrage de Carnet")

@@ -116,6 +116,22 @@ export const api = {
   icsImport: (path: string) => invoke<T.ImportReport>("ics_import", { path }),
   icsSubscribe: (url: string, name: string | null) => invoke<T.Calendar>("ics_subscribe", { url, name }),
   icsRefresh: (id: string) => invoke<T.Calendar>("ics_refresh", { id }),
+  categoriesList: () => invoke<T.Category[]>("categories_list"),
+  categoryCreate: (name: string, color: string | null = null) => invoke<T.Category>("category_create", { name, color }),
+  categoryUpdate: (id: string, name: string, color: string) => invoke<T.Category>("category_update", { id, name, color }),
+  categoryDelete: (id: string) => invoke<void>("category_delete", { id }),
+  itemCategoriesSet: (itemType: T.ItemType, itemId: string, ids: string[]) =>
+    invoke<void>("item_categories_set", { itemType, itemId, ids }),
+  categoriesAssignments: (itemType: T.ItemType) => invoke<Record<string, string[]>>("categories_assignments", { itemType }),
+  pagePropertiesList: () => invoke<T.PageProperty[]>("page_properties_list"),
+  pagePropertyCreate: (name: string, kind: T.PagePropertyType, options: T.PageProperty["options"] = {}) =>
+    invoke<T.PageProperty>("page_property_create", { name, kind, options }),
+  pagePropertyUpdate: (id: string, name: string, kind: T.PagePropertyType, options: T.PageProperty["options"]) =>
+    invoke<T.PageProperty>("page_property_update", { id, name, kind, options }),
+  pagePropertyDelete: (id: string) => invoke<void>("page_property_delete", { id }),
+  pagePropertyValues: (pageId: string) => invoke<Record<string, unknown>>("page_property_values", { pageId }),
+  pagePropertySet: (pageId: string, propertyId: string, value: unknown) =>
+    invoke<void>("page_property_set", { pageId, propertyId, value }),
   icsExport: (path: string, calendarIds: string[], includeTasks: boolean) =>
     invoke<void>("ics_export", { path, calendarIds, includeTasks }),
 

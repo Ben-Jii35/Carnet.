@@ -16,6 +16,7 @@ import { ChangePasswordDialog, DisableLockDialog, EnableLockDialog, LockScreen }
 import type { DrawingHandle } from "../drawing/DrawingView";
 import { MindMapView, type MindMapHandle } from "../mindmap/MindMapView";
 import { FolderView } from "../folder/FolderView";
+import { PageProps } from "../categories/PageProps";
 import { fromTiptapDoc, toMarkdownList, toSvg, toTiptapDoc } from "../mindmap/model";
 
 // Excalidraw est lourd : chargé seulement à l'ouverture d'un dessin.
@@ -417,6 +418,7 @@ export function PageView({ id }: { id: string }) {
           />
         </div>
         {page.kind === "document" && !locked && <RowProperties key={`rp-${id}`} pageId={id} />}
+        {!page.isTemplate && <PageProps key={`pp-${id}`} page={page} locked={locked || page.isLocked} />}
         {locked ? (
           <LockScreen page={page} />
         ) : folder ? (

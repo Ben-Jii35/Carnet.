@@ -9,7 +9,8 @@ export type View =
   | { kind: "settings" }
   | { kind: "home" }
   | { kind: "tasks" }
-  | { kind: "calendar" };
+  | { kind: "calendar" }
+  | { kind: "category"; id: string };
 
 interface Toast {
   id: number;

@@ -5,6 +5,7 @@ import { api } from "../../api";
 import type { BackupEntry, BackupSettings, CleanupReport, Theme } from "../../api/types";
 import { useApp } from "../../stores/app";
 import { AiSettings } from "./AiSettings";
+import { CategoriesSettings } from "../categories/CategoriesSettings";
 import { flushAll } from "../editor/autosave";
 import { Confirm } from "../common/Modal";
 
@@ -29,6 +30,7 @@ export function SettingsView() {
       <Appearance />
       <VaultSection />
       <BackupSection />
+      <CategoriesSettings />
       <SecuritySection />
       <AiSettings />
       <Maintenance />

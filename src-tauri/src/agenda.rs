@@ -1,5 +1,6 @@
 //! Tâches, calendriers et événements (V7), import / abonnement / export iCalendar.
 
+use crate::categories::{self, ItemType};
 use crate::error::{AppError, Result};
 use crate::ical::{self, IcsEvent, IcsTodo};
 use crate::util::{new_id, now_ms};
@@ -556,8 +557,9 @@ fn insert_ics_events(conn: &Connection, calendar_id: &str, events: &[IcsEvent]) 
     for e in events {
         // Une règle illisible est ignorée : l'événement reste visible une fois.
         let rrule = e.rrule.as_deref().filter(|r| ical::parse_rrule(r).is_some());
+        let id = new_id();
         st.execute(params![
-            new_id(),
+            id,
             calendar_id,
             e.uid,
             e.recurrence_id,
@@ -571,6 +573,13 @@ fn insert_ics_events(conn: &Connection, calendar_id: &str, events: &[IcsEvent]) 
             serde_json::to_string(&e.exdates)?,
             now
         ])?;
+        // INSERT OR REPLACE peut remplacer un doublon : on vise la ligne réellement gardée.
+        let kept: String = conn.query_row(
+            "SELECT id FROM events WHERE calendar_id = ?1 AND uid = ?2 AND recurrence_id = ?3",
+            params![calendar_id, e.uid, e.recurrence_id],
+            |r| r.get(0),
+        )?;
+        categories::add_by_names(conn, ItemType::Event, &kept, &e.categories)?;
         n += 1;
     }
     Ok(n)
@@ -603,23 +612,27 @@ fn import_todos(conn: &Connection, todos: &[IcsTodo]) -> Result<usize> {
     for t in todos {
         let title = if t.summary.trim().is_empty() { "(Sans titre)" } else { t.summary.trim() };
         let existing: Option<String> = conn.query_row("SELECT id FROM tasks WHERE uid = ?1", [&t.uid], |r| r.get(0)).optional()?;
-        match existing {
+        let id = match existing {
             Some(id) => {
                 conn.execute(
                     "UPDATE tasks SET title = ?2, notes = ?3, done = ?4, priority = ?5, due = ?6, updated_at = ?7,
                      completed_at = CASE WHEN ?4 = 1 THEN COALESCE(completed_at, ?7) ELSE NULL END WHERE id = ?1",
                     params![id, title, t.description, t.completed as i64, t.priority, t.due, now],
                 )?;
+                id
             }
             None => {
                 let pos: f64 = conn.query_row("SELECT COALESCE(MAX(position), 0) + 1 FROM tasks", [], |r| r.get(0))?;
+                let id = new_id();
                 conn.execute(
                     "INSERT INTO tasks (id, uid, title, notes, done, priority, due, page_id, position, created_at, updated_at, completed_at)
                      VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, NULL, ?8, ?9, ?9, ?10)",
-                    params![new_id(), t.uid, title, t.description, t.completed as i64, t.priority, t.due, pos, now, t.completed.then_some(now)],
+                    params![id, t.uid, title, t.description, t.completed as i64, t.priority, t.due, pos, now, t.completed.then_some(now)],
                 )?;
+                id
             }
-        }
+        };
+        categories::add_by_names(conn, ItemType::Task, &id, &t.categories)?;
         n += 1;
     }
     Ok(n)
@@ -686,7 +699,9 @@ pub fn export_ics(conn: &Connection, calendar_ids: &[String], include_tasks: boo
         let mut st = conn.prepare(&format!("SELECT {EVENT_COLS} FROM events WHERE calendar_id = ?1 ORDER BY start"))?;
         for e in st.query_map([&c.id], event_row)? {
             let e = e?;
+            let cats = categories::names_of(conn, ItemType::Event, &e.id)?;
             events.push(IcsEvent {
+                categories: cats,
                 uid: e.uid,
                 recurrence_id: e.recurrence_id,
                 summary: e.title,
@@ -703,8 +718,18 @@ pub fn export_ics(conn: &Connection, calendar_ids: &[String], include_tasks: boo
     let todos: Vec<IcsTodo> = if include_tasks {
         task_list(conn)?
             .into_iter()
-            .map(|t| IcsTodo { uid: t.uid, summary: t.title, description: t.notes, due: t.due, completed: t.done, priority: t.priority })
-            .collect()
+            .map(|t| {
+                Ok(IcsTodo {
+                    categories: categories::names_of(conn, ItemType::Task, &t.id)?,
+                    uid: t.uid,
+                    summary: t.title,
+                    description: t.notes,
+                    due: t.due,
+                    completed: t.done,
+                    priority: t.priority,
+                })
+            })
+            .collect::<Result<Vec<_>>>()?
     } else {
         vec![]
     };

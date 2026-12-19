@@ -169,6 +169,7 @@ Une base est une page `kind = 'database'` ; chaque ligne est une page enfant (on
 | V3 (livrée, 0.3.0) | Bases de données (propriétés typées, vues tableau/kanban/liste/galerie/calendrier, filtres, tris, groupes, formules) · packaging complet (`.rpm`, `.msi`/NSIS, PKGBUILD AUR, AppStream). |
 | V4 (livrée, 0.4.0) | Pages « Dessin » (Excalidraw) et « Carte mentale » (moteur maison : mise en page auto, clavier, replis, couleurs, glisser-déposer, conversion liste ↔ carte, export PNG/SVG). |
 | V5 (livrée, 0.5.0) | Pages verrouillées chiffrées (Argon2id + XChaCha20-Poly1305), fichiers chiffrés, reverrouillage automatique. |
+| V8 (livrée, 0.8.0) | Catégories (pages, tâches, événements), propriétés libres des pages, gestion dans les Réglages. |
 | V7 (livrée, 0.7.0) | Dossiers, tâches, calendrier (mois/semaine, répétitions), import / abonnement / export iCalendar. |
 | V6 (livrée, 0.6.0) | Assistant IA (Anthropic, OpenAI, Mistral, Ollama, LM Studio, compatible OpenAI), clés dans le trousseau, pages verrouillées jamais envoyées. |
 
@@ -213,3 +214,9 @@ clé de page ──XChaCha20-Poly1305──▶ contenu (page_content.format = 'e
 - Migration 5 : tables `tasks`, `calendars`, `events`. Les dates sont en heure locale « flottante » (`AAAA-MM-JJ` ou `AAAA-MM-JJTHH:MM:SS`) ; la fin d'une journée entière est exclusive, comme en iCalendar. Un lien vers une page passe à `NULL` quand la page est supprimée définitivement.
 - `src-tauri/src/ical.rs` : lecture / écriture iCalendar (dépliage des lignes, échappements, `TZID` via `chrono-tz`, `DURATION`, `EXDATE`, `RECURRENCE-ID`) et calcul des répétitions (`FREQ` jour/semaine/mois/année, `INTERVAL`, `COUNT`, `UNTIL`, `BYDAY`, `BYMONTHDAY`, `BYMONTH`, `BYSETPOS`).
 - `src-tauri/src/agenda.rs` : stockage, occurrences d'une plage (`agenda_range`), import, abonnement (lecture seule, remplacé en bloc à l'actualisation, un échec ne vide rien), export. Le téléchargement d'un abonnement n'envoie que l'adresse saisie (http/https uniquement, 20 Mio max).
+
+### Catégories et propriétés (V8)
+
+- Migration 6 : `categories` (nom unique sans casse, couleur), `item_categories` (rattachement à une page, une tâche ou un événement ; nettoyé par déclencheurs à la suppression de l'élément, y compris en cascade), `page_properties` (définitions communes au coffre) et `page_property_values` (valeurs JSON validées par type).
+- `src-tauri/src/categories.rs` : création, renommage, rattachements, conversion des valeurs quand une propriété change de type (ce qui ne se convertit pas est effacé, après confirmation dans l'interface).
+- L'import iCalendar crée ou réutilise les catégories par nom ; l'export écrit `CATEGORIES`.

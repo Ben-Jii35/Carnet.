@@ -36,7 +36,7 @@ fn v6_vault_migrates_to_agenda_schema() {
     let (_dir, v) = new_vault();
     let p = pages::create(&v.conn, None, "Avant", "document").unwrap();
     v.conn
-        .execute_batch("DROP TABLE events; DROP TABLE calendars; DROP TABLE tasks; PRAGMA user_version = 4;")
+        .execute_batch("DROP TRIGGER trg_pages_categories; DROP TRIGGER trg_tasks_categories; DROP TRIGGER trg_events_categories; DROP TABLE page_property_values; DROP TABLE page_properties; DROP TABLE item_categories; DROP TABLE categories; DROP TABLE events; DROP TABLE calendars; DROP TABLE tasks; PRAGMA user_version = 4;")
         .unwrap();
     let root = v.root.clone();
     drop(v);
