@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>app.carnet.desktop</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <name>Carnet.</name>
+  <summary>Notes, dessins et cartes mentales, 100 % local</summary>
+  <description>
+    <p>Carnet. est une application de prise de notes locale et open source : éditeur par blocs, pages imbriquées, recherche plein texte, sauvegardes automatiques.</p>
+  </description>
+  <launchable type="desktop-id">Carnet.desktop</launchable>
+  <icon type="stock">carnet</icon>
+  <url type="homepage">https://github.com/Ben-Jii35/Carnet.-</url>
+  <url type="bugtracker">https://github.com/Ben-Jii35/Carnet.-/issues</url>
+  <developer id="io.github.ben-jii35">
+    <name>Ben-J</name>
+  </developer>
+  <branding>
+    <color type="primary" scheme_preference="light">#f3efe6</color>
+    <color type="primary" scheme_preference="dark">#2b2a28</color>
+  </branding>
+  <categories>
+    <category>Office</category>
+    <category>Utility</category>
+  </categories>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.1.0" date="2026-12-19"/>
+  </releases>
+</component>

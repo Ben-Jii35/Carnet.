@@ -26,7 +26,13 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["deb", "appimage", "rpm", "nsis", "msi"],
+    "targets": [
+      "deb",
+      "appimage",
+      "rpm",
+      "nsis",
+      "msi"
+    ],
     "category": "Productivity",
     "shortDescription": "Notes, dessins et cartes mentales, 100 % local",
     "longDescription": "Carnet. est une application de prise de notes locale et open source : éditeur par blocs, pages imbriquées, recherche plein texte, sauvegardes automatiques.",
@@ -34,14 +40,26 @@
     "license": "MIT",
     "icon": [
       "icons/32x32.png",
+      "icons/64x64.png",
       "icons/128x128.png",
       "icons/128x128@2x.png",
+      "icons/icon.png",
       "icons/icon.icns",
       "icons/icon.ico"
     ],
     "linux": {
       "deb": {
-        "section": "editors"
+        "section": "editors",
+        "files": {
+          "/usr/share/icons/hicolor/scalable/apps/carnet.svg": "../packaging/linux/carnet.svg",
+          "/usr/share/metainfo/app.carnet.desktop.metainfo.xml": "../packaging/linux/app.carnet.desktop.metainfo.xml"
+        }
+      },
+      "rpm": {
+        "files": {
+          "/usr/share/icons/hicolor/scalable/apps/carnet.svg": "../packaging/linux/carnet.svg",
+          "/usr/share/metainfo/app.carnet.desktop.metainfo.xml": "../packaging/linux/app.carnet.desktop.metainfo.xml"
+        }
       }
     }
   }
