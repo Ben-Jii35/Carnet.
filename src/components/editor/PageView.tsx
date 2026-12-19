@@ -1,6 +1,6 @@
 import { open, save } from "@tauri-apps/plugin-dialog";
 import type { Editor as CoreEditor } from "@tiptap/core";
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { api, fileUrl } from "../../api";
 import type { PageContent, PageMeta } from "../../api/types";
 import { useApp } from "../../stores/app";
@@ -11,6 +11,36 @@ import { RowProperties } from "../database/RowProperties";
 import { Icon } from "../common/Icon";
 import { flush, schedule } from "./autosave";
 import { Editor } from "./Editor";
+import type { DrawingHandle } from "../drawing/DrawingView";
+import { MindMapView, type MindMapHandle } from "../mindmap/MindMapView";
+import { fromTiptapDoc, toMarkdownList, toSvg, toTiptapDoc } from "../mindmap/model";
+
+// Excalidraw est lourd : chargé seulement à l'ouverture d'un dessin.
+const DrawingView = lazy(() => import("../drawing/DrawingView"));
+
+async function svgToPng(svg: string): Promise<Blob> {
+  const img = new Image();
+  const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+  try {
+    await new Promise<void>((resolve, reject) => {
+      img.onload = () => resolve();
+      img.onerror = () => reject(new Error("Rendu de l'image impossible"));
+      img.src = url;
+    });
+    const scale = 2;
+    const canvas = document.createElement("canvas");
+    canvas.width = img.width * scale;
+    canvas.height = img.height * scale;
+    const c = canvas.getContext("2d")!;
+    c.scale(scale, scale);
+    c.drawImage(img, 0, 0);
+    return await new Promise<Blob>((resolve, reject) =>
+      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Export PNG impossible"))), "image/png"),
+    );
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
 import { docToMarkdown } from "./markdown";
 import { SaveIndicator } from "./SaveIndicator";
 
@@ -29,6 +59,10 @@ export function PageView({ id }: { id: string }) {
   const [backlinks, setBacklinks] = useState<PageMeta[]>([]);
   const titleRef = useRef<HTMLTextAreaElement>(null);
   const editorRef = useRef<CoreEditor | null>(null);
+  const drawingRef = useRef<DrawingHandle | null>(null);
+  const mindRef = useRef<MindMapHandle | null>(null);
+  const onDrawingReady = useCallback((h: DrawingHandle) => (drawingRef.current = h), []);
+  const onMindReady = useCallback((h: MindMapHandle) => (mindRef.current = h), []);
 
   useEffect(() => {
     let alive = true;
@@ -55,7 +89,7 @@ export function PageView({ id }: { id: string }) {
       el.style.height = "auto";
       el.style.height = `${el.scrollHeight}px`;
     }
-  }, [title]);
+  }, [title, id, page?.kind]);
 
   if (!page) return <div className="empty-state">Page introuvable.</div>;
 
@@ -105,9 +139,91 @@ export function PageView({ id }: { id: string }) {
     }
   };
 
+  const exportImage = async (format: "png" | "svg") => {
+    const dest = await save({
+      title: `Exporter en ${format.toUpperCase()}`,
+      defaultPath: `${safeFileName(displayTitle(page))}.${format}`,
+      filters: [{ name: format.toUpperCase(), extensions: [format] }],
+    });
+    if (!dest) return;
+    try {
+      let data: Blob | string;
+      if (page.kind === "drawing") {
+        const h = drawingRef.current;
+        if (!h) return;
+        data = format === "png" ? await h.exportPng() : await h.exportSvg();
+      } else {
+        const h = mindRef.current;
+        if (!h) return;
+        const d = h.getDoc();
+        const named = d.root.text ? d : { root: { ...d.root, text: displayTitle(page) } };
+        const svg = toSvg(named, h.getLayout(), { dark: false });
+        data = format === "png" ? await svgToPng(svg) : svg;
+      }
+      await api.exportWrite(dest, data);
+      toast("Image exportée");
+    } catch (e) {
+      fail(e);
+    }
+  };
+
+  const exportMindmapMarkdown = async () => {
+    const d = mindRef.current?.getDoc();
+    if (!d) return;
+    const dest = await save({
+      title: "Exporter en Markdown",
+      defaultPath: `${safeFileName(displayTitle(page))}.md`,
+      filters: [{ name: "Markdown", extensions: ["md"] }],
+    });
+    if (!dest) return;
+    try {
+      await api.markdownExport(`# ${d.root.text || displayTitle(page)}\n\n${toMarkdownList(d.root)}\n`, dest);
+      toast("Carte exportée en liste Markdown");
+    } catch (e) {
+      fail(e);
+    }
+  };
+
+  /** Liste à puces ↔ carte mentale : crée une nouvelle page à côté de celle-ci. */
+  const convert = async () => {
+    try {
+      await flush(id);
+      if (page.kind === "mindmap") {
+        const d = mindRef.current?.getDoc();
+        if (!d) return;
+        const p = await api.pageCreate(page.parentId, d.root.text || displayTitle(page), "document");
+        await api.pageSaveContent(p.id, toTiptapDoc(d.root));
+        upsertPage(p);
+        openPage(p.id);
+      } else {
+        const doc = editorRef.current?.getJSON() ?? content?.data;
+        const d = fromTiptapDoc(doc as never, page.title);
+        if (!d.root.children.length) {
+          toast("Rien à convertir : ajoute des titres ou des listes à puces.");
+          return;
+        }
+        const p = await api.pageCreate(page.parentId, page.title ? `${page.title} (carte)` : "", "mindmap");
+        await api.pageSaveContent(p.id, d);
+        upsertPage(p);
+        openPage(p.id);
+      }
+    } catch (e) {
+      fail(e);
+    }
+  };
+
+  const canvas = page.kind === "drawing" || page.kind === "mindmap";
   const items: MenuItem[] = [
-    ...(page.kind === "database" ? [] : [{ label: "Exporter en Markdown…", onClick: exportMarkdown }]),
-    { label: "Exporter en PDF / imprimer…", onClick: () => window.print() },
+    ...(page.kind === "document" ? [{ label: "Exporter en Markdown…", onClick: exportMarkdown }] : []),
+    ...(page.kind === "mindmap" ? [{ label: "Exporter en liste Markdown…", onClick: exportMindmapMarkdown }] : []),
+    ...(canvas
+      ? [
+          { label: "Exporter en PNG…", onClick: () => exportImage("png") },
+          { label: "Exporter en SVG…", onClick: () => exportImage("svg") },
+        ]
+      : [{ label: "Exporter en PDF / imprimer…", onClick: () => window.print() }]),
+    ...(page.kind === "document" ? [{ label: "Créer une carte mentale depuis cette page", onClick: convert }] : []),
+    ...(page.kind === "mindmap" ? [{ label: "Créer une page liste depuis cette carte", onClick: convert }] : []),
     {
       label: page.isTemplate ? "Ne plus utiliser comme modèle" : "Utiliser comme modèle",
       onClick: () =>
@@ -119,16 +235,15 @@ export function PageView({ id }: { id: string }) {
           })
           .catch(fail),
     },
-    {
-      label: page.coverFile ? "Changer la couverture…" : "Ajouter une couverture…",
-      onClick: pickCover,
-    },
+    ...(canvas
+      ? []
+      : [{ label: page.coverFile ? "Changer la couverture…" : "Ajouter une couverture…", onClick: pickCover }]),
   ];
 
   const crumbs = ancestors(pages, id);
 
   return (
-    <div className="page">
+    <div className={`page${canvas ? " canvas-page" : ""}`}>
       <header className="page-topbar">
         <nav className="crumbs">
           {page.isTemplate && <span className="badge">Modèle</span>}
@@ -157,7 +272,7 @@ export function PageView({ id }: { id: string }) {
           </button>
         </div>
       </header>
-      {page.coverFile && (
+      {page.coverFile && !canvas && (
         <div className="cover">
           <img src={fileUrl(page.coverFile)} alt="" />
           <div className="cover-actions">
@@ -170,7 +285,9 @@ export function PageView({ id }: { id: string }) {
           </div>
         </div>
       )}
-      <div className={`page-body${page.coverFile ? " with-cover" : ""}${page.kind === "database" ? " wide" : ""}`}>
+      <div
+        className={`page-body${page.coverFile && !canvas ? " with-cover" : ""}${page.kind === "database" ? " wide" : ""}${canvas ? " canvas" : ""}`}
+      >
         <div className="page-head">
           <div className="page-head-actions">
             {!page.icon && (
@@ -178,7 +295,7 @@ export function PageView({ id }: { id: string }) {
                 Ajouter une icône
               </button>
             )}
-            {!page.coverFile && (
+            {!page.coverFile && !canvas && (
               <button className="ghost-action" onClick={pickCover}>
                 Ajouter une couverture
               </button>
@@ -220,15 +337,29 @@ export function PageView({ id }: { id: string }) {
             }}
           />
         </div>
-        {page.kind === "database" ? null : <RowProperties key={`rp-${id}`} pageId={id} />}
+        {page.kind === "document" && <RowProperties key={`rp-${id}`} pageId={id} />}
         {page.kind === "database" ? (
           <DatabaseView key={`db-${id}`} pageId={id} />
+        ) : page.kind === "drawing" ? (
+          content ? (
+            <Suspense fallback={<div className="drawing loading" />}>
+              <DrawingView key={id} pageId={id} initial={content.data} onReady={onDrawingReady} />
+            </Suspense>
+          ) : (
+            <div className="drawing loading" />
+          )
+        ) : page.kind === "mindmap" ? (
+          content ? (
+            <MindMapView key={id} pageId={id} initial={content.data} placeholder={title} onReady={onMindReady} />
+          ) : (
+            <div className="mindmap loading" />
+          )
         ) : content ? (
           <Editor key={id} pageId={id} initial={content.data} onReady={(e) => (editorRef.current = e)} />
         ) : (
           <div className="editor loading" />
         )}
-        {backlinks.length > 0 && (
+        {backlinks.length > 0 && !canvas && (
           <section className="backlinks">
             <h4>Pages qui mentionnent celle-ci</h4>
             {backlinks.map((b) => (

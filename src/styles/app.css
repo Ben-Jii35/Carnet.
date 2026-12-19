@@ -365,3 +365,49 @@ tr:hover .row-rename { opacity: 1; }
 .row-prop-name { width: 160px; flex-shrink: 0; color: var(--fg-muted); }
 .row-prop-value { flex: 1; min-width: 0; }
 .row-prop .cell-text.num, .row-prop .muted-num { justify-content: flex-start; }
+
+/* ---------- V4 : pages canevas (dessin, carte mentale) ---------- */
+.page.canvas-page { height: 100%; display: flex; flex-direction: column; }
+.page-body.canvas { max-width: none; width: 100%; flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 4px 20px 16px; }
+.page-body.canvas .page-head { margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }
+.page-body.canvas .page-head-actions { display: none; }
+.page-body.canvas .page-icon { font-size: 26px; }
+.page-body.canvas .page-title { font-size: 24px; margin-top: 0; }
+.drawing, .mindmap { position: relative; flex: 1; min-height: 360px; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--bg-elev); }
+.drawing.loading, .mindmap.loading { opacity: 0.4; }
+.drawing .excalidraw { --color-primary: var(--accent); --color-primary-darker: var(--accent); --color-primary-darkest: var(--accent); }
+
+.mindmap { outline: none; cursor: grab; touch-action: none; user-select: none;
+  background-image: radial-gradient(var(--border) 1px, transparent 1px); background-size: 22px 22px; }
+.mindmap:active { cursor: grabbing; }
+.mindmap.dragging { cursor: grabbing; }
+.mm-stage { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.mm-edges { position: absolute; left: 0; top: 0; pointer-events: none; }
+.mm-edges path { fill: none; stroke-width: 2; stroke-linecap: round; }
+.mm-node { position: absolute; box-sizing: border-box; display: flex; align-items: center; justify-content: center; padding: 0 12px;
+  border-radius: 8px; border: 1.25px solid var(--branch, var(--border)); background: var(--bg-elev); color: var(--fg);
+  font-size: 14px; white-space: nowrap; cursor: default; }
+.mm-node.d0 { background: var(--fg); color: var(--bg); border-color: var(--fg); border-radius: 12px; font-size: 17px; font-weight: 600; }
+.mm-node.d1 { border-width: 2px; font-weight: 600; }
+.mm-node.selected { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 45%, transparent); }
+.mm-node.empty .mm-label { opacity: 0.45; }
+.mm-node.ghost { opacity: 0.6; z-index: 3; pointer-events: none; }
+.mm-node.drop-child { box-shadow: 0 0 0 3px var(--accent); }
+.mm-node.drop-before::before, .mm-node.drop-after::after { content: ""; position: absolute; left: 0; right: 0; height: 3px; border-radius: 2px; background: var(--accent); }
+.mm-node.drop-before::before { top: -8px; }
+.mm-node.drop-after::after { bottom: -8px; }
+.mm-label { overflow: hidden; text-overflow: ellipsis; }
+.mm-input { width: 100%; border: 0; outline: none; background: transparent; color: inherit; font: inherit; text-align: center; padding: 0; }
+.mm-fold { position: absolute; top: 50%; transform: translateY(-50%); min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px;
+  font-size: 11px; line-height: 16px; background: var(--bg-elev); border: 1.25px solid var(--branch, var(--border)); color: var(--fg-muted); }
+.mm-fold.right { right: -10px; }
+.mm-fold.left { left: -10px; }
+.mm-toolbar { position: absolute; left: 12px; top: 12px; display: flex; align-items: center; gap: 4px; padding: 4px; border-radius: 9px;
+  background: var(--bg-elev); border: 1px solid var(--border); box-shadow: var(--shadow); cursor: default; }
+.mm-sep { width: 1px; height: 18px; background: var(--border); margin: 0 4px; }
+.mm-colors { display: flex; align-items: center; gap: 4px; }
+.mm-swatch { width: 16px; height: 16px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, 0.12); }
+.mm-swatch.on { box-shadow: 0 0 0 2px var(--bg-elev), 0 0 0 3.5px var(--fg-muted); }
+.mm-swatch.auto { background: linear-gradient(135deg, transparent 45%, var(--fg-muted) 45%, var(--fg-muted) 55%, transparent 55%); }
+.mm-zoom { font-size: 12px; color: var(--fg-muted); min-width: 40px; text-align: center; }
+.mm-hint { position: absolute; left: 12px; bottom: 10px; font-size: 12px; color: var(--fg-muted); pointer-events: none; }

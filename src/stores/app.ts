@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { api, errorMessage } from "../api";
-import type { AppConfig, PageMeta, Theme, VaultInfo } from "../api/types";
+import type { AppConfig, PageKind, PageMeta, Theme, VaultInfo } from "../api/types";
 
 export type View = { kind: "page"; id: string } | { kind: "trash" } | { kind: "settings" } | { kind: "home" };
 
@@ -30,7 +30,7 @@ interface AppStore {
   upsertPage: (p: PageMeta) => void;
   openPage: (id: string) => void;
   setView: (v: View) => void;
-  createPage: (parentId: string | null) => Promise<PageMeta | undefined>;
+  createPage: (parentId: string | null, kind?: PageKind) => Promise<PageMeta | undefined>;
   trashPage: (id: string) => Promise<void>;
   setTheme: (t: Theme) => void;
   setSearchOpen: (open: boolean) => void;
@@ -107,9 +107,9 @@ export const useApp = create<AppStore>((set, get) => ({
   openPage: (id) => set({ view: { kind: "page", id }, searchOpen: false }),
   setView: (view) => set({ view }),
 
-  createPage: async (parentId) => {
+  createPage: async (parentId, kind = "document") => {
     try {
-      const p = await api.pageCreate(parentId);
+      const p = await api.pageCreate(parentId, "", kind);
       get().upsertPage(p);
       get().openPage(p.id);
       return p;

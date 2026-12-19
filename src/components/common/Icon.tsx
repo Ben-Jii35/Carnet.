@@ -20,10 +20,17 @@ const PATHS = {
   lock: "M7 11V7a5 5 0 0 1 10 0v4M5 11h14v10H5z",
   sparkle: "M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6",
   table: "M3 5h18v14H3zM3 10h18M3 15h18M9 5v14M15 5v14",
+  pen: "M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5Z",
+  mindmap: "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6ZM5 4a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm14 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4ZM5 16a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm14 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4ZM6.6 7.2l3 3M17.4 7.2l-3 3M6.6 16.8l3-3M17.4 16.8l-3-3",
   image: "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm4 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4Zm12 4-5-5L5 21",
 } as const;
 
 export type IconName = keyof typeof PATHS;
+
+/** Icône par défaut d'un type de page. */
+export function kindIcon(kind: string): IconName {
+  return kind === "database" ? "table" : kind === "drawing" ? "pen" : kind === "mindmap" ? "mindmap" : "page";
+}
 
 export function Icon({ name, size = 16, className }: { name: IconName; size?: number; className?: string }) {
   return (

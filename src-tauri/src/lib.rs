@@ -93,6 +93,7 @@ pub fn run() {
             commands::file_info,
             commands::file_open,
             commands::markdown_export,
+            commands::export_write,
             commands::markdown_import,
             commands::page_move,
             commands::page_trash,
