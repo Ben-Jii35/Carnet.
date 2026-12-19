@@ -21,6 +21,7 @@ pub struct IcsEvent {
     pub all_day: bool,
     pub rrule: Option<String>,
     pub exdates: Vec<String>,
+    pub categories: Vec<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -32,6 +33,7 @@ pub struct IcsTodo {
     pub completed: bool,
     /// 0 aucune, 1 basse, 2 moyenne, 3 haute.
     pub priority: i64,
+    pub categories: Vec<String>,
 }
 
 #[derive(Debug, Default)]
@@ -106,6 +108,29 @@ fn parse_prop(line: &str) -> Option<Prop> {
         .filter_map(|p| p.split_once('=').map(|(k, v)| (k.to_ascii_uppercase(), v.to_string())))
         .collect();
     Some(Prop { name, params, value: value.to_string() })
+}
+
+/// Valeurs séparées par des virgules non échappées (`CATEGORIES:a,b\\,c`).
+fn split_list(v: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut cur = String::new();
+    let mut esc = false;
+    for c in v.chars() {
+        if esc {
+            cur.push('\\');
+            cur.push(c);
+            esc = false;
+        } else if c == '\\' {
+            esc = true;
+        } else if c == ',' {
+            out.push(unescape(&std::mem::take(&mut cur)).trim().to_string());
+        } else {
+            cur.push(c);
+        }
+    }
+    out.push(unescape(&cur).trim().to_string());
+    out.retain(|x| !x.is_empty());
+    out
 }
 
 pub fn unescape(v: &str) -> String {
@@ -275,6 +300,7 @@ pub fn parse(text: &str) -> IcsCalendar {
                 "DTEND" => e.end = prop_date(&p).map(|(d, _)| d),
                 "DURATION" => duration = parse_duration(p.value.trim()),
                 "RRULE" => e.rrule = Some(p.value.trim().to_string()),
+                "CATEGORIES" => e.categories.extend(split_list(&p.value)),
                 "RECURRENCE-ID" => e.recurrence_id = prop_date(&p).map(|(d, _)| d).unwrap_or_default(),
                 "EXDATE" => {
                     let is_date = p.param("VALUE").is_some_and(|v| v.eq_ignore_ascii_case("DATE"));
@@ -292,6 +318,7 @@ pub fn parse(text: &str) -> IcsCalendar {
                 "SUMMARY" => t.summary = unescape(&p.value),
                 "DESCRIPTION" => t.description = unescape(&p.value),
                 "DUE" => t.due = prop_date(&p).map(|(d, _)| d),
+                "CATEGORIES" => t.categories.extend(split_list(&p.value)),
                 "STATUS" => status_done = p.value.trim().eq_ignore_ascii_case("COMPLETED"),
                 "COMPLETED" => t.completed = true,
                 "PRIORITY" => {
@@ -384,6 +411,9 @@ pub fn write(name: &str, events: &[IcsEvent], todos: &[IcsTodo]) -> String {
         for x in &e.exdates {
             lines.push(date_prop("EXDATE", x, e.all_day));
         }
+        if !e.categories.is_empty() {
+            lines.push(format!("CATEGORIES:{}", e.categories.iter().map(|c| escape(c)).collect::<Vec<_>>().join(",")));
+        }
         lines.push("END:VEVENT".into());
     }
     for t in todos {
@@ -405,6 +435,9 @@ pub fn write(name: &str, events: &[IcsEvent], todos: &[IcsTodo]) -> String {
         };
         if prio > 0 {
             lines.push(format!("PRIORITY:{prio}"));
+        }
+        if !t.categories.is_empty() {
+            lines.push(format!("CATEGORIES:{}", t.categories.iter().map(|c| escape(c)).collect::<Vec<_>>().join(",")));
         }
         lines.push(format!("STATUS:{}", if t.completed { "COMPLETED" } else { "NEEDS-ACTION" }));
         lines.push("END:VTODO".into());
@@ -670,7 +703,7 @@ mod tests {
         let ics = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nX-WR-CALNAME:Perso\r\nBEGIN:VTIMEZONE\r\nTZID:Europe/Paris\r\nBEGIN:STANDARD\r\nDTSTART:19701025T030000\r\nEND:STANDARD\r\nEND:VTIMEZONE\r\n\
 BEGIN:VEVENT\r\nUID:a@x\r\nSUMMARY:Réunion\\, équipe\r\nDESCRIPTION:Ligne 1\\nLigne 2 tr\r\n ès longue\r\nDTSTART;VALUE=DATE:20250310\r\nDTEND;VALUE=DATE:20250312\r\nBEGIN:VALARM\r\nSUMMARY:pas moi\r\nEND:VALARM\r\nEND:VEVENT\r\n\
 BEGIN:VEVENT\r\nUID:b@x\r\nSUMMARY:Sport\r\nDTSTART:20250310T180000\r\nDURATION:PT1H30M\r\nRRULE:FREQ=WEEKLY;BYDAY=MO,WE\r\nEXDATE:20250312T180000\r\nEND:VEVENT\r\n\
-BEGIN:VTODO\r\nUID:t@x\r\nSUMMARY:Payer\r\nDUE;VALUE=DATE:20250315\r\nPRIORITY:1\r\nSTATUS:COMPLETED\r\nEND:VTODO\r\nEND:VCALENDAR\r\n";
+BEGIN:VTODO\r\nUID:t@x\r\nSUMMARY:Payer\r\nCATEGORIES:Maison, Banque\r\nDUE;VALUE=DATE:20250315\r\nPRIORITY:1\r\nSTATUS:COMPLETED\r\nEND:VTODO\r\nEND:VCALENDAR\r\n";
         let c = parse(ics);
         assert_eq!(c.name.as_deref(), Some("Perso"));
         assert_eq!(c.events.len(), 2);
@@ -684,6 +717,7 @@ BEGIN:VTODO\r\nUID:t@x\r\nSUMMARY:Payer\r\nDUE;VALUE=DATE:20250315\r\nPRIORITY:1
         assert_eq!(b.end.as_deref(), Some("2025-03-10T19:30:00"));
         assert_eq!(b.exdates, vec!["2025-03-12T18:00:00".to_string()]);
         assert_eq!(c.todos[0].priority, 3);
+        assert_eq!(c.todos[0].categories, vec!["Maison".to_string(), "Banque".to_string()]);
         assert!(c.todos[0].completed);
         assert_eq!(c.todos[0].due.as_deref(), Some("2025-03-15"));
     }
@@ -708,6 +742,7 @@ BEGIN:VTODO\r\nUID:t@x\r\nSUMMARY:Payer\r\nDUE;VALUE=DATE:20250315\r\nPRIORITY:1
             end: Some("2025-05-02".into()),
             all_day: true,
             rrule: Some("FREQ=YEARLY".into()),
+            categories: vec!["Famille".into(), "Fêtes, anniversaires".into()],
             ..Default::default()
         };
         let t = IcsTodo { uid: "t1".into(), summary: "Acheter".into(), due: Some("2025-05-03".into()), priority: 2, ..Default::default() };

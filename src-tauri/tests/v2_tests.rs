@@ -18,7 +18,8 @@ fn v1_vault_is_migrated_without_data_loss() {
     // On ramène la base à l'état exact du schéma 1.
     v.conn
         .execute_batch(
-            "DROP TABLE events; DROP TABLE calendars; DROP TABLE tasks;
+            "DROP TRIGGER trg_pages_categories; DROP TRIGGER trg_tasks_categories; DROP TRIGGER trg_events_categories; DROP TABLE page_property_values; DROP TABLE page_properties; DROP TABLE item_categories; DROP TABLE categories;
+             DROP TABLE events; DROP TABLE calendars; DROP TABLE tasks;
              DROP TABLE locked_files; DROP TABLE page_keys;
              DROP TABLE db_values; DROP TABLE db_views; DROP TABLE db_properties;
              ALTER TABLE pages DROP COLUMN is_template; PRAGMA user_version = 1;",

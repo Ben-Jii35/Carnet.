@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type DragEvent, type MouseEvent } from "react";
 import { useAgenda } from "../../stores/agenda";
+import { useCategories } from "../../stores/categories";
 import { taskGroup } from "../agenda/dates";
 import { api } from "../../api";
 import type { PageMeta } from "../../api/types";
@@ -50,9 +51,14 @@ type DropPos = "before" | "inside" | "after";
 export function Sidebar() {
   const { pages, view, vault, openPage, createPage, setView, setSearchOpen } = useApp();
   const { tasks, loadTasks } = useAgenda();
+  const { categories, load: loadCategories, loadProperties } = useCategories();
+  const [catsOpen, setCatsOpen] = useState(() => localStorage.getItem("carnet.catsOpen") !== "0");
   useEffect(() => {
-    if (vault) loadTasks();
-  }, [vault?.path, loadTasks]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (!vault) return;
+    loadTasks();
+    loadCategories();
+    loadProperties();
+  }, [vault?.path, loadTasks, loadCategories, loadProperties]); // eslint-disable-line react-hooks/exhaustive-deps
   const dueNow = tasks.filter((t) => !t.done && ["overdue", "today"].includes(taskGroup(t.due))).length;
   const tree = useMemo(() => buildTree(pages), [pages]);
   const favorites = pages.filter((p) => p.isFavorite && p.trashedAt === null);
@@ -128,6 +134,35 @@ export function Sidebar() {
                 <span className="tree-title">{displayTitle(p)}</span>
               </button>
             ))}
+          </section>
+        )}
+        {categories.length > 0 && (
+          <section>
+            <button
+              className="side-heading side-toggle"
+              aria-expanded={catsOpen}
+              onClick={() => {
+                localStorage.setItem("carnet.catsOpen", catsOpen ? "0" : "1");
+                setCatsOpen(!catsOpen);
+              }}
+            >
+              Catégories <Icon name={catsOpen ? "chevronDown" : "chevronRight"} size={11} />
+            </button>
+            {catsOpen &&
+              categories.map((c) => (
+                <button
+                  key={c.id}
+                  className={`tree-row${view.kind === "category" && view.id === c.id ? " active" : ""}`}
+                  style={{ paddingLeft: 12 }}
+                  onClick={() => setView({ kind: "category", id: c.id })}
+                >
+                  <span className="tree-icon">
+                    <span className="cat-dot" style={{ ["--cat" as string]: c.color }} />
+                  </span>
+                  <span className="tree-title">{c.name}</span>
+                  <span className="tree-count">{c.pages + c.tasks + c.events || ""}</span>
+                </button>
+              ))}
           </section>
         )}
         <section>

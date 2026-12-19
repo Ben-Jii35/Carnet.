@@ -2,6 +2,18 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions selon [SemVer](https://semver.org/lang/fr/).
 
+## [0.8.0] — V8 — 2026-12-19
+
+### Ajouté
+- **Catégories** : étiquettes de couleur à poser sur les pages, les tâches et les événements (création à la volée depuis le sélecteur). Section « Catégories » dans la barre latérale ; chaque catégorie ouvre la liste de ses pages, tâches et événements. Filtre par catégorie dans les tâches.
+- **Propriétés des pages** : champs libres (texte, nombre, date, case à cocher, lien, choix) sur n'importe quelle page, affichés sous le titre. Ils sont communs au coffre : une propriété créée sur une page est proposée sur les autres.
+- **Réglages → Catégories / Propriétés des pages** : renommer, changer la couleur ou le type, gérer les choix, supprimer, voir où chaque élément est utilisé.
+- Les catégories des événements et des tâches sont lues et écrites dans les fichiers .ics (`CATEGORIES`).
+- Migration de schéma 6 (`categories`, `item_categories`, `page_properties`, `page_property_values`).
+
+### Limites connues
+- Comme le titre, les catégories et propriétés d'une page verrouillée restent en clair ; elles ne sont plus modifiables tant que la page est verrouillée.
+
 ## [0.7.0] — V7 — 2026-12-19
 
 ### Ajouté

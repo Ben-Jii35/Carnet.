@@ -5,6 +5,7 @@ import { useAgenda } from "../../stores/agenda";
 import { useApp } from "../../stores/app";
 import { displayTitle } from "../../stores/tree";
 import { Modal } from "../common/Modal";
+import { CategoryPicker } from "../categories/CategoryPicker";
 import { addDays, parseLocal, toDateStr } from "./dates";
 
 const REPEATS: { label: string; rule: string | null }[] = [
@@ -218,6 +219,12 @@ export function EventDialog({ target, onClose }: { target: EventTarget; onClose:
             ))}
             {!knownRepeat && <option value="custom">Personnalisée ({form.rrule})</option>}
           </select>
+          {event && (
+            <>
+              <label>Catégories</label>
+              <CategoryPicker itemType="event" itemId={event.id} label="Ajouter" />
+            </>
+          )}
           <label htmlFor="ev-loc">Lieu</label>
           <input id="ev-loc" className="input" value={form.location} disabled={readOnly} onChange={(e) => set({ location: e.target.value })} />
           <label htmlFor="ev-page">Note liée</label>
