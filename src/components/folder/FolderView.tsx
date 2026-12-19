@@ -88,7 +88,7 @@ export function FolderView({ folderId }: { folderId: string }) {
               >
                 <span className="tree-icon">{p.icon ?? <Icon name={kindIcon(p.kind)} size={16} />}</span>
                 <span className="folder-title">{displayTitle(p)}</span>
-                {p.isLocked && <Icon name="lock" size={12} className="muted" />}
+                <span className="muted">{p.isLocked && <Icon name="lock" size={12} />}</span>
                 <span className="folder-meta">
                   {p.kind === "folder" ? `${count} élément${count > 1 ? "s" : ""}` : KIND_LABELS[p.kind]}
                 </span>
