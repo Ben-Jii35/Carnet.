@@ -169,6 +169,7 @@ Une base est une page `kind = 'database'` ; chaque ligne est une page enfant (on
 | V3 (livrée, 0.3.0) | Bases de données (propriétés typées, vues tableau/kanban/liste/galerie/calendrier, filtres, tris, groupes, formules) · packaging complet (`.rpm`, `.msi`/NSIS, PKGBUILD AUR, AppStream). |
 | V4 (livrée, 0.4.0) | Pages « Dessin » (Excalidraw) et « Carte mentale » (moteur maison : mise en page auto, clavier, replis, couleurs, glisser-déposer, conversion liste ↔ carte, export PNG/SVG). |
 | V5 (livrée, 0.5.0) | Pages verrouillées chiffrées (Argon2id + XChaCha20-Poly1305), fichiers chiffrés, reverrouillage automatique. |
+| V7 (livrée, 0.7.0) | Dossiers, tâches, calendrier (mois/semaine, répétitions), import / abonnement / export iCalendar. |
 | V6 (livrée, 0.6.0) | Assistant IA (Anthropic, OpenAI, Mistral, Ollama, LM Studio, compatible OpenAI), clés dans le trousseau, pages verrouillées jamais envoyées. |
 
 L'ordre V3/V4/V5 pourra être revu selon tes retours.
@@ -205,3 +206,10 @@ clé de page ──XChaCha20-Poly1305──▶ contenu (page_content.format = 'e
 - Les clés sont lues et écrites dans le trousseau via `keyring` (service `app.carnet.desktop`, compte `ai:<id>`), dans un thread dédié. La configuration (`config.json`) ne contient que type, nom, URL et modèle.
 - Le prompt est toujours construit côté Rust depuis la page stockée : le front n'envoie que l'id de page et la sélection, vérifiée contre le texte de la page. `page_text` refuse toute page `is_locked = 1` ou au format `encrypted` ; le contexte « tout le coffre » (recherche FTS) exclut ces pages, la corbeille et les modèles.
 - Commandes : `ai_providers`, `ai_provider_save`, `ai_provider_delete`, `ai_set_active`, `ai_models`, `ai_run` (événements `ai-chunk`), `ai_cancel`.
+
+### Dossiers, tâches et calendrier (V7)
+
+- Dossier = page `kind = 'folder'` (contenu TipTap vide, ni verrou ni IA). Aucun changement de schéma pour eux.
+- Migration 5 : tables `tasks`, `calendars`, `events`. Les dates sont en heure locale « flottante » (`AAAA-MM-JJ` ou `AAAA-MM-JJTHH:MM:SS`) ; la fin d'une journée entière est exclusive, comme en iCalendar. Un lien vers une page passe à `NULL` quand la page est supprimée définitivement.
+- `src-tauri/src/ical.rs` : lecture / écriture iCalendar (dépliage des lignes, échappements, `TZID` via `chrono-tz`, `DURATION`, `EXDATE`, `RECURRENCE-ID`) et calcul des répétitions (`FREQ` jour/semaine/mois/année, `INTERVAL`, `COUNT`, `UNTIL`, `BYDAY`, `BYMONTHDAY`, `BYMONTH`, `BYSETPOS`).
+- `src-tauri/src/agenda.rs` : stockage, occurrences d'une plage (`agenda_range`), import, abonnement (lecture seule, remplacé en bloc à l'actualisation, un échec ne vide rien), export. Le téléchargement d'un abonnement n'envoie que l'adresse saisie (http/https uniquement, 20 Mio max).

@@ -277,6 +277,9 @@ pub fn enable(vault: &mut Vault, id: &str, password: &str, hint: Option<&str>, k
     if page.is_locked {
         return Err(AppError::Invalid("Cette page est déjà verrouillée".into()));
     }
+    if page.kind == "folder" {
+        return Err(AppError::Invalid("Un dossier ne peut pas être verrouillé (verrouille ses pages)".into()));
+    }
     if page.kind == "database" {
         return Err(AppError::Invalid("Une base de données ne peut pas être verrouillée (verrouille ses lignes)".into()));
     }

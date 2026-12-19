@@ -15,6 +15,7 @@ import { AiPanel } from "../ai/AiPanel";
 import { ChangePasswordDialog, DisableLockDialog, EnableLockDialog, LockScreen } from "../lock/Lock";
 import type { DrawingHandle } from "../drawing/DrawingView";
 import { MindMapView, type MindMapHandle } from "../mindmap/MindMapView";
+import { FolderView } from "../folder/FolderView";
 import { fromTiptapDoc, toMarkdownList, toSvg, toTiptapDoc } from "../mindmap/model";
 
 // Excalidraw est lourd : chargé seulement à l'ouverture d'un dessin.
@@ -52,7 +53,7 @@ const IMAGE_EXTENSIONS = ["png", "jpg", "jpeg", "gif", "webp", "avif"];
 const safeFileName = (s: string) => s.replace(/[<>:"/\\|?*\u0000-\u001f]/g, "_").trim() || "page";
 
 export function PageView({ id }: { id: string }) {
-  const { pages, upsertPage, openPage, fail, toast, unlocked, setUnlocked } = useApp();
+  const { pages, upsertPage, openPage, createPage, fail, toast, unlocked, setUnlocked } = useApp();
   const page = pages.find((p) => p.id === id);
   const isLockedPage = !!page?.isLocked;
   const locked = isLockedPage && !unlocked.has(id);
@@ -254,7 +255,13 @@ export function PageView({ id }: { id: string }) {
   };
 
   const canvas = page.kind === "drawing" || page.kind === "mindmap";
-  const items: MenuItem[] = locked
+  const folder = page.kind === "folder";
+  const items: MenuItem[] = folder
+    ? [
+        { label: "Nouvelle page dans le dossier", onClick: () => createPage(id) },
+        { label: "Nouveau sous-dossier", onClick: () => createPage(id, "folder") },
+      ]
+    : locked
     ? [
         { label: "Retirer le verrou…", onClick: () => setLockDialog("disable") },
       ]
@@ -327,9 +334,11 @@ export function PageView({ id }: { id: string }) {
         </nav>
         <div className="row">
           <SaveIndicator />
-          <button className={`icon-btn${aiOpen ? " on" : ""}`} title="Assistant IA (Ctrl J)" onClick={() => setAiOpen((o) => !o)}>
-            <Icon name="sparkle" size={17} />
-          </button>
+          {!folder && (
+            <button className={`icon-btn${aiOpen ? " on" : ""}`} title="Assistant IA (Ctrl J)" onClick={() => setAiOpen((o) => !o)}>
+              <Icon name="sparkle" size={17} />
+            </button>
+          )}
           <button
             className="icon-btn"
             title="Options de la page"
@@ -365,7 +374,7 @@ export function PageView({ id }: { id: string }) {
                 Ajouter une icône
               </button>
             )}
-            {!page.coverFile && !canvas && !page.isLocked && (
+            {!page.coverFile && !canvas && !folder && !page.isLocked && (
               <button className="ghost-action" onClick={pickCover}>
                 Ajouter une couverture
               </button>
@@ -410,6 +419,8 @@ export function PageView({ id }: { id: string }) {
         {page.kind === "document" && !locked && <RowProperties key={`rp-${id}`} pageId={id} />}
         {locked ? (
           <LockScreen page={page} />
+        ) : folder ? (
+          <FolderView folderId={id} />
         ) : page.kind === "database" ? (
           <DatabaseView key={`db-${id}`} pageId={id} />
         ) : page.kind === "drawing" ? (
@@ -445,7 +456,7 @@ export function PageView({ id }: { id: string }) {
         )}
       </div>
       {menu && <ContextMenu {...menu} items={items} onClose={() => setMenu(null)} />}
-      {aiOpen && <AiPanel key={id} page={page} editor={editorRef.current} onClose={() => setAiOpen(false)} />}
+      {aiOpen && !folder && <AiPanel key={id} page={page} editor={editorRef.current} onClose={() => setAiOpen(false)} />}
       {lockDialog === "enable" && <EnableLockDialog page={page} onClose={() => setLockDialog(null)} />}
       {lockDialog === "change" && <ChangePasswordDialog page={page} onClose={() => setLockDialog(null)} />}
       {lockDialog === "disable" && <DisableLockDialog page={page} onClose={() => setLockDialog(null)} />}

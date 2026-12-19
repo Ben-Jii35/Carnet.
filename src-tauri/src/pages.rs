@@ -16,6 +16,8 @@ pub const FORMAT_MINDMAP: &str = "mindmap-json";
 pub const KIND_DOCUMENT: &str = "document";
 pub const KIND_DRAWING: &str = "drawing";
 pub const KIND_MINDMAP: &str = "mindmap";
+/// Dossier : sert uniquement à ranger des pages ; son contenu reste un document vide.
+pub const KIND_FOLDER: &str = "folder";
 
 /// Format de contenu associé à un type de page. Les bases de données gardent
 /// un document TipTap (description) : leurs lignes sont des pages enfants.
@@ -110,7 +112,7 @@ fn next_position(conn: &Connection, parent_id: Option<&str>) -> Result<f64> {
 }
 
 pub fn create(conn: &Connection, parent_id: Option<&str>, title: &str, kind: &str) -> Result<PageMeta> {
-    if !matches!(kind, KIND_DOCUMENT | KIND_DRAWING | KIND_MINDMAP | "database") {
+    if !matches!(kind, KIND_DOCUMENT | KIND_DRAWING | KIND_MINDMAP | KIND_FOLDER | "database") {
         return Err(AppError::Invalid(format!("Type de page inconnu : {kind}")));
     }
     if let Some(p) = parent_id {

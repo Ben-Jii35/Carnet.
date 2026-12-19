@@ -688,3 +688,150 @@ pub fn ai_cancel(state: St, request_id: String) -> Result<()> {
     }
     Ok(())
 }
+
+// ---------------------------------------------------------------------------
+// Tâches et calendrier (V7)
+
+use crate::agenda::{self, Calendar, Event, EventInput, ImportReport, Occurrence, Task, TaskInput};
+
+#[tauri::command]
+pub fn tasks_list(state: St) -> Result<Vec<Task>> {
+    state.with_vault(|v| agenda::task_list(&v.conn))
+}
+
+#[tauri::command]
+pub fn task_create(state: St, task: TaskInput) -> Result<Task> {
+    state.with_vault(|v| agenda::task_create(&v.conn, &task))
+}
+
+#[tauri::command]
+pub fn task_update(state: St, id: String, task: TaskInput) -> Result<Task> {
+    state.with_vault(|v| agenda::task_update(&v.conn, &id, &task))
+}
+
+#[tauri::command]
+pub fn task_delete(state: St, id: String) -> Result<()> {
+    state.with_vault(|v| agenda::task_delete(&v.conn, &id))
+}
+
+#[tauri::command]
+pub fn task_clear_done(state: St) -> Result<usize> {
+    state.with_vault(|v| agenda::task_clear_done(&v.conn))
+}
+
+#[tauri::command]
+pub fn calendars_list(state: St) -> Result<Vec<Calendar>> {
+    state.with_vault(|v| agenda::calendar_list(&v.conn))
+}
+
+#[tauri::command]
+pub fn calendar_create(state: St, name: String) -> Result<Calendar> {
+    state.with_vault(|v| agenda::calendar_create(&v.conn, &name))
+}
+
+#[tauri::command]
+pub fn calendar_update(state: St, id: String, name: String, color: String, visible: bool) -> Result<Calendar> {
+    state.with_vault(|v| agenda::calendar_update(&v.conn, &id, &name, &color, visible))
+}
+
+#[tauri::command]
+pub fn calendar_delete(state: St, id: String) -> Result<()> {
+    state.with_vault(|v| agenda::calendar_delete(&v.conn, &id))
+}
+
+#[tauri::command]
+pub fn event_get(state: St, id: String) -> Result<Event> {
+    state.with_vault(|v| agenda::event_get(&v.conn, &id))
+}
+
+#[tauri::command]
+pub fn event_create(state: St, event: EventInput) -> Result<Event> {
+    state.with_vault(|v| agenda::event_create(&v.conn, &event))
+}
+
+#[tauri::command]
+pub fn event_update(state: St, id: String, event: EventInput) -> Result<Event> {
+    state.with_vault(|v| agenda::event_update(&v.conn, &id, &event))
+}
+
+#[tauri::command]
+pub fn event_delete(state: St, id: String) -> Result<()> {
+    state.with_vault(|v| agenda::event_delete(&v.conn, &id))
+}
+
+#[tauri::command]
+pub fn event_skip_occurrence(state: St, id: String, occurrence: String) -> Result<Event> {
+    state.with_vault(|v| agenda::event_skip_occurrence(&v.conn, &id, &occurrence))
+}
+
+#[tauri::command]
+pub fn agenda_range(state: St, from: String, to: String) -> Result<Vec<Occurrence>> {
+    state.with_vault(|v| agenda::range(&v.conn, &from, &to))
+}
+
+const ICS_MAX_BYTES: u64 = 20 * 1024 * 1024;
+
+#[tauri::command]
+pub fn ics_import(state: St, path: String) -> Result<ImportReport> {
+    let p = PathBuf::from(&path);
+    if std::fs::metadata(&p)?.len() > ICS_MAX_BYTES {
+        return Err(AppError::Invalid("Fichier trop volumineux.".into()));
+    }
+    let bytes = std::fs::read(&p)?;
+    let text = String::from_utf8_lossy(&bytes);
+    let name = p.file_stem().and_then(|s| s.to_str()).unwrap_or("Calendrier importé").to_string();
+    state.with_vault(|v| agenda::import_ics(&mut v.conn, &text, &name))
+}
+
+/// Télécharge un calendrier. Rien d'autre que l'adresse donnée n'est envoyé.
+async fn fetch_ics(url: &str) -> Result<String> {
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(30))
+        .user_agent("Carnet")
+        .build()
+        .map_err(|e| AppError::Invalid(e.to_string()))?;
+    let resp = client
+        .get(url)
+        .header("accept", "text/calendar, */*;q=0.5")
+        .send()
+        .await
+        .map_err(|e| AppError::Invalid(format!("Téléchargement impossible : {e}")))?;
+    if !resp.status().is_success() {
+        return Err(AppError::Invalid(format!("Le serveur a répondu {}", resp.status())));
+    }
+    if resp.content_length().is_some_and(|n| n > ICS_MAX_BYTES) {
+        return Err(AppError::Invalid("Calendrier trop volumineux.".into()));
+    }
+    let mut body = Vec::new();
+    let mut stream = resp.bytes_stream();
+    use futures_util::StreamExt;
+    while let Some(chunk) = stream.next().await {
+        let chunk = chunk.map_err(|e| AppError::Invalid(format!("Téléchargement interrompu : {e}")))?;
+        body.extend_from_slice(&chunk);
+        if body.len() as u64 > ICS_MAX_BYTES {
+            return Err(AppError::Invalid("Calendrier trop volumineux.".into()));
+        }
+    }
+    Ok(String::from_utf8_lossy(&body).into_owned())
+}
+
+#[tauri::command]
+pub async fn ics_subscribe(state: St<'_>, url: String, name: Option<String>) -> Result<Calendar> {
+    let url = agenda::normalize_url(&url)?;
+    let text = fetch_ics(&url).await?;
+    state.with_vault(|v| agenda::subscribe(&mut v.conn, &url, name.as_deref(), &text))
+}
+
+#[tauri::command]
+pub async fn ics_refresh(state: St<'_>, id: String) -> Result<Calendar> {
+    let url = state.with_vault(|v| agenda::calendar_get(&v.conn, &id))?.url.ok_or_else(|| AppError::Invalid("Pas d'adresse d'abonnement.".into()))?;
+    let text = fetch_ics(&url).await?;
+    state.with_vault(|v| agenda::refresh_subscription(&mut v.conn, &id, &text))
+}
+
+#[tauri::command]
+pub fn ics_export(state: St, path: String, calendar_ids: Vec<String>, include_tasks: bool) -> Result<()> {
+    let text = state.with_vault(|v| agenda::export_ics(&v.conn, &calendar_ids, include_tasks))?;
+    std::fs::write(PathBuf::from(path), text)?;
+    Ok(())
+}

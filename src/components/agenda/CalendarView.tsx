@@ -1,0 +1,678 @@
+import { open, save } from "@tauri-apps/plugin-dialog";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent } from "react";
+import { api } from "../../api";
+import type { Calendar, Occurrence, Task } from "../../api/types";
+import { useAgenda } from "../../stores/agenda";
+import { useApp } from "../../stores/app";
+import { ContextMenu, type MenuItem } from "../common/ContextMenu";
+import { Icon } from "../common/Icon";
+import { Confirm } from "../common/Modal";
+import { askText } from "../common/prompt";
+import {
+  addDays,
+  dayLabel,
+  hasTime,
+  layoutDay,
+  monthGrid,
+  monthLabel,
+  parseLocal,
+  sameDay,
+  startOfDay,
+  startOfWeek,
+  timeLabel,
+  toDateStr,
+  toDateTimeStr,
+  WEEKDAYS_SHORT,
+  weekLabel,
+} from "./dates";
+import { EventDialog, type EventTarget } from "./EventDialog";
+import { TaskCheck, TaskDetail } from "./TasksView";
+
+const COLORS = ["#d9730d", "#2f7fc1", "#448361", "#9065b0", "#c14c8a", "#787774", "#c94335", "#c29a0c"];
+const HOUR_PX = 44;
+const DRAG = "application/x-carnet-agenda";
+const REFRESH_AFTER_MS = 60 * 60 * 1000;
+
+type Mode = "month" | "week";
+interface Item {
+  key: string;
+  occ?: Occurrence;
+  task?: Task;
+  start: Date;
+  end: Date;
+  allDay: boolean;
+}
+
+function itemsFor(occs: Occurrence[], tasks: Task[]): Item[] {
+  const out: Item[] = occs.map((o, i) => ({
+    key: `${o.eventId}-${o.start}-${i}`,
+    occ: o,
+    start: parseLocal(o.start),
+    end: parseLocal(o.end),
+    allDay: o.allDay,
+  }));
+  for (const t of tasks) {
+    if (!t.due) continue;
+    const s = parseLocal(t.due);
+    const timed = hasTime(t.due);
+    out.push({ key: `t-${t.id}`, task: t, start: s, end: timed ? new Date(s.getTime() + 30 * 60_000) : addDays(s, 1), allDay: !timed });
+  }
+  return out;
+}
+
+/** L'élément touche-t-il ce jour ? (fin exclusive) */
+const onDay = (it: Item, day: Date) => it.start < addDays(day, 1) && it.end > day && !(it.end.getTime() === day.getTime());
+
+function startDrag(e: DragEvent, it: Item) {
+  e.dataTransfer.setData(DRAG, JSON.stringify(it.task ? { task: it.task.id } : { event: it.occ!.eventId, start: it.occ!.start }));
+  e.dataTransfer.effectAllowed = "move";
+}
+
+const draggable = (it: Item) => !!it.task || (!!it.occ && !it.occ.readOnly && !it.occ.recurring);
+
+/** Heure courte pour la vue mois : « 10h », « 14h30 ». */
+const shortTime = (d: Date) => `${d.getHours()}h${d.getMinutes() ? String(d.getMinutes()).padStart(2, "0") : ""}`;
+
+function Chip({ it, onOpen, compact }: { it: Item; onOpen: (it: Item) => void; compact?: boolean }) {
+  if (it.task) {
+    return (
+      <div
+        className={`cal-chip task${it.task.done ? " is-done" : ""}`}
+        draggable
+        onDragStart={(e) => startDrag(e, it)}
+        onClick={(e) => {
+          e.stopPropagation();
+          onOpen(it);
+        }}
+        title={it.task.title}
+      >
+        <TaskCheck task={it.task} />
+        <span className="cal-chip-title">
+          {!it.allDay && !compact && <span className="cal-time">{shortTime(it.start)} </span>}
+          {it.task.title}
+        </span>
+      </div>
+    );
+  }
+  const o = it.occ!;
+  return (
+    <div
+      className={`cal-chip${o.allDay ? " allday" : ""}`}
+      style={{ ["--cal" as string]: o.color }}
+      draggable={draggable(it)}
+      onDragStart={(e) => startDrag(e, it)}
+      onClick={(e) => {
+        e.stopPropagation();
+        onOpen(it);
+      }}
+      title={`${o.title}${o.location ? ` — ${o.location}` : ""}`}
+    >
+      {!o.allDay && <span className="cal-dot" />}
+      <span className="cal-chip-title">
+        {!o.allDay && !compact && <span className="cal-time">{timeLabel(it.start)} </span>}
+        {o.title}
+      </span>
+    </div>
+  );
+}
+
+function MonthView(props: {
+  anchor: Date;
+  items: Item[];
+  onOpen: (it: Item) => void;
+  onNew: (day: Date) => void;
+  onDrop: (e: DragEvent, day: Date, time: number | null) => void;
+  onShowWeek: (day: Date) => void;
+}) {
+  const { anchor, items, onOpen, onNew, onDrop, onShowWeek } = props;
+  const days = monthGrid(anchor.getFullYear(), anchor.getMonth());
+  const today = new Date();
+  const [over, setOver] = useState<string | null>(null);
+  const MAX = 4;
+  return (
+    <div className="cal-month">
+      {WEEKDAYS_SHORT.map((w) => (
+        <div key={w} className="cal-weekday">
+          {w}
+        </div>
+      ))}
+      {days.map((d) => {
+        const key = toDateStr(d);
+        const dayItems = items
+          .filter((it) => onDay(it, d))
+          .sort((a, b) => Number(b.allDay) - Number(a.allDay) || a.start.getTime() - b.start.getTime());
+        const extra = dayItems.length - MAX;
+        return (
+          <div
+            key={key}
+            className={`cal-cell${d.getMonth() !== anchor.getMonth() ? " other" : ""}${sameDay(d, today) ? " today" : ""}${over === key ? " drop" : ""}`}
+            onDoubleClick={() => onNew(d)}
+            onDragOver={(e) => {
+              if (!e.dataTransfer.types.includes(DRAG)) return;
+              e.preventDefault();
+              setOver(key);
+            }}
+            onDragLeave={() => setOver(null)}
+            onDrop={(e) => {
+              setOver(null);
+              onDrop(e, d, null);
+            }}
+          >
+            <button className="cal-daynum" title={dayLabel(d)} onClick={() => onShowWeek(d)}>
+              {d.getDate()}
+            </button>
+            <div className="cal-cell-items">
+              {dayItems.slice(0, extra > 0 ? MAX - 1 : MAX).map((it) => (
+                <Chip key={it.key} it={it} onOpen={onOpen} />
+              ))}
+              {extra > 0 && (
+                <button className="cal-more" onClick={() => onShowWeek(d)}>
+                  {extra + 1} de plus
+                </button>
+              )}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function WeekView(props: {
+  anchor: Date;
+  items: Item[];
+  onOpen: (it: Item) => void;
+  onNewAt: (start: Date, allDay: boolean) => void;
+  onDrop: (e: DragEvent, day: Date, minutes: number | null) => void;
+}) {
+  const { anchor, items, onOpen, onNewAt, onDrop } = props;
+  const monday = startOfWeek(anchor);
+  const days = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
+  const scroller = useRef<HTMLDivElement>(null);
+  const [now, setNow] = useState(new Date());
+  useLayoutEffect(() => {
+    if (scroller.current) scroller.current.scrollTop = 7 * HOUR_PX;
+  }, []);
+  useEffect(() => {
+    const t = window.setInterval(() => setNow(new Date()), 60_000);
+    return () => window.clearInterval(t);
+  }, []);
+  const minutesAt = (e: { clientY: number; currentTarget: HTMLElement }) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const m = ((e.clientY - r.top) / HOUR_PX) * 60;
+    return Math.max(0, Math.min(23 * 60 + 45, Math.floor(m / 15) * 15));
+  };
+
+  return (
+    <div className="cal-week">
+      <div className="cal-week-head">
+        <div className="cal-gutter" />
+        {days.map((d) => (
+          <div key={d.toISOString()} className={`cal-week-day${sameDay(d, now) ? " today" : ""}`}>
+            <span>{WEEKDAYS_SHORT[(d.getDay() + 6) % 7]}</span> <strong>{d.getDate()}</strong>
+          </div>
+        ))}
+      </div>
+      <div className="cal-week-allday">
+        <div className="cal-gutter small muted">journée</div>
+        {days.map((d) => (
+          <div
+            key={d.toISOString()}
+            className="cal-allday-cell"
+            onDoubleClick={() => onNewAt(d, true)}
+            onDragOver={(e) => e.dataTransfer.types.includes(DRAG) && e.preventDefault()}
+            onDrop={(e) => onDrop(e, d, null)}
+          >
+            {items
+              .filter((it) => it.allDay && onDay(it, d))
+              .map((it) => (
+                <Chip key={it.key} it={it} onOpen={onOpen} compact />
+              ))}
+          </div>
+        ))}
+      </div>
+      <div className="cal-week-scroll" ref={scroller}>
+        <div className="cal-week-grid" style={{ height: 24 * HOUR_PX }}>
+          <div className="cal-gutter">
+            {Array.from({ length: 24 }, (_, h) => (
+              <div key={h} className="cal-hour-label" style={{ top: h * HOUR_PX }}>
+                {h > 0 ? `${String(h).padStart(2, "0")}:00` : ""}
+              </div>
+            ))}
+          </div>
+          {days.map((d) => {
+            const next = addDays(d, 1);
+            const timed = items
+              .filter((it) => !it.allDay && it.start < next && it.end > d)
+              .map((it) => ({ ...it, start: it.start < d ? d : it.start, end: it.end > next ? next : it.end }));
+            return (
+              <div
+                key={d.toISOString()}
+                className="cal-day-col"
+                onClick={(e) => {
+                  if (e.target !== e.currentTarget) return;
+                  const s = new Date(d);
+                  s.setMinutes(Math.floor(minutesAt(e) / 30) * 30);
+                  onNewAt(s, false);
+                }}
+                onDragOver={(e) => e.dataTransfer.types.includes(DRAG) && e.preventDefault()}
+                onDrop={(e) => onDrop(e, d, minutesAt(e))}
+              >
+                {layoutDay(timed).map((it) => {
+                  const top = ((it.start.getTime() - d.getTime()) / 60_000) * (HOUR_PX / 60);
+                  const h = Math.max(18, ((it.end.getTime() - it.start.getTime()) / 60_000) * (HOUR_PX / 60) - 2);
+                  const o = it.occ;
+                  return (
+                    <div
+                      key={it.key}
+                      className={`cal-block${it.task ? " task" : ""}${it.task?.done ? " is-done" : ""}`}
+                      style={{
+                        top,
+                        height: h,
+                        left: `calc(${(it.col / it.cols) * 100}% + 2px)`,
+                        width: `calc(${100 / it.cols}% - 4px)`,
+                        ["--cal" as string]: o?.color ?? "var(--fg-muted)",
+                      }}
+                      draggable={draggable(it)}
+                      onDragStart={(e) => startDrag(e, it)}
+                      onClick={() => onOpen(it)}
+                      title={o ? `${o.title}${o.location ? ` — ${o.location}` : ""}` : it.task!.title}
+                    >
+                      {it.task && <TaskCheck task={it.task} />}
+                      <span className="cal-block-title">{o ? o.title : it.task!.title}</span>
+                      {h > 30 && (
+                        <span className="cal-block-time">
+                          {timeLabel(it.start)}
+                          {o && ` – ${timeLabel(it.end)}`}
+                          {o?.location ? ` · ${o.location}` : ""}
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
+                {sameDay(d, now) && <div className="cal-now" style={{ top: (now.getHours() * 60 + now.getMinutes()) * (HOUR_PX / 60) }} />}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function CalendarsPanel({ showTasks, setShowTasks }: { showTasks: boolean; setShowTasks: (v: boolean) => void }) {
+  const { calendars, loadCalendars, loadTasks, bumpEvents } = useAgenda();
+  const { fail, toast } = useApp();
+  const [menu, setMenu] = useState<{ x: number; y: number; cal: Calendar } | null>(null);
+  const [colorFor, setColorFor] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<Calendar | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+
+  const update = async (c: Calendar, patch: Partial<Pick<Calendar, "name" | "color" | "visible">>) => {
+    const n = { name: c.name, color: c.color, visible: c.visible, ...patch };
+    try {
+      await api.calendarUpdate(c.id, n.name, n.color, n.visible);
+      await loadCalendars();
+      bumpEvents();
+    } catch (e) {
+      fail(e);
+    }
+  };
+
+  const exportIcs = async (ids: string[], includeTasks: boolean, name: string) => {
+    const dest = await save({ title: "Exporter en iCalendar", defaultPath: `${name}.ics`, filters: [{ name: "iCalendar", extensions: ["ics"] }] });
+    if (!dest) return;
+    try {
+      await api.icsExport(dest, ids, includeTasks);
+      toast("Calendrier exporté");
+    } catch (e) {
+      fail(e);
+    }
+  };
+
+  const importIcs = async () => {
+    const picked = await open({ multiple: false, title: "Importer un calendrier", filters: [{ name: "iCalendar", extensions: ["ics", "ical", "ifb", "icalendar"] }] });
+    if (typeof picked !== "string") return;
+    try {
+      const r = await api.icsImport(picked);
+      await Promise.all([loadCalendars(), loadTasks()]);
+      bumpEvents();
+      toast(`${r.events} événement(s) et ${r.tasks} tâche(s) importés`);
+    } catch (e) {
+      fail(e);
+    }
+  };
+
+  const subscribe = async () => {
+    const url = await askText({
+      title: "S'abonner à un calendrier",
+      label: "Adresse du calendrier (.ics ou webcal://)",
+      placeholder: "https://… ou webcal://…",
+      confirmLabel: "S'abonner",
+    });
+    if (!url?.trim()) return;
+    setBusy("subscribe");
+    try {
+      const c = await api.icsSubscribe(url.trim(), null);
+      await loadCalendars();
+      bumpEvents();
+      toast(`Abonné à « ${c.name} » (${c.eventCount} événement(s))`);
+    } catch (e) {
+      fail(e);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const refresh = async (c: Calendar) => {
+    setBusy(c.id);
+    try {
+      await api.icsRefresh(c.id);
+      await loadCalendars();
+      bumpEvents();
+    } catch (e) {
+      fail(e);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const menuItems = (c: Calendar): MenuItem[] => [
+    {
+      label: "Renommer…",
+      onClick: async () => {
+        const n = await askText({ title: "Renommer le calendrier", initial: c.name, confirmLabel: "Renommer" });
+        if (n?.trim()) update(c, { name: n.trim() });
+      },
+    },
+    { label: "Couleur…", onClick: () => setColorFor(c.id) },
+    ...(c.source === "subscription" ? [{ label: "Actualiser maintenant", onClick: () => refresh(c) }] : []),
+    { label: "Exporter en .ics…", onClick: () => exportIcs([c.id], false, c.name) },
+    { label: "Supprimer…", danger: true, onClick: () => setDeleting(c) },
+  ];
+
+  return (
+    <aside className="cal-side">
+      <h4 className="side-heading">Calendriers</h4>
+      {calendars.map((c) => (
+        <div key={c.id}>
+          <div className="cal-row">
+            <label className="cal-toggle" title={c.visible ? "Masquer" : "Afficher"}>
+              <input type="checkbox" checked={c.visible} onChange={(e) => update(c, { visible: e.target.checked })} />
+              <span className="cal-swatch" style={{ ["--cal" as string]: c.color }}>
+                {c.visible && <Icon name="check" size={11} />}
+              </span>
+              <span className="cal-name">{c.name}</span>
+            </label>
+            {c.source === "subscription" && (
+              <button className={`icon-btn tiny${busy === c.id ? " spin" : ""}`} title="Actualiser l'abonnement" onClick={() => refresh(c)}>
+                <Icon name="refresh" size={13} />
+              </button>
+            )}
+            <button className="icon-btn tiny" title="Options" onClick={(e) => setMenu({ x: e.clientX - 160, y: e.clientY + 6, cal: c })}>
+              <Icon name="more" size={14} />
+            </button>
+          </div>
+          {colorFor === c.id && (
+            <div className="swatches">
+              {COLORS.map((col) => (
+                <button
+                  key={col}
+                  className={`cal-swatch big${col === c.color ? " on" : ""}`}
+                  style={{ ["--cal" as string]: col }}
+                  aria-label={`Couleur ${col}`}
+                  onClick={() => {
+                    setColorFor(null);
+                    update(c, { color: col });
+                  }}
+                />
+              ))}
+            </div>
+          )}
+          {c.source === "subscription" && c.url && <p className="cal-url" title={c.url}>{c.url.replace(/^https?:\/\//, "")}</p>}
+        </div>
+      ))}
+      <label className="check cal-tasks-toggle">
+        <input type="checkbox" checked={showTasks} onChange={(e) => setShowTasks(e.target.checked)} /> Afficher les tâches
+      </label>
+      <div className="cal-side-actions">
+        <button
+          className="side-btn"
+          onClick={async () => {
+            const n = await askText({ title: "Nouveau calendrier", label: "Nom", confirmLabel: "Créer" });
+            if (!n?.trim()) return;
+            await api.calendarCreate(n.trim()).catch(fail);
+            loadCalendars();
+          }}
+        >
+          <Icon name="plus" className="ico" /> Nouveau calendrier
+        </button>
+        <button className="side-btn" onClick={importIcs}>
+          <Icon name="upload" className="ico" /> Importer un fichier .ics…
+        </button>
+        <button className="side-btn" onClick={subscribe} disabled={busy === "subscribe"}>
+          <Icon name="link" className="ico" /> {busy === "subscribe" ? "Abonnement…" : "S'abonner par adresse…"}
+        </button>
+        <button className="side-btn" onClick={() => exportIcs([], true, "Carnet")}>
+          <Icon name="download" className="ico" /> Tout exporter en .ics…
+        </button>
+      </div>
+      {menu && <ContextMenu x={menu.x} y={menu.y} items={menuItems(menu.cal)} onClose={() => setMenu(null)} />}
+      {deleting && (
+        <Confirm
+          title="Supprimer le calendrier"
+          message={
+            <p>
+              « {deleting.name} » et ses {deleting.eventCount} événement(s) seront supprimés. Les tâches ne sont pas touchées.
+            </p>
+          }
+          confirmLabel="Supprimer"
+          danger
+          onCancel={() => setDeleting(null)}
+          onConfirm={async () => {
+            const id = deleting.id;
+            setDeleting(null);
+            await api.calendarDelete(id).catch(fail);
+            await loadCalendars();
+            bumpEvents();
+          }}
+        />
+      )}
+    </aside>
+  );
+}
+
+export function CalendarView() {
+  const { calendars, tasks, eventsVersion, loadCalendars, loadTasks, updateTask, bumpEvents } = useAgenda();
+  const { fail } = useApp();
+  const [mode, setMode] = useState<Mode>(() => (localStorage.getItem("carnet.calMode") as Mode) || "month");
+  const [anchor, setAnchor] = useState(() => startOfDay(new Date()));
+  const [occs, setOccs] = useState<Occurrence[]>([]);
+  const [dialog, setDialog] = useState<EventTarget | null>(null);
+  const [taskOpen, setTaskOpen] = useState<string | null>(null);
+  const [showTasks, setShowTasksState] = useState(() => localStorage.getItem("carnet.calTasks") !== "0");
+  const setShowTasks = (v: boolean) => {
+    localStorage.setItem("carnet.calTasks", v ? "1" : "0");
+    setShowTasksState(v);
+  };
+
+  useEffect(() => {
+    localStorage.setItem("carnet.calMode", mode);
+  }, [mode]);
+
+  const [from, to] = useMemo(() => {
+    if (mode === "week") {
+      const m = startOfWeek(anchor);
+      return [m, addDays(m, 7)];
+    }
+    const g = monthGrid(anchor.getFullYear(), anchor.getMonth());
+    return [g[0], addDays(g[41], 1)];
+  }, [mode, anchor]);
+
+  useEffect(() => {
+    loadTasks();
+    loadCalendars().then(() => {
+      // Abonnements anciens : actualisés en arrière-plan à l'ouverture.
+      const stale = useAgenda
+        .getState()
+        .calendars.filter((c) => c.source === "subscription" && (!c.refreshedAt || Date.now() - c.refreshedAt > REFRESH_AFTER_MS));
+      Promise.all(stale.map((c) => api.icsRefresh(c.id).catch(() => null))).then((r) => {
+        if (r.some(Boolean)) {
+          loadCalendars();
+          bumpEvents();
+        }
+      });
+    });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    let alive = true;
+    api
+      .agendaRange(toDateStr(from), toDateStr(to))
+      .then((r) => alive && setOccs(r))
+      .catch(fail);
+    return () => {
+      alive = false;
+    };
+  }, [from, to, eventsVersion, calendars, fail]);
+
+  const items = useMemo(() => itemsFor(occs, showTasks ? tasks : []), [occs, tasks, showTasks]);
+
+  const move = (dir: number) =>
+    setAnchor((a) => (mode === "week" ? addDays(a, 7 * dir) : new Date(a.getFullYear(), a.getMonth() + dir, 1)));
+
+  const openItem = (it: Item) => {
+    if (it.task) setTaskOpen(it.task.id);
+    else setDialog({ mode: "edit", eventId: it.occ!.eventId, occurrence: it.occ!.start });
+  };
+
+  const newAt = (start: Date, allDay: boolean) => {
+    setDialog(
+      allDay
+        ? { mode: "new", start: toDateStr(start), end: toDateStr(addDays(start, 1)), allDay: true }
+        : { mode: "new", start: toDateTimeStr(start), end: toDateTimeStr(new Date(start.getTime() + 3600_000)), allDay: false },
+    );
+  };
+
+  const onDrop = async (e: DragEvent, day: Date, minutes: number | null) => {
+    e.preventDefault();
+    const raw = e.dataTransfer.getData(DRAG);
+    if (!raw) return;
+    const data = JSON.parse(raw) as { task?: string; event?: string; start?: string };
+    try {
+      if (data.task) {
+        const t = tasks.find((x) => x.id === data.task);
+        if (!t) return;
+        let due: string;
+        if (minutes !== null) {
+          const d = new Date(day);
+          d.setMinutes(minutes);
+          due = toDateTimeStr(d);
+        } else {
+          due = t.due && hasTime(t.due) ? `${toDateStr(day)}${t.due.slice(10)}` : toDateStr(day);
+        }
+        await updateTask(t.id, { due });
+        return;
+      }
+      if (!data.event) return;
+      const ev = await api.eventGet(data.event);
+      const s = parseLocal(ev.start);
+      const end = ev.end ? parseLocal(ev.end) : null;
+      let ns: Date;
+      if (minutes !== null && !ev.allDay) {
+        ns = new Date(day);
+        ns.setMinutes(minutes);
+      } else {
+        ns = new Date(day);
+        ns.setHours(s.getHours(), s.getMinutes());
+      }
+      if (minutes !== null && ev.allDay) return; // une journée entière ne se pose pas sur une heure
+      const delta = ns.getTime() - s.getTime();
+      if (delta === 0) return;
+      const fmt = (d: Date) => (ev.allDay ? toDateStr(d) : toDateTimeStr(d));
+      await api.eventUpdate(ev.id, {
+        calendarId: ev.calendarId,
+        title: ev.title,
+        description: ev.description,
+        location: ev.location,
+        allDay: ev.allDay,
+        rrule: ev.rrule,
+        pageId: ev.pageId,
+        start: fmt(ns),
+        end: end ? fmt(new Date(end.getTime() + delta)) : null,
+      });
+      bumpEvents();
+    } catch (err) {
+      fail(err);
+    }
+  };
+
+  const openTask = tasks.find((t) => t.id === taskOpen);
+
+  return (
+    <div className="agenda-page calendar-page">
+      <header className="page-topbar">
+        <nav className="crumbs">
+          <span className="crumb current">Calendrier</span>
+        </nav>
+      </header>
+      <div className="cal-layout">
+        <div className="cal-main">
+          <div className="cal-toolbar">
+            <div className="row">
+              <button className="btn small" onClick={() => setAnchor(startOfDay(new Date()))}>
+                Aujourd'hui
+              </button>
+              <button className="icon-btn" title="Précédent" onClick={() => move(-1)}>
+                <Icon name="chevronRight" size={16} className="flip" />
+              </button>
+              <button className="icon-btn" title="Suivant" onClick={() => move(1)}>
+                <Icon name="chevronRight" size={16} />
+              </button>
+              <h2 className="cal-title">{mode === "week" ? weekLabel(startOfWeek(anchor)) : monthLabel(anchor.getFullYear(), anchor.getMonth())}</h2>
+            </div>
+            <div className="row">
+              <div className="segmented">
+                <button className={mode === "month" ? "on" : ""} onClick={() => setMode("month")}>
+                  Mois
+                </button>
+                <button className={mode === "week" ? "on" : ""} onClick={() => setMode("week")}>
+                  Semaine
+                </button>
+              </div>
+              <button
+                className="btn primary small"
+                onClick={() => {
+                  const d = new Date();
+                  d.setMinutes(0, 0, 0);
+                  d.setHours(d.getHours() + 1);
+                  newAt(sameDay(anchor, new Date()) || mode === "month" ? d : new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate(), 9), false);
+                }}
+              >
+                <Icon name="plus" size={14} /> Événement
+              </button>
+            </div>
+          </div>
+          {mode === "month" ? (
+            <MonthView
+              anchor={anchor}
+              items={items}
+              onOpen={openItem}
+              onNew={(d) => newAt(d, true)}
+              onDrop={onDrop}
+              onShowWeek={(d) => {
+                setAnchor(d);
+                setMode("week");
+              }}
+            />
+          ) : (
+            <WeekView anchor={anchor} items={items} onOpen={openItem} onNewAt={newAt} onDrop={onDrop} />
+          )}
+        </div>
+        <CalendarsPanel showTasks={showTasks} setShowTasks={setShowTasks} />
+      </div>
+      {dialog && <EventDialog target={dialog} onClose={() => setDialog(null)} />}
+      {openTask && <TaskDetail task={openTask} onClose={() => setTaskOpen(null)} />}
+    </div>
+  );
+}

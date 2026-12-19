@@ -7,6 +7,8 @@ import { SearchPalette } from "./components/search/SearchPalette";
 import { SettingsView } from "./components/settings/SettingsView";
 import { Sidebar } from "./components/sidebar/Sidebar";
 import { TrashView } from "./components/trash/TrashView";
+import { TasksView } from "./components/agenda/TasksView";
+import { CalendarView } from "./components/agenda/CalendarView";
 import { Icon } from "./components/common/Icon";
 import { PromptHost } from "./components/common/prompt";
 import { useApp } from "./stores/app";
@@ -95,6 +97,8 @@ export default function App() {
             {view.kind === "trash" && <TrashView />}
             {view.kind === "settings" && <SettingsView />}
             {view.kind === "home" && <Home />}
+            {view.kind === "tasks" && <TasksView />}
+            {view.kind === "calendar" && <CalendarView />}
           </main>
           {searchOpen && <SearchPalette />}
         </div>
