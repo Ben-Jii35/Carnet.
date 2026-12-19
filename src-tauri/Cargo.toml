@@ -1,12 +1,12 @@
 [package]
 name = "carnet"
-version = "0.5.0"
+version = "0.6.0"
 description = "Carnet. — notes, dessins et cartes mentales, 100 % local"
 authors = ["Ben-J"]
 license = "MIT"
 repository = "https://github.com/Ben-Jii35/Carnet.-"
 edition = "2021"
-rust-version = "1.77"
+rust-version = "1.94"
 
 [lib]
 name = "carnet_lib"
@@ -33,6 +33,11 @@ argon2 = "0.5"
 chacha20poly1305 = "0.10"
 zeroize = "1"
 rand_core = { version = "0.6", features = ["getrandom"] }
+anthropic = "0.3"
+keyring = { version = "3", features = ["apple-native", "windows-native", "async-secret-service", "tokio", "crypto-rust"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "stream"] }
+futures-util = "0.3"
+tokio = { version = "1", features = ["rt", "macros"] }
 
 [dev-dependencies]
 tempfile = "3"

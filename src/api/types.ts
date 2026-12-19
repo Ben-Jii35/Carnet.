@@ -185,3 +185,39 @@ export interface LockStatus {
   unlocked: string[];
   autoLockMinutes: number;
 }
+
+export type AiProviderKind = "anthropic" | "openai" | "mistral" | "ollama" | "lmstudio" | "custom";
+
+export interface AiProvider {
+  id: string;
+  kind: AiProviderKind;
+  name: string;
+  baseUrl: string;
+  model: string;
+}
+
+export interface AiProviderView extends AiProvider {
+  hasKey: boolean;
+  needsKey: boolean;
+  local: boolean;
+}
+
+export interface AiProviders {
+  providers: AiProviderView[];
+  active: string | null;
+}
+
+export type AiTask =
+  | { kind: "summarize" }
+  | { kind: "rephrase"; tone?: string | null }
+  | { kind: "translate"; language: string }
+  | { kind: "continue" }
+  | { kind: "ask"; question: string }
+  | { kind: "askVault"; question: string }
+  | { kind: "mindmap" };
+
+export interface AiRequest {
+  task: AiTask;
+  pageId: string | null;
+  selection: string | null;
+}

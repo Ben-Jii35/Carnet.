@@ -169,7 +169,7 @@ Une base est une page `kind = 'database'` ; chaque ligne est une page enfant (on
 | V3 (livrée, 0.3.0) | Bases de données (propriétés typées, vues tableau/kanban/liste/galerie/calendrier, filtres, tris, groupes, formules) · packaging complet (`.rpm`, `.msi`/NSIS, PKGBUILD AUR, AppStream). |
 | V4 (livrée, 0.4.0) | Pages « Dessin » (Excalidraw) et « Carte mentale » (moteur maison : mise en page auto, clavier, replis, couleurs, glisser-déposer, conversion liste ↔ carte, export PNG/SVG). |
 | V5 (livrée, 0.5.0) | Pages verrouillées chiffrées (Argon2id + XChaCha20-Poly1305), fichiers chiffrés, reverrouillage automatique. |
-| V6 | IA intégrée (API ou locale), jamais sur les pages verrouillées. |
+| V6 (livrée, 0.6.0) | Assistant IA (Anthropic, OpenAI, Mistral, Ollama, LM Studio, compatible OpenAI), clés dans le trousseau, pages verrouillées jamais envoyées. |
 
 L'ordre V3/V4/V5 pourra être revu selon tes retours.
 
@@ -198,3 +198,10 @@ clé de page ──XChaCha20-Poly1305──▶ contenu (page_content.format = 'e
 - Une page verrouillée n'a aucune donnée dérivée en clair (texte, FTS, liens, `file_refs`). Au verrouillage : `PRAGMA secure_delete`, `optimize` de FTS5, `wal_checkpoint(TRUNCATE)`, suppression des originaux d'images non partagés.
 - `carnet://localhost/enc-<uuid>` sert un fichier chiffré seulement si sa page est déverrouillée (`Cache-Control: no-store`). L'ouverture dans une autre application est refusée (elle exigerait une copie en clair).
 - Le module IA (V6) ne lit jamais le contenu d'une page dont `is_locked = 1` : le contrôle est fait côté Rust.
+
+### Assistant IA (V6)
+
+- `src-tauri/src/ai.rs` : fournisseurs (`Provider` sans clé), tâches (`Task`), construction du prompt et clients en continu. Anthropic passe par le SDK Rust officiel (`anthropic`, avec repli côté serveur sur refus) ; les autres par l'API compatible OpenAI (`/chat/completions` en SSE).
+- Les clés sont lues et écrites dans le trousseau via `keyring` (service `app.carnet.desktop`, compte `ai:<id>`), dans un thread dédié. La configuration (`config.json`) ne contient que type, nom, URL et modèle.
+- Le prompt est toujours construit côté Rust depuis la page stockée : le front n'envoie que l'id de page et la sélection, vérifiée contre le texte de la page. `page_text` refuse toute page `is_locked = 1` ou au format `encrypted` ; le contexte « tout le coffre » (recherche FTS) exclut ces pages, la corbeille et les modèles.
+- Commandes : `ai_providers`, `ai_provider_save`, `ai_provider_delete`, `ai_set_active`, `ai_models`, `ai_run` (événements `ai-chunk`), `ai_cancel`.

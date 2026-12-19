@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "../../api";
 import type { BackupEntry, BackupSettings, CleanupReport, Theme } from "../../api/types";
 import { useApp } from "../../stores/app";
+import { AiSettings } from "./AiSettings";
 import { flushAll } from "../editor/autosave";
 import { Confirm } from "../common/Modal";
 
@@ -29,6 +30,7 @@ export function SettingsView() {
       <VaultSection />
       <BackupSection />
       <SecuritySection />
+      <AiSettings />
       <Maintenance />
     </div>
   );

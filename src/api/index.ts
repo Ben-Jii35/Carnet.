@@ -86,6 +86,16 @@ export const api = {
   lockedFileImportPath: (pageId: string, path: string) => invoke<T.FileInfo>("locked_file_import_path", { pageId, path }),
   securitySettingsSet: (settings: T.SecuritySettings) => invoke<T.VaultInfo>("security_settings_set", { settings }),
 
+  aiProviders: () => invoke<T.AiProviders>("ai_providers"),
+  /** `key` : non fourni = inchangée, chaîne vide = supprimée du trousseau. */
+  aiProviderSave: (provider: T.AiProvider, key?: string) => invoke<T.AiProviders>("ai_provider_save", { provider, key: key ?? null }),
+  aiProviderDelete: (id: string) => invoke<T.AiProviders>("ai_provider_delete", { id }),
+  aiSetActive: (id: string) => invoke<T.AiProviders>("ai_set_active", { id }),
+  aiModels: (id: string) => invoke<string[]>("ai_models", { id }),
+  aiRun: (requestId: string, request: T.AiRequest, providerId: string | null = null) =>
+    invoke<string>("ai_run", { requestId, providerId, request }),
+  aiCancel: (requestId: string) => invoke<void>("ai_cancel", { requestId }),
+
   search: (query: string) => invoke<T.SearchHit[]>("search", { query }),
 
   backupSettingsSet: (settings: T.BackupSettings) => invoke<T.VaultInfo>("backup_settings_set", { settings }),
