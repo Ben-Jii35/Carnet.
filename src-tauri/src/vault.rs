@@ -38,6 +38,20 @@ impl Default for BackupSettings {
 #[serde(rename_all = "camelCase", default)]
 pub struct VaultSettings {
     pub backup: BackupSettings,
+    pub security: SecuritySettings,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct SecuritySettings {
+    /// Reverrouillage automatique des pages après ce délai d'inactivité (0 = jamais).
+    pub auto_lock_minutes: u64,
+}
+
+impl Default for SecuritySettings {
+    fn default() -> Self {
+        Self { auto_lock_minutes: 10 }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -55,6 +69,8 @@ pub struct Vault {
     pub root: PathBuf,
     pub config: VaultConfig,
     pub conn: Connection,
+    /// Clés des pages verrouillées ouvertes pendant la session (jamais écrites sur le disque).
+    pub keys: crate::locked::KeyRing,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -112,7 +128,7 @@ impl Vault {
             created_at: now_ms(),
             settings: VaultSettings::default(),
         };
-        let vault = Vault { root, config, conn };
+        let vault = Vault { root, config, conn, keys: Default::default() };
         vault.save_config()?;
         Ok(vault)
     }
@@ -135,7 +151,7 @@ impl Vault {
         let version = db::schema_version(&conn)?;
         let vault_changed = version != config.schema_version;
         config.schema_version = version;
-        let vault = Vault { root: root.to_path_buf(), config, conn };
+        let vault = Vault { root: root.to_path_buf(), config, conn, keys: Default::default() };
         if vault_changed {
             vault.save_config()?;
         }

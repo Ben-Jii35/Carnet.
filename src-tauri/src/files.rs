@@ -230,7 +230,8 @@ pub fn scan(vault: &Vault) -> Result<CleanupReport> {
     let mut stmt = conn.prepare("SELECT id FROM files")?;
     let known_ids: Vec<String> = stmt.query_map([], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
     let known: Vec<FileInfo> = known_ids.iter().filter_map(|id| get(conn, id).transpose()).collect::<Result<_>>()?;
-    let expected: HashSet<PathBuf> = known.iter().map(|f| file_path(&dir, f)).collect();
+    let mut expected: HashSet<PathBuf> = known.iter().map(|f| file_path(&dir, f)).collect();
+    expected.extend(crate::locked::known_paths(vault)?);
 
     let mut report = CleanupReport::default();
     for cat in FILE_CATEGORIES {
@@ -281,5 +282,6 @@ pub fn cleanup(vault: &Vault) -> Result<CleanupReport> {
     }
     // Les lignes dont le fichier a disparu et qui ne sont plus référencées sont retirées.
     purge_orphans(vault)?;
+    crate::locked::purge_orphans(vault)?;
     Ok(report)
 }

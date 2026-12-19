@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { api, errorMessage } from "../api";
+import { flushAll } from "../components/editor/autosave";
 import type { AppConfig, PageKind, PageMeta, Theme, VaultInfo } from "../api/types";
 
 export type View = { kind: "page"; id: string } | { kind: "trash" } | { kind: "settings" } | { kind: "home" };
@@ -21,6 +22,10 @@ interface AppStore {
   /** Barre latérale épinglée (visible) ou repliée (apparaît au survol du bord gauche). */
   sidebarPinned: boolean;
   sidebarPeek: boolean;
+  /** Pages verrouillées actuellement déverrouillées (clé en mémoire côté Rust). */
+  unlocked: Set<string>;
+  setUnlocked: (id: string, open: boolean) => void;
+  relockAll: () => Promise<void>;
   toggleSidebar: () => void;
   setSidebarPeek: (peek: boolean) => void;
 
@@ -51,6 +56,22 @@ export const useApp = create<AppStore>((set, get) => ({
   toasts: [],
   sidebarPinned: localStorage.getItem("carnet.sidebarPinned") !== "0",
   sidebarPeek: false,
+  unlocked: new Set(),
+  setUnlocked: (id, open) =>
+    set((s) => {
+      const n = new Set(s.unlocked);
+      if (open) n.add(id);
+      else n.delete(id);
+      return { unlocked: n };
+    }),
+  relockAll: async () => {
+    try {
+      await flushAll();
+      await api.lockLock(null);
+    } finally {
+      set({ unlocked: new Set() });
+    }
+  },
 
   toggleSidebar: () =>
     set((s) => {
@@ -69,6 +90,7 @@ export const useApp = create<AppStore>((set, get) => ({
       applyTheme(b.config.theme ?? "system");
       if (b.error) get().toast(b.error, "error");
       await get().setVault(b.vault);
+      listenAutoLock();
     } catch (e) {
       get().fail(e);
     } finally {
@@ -77,7 +99,7 @@ export const useApp = create<AppStore>((set, get) => ({
   },
 
   setVault: async (vault) => {
-    set({ vault, pages: [], view: { kind: "home" } });
+    set({ vault, pages: [], view: { kind: "home" }, unlocked: new Set() });
     if (!vault) return;
     await get().refreshPages();
     const first = get().pages.find((p) => p.trashedAt === null && p.parentId === null);
@@ -163,3 +185,19 @@ export function applyTheme(theme: Theme) {
 }
 
 media?.addEventListener("change", () => applyTheme(currentTheme));
+
+/** Le cœur Rust reverrouille les pages inactives et prévient l'interface. */
+function listenAutoLock() {
+  if (!("__TAURI_INTERNALS__" in window)) return;
+  void import("@tauri-apps/api/event").then(({ listen }) =>
+    listen<string[]>("pages-locked", (e) => {
+      const st = useApp.getState();
+      const ids = e.payload.filter((id) => st.unlocked.has(id));
+      if (!ids.length) return;
+      const n = new Set(st.unlocked);
+      ids.forEach((id) => n.delete(id));
+      useApp.setState({ unlocked: n });
+      st.toast(ids.length > 1 ? `${ids.length} pages reverrouillées après inactivité` : "Page reverrouillée après inactivité");
+    }),
+  );
+}

@@ -294,6 +294,9 @@ pub fn get_content(conn: &Connection, id: &str) -> Result<PageContent> {
         })
         .optional()?
         .ok_or_else(|| AppError::NotFound(format!("contenu de la page {id}")))?;
+    if format == "encrypted" {
+        return Err(AppError::Invalid("Page verrouillée : déverrouille-la d'abord".into()));
+    }
     Ok(PageContent { page_id: id.to_string(), format, data: serde_json::from_slice(&data)? })
 }
 
@@ -304,34 +307,41 @@ pub fn save_content(conn: &mut Connection, id: &str, doc: &Value) -> Result<()> 
     if page.is_locked {
         return Err(AppError::Invalid("Page verrouillée".into()));
     }
+    let tx = conn.transaction()?;
+    write_content(&tx, &page, doc)?;
+    tx.commit()?;
+    Ok(())
+}
+
+/// Écrit le contenu en clair et ses données dérivées (à appeler dans une transaction).
+pub fn write_content(conn: &Connection, page: &PageMeta, doc: &Value) -> Result<()> {
+    let id = page.id.as_str();
     let format = format_for_kind(&page.kind);
     validate(format, doc)?;
     let Derived { text, mut file_ids, links } = derive(format, doc);
     if let Some(c) = &page.cover_file {
         file_ids.insert(c.clone());
     }
-    let tx = conn.transaction()?;
-    tx.execute(
+    conn.execute(
         "INSERT INTO page_content (page_id, format, data, text) VALUES (?1, ?2, ?3, ?4)
          ON CONFLICT(page_id) DO UPDATE SET format = excluded.format, data = excluded.data, text = excluded.text",
         params![id, format, serde_json::to_vec(doc)?, text],
     )?;
-    tx.execute("UPDATE pages SET updated_at = ?2 WHERE id = ?1", params![id, now_ms()])?;
-    tx.execute("DELETE FROM pages_fts WHERE page_id = ?1", [id])?;
-    tx.execute(
+    conn.execute("UPDATE pages SET updated_at = ?2 WHERE id = ?1", params![id, now_ms()])?;
+    conn.execute("DELETE FROM pages_fts WHERE page_id = ?1", [id])?;
+    conn.execute(
         "INSERT INTO pages_fts (title, text, page_id) VALUES (?1, ?2, ?3)",
         params![page.title, text, id],
     )?;
-    files::set_page_refs(&tx, id, &file_ids)?;
-    tx.execute("DELETE FROM page_links WHERE source_id = ?1", [id])?;
+    files::set_page_refs(conn, id, &file_ids)?;
+    conn.execute("DELETE FROM page_links WHERE source_id = ?1", [id])?;
     for target in &links {
-        tx.execute(
+        conn.execute(
             "INSERT OR IGNORE INTO page_links (source_id, target_id)
              SELECT ?1, id FROM pages WHERE id = ?2",
             params![id, target],
         )?;
     }
-    tx.commit()?;
     Ok(())
 }
 
@@ -344,7 +354,7 @@ pub struct Derived {
 
 /// Refuse un contenu dont la forme ne correspond pas au format (protège le coffre
 /// contre un enregistrement corrompu venu de l'interface).
-fn validate(format: &str, doc: &Value) -> Result<()> {
+pub fn validate(format: &str, doc: &Value) -> Result<()> {
     let ok = match format {
         FORMAT_EXCALIDRAW => doc.get("elements").is_some_and(Value::is_array),
         FORMAT_MINDMAP => doc.pointer("/root/id").is_some_and(Value::is_string),

@@ -50,6 +50,6 @@ pub fn empty(vault: &mut Vault) -> Result<EmptyReport> {
         }
         tx.commit()?;
     }
-    let files_deleted = files::purge_orphans(vault)?;
+    let files_deleted = files::purge_orphans(vault)? + crate::locked::purge_orphans(vault)?;
     Ok(EmptyReport { pages_deleted, files_deleted })
 }

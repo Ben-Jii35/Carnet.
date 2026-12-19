@@ -13,6 +13,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("migrations/001_initial.sql"),
     include_str!("migrations/002_templates.sql"),
     include_str!("migrations/003_databases.sql"),
+    include_str!("migrations/004_locked_pages.sql"),
 ];
 
 /// Version de schéma attendue par cette version de l'application.
@@ -25,12 +26,15 @@ pub fn open(path: &Path) -> Result<Connection> {
     Ok(conn)
 }
 
+/// `secure_delete` : le contenu supprimé ou remplacé est écrasé par des zéros, pour
+/// qu'une page verrouillée ne laisse pas sa version en clair dans les pages libres.
 pub fn configure(conn: &Connection) -> Result<()> {
     conn.execute_batch(
         "PRAGMA journal_mode = WAL;
          PRAGMA synchronous = NORMAL;
          PRAGMA foreign_keys = ON;
-         PRAGMA busy_timeout = 5000;",
+         PRAGMA busy_timeout = 5000;
+         PRAGMA secure_delete = ON;",
     )?;
     Ok(())
 }
@@ -54,5 +58,14 @@ pub fn migrate(conn: &mut Connection) -> Result<()> {
         tx.pragma_update(None, "user_version", (i + 1) as i64)?;
         tx.commit()?;
     }
+    Ok(())
+}
+
+/// Efface les traces en clair laissées par une donnée remplacée : fusion de l'index
+/// plein texte (les suppressions FTS5 ne sont que des marqueurs avant fusion), puis
+/// recopie du journal WAL dans la base et remise à zéro du journal.
+pub fn scrub(conn: &Connection) -> Result<()> {
+    conn.execute("INSERT INTO pages_fts(pages_fts) VALUES('optimize')", [])?;
+    conn.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()))?;
     Ok(())
 }

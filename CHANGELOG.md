@@ -2,6 +2,20 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions selon [SemVer](https://semver.org/lang/fr/).
 
+## [0.5.0] — V5 — 2026-12-19
+
+### Ajouté
+- Pages verrouillées par mot de passe, réellement chiffrées sur le disque : dérivation **Argon2id** (64 Mio, 3 passes, sel aléatoire), chiffrement authentifié **XChaCha20-Poly1305**. Le mot de passe protège une clé de page aléatoire ; changer de mot de passe ne re-chiffre que cette clé.
+- Images et pièces jointes d'une page verrouillée chiffrées elles aussi (`files/attachments/<id>.bin`, type et nom de fichier compris), déchiffrées en mémoire à l'affichage et jamais mises en cache.
+- Avertissement explicite à la pose du verrou (mot de passe oublié = contenu perdu), case à cocher obligatoire, indice facultatif.
+- Reverrouillage automatique après un délai d'inactivité réglable (10 min par défaut), « Reverrouiller maintenant », « Tout reverrouiller », changement de mot de passe, retrait du verrou.
+- Aucune trace en clair : pas d'index de recherche, de liens ni de références pour une page verrouillée ; `secure_delete`, fusion de l'index plein texte et remise à zéro du journal WAL au verrouillage ; les originaux en clair des images sont effacés.
+- Migration de schéma 4 (`page_keys`, `locked_files`).
+
+### Limites connues
+- Le titre et l'icône d'une page verrouillée restent visibles. Les propriétés d'une ligne de base de données restent en clair.
+- Les sauvegardes faites avant le verrouillage contiennent la version en clair.
+
 ## [0.4.0] — V4 — 2026-12-19
 
 ### Ajouté

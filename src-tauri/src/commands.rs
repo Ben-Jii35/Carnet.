@@ -4,11 +4,12 @@ use crate::app_config::{AppConfig, KnownVault};
 use crate::backup::{self, BackupEntry};
 use crate::error::{AppError, Result};
 use crate::files::{self, CleanupReport, FileInfo};
+use crate::locked;
 use crate::pages::{self, PageContent, PageMeta};
 use crate::search::{self, SearchHit};
 use crate::state::AppState;
 use crate::trash::{self, EmptyReport, TrashContent};
-use crate::vault::{self, BackupSettings, Vault, VaultInfo};
+use crate::vault::{self, BackupSettings, SecuritySettings, Vault, VaultInfo};
 use serde::Serialize;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -150,7 +151,12 @@ pub fn page_set_template(state: St, id: String, template: bool) -> Result<PageMe
 
 #[tauri::command]
 pub fn page_set_cover(state: St, id: String, file_id: Option<String>) -> Result<PageMeta> {
-    state.with_vault(|v| pages::set_cover(&mut v.conn, &id, file_id.as_deref()))
+    state.with_vault(|v| {
+        if pages::get(&v.conn, &id)?.is_locked {
+            return Err(AppError::Invalid("Une page verrouillée n'a pas de couverture (elle serait visible en clair)".into()));
+        }
+        pages::set_cover(&mut v.conn, &id, file_id.as_deref())
+    })
 }
 
 #[tauri::command]
@@ -183,12 +189,24 @@ pub fn page_purge(state: St, id: String) -> Result<usize> {
 
 #[tauri::command]
 pub fn page_get_content(state: St, id: String) -> Result<PageContent> {
-    state.with_vault(|v| pages::get_content(&v.conn, &id))
+    state.with_vault(|v| {
+        if pages::get(&v.conn, &id)?.is_locked {
+            locked::get_content(v, &id)
+        } else {
+            pages::get_content(&v.conn, &id)
+        }
+    })
 }
 
 #[tauri::command]
 pub fn page_save_content(state: St, id: String, doc: serde_json::Value) -> Result<()> {
-    state.with_vault(|v| pages::save_content(&mut v.conn, &id, &doc))
+    state.with_vault(|v| {
+        if pages::get(&v.conn, &id)?.is_locked {
+            locked::save_content(v, &id, &doc)
+        } else {
+            pages::save_content(&mut v.conn, &id, &doc)
+        }
+    })
 }
 
 // ---------- Corbeille ----------
@@ -245,6 +263,21 @@ pub fn export_write(request: tauri::ipc::Request) -> Result<()> {
 
 #[tauri::command]
 pub fn file_info(state: St, id: String) -> Result<FileInfo> {
+    if locked::is_locked_file_id(&id) {
+        return state.with_vault(|v| {
+            let f = locked::read_file(v, &id)?;
+            let ext = f.name.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()).unwrap_or_default();
+            Ok(FileInfo {
+                id: id.clone(),
+                category: "attachments".into(),
+                ext,
+                mime: f.mime,
+                size: f.bytes.len() as i64,
+                original_name: Some(f.name),
+                orphaned_at: None,
+            })
+        });
+    }
     state.with_vault(|v| files::get(&v.conn, &id)?.ok_or_else(|| AppError::NotFound(id.clone())))
 }
 
@@ -252,6 +285,12 @@ pub fn file_info(state: St, id: String) -> Result<FileInfo> {
 #[tauri::command]
 pub fn file_open(app: tauri::AppHandle, state: St, id: String) -> Result<()> {
     use tauri_plugin_opener::OpenerExt;
+    if locked::is_locked_file_id(&id) {
+        // L'ouvrir dans une autre application exigerait d'en écrire une copie en clair.
+        return Err(AppError::Invalid(
+            "Les fichiers d'une page verrouillée ne s'ouvrent pas hors de Carnet (ils devraient être déchiffrés sur le disque).".into(),
+        ));
+    }
     let path = state.with_vault(|v| {
         let f = files::get(&v.conn, &id)?.ok_or_else(|| AppError::NotFound(id.clone()))?;
         Ok(files::file_path(&v.files_dir(), &f))
@@ -416,4 +455,93 @@ pub struct RowOf {
 #[tauri::command]
 pub fn db_row_of(state: St, page_id: String) -> Result<Option<RowOf>> {
     state.with_vault(|v| Ok(databases::row_of(&v.conn, &page_id)?.map(|(properties, row)| RowOf { properties, row })))
+}
+
+// ---------- V5 : pages verrouillées ----------
+// Commandes asynchrones : la dérivation Argon2id prend quelques centaines de
+// millisecondes et ne doit pas figer l'interface.
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LockStatus {
+    pub unlocked: Vec<String>,
+    pub auto_lock_minutes: u64,
+}
+
+#[tauri::command(async)]
+pub fn lock_enable(state: St, id: String, password: String, hint: Option<String>) -> Result<PageMeta> {
+    state.with_vault(|v| locked::enable(v, &id, &password, hint.as_deref(), crate::crypto::DEFAULT_KDF))
+}
+
+#[tauri::command(async)]
+pub fn lock_unlock(state: St, id: String, password: String) -> Result<()> {
+    state.with_vault(|v| locked::unlock(v, &id, &password))
+}
+
+/// Reverrouille une page (ou toutes si `id` est absent) : la clé est effacée de la mémoire.
+#[tauri::command]
+pub fn lock_lock(state: St, id: Option<String>) -> Result<()> {
+    state.with_vault(|v| {
+        match id {
+            Some(i) => v.keys.remove(&i),
+            None => v.keys.clear(),
+        }
+        Ok(())
+    })
+}
+
+#[tauri::command(async)]
+pub fn lock_change_password(state: St, id: String, old: String, new: String, hint: Option<String>) -> Result<()> {
+    state.with_vault(|v| locked::change_password(v, &id, &old, &new, hint.as_deref()))
+}
+
+#[tauri::command(async)]
+pub fn lock_disable(state: St, id: String, password: String) -> Result<PageMeta> {
+    state.with_vault(|v| locked::disable(v, &id, &password))
+}
+
+#[tauri::command]
+pub fn lock_status(state: St) -> Result<LockStatus> {
+    state.with_vault(|v| {
+        Ok(LockStatus { unlocked: v.keys.unlocked(), auto_lock_minutes: v.config.settings.security.auto_lock_minutes })
+    })
+}
+
+/// Signale une activité sur une page déverrouillée (repousse le reverrouillage automatique).
+#[tauri::command]
+pub fn lock_touch(state: St, id: String) -> Result<bool> {
+    state.with_vault(|v| Ok(v.keys.get(&id).is_some()))
+}
+
+#[tauri::command]
+pub fn lock_hint(state: St, id: String) -> Result<Option<String>> {
+    state.with_vault(|v| locked::hint(&v.conn, &id))
+}
+
+#[tauri::command]
+pub fn locked_file_import(state: St, request: tauri::ipc::Request) -> Result<FileInfo> {
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
+        return Err(AppError::Invalid("Corps binaire attendu".into()));
+    };
+    let header = |k: &str| request.headers().get(k).and_then(|h| h.to_str().ok()).map(crate::util::percent_decode);
+    let page_id = header("x-page-id").ok_or_else(|| AppError::Invalid("Page manquante".into()))?;
+    let name = header("x-file-name").unwrap_or_else(|| "fichier.bin".into());
+    state.with_vault(|v| locked::import_file(v, &page_id, &name, bytes))
+}
+
+#[tauri::command]
+pub fn locked_file_import_path(state: St, page_id: String, path: String) -> Result<FileInfo> {
+    let p = PathBuf::from(&path);
+    let bytes = std::fs::read(&p)?;
+    let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("fichier").to_string();
+    state.with_vault(|v| locked::import_file(v, &page_id, &name, &bytes))
+}
+
+#[tauri::command]
+pub fn security_settings_set(state: St, settings: SecuritySettings) -> Result<VaultInfo> {
+    state.with_vault(|v| {
+        v.config.settings.security = settings;
+        v.save_config()?;
+        Ok(v.info())
+    })
 }

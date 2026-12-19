@@ -89,7 +89,7 @@ CREATE TABLE pages (
   cover_file   TEXT REFERENCES files(id),
   position     REAL NOT NULL,               -- ordre entre frères (fractionnel : insertion sans renumérotation)
   is_favorite  INTEGER NOT NULL DEFAULT 0,
-  is_locked    INTEGER NOT NULL DEFAULT 0,  -- V4 : contenu chiffré
+  is_locked    INTEGER NOT NULL DEFAULT 0,  -- V5 : contenu chiffré
   created_at   INTEGER NOT NULL,
   updated_at   INTEGER NOT NULL,
   trashed_at   INTEGER                      -- NULL = vivante ; non NULL = dans la corbeille
@@ -98,7 +98,7 @@ CREATE TABLE pages (
 CREATE TABLE page_content (
   page_id   TEXT PRIMARY KEY REFERENCES pages(id) ON DELETE CASCADE,
   format    TEXT NOT NULL,      -- 'tiptap-json' | 'excalidraw-json' | 'mindmap-json' | 'encrypted'
-  data      BLOB NOT NULL,      -- JSON (ou blob chiffré + nonce en V4)
+  data      BLOB NOT NULL,      -- JSON (ou blob chiffré, format « encrypted », en V5)
   text      TEXT NOT NULL DEFAULT ''  -- texte brut extrait, pour la recherche et l'IA
 );
 
@@ -168,7 +168,7 @@ Une base est une page `kind = 'database'` ; chaque ligne est une page enfant (on
 | V2 (livrée, 0.2.0) | Éditeur complet (callouts, toggles, tableaux, fichiers, embeds, équations KaTeX, glisser-déposer de blocs) · liens `[[ ]]`/`@` et rétroliens · icônes et couvertures · modèles · import/export Markdown, export PDF. |
 | V3 (livrée, 0.3.0) | Bases de données (propriétés typées, vues tableau/kanban/liste/galerie/calendrier, filtres, tris, groupes, formules) · packaging complet (`.rpm`, `.msi`/NSIS, PKGBUILD AUR, AppStream). |
 | V4 (livrée, 0.4.0) | Pages « Dessin » (Excalidraw) et « Carte mentale » (moteur maison : mise en page auto, clavier, replis, couleurs, glisser-déposer, conversion liste ↔ carte, export PNG/SVG). |
-| V5 | Verrouillage par mot de passe (Argon2id + XChaCha20-Poly1305, pièces jointes chiffrées, verrouillage auto). |
+| V5 (livrée, 0.5.0) | Pages verrouillées chiffrées (Argon2id + XChaCha20-Poly1305), fichiers chiffrés, reverrouillage automatique. |
 | V6 | IA intégrée (API ou locale), jamais sur les pages verrouillées. |
 
 L'ordre V3/V4/V5 pourra être revu selon tes retours.
@@ -182,3 +182,19 @@ L'ordre V3/V4/V5 pourra être revu selon tes retours.
 | `mindmap` | `mindmap-json` | `{ root: { id, text, color?, collapsed?, pageId?, children[] } }` |
 
 `pages::derive(format, doc)` calcule pour chaque format le texte indexé, les fichiers référencés et les liens. Les positions des nœuds d'une carte ne sont pas enregistrées : la mise en page est recalculée à l'affichage, ce qui garde le format simple et les conversions sans perte. Excalidraw est chargé à la demande et ses polices sont servies par l'application (`/excalidraw/fonts`).
+
+
+### Pages verrouillées (V5)
+
+```
+mot de passe ──Argon2id(sel, 64 Mio, t=3)──▶ KEK ──XChaCha20-Poly1305──▶ clé de page (aléatoire, 256 bits)
+clé de page ──XChaCha20-Poly1305──▶ contenu (page_content.format = 'encrypted')
+            └────────────────────▶ fichiers  (files/attachments/enc-<uuid>.bin)
+```
+
+- `page_keys` : paramètres Argon2, sel, clé de page chiffrée (`nonce || chiffré`), indice facultatif.
+- Données associées (AAD) `carnet:<rôle>:<id>` : un bloc chiffré déplacé vers une autre page ou un autre rôle ne se déchiffre pas.
+- Les clés déverrouillées vivent dans `Vault.keys` (mémoire, effacées à la destruction via `zeroize`), jamais sur le disque. Un thread reverrouille les pages inactives et émet `pages-locked`.
+- Une page verrouillée n'a aucune donnée dérivée en clair (texte, FTS, liens, `file_refs`). Au verrouillage : `PRAGMA secure_delete`, `optimize` de FTS5, `wal_checkpoint(TRUNCATE)`, suppression des originaux d'images non partagés.
+- `carnet://localhost/enc-<uuid>` sert un fichier chiffré seulement si sa page est déverrouillée (`Cache-Control: no-store`). L'ouverture dans une autre application est refusée (elle exigerait une copie en clair).
+- Le module IA (V6) ne lit jamais le contenu d'une page dont `is_locked = 1` : le contrôle est fait côté Rust.
