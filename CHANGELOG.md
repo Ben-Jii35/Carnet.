@@ -6,6 +6,10 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ### Ajouté
 - Build macOS : `.dmg` universel (Intel + Apple Silicon) produit par la CI.
+- Barre latérale flottante : carte détachée des bords, repliable (`Ctrl \`), réapparaît au survol du bord gauche.
+
+### Modifié
+- Icônes de l'interface en SVG au trait à la place des emojis.
 
 ## [0.1.0] — V1 — 2026-12-19
 

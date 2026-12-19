@@ -24,6 +24,7 @@ Application de prise de notes **100 % locale**, open source (MIT) : éditeur par
 |---|---|
 | `Ctrl K` | Rechercher |
 | `Ctrl N` | Nouvelle page |
+| `Ctrl \` | Replier / épingler la barre latérale |
 | `/` | Insérer un bloc |
 | `Entrée` dans le titre | Aller au contenu |
 

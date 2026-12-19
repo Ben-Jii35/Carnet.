@@ -7,6 +7,7 @@ import { SearchPalette } from "./components/search/SearchPalette";
 import { SettingsView } from "./components/settings/SettingsView";
 import { Sidebar } from "./components/sidebar/Sidebar";
 import { TrashView } from "./components/trash/TrashView";
+import { Icon } from "./components/common/Icon";
 import { useApp } from "./stores/app";
 
 function Home() {
@@ -35,7 +36,8 @@ function Toasts() {
 }
 
 export default function App() {
-  const { ready, vault, view, searchOpen, init, setSearchOpen, createPage } = useApp();
+  const { ready, vault, view, searchOpen, init, setSearchOpen, createPage, sidebarPinned, sidebarPeek, toggleSidebar, setSidebarPeek } =
+    useApp();
 
   useEffect(() => {
     init();
@@ -55,6 +57,10 @@ export default function App() {
         e.preventDefault();
         if (useApp.getState().vault) setSearchOpen(!useApp.getState().searchOpen);
       }
+      if (mod && e.key === "\\") {
+        e.preventDefault();
+        useApp.getState().toggleSidebar();
+      }
       if (mod && e.key.toLowerCase() === "n" && useApp.getState().vault) {
         e.preventDefault();
         createPage(null);
@@ -71,8 +77,18 @@ export default function App() {
       {!vault ? (
         <Onboarding />
       ) : (
-        <div className="layout">
-          <Sidebar />
+        <div className={`layout${sidebarPinned ? "" : " collapsed"}${sidebarPeek ? " peek" : ""}`}>
+          {!sidebarPinned && (
+            <>
+              <div className="sidebar-hotzone" onMouseEnter={() => setSidebarPeek(true)} />
+              <button className="sidebar-open" title="Afficher la barre latérale (Ctrl \\)" onClick={toggleSidebar}>
+                <Icon name="panelLeft" size={16} />
+              </button>
+            </>
+          )}
+          <div className="sidebar-shell" onMouseLeave={() => setSidebarPeek(false)}>
+            <Sidebar />
+          </div>
           <main className="main">
             {view.kind === "page" && <PageView id={view.id} />}
             {view.kind === "trash" && <TrashView />}
