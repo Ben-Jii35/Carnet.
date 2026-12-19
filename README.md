@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/carnet-logo-dark.svg">
+    <img src="docs/brand/carnet-logo.svg" alt="Carnet." width="320">
+  </picture>
+</p>
+
 # Carnet.
 
 Application de prise de notes **100 % locale**, open source (MIT) : éditeur par blocs façon Notion, et bientôt dessins (Excalidraw) et cartes mentales. Tes données restent dans un dossier sur ton ordinateur.
