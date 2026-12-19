@@ -1,4 +1,5 @@
 /* Éditeur par blocs */
+.editor { font-size: var(--editor-size, 15px); font-family: var(--editor-font, var(--font)); }
 .editor .ProseMirror { outline: none; min-height: 40vh; caret-color: var(--accent); }
 .editor .ProseMirror > * + * { margin-top: 0.35em; }
 .editor p { margin: 0; }

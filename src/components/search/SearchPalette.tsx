@@ -1,8 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api } from "../../api";
-import type { SearchHit } from "../../api/types";
-import { useApp } from "../../stores/app";
+import type { PageKind, SearchHit } from "../../api/types";
+import { useApp, type SettingsTab } from "../../stores/app";
+import { openJournal } from "../../stores/journal";
 import { displayTitle } from "../../stores/tree";
+import { Icon, kindIcon, type IconName } from "../common/Icon";
+import { createDatabase } from "../sidebar/Sidebar";
+import { matchScore } from "./match";
 
 /** Affiche l'extrait FTS5 en surlignant les termes trouvés (`[[…]]`). */
 function Snippet({ text }: { text: string }) {
@@ -14,68 +18,196 @@ function Snippet({ text }: { text: string }) {
   );
 }
 
+interface Item {
+  key: string;
+  section: "Actions" | "Pages" | "Récentes" | "Contenu";
+  label: string;
+  icon: ReactNode;
+  hint?: string;
+  snippet?: string;
+  run: () => void;
+}
+
+interface Action {
+  label: string;
+  icon: IconName;
+  hint?: string;
+  run: () => void;
+}
+
+function actions(): Action[] {
+  const s = useApp.getState();
+  const create = (kind: PageKind) => () => s.createPage(null, kind);
+  const settings = (tab: SettingsTab, label: string, icon: IconName): Action => ({
+    label: `Paramètres : ${label}`,
+    icon,
+    run: () => s.setView({ kind: "settings", tab }),
+  });
+  const dark = document.documentElement.dataset.theme === "dark";
+  return [
+    { label: "Nouvelle page", icon: "plus", hint: "Ctrl N", run: create("document") },
+    { label: "Nouvelle base de données", icon: "table", run: () => void createDatabase(null) },
+    { label: "Nouveau dessin", icon: "pen", run: create("drawing") },
+    { label: "Nouvelle carte mentale", icon: "mindmap", run: create("mindmap") },
+    { label: "Nouveau dossier", icon: "folder", run: create("folder") },
+    { label: "Note du jour", icon: "calendar", run: () => void openJournal() },
+    { label: "Aller à l'accueil", icon: "home", run: () => s.setView({ kind: "home" }) },
+    { label: "Aller aux tâches", icon: "tasks", run: () => s.setView({ kind: "tasks" }) },
+    { label: "Aller au calendrier", icon: "calendar", run: () => s.setView({ kind: "calendar" }) },
+    { label: "Ouvrir la corbeille", icon: "trash", run: () => s.setView({ kind: "trash" }) },
+    { label: dark ? "Passer au thème clair" : "Passer au thème sombre", icon: "palette", run: () => s.setTheme(dark ? "light" : "dark") },
+    { label: s.sidebarPinned ? "Replier la barre latérale" : "Afficher la barre latérale", icon: "panelLeft", hint: "Ctrl \\", run: s.toggleSidebar },
+    ...(s.unlocked.size > 0
+      ? [{ label: "Reverrouiller toutes les pages", icon: "lock" as IconName, run: () => void s.relockAll().catch(s.fail) }]
+      : []),
+    { label: "Paramètres", icon: "settings", hint: "Ctrl ,", run: () => s.setView({ kind: "settings" }) },
+    settings("general", "Apparence et démarrage", "settings"),
+    settings("sidebar", "Barre latérale", "panelLeft"),
+    settings("home", "Accueil", "home"),
+    settings("vault", "Coffre et sauvegardes", "folder"),
+    settings("organisation", "Catégories et propriétés", "tag"),
+    settings("security", "Pages verrouillées", "lock"),
+    settings("ai", "Assistant IA", "sparkle"),
+    settings("shortcuts", "Raccourcis clavier", "keyboard"),
+  ];
+}
+
 export function SearchPalette() {
-  const { setSearchOpen, openPage, fail } = useApp();
+  const { setSearchOpen, openPage, pages, fail } = useApp();
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<SearchHit[]>([]);
   const [sel, setSel] = useState(0);
   const reqId = useRef(0);
+  const listRef = useRef<HTMLDivElement>(null);
+  const commandsOnly = q.startsWith(">");
+  const query = commandsOnly ? q.slice(1) : q;
 
   useEffect(() => {
     const id = ++reqId.current;
+    if (commandsOnly || !query.trim()) {
+      setHits([]);
+      return;
+    }
     const t = setTimeout(() => {
       api
-        .search(q)
-        .then((h) => {
-          if (id === reqId.current) {
-            setHits(h);
-            setSel(0);
-          }
-        })
+        .search(query)
+        .then((h) => id === reqId.current && setHits(h))
         .catch(fail);
     }, 120);
     return () => clearTimeout(t);
-  }, [q, fail]);
+  }, [query, commandsOnly, fail]);
 
-  const go = (h?: SearchHit) => h && openPage(h.pageId);
+  const items = useMemo<Item[]>(() => {
+    const close = (f: () => void) => () => {
+      setSearchOpen(false);
+      f();
+    };
+    const acts = actions()
+      .map((a) => ({ a, score: matchScore(a.label, query) }))
+      .filter((x) => x.score > 0)
+      .sort((x, y) => y.score - x.score);
+    const actItems = (n: number): Item[] =>
+      acts.slice(0, n).map(({ a }) => ({
+        key: `a:${a.label}`,
+        section: "Actions",
+        label: a.label,
+        icon: <Icon name={a.icon} size={15} />,
+        hint: a.hint,
+        run: close(a.run),
+      }));
+    const live = pages.filter((p) => p.trashedAt === null);
+    const pageItem = (p: (typeof live)[number], section: Item["section"]): Item => ({
+      key: `p:${p.id}`,
+      section,
+      label: displayTitle(p),
+      icon: p.icon ?? <Icon name={kindIcon(p.kind)} size={15} />,
+      run: () => openPage(p.id),
+    });
+    if (commandsOnly) return actItems(50);
+    if (!query.trim()) {
+      const recent = [...live].filter((p) => p.kind !== "folder").sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 5);
+      return [...recent.map((p) => pageItem(p, "Récentes")), ...actItems(6)];
+    }
+    const titled = live
+      .map((p) => ({ p, score: matchScore(displayTitle(p), query) }))
+      .filter((x) => x.score >= 60)
+      .sort((x, y) => y.score - x.score || y.p.updatedAt - x.p.updatedAt)
+      .slice(0, 6);
+    const seen = new Set(titled.map((x) => x.p.id));
+    const content: Item[] = hits
+      .filter((h) => !seen.has(h.pageId))
+      .map((h) => ({
+        key: `h:${h.pageId}`,
+        section: "Contenu",
+        label: displayTitle(h),
+        icon: h.icon ?? <Icon name="page" size={15} />,
+        snippet: h.snippet,
+        run: () => openPage(h.pageId),
+      }));
+    return [...titled.map((x) => pageItem(x.p, "Pages")), ...actItems(4), ...content];
+  }, [query, commandsOnly, pages, hits, openPage, setSearchOpen]);
+
+  useEffect(() => setSel(0), [q]);
+  useEffect(() => {
+    listRef.current?.querySelector(".hit.selected")?.scrollIntoView({ block: "nearest" });
+  }, [sel]);
 
   return (
     <div className="modal-backdrop top" onMouseDown={() => setSearchOpen(false)}>
       <div className="palette" onMouseDown={(e) => e.stopPropagation()}>
-        <input
-          autoFocus
-          className="palette-input"
-          placeholder="Rechercher dans le coffre…"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Escape") setSearchOpen(false);
-            if (e.key === "ArrowDown") {
-              e.preventDefault();
-              setSel((s) => Math.min(s + 1, hits.length - 1));
-            }
-            if (e.key === "ArrowUp") {
-              e.preventDefault();
-              setSel((s) => Math.max(s - 1, 0));
-            }
-            if (e.key === "Enter") go(hits[sel]);
-          }}
-        />
-        <div className="palette-results">
-          {q.trim() && hits.length === 0 && <p className="muted pad">Aucun résultat.</p>}
-          {hits.map((h, i) => (
-            <button
-              key={h.pageId}
-              className={`hit${i === sel ? " selected" : ""}`}
-              onMouseEnter={() => setSel(i)}
-              onClick={() => go(h)}
-            >
-              <span className="hit-title">
-                {h.icon ? `${h.icon} ` : ""}{displayTitle(h)}
-              </span>
-              {h.snippet && <Snippet text={h.snippet} />}
-            </button>
+        <div className="palette-bar">
+          <Icon name="search" size={18} />
+          <input
+            autoFocus
+            className="palette-input"
+            placeholder="Rechercher une page, un texte ou une action…"
+            aria-label="Rechercher"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") setSearchOpen(false);
+              if (e.key === "ArrowDown") {
+                e.preventDefault();
+                setSel((s) => Math.min(s + 1, items.length - 1));
+              }
+              if (e.key === "ArrowUp") {
+                e.preventDefault();
+                setSel((s) => Math.max(s - 1, 0));
+              }
+              if (e.key === "Enter") items[sel]?.run();
+            }}
+          />
+        </div>
+        <div className="palette-results" ref={listRef}>
+          {query.trim() && items.length === 0 && <p className="muted pad">Aucun résultat.</p>}
+          {items.map((it, i) => (
+            <div key={it.key}>
+              {(i === 0 || items[i - 1].section !== it.section) && <div className="palette-section">{it.section}</div>}
+              <button className={`hit${i === sel ? " selected" : ""}`} onMouseEnter={() => setSel(i)} onClick={it.run}>
+                <span className="hit-row">
+                  <span className="hit-icon">{it.icon}</span>
+                  <span className="hit-title">{it.label}</span>
+                  {it.hint && <kbd>{it.hint}</kbd>}
+                </span>
+                {it.snippet && <Snippet text={it.snippet} />}
+              </button>
+            </div>
           ))}
+        </div>
+        <div className="palette-foot muted small">
+          <span>
+            <kbd>↑</kbd>
+            <kbd>↓</kbd> naviguer
+          </span>
+          <span>
+            <kbd>⏎</kbd> ouvrir
+          </span>
+          <span>
+            <kbd>&gt;</kbd> actions seulement
+          </span>
+          <span>
+            <kbd>Échap</kbd> fermer
+          </span>
         </div>
       </div>
     </div>

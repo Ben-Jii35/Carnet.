@@ -35,3 +35,10 @@ describe("préférences de la barre latérale", () => {
     expect(toggleModule(h, "calendar", false).hidden).toEqual(["calendar"]);
   });
 });
+
+describe("apparence", () => {
+  it("garde les valeurs connues et remplace les autres par défaut", () => {
+    const p = normalizePrefs({ appearance: { accent: "blue", textSize: "énorme", pageWidth: "wide" } });
+    expect(p.appearance).toEqual({ accent: "blue", textSize: "normal", pageWidth: "wide", editorFont: "sans" });
+  });
+});

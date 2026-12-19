@@ -5,11 +5,12 @@ import { useAgenda } from "../../stores/agenda";
 import { useApp } from "../../stores/app";
 import { HOME_BLOCKS, lastPageKey, usePrefs, type HomeBlockId } from "../../stores/prefs";
 import { displayTitle } from "../../stores/tree";
-import { addDays, dayLabel, dueLabel, parseLocal, parseQuickTask, startOfDay, timeLabel, toDateStr } from "../agenda/dates";
+import { addDays, dayLabel, dueLabel, monthGrid, monthLabel, parseLocal, parseQuickTask, sameDay, startOfDay, timeLabel, toDateStr, toDateTimeStr, WEEKDAYS_SHORT } from "../agenda/dates";
+import { EventDialog, type EventTarget } from "../agenda/EventDialog";
 import { Icon, kindIcon, type IconName } from "../common/Icon";
 import { createDatabase } from "../sidebar/Sidebar";
 import { agendaDays, greeting, journalTitle, relativeTime } from "./format";
-import { BUILTIN_TEMPLATES, createFromTemplate } from "../../stores/templates";
+import { appendToJournal, openJournal } from "../../stores/journal";
 import { markdownToDoc } from "../editor/markdown";
 
 const QUICK: { kind: PageKind | "database"; label: string; icon: IconName }[] = [
@@ -22,57 +23,70 @@ const QUICK: { kind: PageKind | "database"; label: string; icon: IconName }[] = 
 
 const PRIORITY = ["", "basse", "moyenne", "haute"];
 
-/** Ouvre la note du jour (dossier « Journal »), en la créant depuis le modèle si besoin. */
-async function openJournal() {
-  const { pages, openPage, upsertPage, fail } = useApp.getState();
-  const title = journalTitle();
-  const existing = pages.find((p) => p.trashedAt === null && p.kind === "document" && p.title === title);
-  if (existing) return openPage(existing.id);
-  try {
-    let folder = pages.find((p) => p.trashedAt === null && p.kind === "folder" && p.parentId === null && p.title === "Journal");
-    if (!folder) {
-      folder = await api.pageCreate(null, "Journal", "folder");
-      upsertPage(folder);
-    }
-    await createFromTemplate(BUILTIN_TEMPLATES.find((t) => t.key === "journal")!, folder.id);
-  } catch (e) {
-    fail(e);
-  }
-}
-
 export function HomeView() {
   const { vault, pages, openPage, createPage, setView, setSearchOpen } = useApp();
-  const { tasks, loadTasks, updateTask, eventsVersion } = useAgenda();
+  const { tasks, calendars, loadTasks, loadCalendars, updateTask, deleteTask, eventsVersion } = useAgenda();
   const homeHidden = usePrefs((s) => s.homeHidden);
   const [events, setEvents] = useState<Occurrence[]>([]);
+  const [monthEvents, setMonthEvents] = useState<Occurrence[]>([]);
+  const [from, setFrom] = useState(() => startOfDay(new Date()));
+  const [month, setMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
+  const [dialog, setDialog] = useState<EventTarget | null>(null);
+  const [undatedOpen, setUndatedOpen] = useState(false);
   const show = (id: HomeBlockId) => !homeHidden.includes(id);
 
   useEffect(() => {
     loadTasks();
-  }, [loadTasks]);
+    loadCalendars();
+  }, [loadTasks, loadCalendars]);
   useEffect(() => {
-    const today = startOfDay(new Date());
     let alive = true;
     api
-      .agendaRange(toDateStr(today), toDateStr(addDays(today, 7)))
+      .agendaRange(toDateStr(from), toDateStr(addDays(from, 7)))
       .then((r) => alive && setEvents(r))
       .catch(() => alive && setEvents([]));
     return () => {
       alive = false;
     };
-  }, [eventsVersion]);
+  }, [from, eventsVersion]);
+  const grid = useMemo(() => monthGrid(month.getFullYear(), month.getMonth()), [month]);
+  useEffect(() => {
+    let alive = true;
+    api
+      .agendaRange(toDateStr(grid[0]), toDateStr(addDays(grid[41], 1)))
+      .then((r) => alive && setMonthEvents(r))
+      .catch(() => alive && setMonthEvents([]));
+    return () => {
+      alive = false;
+    };
+  }, [grid, eventsVersion]);
 
   const now = new Date();
+  const isToday = sameDay(from, now);
   const live = pages.filter((p) => p.trashedAt === null && !p.isTemplate);
-  const recent = [...live].filter((p) => p.kind !== "folder").sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 8);
+  const recent = [...live].filter((p) => p.kind !== "folder").sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 6);
   const favorites = live.filter((p) => p.isFavorite);
-  const agenda = useMemo(() => agendaDays(tasks, events, new Date()), [tasks, events]);
-  const dueToday = agenda.overdue.length + (agenda.days[0]?.tasks.length ?? 0);
+  const agenda = useMemo(() => agendaDays(tasks, events, new Date(), 7, from), [tasks, events, from]);
+  const today = useMemo(() => agendaDays(tasks, events, new Date(), 1), [tasks, events]);
+  const undated = tasks.filter((t) => !t.done && !t.due);
+  const dueToday = today.overdue.length + (today.days[0]?.tasks.length ?? 0);
+  const eventsToday = isToday ? (agenda.days[0]?.events.length ?? 0) : 0;
   const lastId = vault ? localStorage.getItem(lastPageKey(vault.id)) : null;
   const last = live.find((p) => p.id === lastId);
-  const journalDone = live.some((p) => p.kind === "document" && p.title === journalTitle(now));
+  const busyDays = useMemo(() => {
+    const set = new Set<string>();
+    for (const o of monthEvents) set.add(o.start.slice(0, 10));
+    for (const t of tasks) if (!t.done && t.due) set.add(t.due.slice(0, 10));
+    return set;
+  }, [monthEvents, tasks]);
 
   const quick = (k: (typeof QUICK)[number]["kind"]) => (k === "database" ? createDatabase(null) : createPage(null, k));
+  const newEvent = (day: Date) => {
+    const start = new Date(day);
+    start.setHours(sameDay(day, now) ? Math.min(now.getHours() + 1, 23) : 9, 0, 0, 0);
+    setDialog({ mode: "new", start: toDateTimeStr(start), end: toDateTimeStr(new Date(start.getTime() + 3600_000)), allDay: false });
+  };
+  const tomorrow = toDateStr(addDays(startOfDay(now), 1));
 
   return (
     <div className="home">
@@ -83,193 +97,366 @@ export function HomeView() {
             {greeting(now)}
             <span className="brand-dot">.</span>
           </h1>
-          <p className="muted">
-            {vault?.name} · {live.length} page{live.length > 1 ? "s" : ""}
-            {dueToday > 0 && ` · ${dueToday} tâche${dueToday > 1 ? "s" : ""} pour aujourd'hui`}
-            {agenda.overdue.length > 0 && ` dont ${agenda.overdue.length} en retard`}
-          </p>
+          <div className="home-chips">
+            <button className="chip" onClick={() => setView({ kind: "tasks" })}>
+              <Icon name="tasks" size={13} /> {dueToday} tâche{dueToday > 1 ? "s" : ""} aujourd'hui
+            </button>
+            {today.overdue.length > 0 && (
+              <button className="chip late" onClick={() => setView({ kind: "tasks" })}>
+                {today.overdue.length} en retard
+              </button>
+            )}
+            <button className="chip" onClick={() => setView({ kind: "calendar" })}>
+              <Icon name="calendar" size={13} /> {eventsToday} événement{eventsToday > 1 ? "s" : ""}
+            </button>
+            <span className="chip ghost">
+              <Icon name="page" size={13} /> {live.length} page{live.length > 1 ? "s" : ""}
+            </span>
+          </div>
         </div>
-        <button className="btn small ghost" title="Personnaliser l'accueil" onClick={() => setView({ kind: "settings", tab: "home" })}>
-          <Icon name="settings" size={14} /> Personnaliser
-        </button>
+        <div className="row">
+          <button className="btn small ghost" onClick={() => setSearchOpen(true)} title="Rechercher (Ctrl K)">
+            <Icon name="search" size={14} /> Rechercher
+          </button>
+          <button className="btn small ghost" title="Personnaliser l'accueil" onClick={() => setView({ kind: "settings", tab: "home" })}>
+            <Icon name="settings" size={14} />
+          </button>
+        </div>
       </header>
 
-      {show("capture") && (
-        <section className="home-capture" aria-label="Capture rapide">
-          <QuickTask />
-          <button className="btn capture-btn" onClick={() => setSearchOpen(true)} title="Rechercher (Ctrl K)">
-            <Icon name="search" size={15} /> Rechercher
-          </button>
-          <button className={`btn capture-btn${journalDone ? "" : " primary"}`} onClick={openJournal} title={journalTitle(now)}>
-            <Icon name="pen" size={15} /> Note du jour
-          </button>
-        </section>
-      )}
+      {show("capture") && <Capture />}
 
-      {show("resume") && last && (
-        <button className="home-resume" onClick={() => openPage(last.id)}>
-          <span className="muted small">Reprendre</span>
-          <span className="tree-icon">{last.icon ?? <Icon name={kindIcon(last.kind)} size={15} />}</span>
-          <span className="grow ellipsis">{displayTitle(last)}</span>
-          <span className="muted small">modifiée {relativeTime(last.updatedAt)}</span>
-          <Icon name="chevronRight" size={14} />
-        </button>
-      )}
-
-      {show("quick") && (
-        <section className="home-quick" aria-label="Création rapide">
-          {QUICK.map((q) => (
-            <button key={q.kind} className="quick-card" onClick={() => quick(q.kind)} title={`Créer : ${q.label.toLowerCase()}`}>
-              <span className="quick-ico">
-                <Icon name={q.icon} size={18} />
-              </span>
-              <span>{q.label}</span>
+      {(show("quick") || (show("resume") && last)) && (
+        <div className="home-strip">
+          {show("resume") && last && (
+            <button className="home-resume" onClick={() => openPage(last.id)} title="Reprendre où j'en étais">
+              <Icon name="clock" size={14} className="muted" />
+              <span className="tree-icon">{last.icon ?? <Icon name={kindIcon(last.kind)} size={15} />}</span>
+              <span className="ellipsis">{displayTitle(last)}</span>
+              <Icon name="chevronRight" size={14} className="muted" />
             </button>
-          ))}
-        </section>
-      )}
-
-      <div className="home-grid">
-        {show("today") && (
-          <section className="home-card">
-            <div className="home-card-head">
-              <h3>
-                <Icon name="calendar" size={15} /> Cette semaine
-              </h3>
-              <span className="row">
-                <button className="link-btn" onClick={() => setView({ kind: "tasks" })}>
-                  Tâches
-                </button>
-                <button className="link-btn" onClick={() => setView({ kind: "calendar" })}>
-                  Calendrier
-                </button>
-              </span>
-            </div>
-            {agenda.overdue.length > 0 && (
-              <div className="agenda-day">
-                <div className="agenda-label late">En retard</div>
-                {agenda.overdue.map((t) => (
-                  <TaskLine key={t.id} t={t} onToggle={(done) => updateTask(t.id, { done })} />
-                ))}
-              </div>
-            )}
-            {agenda.days.map((d, i) => (
-              <div key={d.date.getTime()} className="agenda-day">
-                <div className="agenda-label">{d.label}</div>
-                {i === 0 && d.events.length === 0 && d.tasks.length === 0 && <p className="muted small">Rien de prévu aujourd'hui.</p>}
-                {d.events.map((o) => (
-                  <div key={o.eventId + o.start} className="home-event" style={{ ["--cal" as string]: o.color }}>
-                    <span className="home-event-time">{o.allDay ? "Journée" : timeLabel(parseLocal(o.start))}</span>
-                    <span className="home-event-title">{o.title || "Sans titre"}</span>
-                    {o.location && <span className="muted small">{o.location}</span>}
-                  </div>
-                ))}
-                {d.tasks.map((t) => (
-                  <TaskLine key={t.id} t={t} onToggle={(done) => updateTask(t.id, { done })} />
-                ))}
-              </div>
-            ))}
-          </section>
-        )}
-
-        {show("recent") && (
-          <section className="home-card">
-            <div className="home-card-head">
-              <h3>
-                <Icon name="clock" size={15} /> Récemment modifiées
-              </h3>
-            </div>
-            {recent.length === 0 && <p className="muted small">Aucune page pour l'instant.</p>}
-            {recent.map((p) => (
-              <button key={p.id} className="home-page" onClick={() => openPage(p.id)}>
-                <span className="tree-icon">{p.icon ?? <Icon name={kindIcon(p.kind)} size={15} />}</span>
-                <span className="grow ellipsis">{displayTitle(p)}</span>
-                {p.isLocked && <Icon name="lock" size={12} className="muted" />}
-                <span className="muted small">{relativeTime(p.updatedAt)}</span>
-              </button>
-            ))}
-          </section>
-        )}
-
-        {show("favorites") && (
-          <section className="home-card">
-            <div className="home-card-head">
-              <h3>
-                <Icon name="star" size={15} /> Favoris
-              </h3>
-            </div>
-            {favorites.length === 0 && (
-              <p className="muted small">Ajoute une page aux favoris (clic droit dans la barre latérale) pour la retrouver ici.</p>
-            )}
-            <div className="home-favs">
-              {favorites.map((p) => (
-                <button key={p.id} className="fav-tile" onClick={() => openPage(p.id)}>
-                  <span className="fav-ico">{p.icon ?? <Icon name={kindIcon(p.kind)} size={18} />}</span>
-                  <span className="ellipsis">{displayTitle(p)}</span>
+          )}
+          {show("quick") && (
+            <div className="home-quick" aria-label="Création rapide">
+              <span className="muted small">Nouveau</span>
+              {QUICK.map((q) => (
+                <button key={q.kind} className="quick-chip" onClick={() => quick(q.kind)} title={`Créer : ${q.label.toLowerCase()}`}>
+                  <Icon name={q.icon} size={14} /> {q.label}
                 </button>
               ))}
+              <button className="quick-chip accent" onClick={openJournal} title={journalTitle(now)}>
+                <Icon name="pen" size={14} /> Note du jour
+              </button>
             </div>
-          </section>
-        )}
+          )}
+        </div>
+      )}
 
-        {show("scratch") && vault && <Scratchpad vaultId={vault.id} />}
+      <div className="home-columns">
+        <div className="home-col">
+          {show("today") && (
+            <section className="home-card">
+              <div className="home-card-head">
+                <h3>
+                  <Icon name="calendar" size={15} /> {isToday ? "Cette semaine" : `À partir du ${dayLabel(from)}`}
+                </h3>
+                <span className="row">
+                  {!isToday && (
+                    <button className="link-btn" onClick={() => setFrom(startOfDay(new Date()))}>
+                      Aujourd'hui
+                    </button>
+                  )}
+                  <button className="link-btn" onClick={() => newEvent(from)}>
+                    + Événement
+                  </button>
+                </span>
+              </div>
+              {agenda.overdue.length > 0 && (
+                <div className="agenda-day">
+                  <div className="agenda-label late">En retard</div>
+                  {agenda.overdue.map((t) => (
+                    <TaskLine
+                      key={t.id}
+                      t={t}
+                      onToggle={(done) => updateTask(t.id, { done })}
+                      onTomorrow={() => updateTask(t.id, { due: tomorrow })}
+                      onDelete={() => deleteTask(t.id)}
+                    />
+                  ))}
+                </div>
+              )}
+              {agenda.days.map((d, i) => (
+                <div key={d.date.getTime()} className="agenda-day">
+                  <div className="agenda-label">{d.label}</div>
+                  {i === 0 && d.events.length === 0 && d.tasks.length === 0 && <p className="muted small pad-x">Rien de prévu.</p>}
+                  {d.events.map((o) => (
+                    <button
+                      key={o.eventId + o.start}
+                      className="home-event"
+                      style={{ ["--cal" as string]: o.color }}
+                      onClick={() => setDialog({ mode: "edit", eventId: o.eventId, occurrence: o.start })}
+                    >
+                      <span className="home-event-time">{o.allDay ? "Journée" : timeLabel(parseLocal(o.start))}</span>
+                      <span className="home-event-title ellipsis">{o.title || "Sans titre"}</span>
+                      {o.location && <span className="muted small ellipsis">{o.location}</span>}
+                    </button>
+                  ))}
+                  {d.tasks.map((t) => (
+                    <TaskLine
+                      key={t.id}
+                      t={t}
+                      onToggle={(done) => updateTask(t.id, { done })}
+                      onTomorrow={sameDay(d.date, now) ? () => updateTask(t.id, { due: tomorrow }) : undefined}
+                      onDelete={() => deleteTask(t.id)}
+                    />
+                  ))}
+                </div>
+              ))}
+              {undated.length > 0 && (
+                <div className="agenda-day">
+                  <button className="agenda-label agenda-toggle" onClick={() => setUndatedOpen((x) => !x)} aria-expanded={undatedOpen}>
+                    Sans date · {undated.length} <Icon name={undatedOpen ? "chevronDown" : "chevronRight"} size={11} />
+                  </button>
+                  {undatedOpen &&
+                    undated.map((t) => (
+                      <TaskLine
+                        key={t.id}
+                        t={t}
+                        onToggle={(done) => updateTask(t.id, { done })}
+                        onTomorrow={() => updateTask(t.id, { due: toDateStr(startOfDay(now)) })}
+                        tomorrowLabel="Aujourd'hui"
+                        onDelete={() => deleteTask(t.id)}
+                      />
+                    ))}
+                </div>
+              )}
+            </section>
+          )}
+          {show("scratch") && vault && <Scratchpad vaultId={vault.id} />}
+        </div>
+
+        <div className="home-col">
+          {show("today") && (
+            <section className="home-card mini-cal">
+              <div className="home-card-head">
+                <h3 className="mini-cal-title">{monthLabel(month.getFullYear(), month.getMonth())}</h3>
+                <span className="row">
+                  <button className="icon-btn tiny" title="Mois précédent" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}>
+                    <Icon name="chevronRight" size={13} className="flip" />
+                  </button>
+                  <button className="icon-btn tiny" title="Mois suivant" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}>
+                    <Icon name="chevronRight" size={13} />
+                  </button>
+                </span>
+              </div>
+              <div className="mini-grid">
+                {WEEKDAYS_SHORT.map((w) => (
+                  <span key={w} className="mini-wd">
+                    {w.slice(0, 1).toUpperCase()}
+                  </span>
+                ))}
+                {grid.map((d) => {
+                  const key = toDateStr(d);
+                  const cls = [
+                    "mini-day",
+                    d.getMonth() !== month.getMonth() && "other",
+                    sameDay(d, now) && "today",
+                    sameDay(d, from) && "sel",
+                    busyDays.has(key) && "busy",
+                  ]
+                    .filter(Boolean)
+                    .join(" ");
+                  return (
+                    <button key={key} className={cls} onClick={() => setFrom(startOfDay(d))} onDoubleClick={() => newEvent(d)} title="Double-clic : nouvel événement">
+                      {d.getDate()}
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          {show("recent") && (
+            <section className="home-card">
+              <div className="home-card-head">
+                <h3>
+                  <Icon name="clock" size={15} /> Récentes
+                </h3>
+              </div>
+              {recent.length === 0 && <p className="muted small">Aucune page pour l'instant.</p>}
+              {recent.map((p) => (
+                <button key={p.id} className="home-page" onClick={() => openPage(p.id)}>
+                  <span className="tree-icon">{p.icon ?? <Icon name={kindIcon(p.kind)} size={15} />}</span>
+                  <span className="grow ellipsis">{displayTitle(p)}</span>
+                  {p.isLocked && <Icon name="lock" size={12} className="muted" />}
+                  <span className="muted small">{relativeTime(p.updatedAt)}</span>
+                </button>
+              ))}
+            </section>
+          )}
+
+          {show("favorites") && (
+            <section className="home-card">
+              <div className="home-card-head">
+                <h3>
+                  <Icon name="star" size={15} /> Favoris
+                </h3>
+              </div>
+              {favorites.length === 0 && <p className="muted small">Clic droit sur une page dans la barre latérale → Ajouter aux favoris.</p>}
+              {favorites.map((p) => (
+                <button key={p.id} className="home-page" onClick={() => openPage(p.id)}>
+                  <span className="tree-icon">{p.icon ?? <Icon name={kindIcon(p.kind)} size={15} />}</span>
+                  <span className="grow ellipsis">{displayTitle(p)}</span>
+                </button>
+              ))}
+            </section>
+          )}
+        </div>
       </div>
       {HOME_BLOCKS.every((b) => homeHidden.includes(b.id)) && (
         <p className="muted small center">Tous les blocs sont masqués. Réactive-les dans Paramètres → Accueil.</p>
       )}
+      {dialog && calendars.length > 0 && <EventDialog target={dialog} onClose={() => setDialog(null)} />}
     </div>
   );
 }
 
-function TaskLine({ t, onToggle }: { t: Task; onToggle: (done: boolean) => void }) {
+function TaskLine({
+  t,
+  onToggle,
+  onTomorrow,
+  onDelete,
+  tomorrowLabel = "Demain",
+}: {
+  t: Task;
+  onToggle: (done: boolean) => void;
+  onTomorrow?: () => void;
+  onDelete: () => void;
+  tomorrowLabel?: string;
+}) {
   return (
-    <label className="home-task">
-      <input type="checkbox" checked={t.done} onChange={(e) => onToggle(e.target.checked)} />
-      <span className="grow">{t.title}</span>
-      {t.priority > 0 && <span className={`prio prio-${t.priority}`} title={`Priorité ${PRIORITY[t.priority]}`}>{"!".repeat(t.priority)}</span>}
-      {t.due && <span className="muted small">{dueLabel(t.due)}</span>}
-    </label>
+    <div className="home-task">
+      <input type="checkbox" checked={t.done} aria-label={`Terminer « ${t.title} »`} onChange={(e) => onToggle(e.target.checked)} />
+      <span className="grow ellipsis">{t.title}</span>
+      {t.priority > 0 && (
+        <span className={`prio prio-${t.priority}`} title={`Priorité ${PRIORITY[t.priority]}`}>
+          {"!".repeat(t.priority)}
+        </span>
+      )}
+      {t.due && <span className="muted small task-due">{dueLabel(t.due)}</span>}
+      <span className="task-actions">
+        {onTomorrow && (
+          <button className="link-btn" onClick={onTomorrow} title={`Reporter : ${tomorrowLabel.toLowerCase()}`}>
+            → {tomorrowLabel}
+          </button>
+        )}
+        <button className="icon-btn tiny" onClick={onDelete} title="Supprimer la tâche">
+          <Icon name="trash" size={13} />
+        </button>
+      </span>
+    </div>
   );
 }
 
-/** Saisie en langage naturel : « Appeler Léa demain 14h !! ». */
-function QuickTask() {
-  const createTask = useAgenda((s) => s.createTask);
-  const toast = useApp((s) => s.toast);
+type CaptureMode = "task" | "event" | "note";
+const CAPTURE: Record<CaptureMode, { label: string; icon: IconName; placeholder: string }> = {
+  task: { label: "Tâche", icon: "tasks", placeholder: "Appeler Léa demain 14h !!" },
+  event: { label: "Événement", icon: "calendar", placeholder: "Dîner chez Marie samedi 20h" },
+  note: { label: "Note", icon: "pen", placeholder: "Une idée à garder dans la note du jour" },
+};
+
+/** Capture rapide : tâche ou événement en langage naturel, ou ligne ajoutée à la note du jour. */
+function Capture() {
+  const { createTask, calendars, bumpEvents } = useAgenda();
+  const { toast, fail } = useApp();
+  const [mode, setMode] = useState<CaptureMode>("task");
   const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
   const ref = useRef<HTMLInputElement>(null);
-  const parsed = text.trim() ? parseQuickTask(text) : null;
+  const parsed = text.trim() && mode !== "note" ? parseQuickTask(text) : null;
+  const calendar = calendars.find((c) => !c.readOnly && c.visible) ?? calendars.find((c) => !c.readOnly);
+
   const submit = async () => {
-    if (!parsed?.title) return;
-    const t = await createTask({ title: parsed.title, notes: "", done: false, priority: parsed.priority, due: parsed.due, pageId: null });
-    if (t) {
-      setText("");
-      toast(`Tâche ajoutée${parsed.due ? ` pour ${dueLabel(parsed.due)}` : ""}`);
+    if (!text.trim() || busy) return;
+    setBusy(true);
+    try {
+      let ok = false;
+      if (mode === "task" && parsed?.title) {
+        ok = !!(await createTask({ title: parsed.title, notes: "", done: false, priority: parsed.priority, due: parsed.due, pageId: null }));
+        if (ok) toast(`Tâche ajoutée${parsed.due ? ` · ${dueLabel(parsed.due)}` : ""}`);
+      } else if (mode === "event" && parsed?.title) {
+        if (!calendar) throw new Error("Aucun calendrier modifiable. Crée-en un dans le calendrier.");
+        const due = parsed.due ?? toDateStr(new Date());
+        const allDay = !due.includes("T");
+        const start = parseLocal(due);
+        const end = allDay ? toDateStr(addDays(start, 1)) : toDateTimeStr(new Date(start.getTime() + 3600_000));
+        await api.eventCreate({ calendarId: calendar.id, title: parsed.title, description: "", location: "", start: due, end, allDay, rrule: null, pageId: null });
+        bumpEvents();
+        ok = true;
+        toast(`Événement ajouté · ${dueLabel(due)}`);
+      } else if (mode === "note") {
+        ok = await appendToJournal(text.trim());
+        if (ok) toast("Ajouté à la note du jour");
+      }
+      if (ok) setText("");
+    } catch (e) {
+      fail(e);
+    } finally {
+      setBusy(false);
       ref.current?.focus();
     }
   };
+
   return (
-    <div className="quick-task">
-      <Icon name="plus" size={16} />
-      <input
-        ref={ref}
-        value={text}
-        placeholder="Ajouter une tâche… ex. « Appeler Léa demain 14h !! »"
-        aria-label="Ajouter une tâche"
-        onChange={(e) => setText(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") void submit();
-          if (e.key === "Escape") setText("");
-        }}
-      />
-      {parsed && (
-        <span className="quick-preview">
-          {parsed.due ? dueLabel(parsed.due) : "sans date"}
-          {parsed.priority > 0 && ` · priorité ${PRIORITY[parsed.priority]}`}
-          <kbd>⏎</kbd>
-        </span>
-      )}
-    </div>
+    <section className="capture" aria-label="Capture rapide">
+      <div className="capture-modes" role="tablist">
+        {(Object.keys(CAPTURE) as CaptureMode[]).map((m) => (
+          <button
+            key={m}
+            role="tab"
+            aria-selected={mode === m}
+            className={mode === m ? "on" : ""}
+            onClick={() => {
+              setMode(m);
+              ref.current?.focus();
+            }}
+          >
+            <Icon name={CAPTURE[m].icon} size={14} /> {CAPTURE[m].label}
+          </button>
+        ))}
+      </div>
+      <div className="quick-task">
+        <Icon name="plus" size={16} />
+        <input
+          ref={ref}
+          value={text}
+          placeholder={`${CAPTURE[mode].placeholder}…`}
+          aria-label={`Ajouter : ${CAPTURE[mode].label.toLowerCase()}`}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") void submit();
+            if (e.key === "Escape") setText("");
+            if (e.key === "Tab" && !e.shiftKey && !text) {
+              e.preventDefault();
+              setMode((m) => (m === "task" ? "event" : m === "event" ? "note" : "task"));
+            }
+          }}
+        />
+        {text.trim() && (
+          <span className="quick-preview">
+            {mode === "note"
+              ? "note du jour"
+              : parsed?.due
+                ? dueLabel(parsed.due)
+                : mode === "event"
+                  ? "aujourd'hui, journée"
+                  : "sans date"}
+            {parsed && parsed.priority > 0 && mode === "task" && ` · priorité ${PRIORITY[parsed.priority]}`}
+            <kbd>⏎</kbd>
+          </span>
+        )}
+      </div>
+    </section>
   );
 }
 

@@ -38,12 +38,20 @@ export interface AgendaDay {
  * Regroupe tâches non faites et événements par jour sur `days` jours à partir d'aujourd'hui.
  * Les tâches en retard sont rendues à part ; les jours vides sont omis (sauf aujourd'hui).
  */
-export function agendaDays(tasks: Task[], events: Occurrence[], now = new Date(), days = 7): { overdue: Task[]; days: AgendaDay[] } {
-  const t0 = startOfDay(now);
+export function agendaDays(
+  tasks: Task[],
+  events: Occurrence[],
+  now = new Date(),
+  days = 7,
+  from: Date = now,
+): { overdue: Task[]; days: AgendaDay[] } {
+  const t0 = startOfDay(from);
+  const isToday = sameDay(t0, now);
   const open = tasks.filter((t) => !t.done && t.due);
-  const overdue = open
-    .filter((t) => taskGroup(t.due, now) === "overdue")
-    .sort((a, b) => a.due!.localeCompare(b.due!) || b.priority - a.priority);
+  // Le retard n'a de sens que si la plage commence aujourd'hui.
+  const overdue = isToday
+    ? open.filter((t) => taskGroup(t.due, now) === "overdue").sort((a, b) => a.due!.localeCompare(b.due!) || b.priority - a.priority)
+    : [];
   const out: AgendaDay[] = [];
   for (let i = 0; i < days; i++) {
     const day = addDays(t0, i);
@@ -55,7 +63,8 @@ export function agendaDays(tasks: Task[], events: Occurrence[], now = new Date()
       .filter((t) => sameDay(parseLocal(t.due!), day) && !overdue.includes(t))
       .sort((a, b) => a.due!.localeCompare(b.due!) || b.priority - a.priority);
     if (i === 0 || ev.length || tk.length) {
-      const label = i === 0 ? "Aujourd'hui" : i === 1 ? "Demain" : capitalize(dayLabel(day));
+      const diff = Math.round((day.getTime() - startOfDay(now).getTime()) / 86_400_000);
+      const label = diff === 0 ? "Aujourd'hui" : diff === 1 ? "Demain" : diff === -1 ? "Hier" : capitalize(dayLabel(day));
       out.push({ date: day, label, events: ev, tasks: tk });
     }
   }
