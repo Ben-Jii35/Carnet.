@@ -4,7 +4,7 @@
   <id>app.carnet.desktop</id>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>MIT</project_license>
-  <name>Carnet</name>
+  <name>Carnet.</name>
   <summary>Notes, bases de données, dessins et cartes mentales, 100 % local</summary>
   <developer id="io.github.ben-jii35">
     <name>Ben-J</name>
@@ -23,8 +23,13 @@
     </ul>
   </description>
   <launchable type="desktop-id">Carnet.desktop</launchable>
+  <icon type="stock">carnet</icon>
   <url type="homepage">https://github.com/Ben-Jii35/Carnet.-</url>
   <url type="bugtracker">https://github.com/Ben-Jii35/Carnet.-/issues</url>
+  <branding>
+    <color type="primary" scheme_preference="light">#f3efe6</color>
+    <color type="primary" scheme_preference="dark">#2b2a28</color>
+  </branding>
   <categories>
     <category>Office</category>
     <category>Utility</category>
