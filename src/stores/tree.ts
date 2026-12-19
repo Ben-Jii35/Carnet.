@@ -7,7 +7,9 @@ export interface TreeNode {
 
 /** Construit l'arbre des pages vivantes, trié par position. */
 export function buildTree(pages: PageMeta[]): TreeNode[] {
-  const alive = pages.filter((p) => p.trashedAt === null && !p.isTemplate);
+  const kinds = new Map(pages.map((p) => [p.id, p.kind]));
+  // Les lignes d'une base de données s'affichent dans ses vues, pas dans l'arbre.
+  const alive = pages.filter((p) => p.trashedAt === null && !p.isTemplate && (!p.parentId || kinds.get(p.parentId) !== "database"));
   const byParent = new Map<string | null, PageMeta[]>();
   const ids = new Set(alive.map((p) => p.id));
   for (const p of alive) {

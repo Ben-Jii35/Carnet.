@@ -1,30 +1,53 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!-- Métadonnées AppStream : affichage dans les logithèques (GNOME Logiciels, KDE Discover…). -->
 <component type="desktop-application">
   <id>app.carnet.desktop</id>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>MIT</project_license>
-  <name>Carnet.</name>
-  <summary>Notes, dessins et cartes mentales, 100 % local</summary>
-  <description>
-    <p>Carnet. est une application de prise de notes locale et open source : éditeur par blocs, pages imbriquées, recherche plein texte, sauvegardes automatiques.</p>
-  </description>
-  <launchable type="desktop-id">Carnet.desktop</launchable>
-  <icon type="stock">carnet</icon>
-  <url type="homepage">https://github.com/Ben-Jii35/Carnet.-</url>
-  <url type="bugtracker">https://github.com/Ben-Jii35/Carnet.-/issues</url>
+  <name>Carnet</name>
+  <summary>Notes, bases de données, dessins et cartes mentales, 100 % local</summary>
   <developer id="io.github.ben-jii35">
     <name>Ben-J</name>
   </developer>
-  <branding>
-    <color type="primary" scheme_preference="light">#f3efe6</color>
-    <color type="primary" scheme_preference="dark">#2b2a28</color>
-  </branding>
+  <description>
+    <p>
+      Carnet. est une application de prise de notes locale et open source. Tes notes restent
+      dans un dossier sur ton ordinateur, sans compte ni nuage.
+    </p>
+    <ul>
+      <li>Éditeur par blocs : titres, listes, cases à cocher, tableaux, code, équations, images</li>
+      <li>Pages imbriquées, liens entre pages et rétroliens</li>
+      <li>Bases de données avec vues tableau, kanban, liste, galerie et calendrier</li>
+      <li>Recherche plein texte et sauvegardes automatiques</li>
+      <li>Import et export Markdown, export PDF</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">Carnet.desktop</launchable>
+  <url type="homepage">https://github.com/Ben-Jii35/Carnet.-</url>
+  <url type="bugtracker">https://github.com/Ben-Jii35/Carnet.-/issues</url>
   <categories>
     <category>Office</category>
     <category>Utility</category>
   </categories>
-  <content_rating type="oars-1.1"/>
+  <keywords>
+    <keyword>notes</keyword>
+    <keyword>markdown</keyword>
+    <keyword>wiki</keyword>
+    <keyword>base de données</keyword>
+  </keywords>
+  <content_rating type="oars-1.1" />
+  <provides>
+    <binary>carnet</binary>
+  </provides>
   <releases>
-    <release version="0.1.0" date="2026-12-19"/>
+    <release version="0.3.0" date="2026-12-19">
+      <description><p>Bases de données (tableau, kanban, liste, galerie, calendrier), formules, packaging complet.</p></description>
+    </release>
+    <release version="0.2.0" date="2026-12-19">
+      <description><p>Éditeur complet, liens entre pages, modèles, import et export Markdown.</p></description>
+    </release>
+    <release version="0.1.0" date="2026-12-19">
+      <description><p>Première version.</p></description>
+    </release>
   </releases>
 </component>

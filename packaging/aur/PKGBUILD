@@ -1,0 +1,21 @@
+# Maintainer: Ben-J <https://github.com/Ben-Jii35>
+# Paquet AUR « carnet-bin » : reprend le .deb publié dans les releases GitHub.
+# Mise à jour : packaging/aur/update.sh <version>  (met à jour pkgver et la somme SHA-256).
+pkgname=carnet-bin
+pkgver=0.3.0
+pkgrel=1
+pkgdesc="Notes, bases de données, dessins et cartes mentales, 100 % local"
+arch=('x86_64')
+url="https://github.com/Ben-Jii35/Carnet.-"
+license=('MIT')
+depends=('webkit2gtk-4.1' 'gtk3' 'hicolor-icon-theme')
+provides=('carnet')
+conflicts=('carnet')
+source_x86_64=("Carnet_${pkgver}_amd64.deb::${url}/releases/download/v${pkgver}/Carnet_${pkgver}_amd64.deb")
+sha256sums_x86_64=('SKIP')
+
+package() {
+  # Le .deb contient le binaire, l'icône, le .desktop et les métadonnées AppStream.
+  bsdtar -xf data.tar.* -C "${pkgdir}"
+  install -Dm644 /dev/stdin "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE" <<< "MIT — voir ${url}/blob/main/LICENSE"
+}

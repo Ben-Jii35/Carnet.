@@ -3,6 +3,7 @@
 pub mod app_config;
 pub mod backup;
 pub mod commands;
+pub mod databases;
 pub mod db;
 pub mod error;
 pub mod files;
@@ -75,6 +76,18 @@ pub fn run() {
             commands::page_set_icon,
             commands::page_set_favorite,
             commands::page_set_template,
+            commands::db_create,
+            commands::db_get,
+            commands::db_add_property,
+            commands::db_update_property,
+            commands::db_delete_property,
+            commands::db_move_property,
+            commands::db_add_view,
+            commands::db_update_view,
+            commands::db_delete_view,
+            commands::db_add_row,
+            commands::db_set_value,
+            commands::db_row_of,
             commands::page_set_cover,
             commands::page_backlinks,
             commands::file_info,

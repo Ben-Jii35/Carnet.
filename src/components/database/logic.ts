@@ -1,0 +1,225 @@
+import type { Database, Filter, Property, Row, Sort, ViewConfig } from "../../api/types";
+import { displayTitle } from "../../stores/tree";
+import { runFormula, type FValue } from "./formula";
+
+export const TITLE = "title";
+
+export const TYPE_LABELS: Record<Property["type"], string> = {
+  text: "Texte",
+  number: "Nombre",
+  date: "Date",
+  select: "Sélection",
+  multi_select: "Multi-sélection",
+  checkbox: "Case à cocher",
+  url: "URL",
+  relation: "Relation",
+  formula: "Formule",
+};
+
+export const COLORS = ["gray", "brown", "orange", "yellow", "green", "blue", "purple", "pink", "red"] as const;
+
+export const choiceName = (p: Property, id: unknown) => p.options.choices?.find((c) => c.id === id)?.name ?? "";
+
+/** Valeur « simple » d'une cellule, utilisée par les formules, les tris et les filtres. */
+export function scalar(db: Database, row: Row, prop: Property | undefined, titles?: Map<string, string>, depth = 0): FValue {
+  if (!prop) return displayTitle(row.page);
+  const raw = row.values[prop.id];
+  switch (prop.type) {
+    case "number":
+      return typeof raw === "number" ? raw : null;
+    case "checkbox":
+      return raw === true;
+    case "select":
+      return raw ? choiceName(prop, raw) || null : null;
+    case "multi_select":
+      return Array.isArray(raw) ? raw.map((id) => choiceName(prop, id)).filter(Boolean).join(", ") : null;
+    case "relation":
+      return Array.isArray(raw) ? raw.map((id) => titles?.get(String(id)) ?? "").filter(Boolean).join(", ") : null;
+    case "formula": {
+      if (depth > 5) return null; // évite les boucles entre formules
+      const r = runFormula(prop.options.expression ?? "", (name) => {
+        if (name === "Nom" || name === "Titre" || name === "Name") return displayTitle(row.page);
+        const p = db.properties.find((x) => x.name === name);
+        return p ? scalar(db, row, p, titles, depth + 1) : null;
+      });
+      return "error" in r ? null : r.value;
+    }
+    default:
+      return typeof raw === "string" && raw !== "" ? raw : null;
+  }
+}
+
+export function formatScalar(prop: Property | undefined, v: FValue): string {
+  if (v === null) return "";
+  if (prop?.type === "number" && typeof v === "number") {
+    if (prop.options.format === "percent") return `${(v * 100).toLocaleString("fr-FR", { maximumFractionDigits: 2 })} %`;
+    if (prop.options.format === "euro") return v.toLocaleString("fr-FR", { style: "currency", currency: "EUR" });
+    return v.toLocaleString("fr-FR", { maximumFractionDigits: 6 });
+  }
+  if (prop?.type === "date" && typeof v === "string") {
+    const d = new Date(`${v}T00:00:00`);
+    return Number.isNaN(d.getTime()) ? v : d.toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
+  }
+  if (typeof v === "boolean") return v ? "Oui" : "Non";
+  if (typeof v === "number") return v.toLocaleString("fr-FR", { maximumFractionDigits: 6 });
+  return String(v);
+}
+
+/** Opérateurs de filtre proposés pour chaque type. */
+export function filterOps(prop: Property | undefined): { op: string; label: string; needsValue: boolean }[] {
+  const empty = [
+    { op: "empty", label: "est vide", needsValue: false },
+    { op: "not_empty", label: "n'est pas vide", needsValue: false },
+  ];
+  switch (prop?.type) {
+    case "number":
+      return [
+        { op: "eq", label: "=", needsValue: true },
+        { op: "neq", label: "≠", needsValue: true },
+        { op: "gt", label: ">", needsValue: true },
+        { op: "lt", label: "<", needsValue: true },
+        { op: "gte", label: "≥", needsValue: true },
+        { op: "lte", label: "≤", needsValue: true },
+        ...empty,
+      ];
+    case "date":
+      return [
+        { op: "eq", label: "est le", needsValue: true },
+        { op: "before", label: "avant le", needsValue: true },
+        { op: "after", label: "après le", needsValue: true },
+        ...empty,
+      ];
+    case "checkbox":
+      return [
+        { op: "checked", label: "est cochée", needsValue: false },
+        { op: "unchecked", label: "n'est pas cochée", needsValue: false },
+      ];
+    case "select":
+      return [{ op: "is", label: "est", needsValue: true }, { op: "is_not", label: "n'est pas", needsValue: true }, ...empty];
+    case "multi_select":
+      return [{ op: "has", label: "contient", needsValue: true }, { op: "has_not", label: "ne contient pas", needsValue: true }, ...empty];
+    default:
+      return [
+        { op: "contains", label: "contient", needsValue: true },
+        { op: "not_contains", label: "ne contient pas", needsValue: true },
+        { op: "eq", label: "est", needsValue: true },
+        ...empty,
+      ];
+  }
+}
+
+const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+export function matches(db: Database, row: Row, f: Filter, titles?: Map<string, string>): boolean {
+  const prop = f.propertyId === TITLE ? undefined : db.properties.find((p) => p.id === f.propertyId);
+  if (f.propertyId !== TITLE && !prop) return true; // propriété supprimée : filtre ignoré
+  const raw = prop ? row.values[prop.id] : row.page.title;
+  const v = scalar(db, row, prop, titles);
+  const isEmpty = v === null || v === "" || (Array.isArray(raw) && raw.length === 0);
+  switch (f.op) {
+    case "empty": return isEmpty;
+    case "not_empty": return !isEmpty;
+    case "checked": return raw === true;
+    case "unchecked": return raw !== true;
+    case "is": return raw === f.value;
+    case "is_not": return raw !== f.value;
+    case "has": return Array.isArray(raw) && raw.includes(f.value);
+    case "has_not": return !(Array.isArray(raw) && raw.includes(f.value));
+  }
+  if (f.value === undefined || f.value === null || f.value === "") return true; // filtre incomplet
+  if (prop?.type === "number" || (prop?.type === "formula" && typeof v === "number")) {
+    const a = typeof v === "number" ? v : NaN;
+    const b = Number(f.value);
+    switch (f.op) {
+      case "eq": return a === b;
+      case "neq": return a !== b;
+      case "gt": return a > b;
+      case "lt": return a < b;
+      case "gte": return a >= b;
+      case "lte": return a <= b;
+    }
+  }
+  if (prop?.type === "date") {
+    const a = typeof v === "string" ? v : "";
+    const b = String(f.value);
+    if (!a) return false;
+    if (f.op === "eq") return a === b;
+    if (f.op === "before") return a < b;
+    if (f.op === "after") return a > b;
+  }
+  const a = norm(String(v ?? ""));
+  const b = norm(String(f.value));
+  switch (f.op) {
+    case "contains": return a.includes(b);
+    case "not_contains": return !a.includes(b);
+    case "eq": return a === b;
+    case "neq": return a !== b;
+  }
+  return true;
+}
+
+function compare(a: FValue, b: FValue): number {
+  if (a === null && b === null) return 0;
+  if (a === null) return 1; // les vides à la fin
+  if (b === null) return -1;
+  if (typeof a === "number" && typeof b === "number") return a - b;
+  if (typeof a === "boolean" && typeof b === "boolean") return Number(a) - Number(b);
+  return String(a).localeCompare(String(b), "fr", { sensitivity: "base", numeric: true });
+}
+
+export function sortRows(db: Database, rows: Row[], sorts: Sort[], titles?: Map<string, string>): Row[] {
+  if (!sorts.length) return [...rows].sort((a, b) => a.page.position - b.page.position);
+  const props = sorts.map((s) => (s.propertyId === TITLE ? undefined : db.properties.find((p) => p.id === s.propertyId)));
+  return [...rows].sort((ra, rb) => {
+    for (let i = 0; i < sorts.length; i++) {
+      if (sorts[i].propertyId !== TITLE && !props[i]) continue;
+      const va = scalar(db, ra, props[i], titles);
+      const vb = scalar(db, rb, props[i], titles);
+      let c = compare(va, vb);
+      if (va !== null && vb !== null && sorts[i].direction === "desc") c = -c;
+      if (c) return c;
+    }
+    return ra.page.position - rb.page.position;
+  });
+}
+
+/** Lignes visibles d'une vue : filtres (tous doivent passer) puis tris. */
+export function applyView(db: Database, config: ViewConfig, titles?: Map<string, string>): Row[] {
+  const filtered = db.rows.filter((r) => (config.filters ?? []).every((f) => matches(db, r, f, titles)));
+  return sortRows(db, filtered, config.sorts ?? [], titles);
+}
+
+export interface Group {
+  key: string; // id du choix, "true"/"false", ou "" pour « Aucun »
+  label: string;
+  color?: string;
+  rows: Row[];
+}
+
+/** Groupes pour le kanban ou une vue groupée (sélection, multi-sélection, case à cocher). */
+export function groupRows(db: Database, rows: Row[], propertyId: string | null | undefined): Group[] {
+  const prop = db.properties.find((p) => p.id === propertyId);
+  if (!prop) return [{ key: "*", label: "", rows }];
+  if (prop.type === "checkbox") {
+    return [
+      { key: "true", label: "Coché", rows: rows.filter((r) => r.values[prop.id] === true) },
+      { key: "false", label: "Non coché", rows: rows.filter((r) => r.values[prop.id] !== true) },
+    ];
+  }
+  const choices = prop.options.choices ?? [];
+  const groups: Group[] = [
+    { key: "", label: `Sans ${prop.name.toLowerCase()}`, rows: [] },
+    ...choices.map((c) => ({ key: c.id, label: c.name, color: c.color, rows: [] as Row[] })),
+  ];
+  const byKey = new Map(groups.map((g) => [g.key, g]));
+  for (const r of rows) {
+    const raw = r.values[prop.id];
+    const keys = Array.isArray(raw) ? raw.map(String) : raw ? [String(raw)] : [""];
+    const valid = keys.filter((k) => byKey.has(k));
+    for (const k of valid.length ? valid : [""]) byKey.get(k)!.rows.push(r);
+  }
+  return groups;
+}
+
+/** Les propriétés qui peuvent servir à grouper (kanban). */
+export const groupable = (db: Database) => db.properties.filter((p) => ["select", "multi_select", "checkbox"].includes(p.type));

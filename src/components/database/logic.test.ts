@@ -1,0 +1,69 @@
+import { describe, expect, it } from "vitest";
+import type { Database, PageMeta, Property, Row } from "../../api/types";
+import { runFormula } from "./formula";
+import { applyView, groupRows, scalar } from "./logic";
+
+const page = (id: string, title: string, position: number): PageMeta => ({
+  id, title, position, parentId: "db", kind: "document", icon: null, isFavorite: false, isLocked: false,
+  isTemplate: false, coverFile: null, createdAt: 0, updatedAt: 0, trashedAt: null,
+});
+const prop = (id: string, name: string, type: Property["type"], options = {}): Property => ({
+  id, name, type, options, databaseId: "db", position: 0,
+});
+
+const status = prop("st", "Statut", "select", { choices: [{ id: "a", name: "À faire", color: "gray" }, { id: "b", name: "Fait", color: "green" }] });
+const prix = prop("px", "Prix", "number");
+const qte = prop("qt", "Quantité", "number");
+const total = prop("tt", "Total", "formula", { expression: 'prop("Prix") * prop("Quantité")' });
+const tags = prop("tg", "Tags", "multi_select", { choices: [{ id: "x", name: "urgent", color: "red" }, { id: "y", name: "perso", color: "blue" }] });
+const row = (id: string, title: string, pos: number, values: Record<string, unknown>): Row => ({ page: page(id, title, pos), values });
+
+const db: Database = {
+  page: { ...page("db", "Base", 0), kind: "database", parentId: null },
+  properties: [status, prix, qte, total, tags],
+  views: [],
+  rows: [
+    row("1", "Pommes", 1, { st: "a", px: 2, qt: 3, tg: ["x"] }),
+    row("2", "Été", 2, { st: "b", px: 10, qt: 1 }),
+    row("3", "abricots", 3, { px: 1.5, qt: 4, tg: ["x", "y"] }),
+  ],
+};
+
+describe("formules", () => {
+  const ctx = (vals: Record<string, unknown>) => (n: string) => (vals[n] ?? null) as never;
+  it("calcule avec priorités et fonctions", () => {
+    expect(runFormula("1 + 2 * 3", ctx({}))).toEqual({ value: 7 });
+    expect(runFormula('if(prop("Fait"), "oui", "non")', ctx({ Fait: true }))).toEqual({ value: "oui" });
+    expect(runFormula('concat(upper("a"), "-", round(2.345, 2))', ctx({}))).toEqual({ value: "A-2.35" });
+    expect(runFormula('dateBetween("2026-01-10", "2026-01-01", "days")', ctx({}))).toEqual({ value: 9 });
+    expect(runFormula("10 / 0", ctx({}))).toEqual({ value: null });
+  });
+  it("signale les erreurs", () => {
+    expect(runFormula("1 +", ctx({}))).toHaveProperty("error");
+    expect(runFormula("inconnue(1)", ctx({}))).toHaveProperty("error");
+  });
+  it("évalue une propriété formule d'une ligne", () => {
+    expect(scalar(db, db.rows[0], total)).toBe(6);
+  });
+});
+
+describe("vues", () => {
+  it("filtre et trie", () => {
+    const r = applyView(db, { filters: [{ propertyId: "px", op: "gt", value: 1 }], sorts: [{ propertyId: "tt", direction: "desc" }] });
+    expect(r.map((x) => x.page.title)).toEqual(["Été", "Pommes", "abricots"]);
+    const t = applyView(db, { sorts: [{ propertyId: "title", direction: "asc" }] });
+    expect(t.map((x) => x.page.title)).toEqual(["abricots", "Été", "Pommes"]);
+  });
+  it("filtres texte sans accents, sélection, multi-sélection et vide", () => {
+    expect(applyView(db, { filters: [{ propertyId: "title", op: "contains", value: "ete" }] })).toHaveLength(1);
+    expect(applyView(db, { filters: [{ propertyId: "st", op: "is", value: "b" }] })).toHaveLength(1);
+    expect(applyView(db, { filters: [{ propertyId: "st", op: "empty" }] })).toHaveLength(1);
+    expect(applyView(db, { filters: [{ propertyId: "tg", op: "has", value: "x" }] })).toHaveLength(2);
+  });
+  it("groupe par sélection et multi-sélection", () => {
+    const g = groupRows(db, db.rows, "st");
+    expect(g.map((x) => [x.label, x.rows.length])).toEqual([["Sans statut", 1], ["À faire", 1], ["Fait", 1]]);
+    const m = groupRows(db, db.rows, "tg");
+    expect(m.find((x) => x.key === "x")!.rows).toHaveLength(2);
+  });
+});

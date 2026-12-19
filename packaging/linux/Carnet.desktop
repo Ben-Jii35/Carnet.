@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Carnet
+GenericName=Prise de notes
+Comment=Notes, bases de données, dessins et cartes mentales, 100 % local
+Exec=carnet %U
+Icon=carnet
+Terminal=false
+Categories=Office;
+Keywords=notes;markdown;wiki;
+StartupWMClass=carnet

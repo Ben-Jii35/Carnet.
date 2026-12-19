@@ -6,6 +6,8 @@ import type { PageContent, PageMeta } from "../../api/types";
 import { useApp } from "../../stores/app";
 import { ancestors, displayTitle } from "../../stores/tree";
 import { ContextMenu, type MenuItem } from "../common/ContextMenu";
+import { DatabaseView } from "../database/DatabaseView";
+import { RowProperties } from "../database/RowProperties";
 import { Icon } from "../common/Icon";
 import { flush, schedule } from "./autosave";
 import { Editor } from "./Editor";
@@ -104,7 +106,7 @@ export function PageView({ id }: { id: string }) {
   };
 
   const items: MenuItem[] = [
-    { label: "Exporter en Markdown…", onClick: exportMarkdown },
+    ...(page.kind === "database" ? [] : [{ label: "Exporter en Markdown…", onClick: exportMarkdown }]),
     { label: "Exporter en PDF / imprimer…", onClick: () => window.print() },
     {
       label: page.isTemplate ? "Ne plus utiliser comme modèle" : "Utiliser comme modèle",
@@ -168,7 +170,7 @@ export function PageView({ id }: { id: string }) {
           </div>
         </div>
       )}
-      <div className={`page-body${page.coverFile ? " with-cover" : ""}`}>
+      <div className={`page-body${page.coverFile ? " with-cover" : ""}${page.kind === "database" ? " wide" : ""}`}>
         <div className="page-head">
           <div className="page-head-actions">
             {!page.icon && (
@@ -218,7 +220,10 @@ export function PageView({ id }: { id: string }) {
             }}
           />
         </div>
-        {content ? (
+        {page.kind === "database" ? null : <RowProperties key={`rp-${id}`} pageId={id} />}
+        {page.kind === "database" ? (
+          <DatabaseView key={`db-${id}`} pageId={id} />
+        ) : content ? (
           <Editor key={id} pageId={id} initial={content.data} onReady={(e) => (editorRef.current = e)} />
         ) : (
           <div className="editor loading" />
