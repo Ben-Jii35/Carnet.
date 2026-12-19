@@ -28,6 +28,7 @@ export function SettingsView() {
       <Appearance />
       <VaultSection />
       <BackupSection />
+      <SecuritySection />
       <Maintenance />
     </div>
   );
@@ -254,6 +255,46 @@ function BackupSection() {
           onCancel={() => setRestoreTarget(null)}
         />
       )}
+    </section>
+  );
+}
+
+function SecuritySection() {
+  const { vault, unlocked, relockAll, fail } = useApp();
+  if (!vault) return null;
+  const minutes = vault.settings.security?.autoLockMinutes ?? 10;
+  const save = (autoLockMinutes: number) =>
+    api
+      .securitySettingsSet({ autoLockMinutes })
+      .then((v) => useApp.setState({ vault: v }))
+      .catch(fail);
+  return (
+    <section className="card">
+      <h3>Pages verrouillées</h3>
+      <div className="row wrap">
+        <span>Reverrouiller après</span>
+        <input
+          type="number"
+          min={0}
+          className="narrow"
+          value={minutes}
+          onChange={(e) => save(Math.max(0, Math.round(Number(e.target.value) || 0)))}
+        />
+        <span>minutes d'inactivité</span>
+        <span className="muted small">(0 = seulement à la fermeture)</span>
+      </div>
+      <div className="row wrap">
+        <button className="btn" disabled={unlocked.size === 0} onClick={() => relockAll().catch(fail)}>
+          Tout reverrouiller maintenant
+        </button>
+        <span className="muted small">
+          {unlocked.size === 0 ? "Aucune page déverrouillée." : `${unlocked.size} page(s) déverrouillée(s) pour cette session.`}
+        </span>
+      </div>
+      <p className="muted small">
+        Le contenu d'une page verrouillée est chiffré sur le disque (Argon2id + XChaCha20-Poly1305). Sans son mot de passe, il est
+        irrécupérable.
+      </p>
     </section>
   );
 }

@@ -9,7 +9,7 @@
 
 Application de prise de notes **100 % locale**, open source (MIT) : éditeur par blocs façon Notion, et bientôt dessins (Excalidraw) et cartes mentales. Tes données restent dans un dossier sur ton ordinateur.
 
-> Version actuelle : **0.4.0 (V4)**. Voir le [CHANGELOG](CHANGELOG.md) et le [plan des versions](docs/ARCHITECTURE.md#7-plan-des-versions).
+> Version actuelle : **0.5.0 (V5)**. Voir le [CHANGELOG](CHANGELOG.md) et le [plan des versions](docs/ARCHITECTURE.md#7-plan-des-versions).
 
 ## Fonctionnalités
 
@@ -25,6 +25,7 @@ Application de prise de notes **100 % locale**, open source (MIT) : éditeur par
 - **Bases de données** : propriétés typées (texte, nombre, date, sélection, multi-sélection, case, URL, relation, formule), vues tableau, kanban, liste, galerie et calendrier, filtres, tris et groupes. Chaque ligne est une page.
 - **Dessins** : pages tableau blanc Excalidraw (formes, flèches, texte, main levée, images), export PNG / SVG.
 - **Cartes mentales** : ajout au clavier (`Tab` enfant, `Entrée` sœur, `F2`, flèches, `Espace` pour replier), couleurs par branche, glisser-déposer pour réorganiser, mise en page automatique, collage d'un plan, export PNG / SVG / Markdown, conversion liste à puces ↔ carte.
+- **Pages verrouillées** : menu ⋯ → « Verrouiller avec un mot de passe ». Contenu, images et pièces jointes chiffrés (Argon2id + XChaCha20-Poly1305), reverrouillage automatique après inactivité. ⚠️ Un mot de passe oublié rend la page **irrécupérable**.
 - **Enregistrement automatique** en continu (pas de bouton « Enregistrer »).
 - **Images** : collage, glisser-déposer ou `/image`. Copiées dans `files/images/<sha256>.<ext>`. Une image retirée de toutes les pages part dans la corbeille ; elle est effacée du disque quand on vide la corbeille. Un fichier utilisé par plusieurs pages n'est supprimé qu'au retrait de la dernière référence.
 - **Nettoyage** (Réglages) : détecte fichiers inutilisés, fichiers inconnus, fichiers manquants et références cassées.
@@ -47,9 +48,9 @@ Application de prise de notes **100 % locale**, open source (MIT) : éditeur par
 
 Les paquets sont produits par la CI à chaque commit sur `main` (onglet **Actions** → dernier run → *Artifacts*) et attachés aux releases.
 
-- **Debian / Ubuntu** : `sudo apt install ./Carnet_0.4.0_amd64.deb`
-- **AppImage** : `chmod +x Carnet_0.4.0_amd64.AppImage && ./Carnet_0.4.0_amd64.AppImage`
-- **Fedora / openSUSE** : `sudo dnf install ./Carnet-0.4.0-1.x86_64.rpm`
+- **Debian / Ubuntu** : `sudo apt install ./Carnet_0.5.0_amd64.deb`
+- **AppImage** : `chmod +x Carnet_0.5.0_amd64.AppImage && ./Carnet_0.5.0_amd64.AppImage`
+- **Fedora / openSUSE** : `sudo dnf install ./Carnet-0.5.0-1.x86_64.rpm`
 - **Arch Linux** : `PKGBUILD` AUR dans `packaging/aur/` (`makepkg -si`).
 - **Windows** : installateur `.exe` (NSIS) ou `.msi`.
 - **macOS** (10.15+, Intel et Apple Silicon) : ouvrir le `.dmg` et glisser Carnet dans Applications. L'app n'est pas encore signée par Apple : au premier lancement, clic droit sur Carnet → **Ouvrir**, ou `xattr -dr com.apple.quarantine /Applications/Carnet.app`.

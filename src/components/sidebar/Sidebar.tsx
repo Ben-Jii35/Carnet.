@@ -309,6 +309,7 @@ function TreeItem(props: {
         ) : (
           <span className="tree-title">{displayTitle(p)}</span>
         )}
+        {p.isLocked && <Icon name="lock" size={12} className="tree-lock" />}
         <span className="tree-actions">
           <button
             title="Options"

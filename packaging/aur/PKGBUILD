@@ -2,7 +2,7 @@
 # Paquet AUR « carnet-bin » : reprend le .deb publié dans les releases GitHub.
 # Mise à jour : packaging/aur/update.sh <version>  (met à jour pkgver et la somme SHA-256).
 pkgname=carnet-bin
-pkgver=0.4.0
+pkgver=0.5.0
 pkgrel=1
 pkgdesc="Notes, bases de données, dessins et cartes mentales, 100 % local"
 arch=('x86_64')

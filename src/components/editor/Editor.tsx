@@ -5,6 +5,7 @@ import { EditorContent, useEditor } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
 import { useEffect, useMemo, useRef } from "react";
 import { api } from "../../api";
+import { importPath } from "../../api/importer";
 import { useApp } from "../../stores/app";
 import { Icon } from "../common/Icon";
 import { askText } from "../common/prompt";
@@ -19,7 +20,7 @@ async function pickImage(editor: CoreEditor) {
   const picked = await open({ multiple: true, title: "Insérer une image", filters: [{ name: "Images", extensions: IMAGE_EXTENSIONS }] });
   for (const p of Array.isArray(picked) ? picked : picked ? [picked] : []) {
     try {
-      const info = await api.fileImportPath(p);
+      const info = await importPath(p);
       insertImageNode(editor.view, info.id, p.split(/[\\/]/).pop() ?? null);
     } catch (e) {
       fail(e);
@@ -32,7 +33,7 @@ async function pickFile(editor: CoreEditor) {
   const picked = await open({ multiple: true, title: "Joindre un fichier" });
   for (const p of Array.isArray(picked) ? picked : picked ? [picked] : []) {
     try {
-      const info = await api.fileImportPath(p);
+      const info = await importPath(p);
       const name = p.split(/[\\/]/).pop() ?? "fichier";
       editor.chain().focus().insertContent({ type: "fileBlock", attrs: { fileId: info.id, name, size: info.size } }).run();
     } catch (e) {

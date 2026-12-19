@@ -69,6 +69,23 @@ export const api = {
     invoke<void>("db_set_value", { pageId, propertyId, value: value ?? null }),
   dbRowOf: (pageId: string) => invoke<{ properties: T.Property[]; row: T.Row } | null>("db_row_of", { pageId }),
 
+  lockEnable: (id: string, password: string, hint: string | null) =>
+    invoke<T.PageMeta>("lock_enable", { id, password, hint }),
+  lockUnlock: (id: string, password: string) => invoke<void>("lock_unlock", { id, password }),
+  lockLock: (id: string | null = null) => invoke<void>("lock_lock", { id }),
+  lockChangePassword: (id: string, old: string, next: string, hint: string | null) =>
+    invoke<void>("lock_change_password", { id, old, new: next, hint }),
+  lockDisable: (id: string, password: string) => invoke<T.PageMeta>("lock_disable", { id, password }),
+  lockStatus: () => invoke<T.LockStatus>("lock_status"),
+  lockTouch: (id: string) => invoke<boolean>("lock_touch", { id }),
+  lockHint: (id: string) => invoke<string | null>("lock_hint", { id }),
+  lockedFileImport: async (pageId: string, file: File) =>
+    invoke<T.FileInfo>("locked_file_import", new Uint8Array(await file.arrayBuffer()), {
+      headers: { "x-page-id": encodeURIComponent(pageId), "x-file-name": encodeURIComponent(file.name || "fichier.bin") },
+    }),
+  lockedFileImportPath: (pageId: string, path: string) => invoke<T.FileInfo>("locked_file_import_path", { pageId, path }),
+  securitySettingsSet: (settings: T.SecuritySettings) => invoke<T.VaultInfo>("security_settings_set", { settings }),
+
   search: (query: string) => invoke<T.SearchHit[]>("search", { query }),
 
   backupSettingsSet: (settings: T.BackupSettings) => invoke<T.VaultInfo>("backup_settings_set", { settings }),

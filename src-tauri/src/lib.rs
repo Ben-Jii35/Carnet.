@@ -3,10 +3,12 @@
 pub mod app_config;
 pub mod backup;
 pub mod commands;
+pub mod crypto;
 pub mod databases;
 pub mod db;
 pub mod error;
 pub mod files;
+pub mod locked;
 pub mod markdown;
 pub mod pages;
 pub mod search;
@@ -26,6 +28,18 @@ fn serve_file(state: &AppState, path: &str) -> Response<Vec<u8>> {
     let id = path.trim_start_matches('/');
     let id = id.split(['?', '#']).next().unwrap_or("");
     let not_found = || Response::builder().status(StatusCode::NOT_FOUND).body(Vec::new()).unwrap();
+    if locked::is_locked_file_id(id) {
+        // Fichier d'une page verrouillée : déchiffré en mémoire, jamais mis en cache.
+        return match state.with_vault(|v| locked::read_file(v, id)) {
+            Ok(f) => Response::builder()
+                .header("Content-Type", f.mime)
+                .header("Cache-Control", "no-store")
+                .header("Access-Control-Allow-Origin", "*")
+                .body(f.bytes)
+                .unwrap(),
+            Err(_) => Response::builder().status(StatusCode::FORBIDDEN).body(Vec::new()).unwrap(),
+        };
+    }
     if !id.chars().all(|c| c.is_ascii_hexdigit()) || id.len() != 64 {
         return not_found();
     }
@@ -54,6 +68,7 @@ pub fn run() {
             let dir = app.path().app_config_dir()?;
             let state = Arc::new(AppState::new(app_config::config_path(dir)));
             state::spawn_scheduler(state.clone());
+            state::spawn_auto_lock(state.clone(), app.handle().clone());
             app.manage(state);
             Ok(())
         })
@@ -112,6 +127,17 @@ pub fn run() {
             commands::backup_now,
             commands::backup_list,
             commands::backup_restore,
+            commands::lock_enable,
+            commands::lock_unlock,
+            commands::lock_lock,
+            commands::lock_change_password,
+            commands::lock_disable,
+            commands::lock_status,
+            commands::lock_touch,
+            commands::lock_hint,
+            commands::locked_file_import,
+            commands::locked_file_import_path,
+            commands::security_settings_set,
         ])
         .build(tauri::generate_context!())
         .expect("erreur au démarrage de Carnet")

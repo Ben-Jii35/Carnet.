@@ -37,7 +37,7 @@ export interface VaultInfo {
   id: string;
   name: string;
   path: string;
-  settings: { backup: BackupSettings };
+  settings: { backup: BackupSettings; security: SecuritySettings };
 }
 
 export interface KnownVault {
@@ -174,4 +174,14 @@ export interface Database {
   properties: Property[];
   views: DbView[];
   rows: Row[];
+}
+
+export interface SecuritySettings {
+  /** Reverrouillage automatique après ce délai d'inactivité, en minutes (0 = jamais). */
+  autoLockMinutes: number;
+}
+
+export interface LockStatus {
+  unlocked: string[];
+  autoLockMinutes: number;
 }

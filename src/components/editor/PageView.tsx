@@ -11,6 +11,7 @@ import { RowProperties } from "../database/RowProperties";
 import { Icon } from "../common/Icon";
 import { flush, schedule } from "./autosave";
 import { Editor } from "./Editor";
+import { ChangePasswordDialog, DisableLockDialog, EnableLockDialog, LockScreen } from "../lock/Lock";
 import type { DrawingHandle } from "../drawing/DrawingView";
 import { MindMapView, type MindMapHandle } from "../mindmap/MindMapView";
 import { fromTiptapDoc, toMarkdownList, toSvg, toTiptapDoc } from "../mindmap/model";
@@ -50,8 +51,11 @@ const IMAGE_EXTENSIONS = ["png", "jpg", "jpeg", "gif", "webp", "avif"];
 const safeFileName = (s: string) => s.replace(/[<>:"/\\|?*\u0000-\u001f]/g, "_").trim() || "page";
 
 export function PageView({ id }: { id: string }) {
-  const { pages, upsertPage, openPage, fail, toast } = useApp();
+  const { pages, upsertPage, openPage, fail, toast, unlocked, setUnlocked } = useApp();
   const page = pages.find((p) => p.id === id);
+  const isLockedPage = !!page?.isLocked;
+  const locked = isLockedPage && !unlocked.has(id);
+  const [lockDialog, setLockDialog] = useState<"enable" | "change" | "disable" | null>(null);
   const [content, setContent] = useState<PageContent | null>(null);
   const [title, setTitle] = useState(page?.title ?? "");
   const [emojiOpen, setEmojiOpen] = useState(false);
@@ -68,6 +72,7 @@ export function PageView({ id }: { id: string }) {
     let alive = true;
     setContent(null);
     setTitle(useApp.getState().pages.find((p) => p.id === id)?.title ?? "");
+    if (locked) return;
     api
       .pageGetContent(id)
       .then((c) => {
@@ -81,7 +86,30 @@ export function PageView({ id }: { id: string }) {
     return () => {
       alive = false;
     };
-  }, [id, fail]);
+    // Recharge aussi quand la page passe en chiffré (ou en clair) : les identifiants
+    // de ses fichiers changent.
+  }, [id, fail, locked, isLockedPage]);
+
+  // Activité sur une page déverrouillée : repousse le reverrouillage automatique.
+  useEffect(() => {
+    if (!isLockedPage || locked) return;
+    let last = 0;
+    const onActivity = () => {
+      const now = Date.now();
+      if (now - last < 30_000) return;
+      last = now;
+      api
+        .lockTouch(id)
+        .then((open) => !open && setUnlocked(id, false))
+        .catch(() => {});
+    };
+    window.addEventListener("keydown", onActivity);
+    window.addEventListener("pointerdown", onActivity);
+    return () => {
+      window.removeEventListener("keydown", onActivity);
+      window.removeEventListener("pointerdown", onActivity);
+    };
+  }, [id, isLockedPage, locked, setUnlocked]);
 
   useEffect(() => {
     const el = titleRef.current;
@@ -213,7 +241,11 @@ export function PageView({ id }: { id: string }) {
   };
 
   const canvas = page.kind === "drawing" || page.kind === "mindmap";
-  const items: MenuItem[] = [
+  const items: MenuItem[] = locked
+    ? [
+        { label: "Retirer le verrou…", onClick: () => setLockDialog("disable") },
+      ]
+    : [
     ...(page.kind === "document" ? [{ label: "Exporter en Markdown…", onClick: exportMarkdown }] : []),
     ...(page.kind === "mindmap" ? [{ label: "Exporter en liste Markdown…", onClick: exportMindmapMarkdown }] : []),
     ...(canvas
@@ -224,7 +256,23 @@ export function PageView({ id }: { id: string }) {
       : [{ label: "Exporter en PDF / imprimer…", onClick: () => window.print() }]),
     ...(page.kind === "document" ? [{ label: "Créer une carte mentale depuis cette page", onClick: convert }] : []),
     ...(page.kind === "mindmap" ? [{ label: "Créer une page liste depuis cette carte", onClick: convert }] : []),
-    {
+    ...(page.isLocked
+      ? [
+          {
+            label: "Reverrouiller maintenant",
+            onClick: async () => {
+              await flush(id);
+              await api.lockLock(id).catch(fail);
+              setUnlocked(id, false);
+            },
+          },
+          { label: "Changer le mot de passe…", onClick: () => setLockDialog("change") },
+          { label: "Retirer le verrou…", onClick: () => setLockDialog("disable") },
+        ]
+      : page.kind !== "database" && !page.isTemplate
+        ? [{ label: "Verrouiller avec un mot de passe…", onClick: () => setLockDialog("enable") }]
+        : []),
+    ...(page.isLocked ? [] : [{
       label: page.isTemplate ? "Ne plus utiliser comme modèle" : "Utiliser comme modèle",
       onClick: () =>
         api
@@ -234,8 +282,8 @@ export function PageView({ id }: { id: string }) {
             toast(p.isTemplate ? "Page ajoutée aux modèles (menu « Nouvelle page »)" : "Page retirée des modèles");
           })
           .catch(fail),
-    },
-    ...(canvas
+    }]),
+    ...(canvas || page.isLocked
       ? []
       : [{ label: page.coverFile ? "Changer la couverture…" : "Ajouter une couverture…", onClick: pickCover }]),
   ];
@@ -247,6 +295,12 @@ export function PageView({ id }: { id: string }) {
       <header className="page-topbar">
         <nav className="crumbs">
           {page.isTemplate && <span className="badge">Modèle</span>}
+          {page.isLocked && (
+            <span className="badge locked" title={locked ? "Page verrouillée" : "Page chiffrée, déverrouillée pour cette session"}>
+              <Icon name="lock" size={12} />
+              {locked ? "Verrouillée" : "Chiffrée"}
+            </span>
+          )}
           {crumbs.map((c) => (
             <span key={c.id}>
               <button className="crumb" onClick={() => openPage(c.id)}>
@@ -295,7 +349,7 @@ export function PageView({ id }: { id: string }) {
                 Ajouter une icône
               </button>
             )}
-            {!page.coverFile && !canvas && (
+            {!page.coverFile && !canvas && !page.isLocked && (
               <button className="ghost-action" onClick={pickCover}>
                 Ajouter une couverture
               </button>
@@ -337,8 +391,10 @@ export function PageView({ id }: { id: string }) {
             }}
           />
         </div>
-        {page.kind === "document" && <RowProperties key={`rp-${id}`} pageId={id} />}
-        {page.kind === "database" ? (
+        {page.kind === "document" && !locked && <RowProperties key={`rp-${id}`} pageId={id} />}
+        {locked ? (
+          <LockScreen page={page} />
+        ) : page.kind === "database" ? (
           <DatabaseView key={`db-${id}`} pageId={id} />
         ) : page.kind === "drawing" ? (
           content ? (
@@ -373,6 +429,9 @@ export function PageView({ id }: { id: string }) {
         )}
       </div>
       {menu && <ContextMenu {...menu} items={items} onClose={() => setMenu(null)} />}
+      {lockDialog === "enable" && <EnableLockDialog page={page} onClose={() => setLockDialog(null)} />}
+      {lockDialog === "change" && <ChangePasswordDialog page={page} onClose={() => setLockDialog(null)} />}
+      {lockDialog === "disable" && <DisableLockDialog page={page} onClose={() => setLockDialog(null)} />}
     </div>
   );
 }

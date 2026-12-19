@@ -82,3 +82,23 @@ pub fn spawn_scheduler(state: Arc<AppState>) {
         })
         .expect("thread de sauvegarde");
 }
+
+/// Reverrouille les pages inactives et prévient l'interface (événement `pages-locked`).
+pub fn spawn_auto_lock(state: Arc<AppState>, app: tauri::AppHandle) {
+    use tauri::Emitter;
+    std::thread::Builder::new()
+        .name("carnet-auto-lock".into())
+        .spawn(move || loop {
+            std::thread::sleep(Duration::from_secs(15));
+            let gone = state.with_vault(|v| {
+                let m = v.config.settings.security.auto_lock_minutes;
+                Ok(if m == 0 { Vec::new() } else { v.keys.expire(Duration::from_secs(m * 60)) })
+            });
+            if let Ok(ids) = gone {
+                if !ids.is_empty() {
+                    let _ = app.emit("pages-locked", ids);
+                }
+            }
+        })
+        .expect("thread de verrouillage");
+}

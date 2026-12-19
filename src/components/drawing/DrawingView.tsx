@@ -2,6 +2,7 @@ import { Excalidraw, MainMenu, exportToBlob, exportToSvg, getSceneVersion } from
 import "@excalidraw/excalidraw/index.css";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, fileUrl } from "../../api";
+import { importFile } from "../../api/importer";
 import { useApp } from "../../stores/app";
 import { schedule } from "../editor/autosave";
 
@@ -121,8 +122,7 @@ export default function DrawingView({
       // Nouvelles images : copiées dans le coffre (dédupliquées par empreinte).
       for (const [id, f] of Object.entries(files as Record<string, { dataURL?: string; mimeType?: string; created?: number }>)) {
         if (stored.current[id] || uploading.current.has(id) || !f.dataURL) continue;
-        const job = api
-          .fileImportBytes(dataUrlToFile(f.dataURL, "dessin"))
+        const job = importFile(dataUrlToFile(f.dataURL, "dessin"))
           .then((info) => {
             stored.current[id] = { vaultFileId: info.id, mimeType: f.mimeType ?? info.mime, created: f.created };
             schedule(pageId, () => save().catch(fail), 300);

@@ -1,6 +1,7 @@
 import Image from "@tiptap/extension-image";
 import type { EditorView } from "@tiptap/pm/view";
-import { api, fileUrl } from "../../../api";
+import { fileUrl } from "../../../api";
+import { importFile } from "../../../api/importer";
 
 /**
  * Image stockée dans le coffre. Le document ne garde que `fileId` (hash du fichier) ;
@@ -38,7 +39,7 @@ export function isImageFile(f: File) {
 export async function insertImageFiles(view: EditorView, files: File[], pos?: number, onError?: (e: unknown) => void) {
   for (const file of files) {
     try {
-      const info = await api.fileImportBytes(file);
+      const info = await importFile(file);
       insertImageNode(view, info.id, file.name, pos);
     } catch (e) {
       onError?.(e);
