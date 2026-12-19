@@ -14,6 +14,8 @@ pub struct AppState {
     pub config_path: PathBuf,
     /// Moment de la dernière sauvegarde automatique (ou de l'ouverture du coffre).
     pub last_backup: Mutex<Option<Instant>>,
+    /// Requêtes d'IA en cours, annulables.
+    pub ai_runs: Mutex<std::collections::HashMap<String, tokio::sync::oneshot::Sender<()>>>,
 }
 
 impl AppState {
@@ -24,6 +26,7 @@ impl AppState {
             config: Mutex::new(config),
             config_path,
             last_backup: Mutex::new(None),
+            ai_runs: Mutex::new(Default::default()),
         }
     }
 

@@ -545,3 +545,146 @@ pub fn security_settings_set(state: St, settings: SecuritySettings) -> Result<Va
         Ok(v.info())
     })
 }
+
+// ---------- V6 : assistant IA ----------
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AiProviders {
+    pub providers: Vec<crate::ai::ProviderView>,
+    pub active: Option<String>,
+}
+
+fn ai_list(state: &AppState) -> Result<AiProviders> {
+    // Copie de la configuration : le trousseau n'est jamais interrogé verrou tenu.
+    let ai = state.config.lock().map_err(|_| AppError::Invalid("verrou".into()))?.ai.clone();
+    Ok(AiProviders { providers: ai.providers.iter().map(crate::ai::view).collect(), active: ai.active })
+}
+
+#[tauri::command]
+pub fn ai_providers(state: St) -> Result<AiProviders> {
+    ai_list(&state)
+}
+
+/// Ajoute ou modifie un fournisseur. `key` : `None` = inchangée, `""` = supprimée.
+#[tauri::command(async)]
+pub fn ai_provider_save(state: St, provider: crate::ai::Provider, key: Option<String>) -> Result<AiProviders> {
+    let mut p = provider;
+    if p.id.trim().is_empty() {
+        p.id = crate::util::new_id();
+    }
+    if p.base_url.trim().is_empty() {
+        p.base_url = p.kind.default_base_url().into();
+    }
+    if p.name.trim().is_empty() {
+        return Err(AppError::Invalid("Donne un nom au fournisseur".into()));
+    }
+    if let Some(k) = key {
+        crate::ai::set_key(&p.id, &k)?;
+    }
+    {
+        let mut c = state.config.lock().map_err(|_| AppError::Invalid("verrou".into()))?;
+        match c.ai.providers.iter_mut().find(|x| x.id == p.id) {
+            Some(x) => *x = p.clone(),
+            None => c.ai.providers.push(p.clone()),
+        }
+        if c.ai.active.is_none() {
+            c.ai.active = Some(p.id.clone());
+        }
+    }
+    state.save_config()?;
+    ai_list(&state)
+}
+
+#[tauri::command(async)]
+pub fn ai_provider_delete(state: St, id: String) -> Result<AiProviders> {
+    crate::ai::delete_key(&id)?;
+    {
+        let mut c = state.config.lock().map_err(|_| AppError::Invalid("verrou".into()))?;
+        c.ai.providers.retain(|p| p.id != id);
+        if c.ai.active.as_deref() == Some(id.as_str()) {
+            c.ai.active = c.ai.providers.first().map(|p| p.id.clone());
+        }
+    }
+    state.save_config()?;
+    ai_list(&state)
+}
+
+#[tauri::command]
+pub fn ai_set_active(state: St, id: String) -> Result<AiProviders> {
+    {
+        let mut c = state.config.lock().map_err(|_| AppError::Invalid("verrou".into()))?;
+        if !c.ai.providers.iter().any(|p| p.id == id) {
+            return Err(AppError::NotFound(id));
+        }
+        c.ai.active = Some(id);
+    }
+    state.save_config()?;
+    ai_list(&state)
+}
+
+fn provider_and_key(state: &AppState, id: Option<&str>) -> Result<(crate::ai::Provider, Option<String>)> {
+    let p = {
+        let c = state.config.lock().map_err(|_| AppError::Invalid("verrou".into()))?;
+        crate::ai::find_provider(&c.ai, id)?.clone()
+    };
+    // Un serveur local n'a pas besoin du trousseau : son absence n'est pas une erreur.
+    let key = if p.kind.needs_key() {
+        crate::ai::get_key(&p.id)?
+    } else if p.kind.may_have_key() {
+        crate::ai::get_key(&p.id).ok().flatten()
+    } else {
+        None
+    };
+    Ok((p, key))
+}
+
+#[tauri::command]
+pub async fn ai_models(state: St<'_>, id: String) -> Result<Vec<String>> {
+    let (p, key) = provider_and_key(&state, Some(&id))?;
+    crate::ai::client::list_models(&p, key).await.map_err(AppError::Invalid)
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct AiChunk<'a> {
+    request_id: &'a str,
+    delta: &'a str,
+}
+
+/// Lance une tâche d'IA. Le texte arrive par l'événement `ai-chunk` ; la réponse
+/// complète est renvoyée à la fin. Le contenu envoyé est construit ici, depuis la base.
+#[tauri::command]
+pub async fn ai_run(
+    app: tauri::AppHandle,
+    state: St<'_>,
+    request_id: String,
+    provider_id: Option<String>,
+    request: crate::ai::AiRequest,
+) -> Result<String> {
+    use tauri::Emitter;
+    let prompt = state.with_vault(|v| crate::ai::build_prompt(&v.conn, &request))?;
+    let (provider, key) = provider_and_key(&state, provider_id.as_deref())?;
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    state.ai_runs.lock().map_err(|_| AppError::Invalid("verrou".into()))?.insert(request_id.clone(), tx);
+    let rid = request_id.clone();
+    let run = crate::ai::client::stream(&provider, key, &prompt, |delta| {
+        let _ = app.emit("ai-chunk", AiChunk { request_id: &rid, delta });
+    });
+    let res = tokio::select! {
+        r = run => r.map_err(AppError::Invalid),
+        _ = rx => Err(AppError::Invalid("Annulé".into())),
+    };
+    if let Ok(mut m) = state.ai_runs.lock() {
+        m.remove(&request_id);
+    }
+    res
+}
+
+#[tauri::command]
+pub fn ai_cancel(state: St, request_id: String) -> Result<()> {
+    if let Some(tx) = state.ai_runs.lock().map_err(|_| AppError::Invalid("verrou".into()))?.remove(&request_id) {
+        let _ = tx.send(());
+    }
+    Ok(())
+}

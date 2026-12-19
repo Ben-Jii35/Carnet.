@@ -1,5 +1,6 @@
 //! Carnet. — cœur Rust de l'application.
 
+pub mod ai;
 pub mod app_config;
 pub mod backup;
 pub mod commands;
@@ -138,6 +139,13 @@ pub fn run() {
             commands::locked_file_import,
             commands::locked_file_import_path,
             commands::security_settings_set,
+            commands::ai_providers,
+            commands::ai_provider_save,
+            commands::ai_provider_delete,
+            commands::ai_set_active,
+            commands::ai_models,
+            commands::ai_run,
+            commands::ai_cancel,
         ])
         .build(tauri::generate_context!())
         .expect("erreur au démarrage de Carnet")

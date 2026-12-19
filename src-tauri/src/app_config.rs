@@ -22,6 +22,8 @@ pub struct AppConfig {
     pub last_vault: Option<String>,
     /// "system" | "light" | "dark"
     pub theme: Option<String>,
+    /// Fournisseurs d'IA (sans les clés, rangées dans le trousseau du système).
+    pub ai: crate::ai::AiConfig,
 }
 
 impl AppConfig {

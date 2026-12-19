@@ -11,6 +11,7 @@ import { RowProperties } from "../database/RowProperties";
 import { Icon } from "../common/Icon";
 import { flush, schedule } from "./autosave";
 import { Editor } from "./Editor";
+import { AiPanel } from "../ai/AiPanel";
 import { ChangePasswordDialog, DisableLockDialog, EnableLockDialog, LockScreen } from "../lock/Lock";
 import type { DrawingHandle } from "../drawing/DrawingView";
 import { MindMapView, type MindMapHandle } from "../mindmap/MindMapView";
@@ -55,6 +56,7 @@ export function PageView({ id }: { id: string }) {
   const page = pages.find((p) => p.id === id);
   const isLockedPage = !!page?.isLocked;
   const locked = isLockedPage && !unlocked.has(id);
+  const [aiOpen, setAiOpen] = useState(false);
   const [lockDialog, setLockDialog] = useState<"enable" | "change" | "disable" | null>(null);
   const [content, setContent] = useState<PageContent | null>(null);
   const [title, setTitle] = useState(page?.title ?? "");
@@ -89,6 +91,17 @@ export function PageView({ id }: { id: string }) {
     // Recharge aussi quand la page passe en chiffré (ou en clair) : les identifiants
     // de ses fichiers changent.
   }, [id, fail, locked, isLockedPage]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "j") {
+        e.preventDefault();
+        setAiOpen((o) => !o);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   // Activité sur une page déverrouillée : repousse le reverrouillage automatique.
   useEffect(() => {
@@ -314,6 +327,9 @@ export function PageView({ id }: { id: string }) {
         </nav>
         <div className="row">
           <SaveIndicator />
+          <button className={`icon-btn${aiOpen ? " on" : ""}`} title="Assistant IA (Ctrl J)" onClick={() => setAiOpen((o) => !o)}>
+            <Icon name="sparkle" size={17} />
+          </button>
           <button
             className="icon-btn"
             title="Options de la page"
@@ -429,6 +445,7 @@ export function PageView({ id }: { id: string }) {
         )}
       </div>
       {menu && <ContextMenu {...menu} items={items} onClose={() => setMenu(null)} />}
+      {aiOpen && <AiPanel key={id} page={page} editor={editorRef.current} onClose={() => setAiOpen(false)} />}
       {lockDialog === "enable" && <EnableLockDialog page={page} onClose={() => setLockDialog(null)} />}
       {lockDialog === "change" && <ChangePasswordDialog page={page} onClose={() => setLockDialog(null)} />}
       {lockDialog === "disable" && <DisableLockDialog page={page} onClose={() => setLockDialog(null)} />}

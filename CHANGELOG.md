@@ -2,6 +2,15 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions selon [SemVer](https://semver.org/lang/fr/).
 
+## [0.6.0] — V6 — 2026-12-19
+
+### Ajouté
+- Assistant IA (`Ctrl J` ou bouton ✦ d'une page) : résumer, reformuler (ton au choix), traduire, continuer, poser une question sur la page ou sur tout le coffre, générer une carte mentale. Le résultat s'insère dans la page, remplace la sélection, devient une carte mentale ou se copie.
+- Fournisseurs : Anthropic (SDK officiel, modèle par défaut `claude-opus-5-5`), OpenAI, Mistral, et en local Ollama, LM Studio ou tout serveur compatible OpenAI. Réponses en continu, bouton « Arrêter ».
+- Clés API stockées dans le trousseau du système (Secret Service, Trousseau macOS, Gestionnaire d'identification Windows), jamais dans un fichier.
+- Les pages verrouillées ne sont **jamais** envoyées à l'IA : le refus est appliqué côté Rust, y compris pour les questions sur tout le coffre. Les pages à la corbeille et les modèles sont exclus aussi.
+- Aucun changement de schéma du coffre ; la liste des fournisseurs est dans la configuration de l'application.
+
 ## [0.5.0] — V5 — 2026-12-19
 
 ### Ajouté

@@ -373,3 +373,11 @@ export function toSvg(doc: MindDoc, lay: Layout, opts: { dark?: boolean; resolve
     `</svg>`
   );
 }
+
+/** Liste à puces (par exemple produite par l'IA) → carte : une racine unique devient l'idée centrale. */
+export function outlineToMindmap(text: string, fallbackTitle: string): MindDoc {
+  const trees = parseOutline(text);
+  const root: MindNode =
+    trees.length === 1 ? { ...trees[0], id: "root" } : { id: "root", text: fallbackTitle, children: trees };
+  return normalize({ root });
+}
