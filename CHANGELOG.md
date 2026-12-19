@@ -2,6 +2,17 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions selon [SemVer](https://semver.org/lang/fr/).
 
+## [Non publié]
+
+### Ajouté
+- **Page d'accueil** : salutation et date, création rapide (page, base, dessin, carte mentale, dossier), bloc « Aujourd'hui » (événements du jour et tâches en retard ou du jour, cochables), pages récemment modifiées et favoris. Chaque bloc peut être masqué.
+- **Barre latérale personnalisable** : afficher ou masquer chaque module (Rechercher, Nouvelle page, Accueil, Tâches, Calendrier, Favoris, Catégories, Pages, Corbeille) et changer leur ordre. Clic droit sur un module pour le masquer ou le déplacer. Options pour la pastille des tâches et les compteurs des catégories.
+- **Au démarrage** : afficher l'accueil ou reprendre la dernière page ouverte.
+- Raccourci `Ctrl ,` pour ouvrir les paramètres.
+
+### Modifié
+- **Réglages → Paramètres** : vrai menu rangé par catégories (Général, Barre latérale, Accueil, Raccourcis clavier, Coffre et sauvegardes, Catégories et propriétés, Pages verrouillées, Assistant IA, À propos), avec recherche d'un réglage.
+
 ## [0.8.0] — V8 — 2026-12-19
 
 ### Ajouté

@@ -1,9 +1,21 @@
 import { open } from "@tauri-apps/plugin-dialog";
-import { revealItemInDir } from "@tauri-apps/plugin-opener";
-import { useCallback, useEffect, useState } from "react";
+import { openUrl, revealItemInDir } from "@tauri-apps/plugin-opener";
+import { getVersion } from "@tauri-apps/api/app";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { api } from "../../api";
 import type { BackupEntry, BackupSettings, CleanupReport, Theme } from "../../api/types";
-import { useApp } from "../../stores/app";
+import { useApp, type SettingsTab } from "../../stores/app";
+import {
+  HOME_BLOCKS,
+  ZONE_LABELS,
+  moduleDef,
+  moveModule,
+  toggleModule,
+  usePrefs,
+  zoneModules,
+  type SidebarZone,
+} from "../../stores/prefs";
+import { Icon, type IconName } from "../common/Icon";
 import { AiSettings } from "./AiSettings";
 import { CategoriesSettings } from "../categories/CategoriesSettings";
 import { flushAll } from "../editor/autosave";
@@ -21,20 +33,331 @@ function splitInterval(min: number): { n: number; unit: Unit } {
 const fmtDate = (ms: number) => new Date(ms).toLocaleString("fr-FR");
 const fmtSize = (n: number) => (n < 1024 * 1024 ? `${Math.ceil(n / 1024)} Ko` : `${(n / 1024 / 1024).toFixed(1)} Mo`);
 
-export function SettingsView() {
+export function SettingsView({ tab }: { tab?: SettingsTab }) {
+  const setView = useApp((s) => s.setView);
+  const [query, setQuery] = useState("");
+  const current = SECTIONS.find((x) => x.id === tab) ?? SECTIONS[0];
+  const q = normalize(query.trim());
+  const matches = q ? SECTIONS.filter((x) => normalize(`${x.label} ${x.description} ${x.keywords}`).includes(q)) : SECTIONS;
+  const go = (id: SettingsTab) => setView({ kind: "settings", tab: id });
+
   return (
-    <div className="panel">
-      <header className="panel-head">
-        <h1>Réglages</h1>
-      </header>
-      <Appearance />
-      <VaultSection />
-      <BackupSection />
-      <CategoriesSettings />
-      <SecuritySection />
-      <AiSettings />
-      <Maintenance />
+    <div className="settings">
+      <nav className="settings-nav" aria-label="Catégories des paramètres">
+        <h1>Paramètres</h1>
+        <div className="settings-search">
+          <Icon name="search" size={14} />
+          <input
+            value={query}
+            placeholder="Chercher un réglage"
+            aria-label="Chercher un réglage"
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && matches[0]) go(matches[0].id);
+              if (e.key === "Escape") setQuery("");
+            }}
+          />
+        </div>
+        {GROUPS.map((g) => {
+          const items = matches.filter((x) => x.group === g);
+          if (!items.length) return null;
+          return (
+            <div key={g} className="settings-group">
+              <h4 className="side-heading">{g}</h4>
+              {items.map((x) => (
+                <button
+                  key={x.id}
+                  className={`side-btn${x.id === current.id ? " active" : ""}`}
+                  aria-current={x.id === current.id ? "page" : undefined}
+                  onClick={() => go(x.id)}
+                >
+                  <Icon name={x.icon} className="ico" /> {x.label}
+                </button>
+              ))}
+            </div>
+          );
+        })}
+        {matches.length === 0 && <p className="muted small pad">Aucun réglage ne correspond.</p>}
+      </nav>
+      <div className="settings-content" key={current.id}>
+        <header className="settings-head">
+          <h2>{current.label}</h2>
+          <p className="muted">{current.description}</p>
+        </header>
+        <current.Component />
+      </div>
     </div>
+  );
+}
+
+const normalize = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+
+const GROUPS = ["Application", "Coffre", "Avancé"] as const;
+
+interface Section {
+  id: SettingsTab;
+  label: string;
+  icon: IconName;
+  group: (typeof GROUPS)[number];
+  description: string;
+  keywords: string;
+  Component: () => ReactNode;
+}
+
+const SECTIONS: Section[] = [
+  {
+    id: "general",
+    label: "Général",
+    icon: "palette",
+    group: "Application",
+    description: "Thème, démarrage et comportement de la fenêtre.",
+    keywords: "apparence theme clair sombre systeme demarrage ouverture derniere page",
+    Component: () => (
+      <>
+        <Appearance />
+        <Startup />
+      </>
+    ),
+  },
+  {
+    id: "sidebar",
+    label: "Barre latérale",
+    icon: "sidebar",
+    group: "Application",
+    description: "Choisis les modules affichés, leur ordre et le comportement de la barre.",
+    keywords: "modules masquer cacher ordre reorganiser taches calendrier favoris categories corbeille epingler replier",
+    Component: SidebarSettings,
+  },
+  {
+    id: "home",
+    label: "Accueil",
+    icon: "home",
+    group: "Application",
+    description: "Les blocs affichés sur la page d'accueil.",
+    keywords: "tableau de bord recents aujourd'hui favoris creation rapide",
+    Component: HomeSettings,
+  },
+  {
+    id: "shortcuts",
+    label: "Raccourcis clavier",
+    icon: "keyboard",
+    group: "Application",
+    description: "Les raccourcis disponibles partout dans Carnet.",
+    keywords: "clavier touches ctrl commande",
+    Component: Shortcuts,
+  },
+  {
+    id: "vault",
+    label: "Coffre et sauvegardes",
+    icon: "archive",
+    group: "Coffre",
+    description: "Nom et emplacement du coffre, sauvegardes automatiques et nettoyage des fichiers.",
+    keywords: "renommer dossier sauvegarde restaurer backup nettoyage fichiers orphelins",
+    Component: () => (
+      <>
+        <VaultSection />
+        <BackupSection />
+        <Maintenance />
+      </>
+    ),
+  },
+  {
+    id: "organisation",
+    label: "Catégories et propriétés",
+    icon: "tag",
+    group: "Coffre",
+    description: "Étiquettes de couleur et champs libres des pages.",
+    keywords: "categories etiquettes couleurs proprietes champs",
+    Component: CategoriesSettings,
+  },
+  {
+    id: "security",
+    label: "Pages verrouillées",
+    icon: "shield",
+    group: "Coffre",
+    description: "Chiffrement des pages et reverrouillage automatique.",
+    keywords: "securite mot de passe verrou chiffrement",
+    Component: SecuritySection,
+  },
+  {
+    id: "ai",
+    label: "Assistant IA",
+    icon: "sparkle",
+    group: "Avancé",
+    description: "Fournisseurs d'IA (API ou modèle local) et clés.",
+    keywords: "ia intelligence artificielle api cle modele ollama openai anthropic",
+    Component: AiSettings,
+  },
+  {
+    id: "about",
+    label: "À propos",
+    icon: "info",
+    group: "Avancé",
+    description: "Version, licence et code source.",
+    keywords: "version licence github open source",
+    Component: About,
+  },
+];
+
+function Startup() {
+  const { startView, setStartView } = usePrefs();
+  return (
+    <section className="card">
+      <h3>Au démarrage</h3>
+      <div className="segmented">
+        <button className={startView === "home" ? "on" : ""} onClick={() => setStartView("home")}>
+          Afficher l'accueil
+        </button>
+        <button className={startView === "last" ? "on" : ""} onClick={() => setStartView("last")}>
+          Reprendre la dernière page
+        </button>
+      </div>
+      <p className="muted small">S'applique aussi quand tu changes de coffre.</p>
+    </section>
+  );
+}
+
+function SidebarSettings() {
+  const { sidebar: layout, setSidebar, resetSidebar } = usePrefs();
+  const { sidebarPinned, toggleSidebar } = useApp();
+  return (
+    <>
+      <section className="card">
+        <h3>Modules</h3>
+        <p className="muted small">Coche ce que tu veux voir et range-le avec les flèches. Clic droit sur un module de la barre pour le masquer directement.</p>
+        {(Object.keys(ZONE_LABELS) as SidebarZone[]).map((zone) => {
+          const ids = zoneModules(layout, zone);
+          return (
+            <div key={zone} className="mod-zone">
+              <div className="field-label">{ZONE_LABELS[zone]}</div>
+              {ids.map((id, i) => {
+                const m = moduleDef(id);
+                const shown = !layout.hidden.includes(id);
+                return (
+                  <div key={id} className={`mod-row${shown ? "" : " off"}`}>
+                    <label className="check grow">
+                      <input type="checkbox" checked={shown} onChange={(e) => setSidebar(toggleModule(layout, id, e.target.checked))} />
+                      <Icon name={m.icon} size={15} className="mod-ico" />
+                      <span className="mod-label">{m.label}</span>
+                      <span className="muted small">{m.hint}</span>
+                    </label>
+                    <button className="icon-btn tiny" title="Monter" disabled={i === 0} onClick={() => setSidebar(moveModule(layout, id, -1))}>
+                      <Icon name="arrowUp" size={13} />
+                    </button>
+                    <button
+                      className="icon-btn tiny"
+                      title="Descendre"
+                      disabled={i === ids.length - 1}
+                      onClick={() => setSidebar(moveModule(layout, id, 1))}
+                    >
+                      <Icon name="arrowDown" size={13} />
+                    </button>
+                  </div>
+                );
+              })}
+              {zone === "bottom" && (
+                <div className="mod-row fixed">
+                  <label className="check grow">
+                    <input type="checkbox" checked disabled />
+                    <Icon name="settings" size={15} className="mod-ico" />
+                    <span className="mod-label">Paramètres</span>
+                    <span className="muted small">Toujours visible</span>
+                  </label>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </section>
+      <section className="card">
+        <h3>Affichage</h3>
+        <label className="check">
+          <input type="checkbox" checked={layout.taskBadge} onChange={(e) => setSidebar({ ...layout, taskBadge: e.target.checked })} />
+          Pastille des tâches en retard ou pour aujourd'hui
+        </label>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={layout.categoryCounts}
+            onChange={(e) => setSidebar({ ...layout, categoryCounts: e.target.checked })}
+          />
+          Nombre d'éléments à côté des catégories
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={!sidebarPinned} onChange={toggleSidebar} />
+          Replier la barre (elle apparaît au survol du bord gauche) <kbd>Ctrl \</kbd>
+        </label>
+        <div className="row">
+          <button className="btn small ghost" onClick={resetSidebar}>
+            <Icon name="refresh" size={13} /> Rétablir la disposition par défaut
+          </button>
+        </div>
+      </section>
+    </>
+  );
+}
+
+function HomeSettings() {
+  const { homeHidden, setHomeBlock } = usePrefs();
+  return (
+    <section className="card">
+      <h3>Blocs de l'accueil</h3>
+      {HOME_BLOCKS.map((b) => (
+        <label key={b.id} className="check">
+          <input type="checkbox" checked={!homeHidden.includes(b.id)} onChange={(e) => setHomeBlock(b.id, e.target.checked)} />
+          {b.label}
+        </label>
+      ))}
+    </section>
+  );
+}
+
+const SHORTCUTS: [string, string][] = [
+  ["Ctrl K", "Rechercher dans le coffre"],
+  ["Ctrl N", "Nouvelle page"],
+  ["Ctrl ,", "Ouvrir les paramètres"],
+  ["Ctrl \\", "Afficher ou replier la barre latérale"],
+  ["Ctrl J", "Assistant IA sur la page"],
+  ["/", "Menu des blocs dans l'éditeur"],
+  ["@", "Lier une autre page"],
+  ["Ctrl Z / Ctrl Y", "Annuler / rétablir (carte mentale)"],
+];
+
+function Shortcuts() {
+  return (
+    <section className="card">
+      <ul className="shortcut-list">
+        {SHORTCUTS.map(([k, l]) => (
+          <li key={k}>
+            <span>{l}</span>
+            <span className="keys">
+              {k.split(" ").map((p, i) => (p === "/" && i > 0 ? <span key={i}> / </span> : <kbd key={i}>{p}</kbd>))}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="muted small">Sur macOS, Ctrl correspond à ⌘.</p>
+    </section>
+  );
+}
+
+function About() {
+  const [version, setVersion] = useState("");
+  useEffect(() => {
+    getVersion().then(setVersion).catch(() => setVersion(""));
+  }, []);
+  return (
+    <section className="card">
+      <h3>
+        Carnet<span className="brand-dot">.</span> {version && <span className="muted">version {version}</span>}
+      </h3>
+      <p className="muted small">Notes locales, chiffrables et sans compte. Logiciel libre sous licence MIT.</p>
+      <div className="row">
+        <button className="btn" onClick={() => openUrl("https://github.com/Ben-Jii35/Carnet.-").catch(() => undefined)}>
+          Code source sur GitHub
+        </button>
+      </div>
+    </section>
   );
 }
 

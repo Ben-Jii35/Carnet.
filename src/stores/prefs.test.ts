@@ -1,0 +1,37 @@
+import { describe, expect, it } from "vitest";
+import { DEFAULT_PREFS, SIDEBAR_MODULES, moveModule, normalizePrefs, toggleModule, zoneModules } from "./prefs";
+
+describe("préférences de la barre latérale", () => {
+  it("donne la disposition par défaut sans données", () => {
+    expect(normalizePrefs(null)).toEqual(DEFAULT_PREFS);
+    expect(normalizePrefs("n'importe quoi")).toEqual(DEFAULT_PREFS);
+  });
+
+  it("ignore les modules inconnus et ajoute les nouveaux", () => {
+    const p = normalizePrefs({ sidebar: { order: ["pages", "zzz", "pages", "tasks"], hidden: ["trash", "zzz"] } });
+    expect(p.sidebar.order.slice(0, 2)).toEqual(["pages", "tasks"]);
+    expect(p.sidebar.order).toHaveLength(SIDEBAR_MODULES.length);
+    expect(new Set(p.sidebar.order).size).toBe(SIDEBAR_MODULES.length);
+    expect(p.sidebar.hidden).toEqual(["trash"]);
+    expect(p.startView).toBe("home");
+  });
+
+  it("déplace un module à l'intérieur de sa zone seulement", () => {
+    const l = DEFAULT_PREFS.sidebar;
+    expect(zoneModules(l, "top")).toEqual(["search", "new", "home", "tasks", "calendar"]);
+    const up = moveModule(l, "calendar", -1);
+    expect(zoneModules(up, "top")).toEqual(["search", "new", "home", "calendar", "tasks"]);
+    // Premier de sa zone : rien ne bouge, même si un module d'une autre zone le précède.
+    expect(moveModule(l, "favorites", -1)).toBe(l);
+    expect(moveModule(l, "trash", 1)).toBe(l);
+    const down = moveModule(l, "favorites", 1);
+    expect(zoneModules(down, "middle")).toEqual(["categories", "favorites", "pages"]);
+  });
+
+  it("masque et réaffiche un module", () => {
+    const h = toggleModule(DEFAULT_PREFS.sidebar, "calendar", false);
+    expect(h.hidden).toEqual(["calendar"]);
+    expect(toggleModule(h, "calendar", true).hidden).toEqual([]);
+    expect(toggleModule(h, "calendar", false).hidden).toEqual(["calendar"]);
+  });
+});

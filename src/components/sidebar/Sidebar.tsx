@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState, type DragEvent, type MouseEvent } from "react";
+import { useEffect, useMemo, useState, type DragEvent, type MouseEvent, type ReactNode } from "react";
+import { moduleDef, moveModule, toggleModule, usePrefs, zoneModules, type SidebarModuleId, type SidebarZone } from "../../stores/prefs";
 import { useAgenda } from "../../stores/agenda";
 import { useCategories } from "../../stores/categories";
 import { taskGroup } from "../agenda/dates";
@@ -13,7 +14,7 @@ import { markdownToDoc } from "../editor/markdown";
 import { BUILTIN_TEMPLATES, createFromTemplate } from "../../stores/templates";
 import { VaultSwitcher } from "./VaultSwitcher";
 
-async function createDatabase(parentId: string | null) {
+export async function createDatabase(parentId: string | null) {
   const { upsertPage, openPage, fail } = useApp.getState();
   try {
     const db = await api.dbCreate(parentId, "");
@@ -87,117 +88,175 @@ export function Sidebar() {
     });
 
   const activeId = view.kind === "page" ? view.id : null;
+  const { sidebar: layout, setSidebar } = usePrefs();
+  const [modMenu, setModMenu] = useState<{ x: number; y: number; id: SidebarModuleId } | null>(null);
+  const visible = (zone: SidebarZone) => zoneModules(layout, zone).filter((id) => !layout.hidden.includes(id));
+  const ctx = (id: SidebarModuleId) => (e: MouseEvent) => {
+    e.preventDefault();
+    setModMenu({ x: e.clientX, y: e.clientY, id });
+  };
+  const navBtn = (id: SidebarModuleId, active: boolean, onClick: () => void, extra?: ReactNode) => {
+    const m = moduleDef(id);
+    return (
+      <button key={id} className={`side-btn${active ? " active" : ""}`} onClick={onClick} onContextMenu={ctx(id)}>
+        <Icon name={m.icon} className="ico" /> {m.label}
+        {extra}
+      </button>
+    );
+  };
+
+  const render = (id: SidebarModuleId): ReactNode => {
+    switch (id) {
+      case "search":
+        return navBtn(id, false, () => setSearchOpen(true), <kbd>Ctrl K</kbd>);
+      case "new":
+        return (
+          <div key={id} className="side-split" onContextMenu={ctx(id)}>
+            <button className="side-btn grow" onClick={() => createPage(null)}>
+              <Icon name="plus" className="ico" /> Nouvelle page
+            </button>
+            <button
+              className="side-btn narrow-btn"
+              title="Modèles et import"
+              onClick={(e) => {
+                const r = e.currentTarget.getBoundingClientRect();
+                setNewMenu({ x: r.left - 180, y: r.bottom + 4 });
+              }}
+            >
+              <Icon name="chevronDown" size={14} />
+            </button>
+          </div>
+        );
+      case "home":
+        return navBtn(id, view.kind === "home", () => setView({ kind: "home" }));
+      case "tasks":
+        return navBtn(
+          id,
+          view.kind === "tasks",
+          () => setView({ kind: "tasks" }),
+          layout.taskBadge && dueNow > 0 && (
+            <span className="side-count" title="En retard ou pour aujourd'hui">
+              {dueNow}
+            </span>
+          ),
+        );
+      case "calendar":
+        return navBtn(id, view.kind === "calendar", () => setView({ kind: "calendar" }));
+      case "trash":
+        return navBtn(id, view.kind === "trash", () => setView({ kind: "trash" }));
+      case "favorites":
+        return (
+          favorites.length > 0 && (
+            <section key={id}>
+              <h4 className="side-heading" onContextMenu={ctx(id)}>
+                Favoris
+              </h4>
+              {favorites.map((p) => (
+                <button
+                  key={p.id}
+                  className={`tree-row${activeId === p.id ? " active" : ""}`}
+                  onClick={() => openPage(p.id)}
+                  style={{ paddingLeft: 12 }}
+                >
+                  <span className="tree-icon">{p.icon ?? <Icon name="star" size={14} />}</span>
+                  <span className="tree-title">{displayTitle(p)}</span>
+                </button>
+              ))}
+            </section>
+          )
+        );
+      case "categories":
+        return (
+          categories.length > 0 && (
+            <section key={id}>
+              <button
+                className="side-heading side-toggle"
+                aria-expanded={catsOpen}
+                onContextMenu={ctx(id)}
+                onClick={() => {
+                  localStorage.setItem("carnet.catsOpen", catsOpen ? "0" : "1");
+                  setCatsOpen(!catsOpen);
+                }}
+              >
+                Catégories <Icon name={catsOpen ? "chevronDown" : "chevronRight"} size={11} />
+              </button>
+              {catsOpen &&
+                categories.map((c) => (
+                  <button
+                    key={c.id}
+                    className={`tree-row${view.kind === "category" && view.id === c.id ? " active" : ""}`}
+                    style={{ paddingLeft: 12 }}
+                    onClick={() => setView({ kind: "category", id: c.id })}
+                  >
+                    <span className="tree-icon">
+                      <span className="cat-dot" style={{ ["--cat" as string]: c.color }} />
+                    </span>
+                    <span className="tree-title">{c.name}</span>
+                    {layout.categoryCounts && <span className="tree-count">{c.pages + c.tasks + c.events || ""}</span>}
+                  </button>
+                ))}
+            </section>
+          )
+        );
+      case "pages":
+        return (
+          <section key={id}>
+            <h4 className="side-heading" onContextMenu={ctx(id)}>
+              Pages
+            </h4>
+            <RootDropZone />
+            {tree.length === 0 && <p className="muted small pad">Aucune page. Crée la première !</p>}
+            {tree.map((n) => (
+              <TreeItem
+                key={n.page.id}
+                node={n}
+                depth={0}
+                expanded={expanded}
+                toggle={toggle}
+                activeId={activeId}
+                renaming={renaming}
+                setRenaming={setRenaming}
+                onMenu={(e, page) => setMenu({ x: e.clientX, y: e.clientY, page })}
+              />
+            ))}
+          </section>
+        );
+    }
+  };
+
+  const top = visible("top");
+  const modItems: MenuItem[] = modMenu
+    ? [
+        { label: `Masquer « ${moduleDef(modMenu.id).label} »`, onClick: () => setSidebar(toggleModule(layout, modMenu.id, false)) },
+        { label: "Monter", onClick: () => setSidebar(moveModule(layout, modMenu.id, -1)) },
+        { label: "Descendre", onClick: () => setSidebar(moveModule(layout, modMenu.id, 1)) },
+        { label: "Personnaliser la barre latérale…", onClick: () => setView({ kind: "settings", tab: "sidebar" }) },
+      ]
+    : [];
 
   return (
     <aside className="sidebar">
       <VaultSwitcher />
-      <nav className="sidebar-actions">
-        <button className="side-btn" onClick={() => setSearchOpen(true)}>
-          <Icon name="search" className="ico" /> Rechercher <kbd>Ctrl K</kbd>
-        </button>
-        <div className="side-split">
-          <button className="side-btn grow" onClick={() => createPage(null)}>
-            <Icon name="plus" className="ico" /> Nouvelle page
-          </button>
-          <button
-            className="side-btn narrow-btn"
-            title="Modèles et import"
-            onClick={(e) => {
-              const r = e.currentTarget.getBoundingClientRect();
-              setNewMenu({ x: r.left - 180, y: r.bottom + 4 });
-            }}
-          >
-            <Icon name="chevronDown" size={14} />
-          </button>
-        </div>
-        <button className={`side-btn${view.kind === "tasks" ? " active" : ""}`} onClick={() => setView({ kind: "tasks" })}>
-          <Icon name="tasks" className="ico" /> Tâches
-          {dueNow > 0 && <span className="side-count" title="En retard ou pour aujourd'hui">{dueNow}</span>}
-        </button>
-        <button className={`side-btn${view.kind === "calendar" ? " active" : ""}`} onClick={() => setView({ kind: "calendar" })}>
-          <Icon name="calendar" className="ico" /> Calendrier
-        </button>
-      </nav>
+      {top.length > 0 && <nav className="sidebar-actions">{top.map(render)}</nav>}
 
-      <div className="sidebar-scroll">
-        {favorites.length > 0 && (
-          <section>
-            <h4 className="side-heading">Favoris</h4>
-            {favorites.map((p) => (
-              <button
-                key={p.id}
-                className={`tree-row${activeId === p.id ? " active" : ""}`}
-                onClick={() => openPage(p.id)}
-                style={{ paddingLeft: 12 }}
-              >
-                <span className="tree-icon">{p.icon ?? <Icon name="star" size={14} />}</span>
-                <span className="tree-title">{displayTitle(p)}</span>
-              </button>
-            ))}
-          </section>
-        )}
-        {categories.length > 0 && (
-          <section>
-            <button
-              className="side-heading side-toggle"
-              aria-expanded={catsOpen}
-              onClick={() => {
-                localStorage.setItem("carnet.catsOpen", catsOpen ? "0" : "1");
-                setCatsOpen(!catsOpen);
-              }}
-            >
-              Catégories <Icon name={catsOpen ? "chevronDown" : "chevronRight"} size={11} />
-            </button>
-            {catsOpen &&
-              categories.map((c) => (
-                <button
-                  key={c.id}
-                  className={`tree-row${view.kind === "category" && view.id === c.id ? " active" : ""}`}
-                  style={{ paddingLeft: 12 }}
-                  onClick={() => setView({ kind: "category", id: c.id })}
-                >
-                  <span className="tree-icon">
-                    <span className="cat-dot" style={{ ["--cat" as string]: c.color }} />
-                  </span>
-                  <span className="tree-title">{c.name}</span>
-                  <span className="tree-count">{c.pages + c.tasks + c.events || ""}</span>
-                </button>
-              ))}
-          </section>
-        )}
-        <section>
-          <h4 className="side-heading">Pages</h4>
-          <RootDropZone />
-          {tree.length === 0 && <p className="muted small pad">Aucune page. Crée la première !</p>}
-          {tree.map((n) => (
-            <TreeItem
-              key={n.page.id}
-              node={n}
-              depth={0}
-              expanded={expanded}
-              toggle={toggle}
-              activeId={activeId}
-              renaming={renaming}
-              setRenaming={setRenaming}
-              onMenu={(e, page) => setMenu({ x: e.clientX, y: e.clientY, page })}
-            />
-          ))}
-        </section>
-      </div>
+      <div className="sidebar-scroll">{visible("middle").map(render)}</div>
 
       <nav className="sidebar-footer">
-        <button className={`side-btn${view.kind === "trash" ? " active" : ""}`} onClick={() => setView({ kind: "trash" })}>
-          <Icon name="trash" className="ico" /> Corbeille
-        </button>
+        {visible("bottom").map(render)}
         <button
           className={`side-btn${view.kind === "settings" ? " active" : ""}`}
           onClick={() => setView({ kind: "settings" })}
+          onContextMenu={(e) => {
+            e.preventDefault();
+            setView({ kind: "settings", tab: "sidebar" });
+          }}
         >
-          <Icon name="settings" className="ico" /> Réglages
+          <Icon name="settings" className="ico" /> Paramètres
         </button>
       </nav>
 
       {newMenu && <ContextMenu {...newMenu} items={newItems} onClose={() => setNewMenu(null)} />}
+      {modMenu && <ContextMenu x={modMenu.x} y={modMenu.y} items={modItems} onClose={() => setModMenu(null)} />}
       {menu && (
         <PageMenu
           {...menu}
