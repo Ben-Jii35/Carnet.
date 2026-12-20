@@ -1,10 +1,11 @@
 import { open } from "@tauri-apps/plugin-dialog";
 import { openUrl, revealItemInDir } from "@tauri-apps/plugin-opener";
 import { getVersion } from "@tauri-apps/api/app";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { api } from "../../api";
 import type { BackupEntry, BackupSettings, CleanupReport, Theme } from "../../api/types";
 import { useApp, type SettingsTab } from "../../stores/app";
+import { useAgenda } from "../../stores/agenda";
 import {
   ACCENTS,
   HOME_BLOCKS,
@@ -223,7 +224,7 @@ const SECTIONS: Section[] = [
     icon: "info",
     group: "Avancé",
     description: "Version, licence et code source.",
-    keywords: "version licence github open source",
+    keywords: "version licence github open source statistiques chiffres",
     Component: About,
   },
 ];
@@ -487,6 +488,7 @@ function About() {
     getVersion().then(setVersion).catch(() => setVersion(""));
   }, []);
   return (
+    <>
     <section className="card">
       <h3>
         Carnet<span className="brand-dot">.</span> {version && <span className="muted">version {version}</span>}
@@ -496,6 +498,42 @@ function About() {
         <button className="btn" onClick={() => openUrl("https://github.com/Ben-Jii35/Carnet.-").catch(() => undefined)}>
           Code source sur GitHub
         </button>
+      </div>
+    </section>
+    <VaultStats />
+    </>
+  );
+}
+
+/** Quelques chiffres sur le coffre ouvert. */
+function VaultStats() {
+  const pages = useApp((s) => s.pages);
+  const tasks = useAgenda((s) => s.tasks);
+  const stats = useMemo(() => {
+    const alive = pages.filter((p) => p.trashedAt === null && !p.isTemplate);
+    const n = (k: string) => alive.filter((p) => p.kind === k).length;
+    const done = tasks.filter((t) => t.done).length;
+    const oldest = alive.reduce((m, p) => (p.createdAt && p.createdAt < m ? p.createdAt : m), Date.now());
+    return [
+      ["Pages", n("document")],
+      ["Dossiers", n("folder")],
+      ["Bases de données", n("database")],
+      ["Dessins et cartes", n("drawing") + n("mindmap")],
+      ["Tâches terminées", `${done} / ${tasks.length}`],
+      ["Favoris", alive.filter((p) => p.isFavorite).length],
+      ["Première page", new Date(oldest).toLocaleDateString("fr-FR", { month: "short", year: "numeric" })],
+    ] as [string, string | number][];
+  }, [pages, tasks]);
+  return (
+    <section className="card">
+      <h3>Ce coffre en chiffres</h3>
+      <div className="vault-stats">
+        {stats.map(([label, value]) => (
+          <div key={label} className="vault-stat">
+            <strong>{value}</strong>
+            <span className="muted small">{label}</span>
+          </div>
+        ))}
       </div>
     </section>
   );

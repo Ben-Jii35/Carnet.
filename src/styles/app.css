@@ -975,3 +975,8 @@ body:has(.editor .ProseMirror[contenteditable="false"]) .drag-grip { display: no
 .lightbox img { max-width: calc(100vw - 64px); max-height: calc(100vh - 64px); width: auto; height: auto; object-fit: contain; border-radius: 8px; box-shadow: 0 20px 60px rgba(0,0,0,.45); }
 .ProseMirror img { cursor: zoom-in; }
 @keyframes lightbox-in { from { opacity: 0; } }
+
+/* Chiffres du coffre */
+.vault-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+.vault-stat { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; }
+.vault-stat strong { font-size: 18px; font-weight: 600; }
