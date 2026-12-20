@@ -298,6 +298,7 @@ export function PageView({ id }: { id: string }) {
     ...(!page.isLocked && page.kind !== "database"
       ? [
           { label: "Historique des versions…", onClick: () => setHistoryOpen(true) },
+          { label: "Voir dans le graphe", onClick: () => flush(id).then(() => useApp.getState().setView({ kind: "graph", focus: id })) },
           {
             label: "Dupliquer",
             onClick: () =>

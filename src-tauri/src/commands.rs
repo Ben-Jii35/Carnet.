@@ -165,6 +165,11 @@ pub fn page_backlinks(state: St, id: String) -> Result<Vec<PageMeta>> {
 }
 
 #[tauri::command]
+pub fn page_links_all(state: St) -> Result<Vec<(String, String)>> {
+    state.with_vault(|v| pages::all_links(&v.conn))
+}
+
+#[tauri::command]
 pub fn page_move(state: St, id: String, parent_id: Option<String>, index: usize) -> Result<PageMeta> {
     state.with_vault(|v| pages::move_page(&v.conn, &id, parent_id.as_deref(), index))
 }

@@ -44,6 +44,7 @@ const PATHS = {
   sidebar: "M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5Zm6-2v18M5.5 7h1.5M5.5 10h1.5M5.5 13h1.5",
   outline: "M4 6h16M8 12h12M12 18h8M4 12h.01M4 18h.01",
   clock: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm0-13v4l3 2",
+  graph: "M6 8.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM18 11a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM9 20.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM8.2 7.2l7.5 1.6M7 8.4l1.4 7.2M16.4 10.6l-5.6 6",
 } as const;
 
 export type IconName = keyof typeof PATHS;

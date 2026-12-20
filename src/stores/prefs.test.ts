@@ -18,9 +18,9 @@ describe("préférences de la barre latérale", () => {
 
   it("déplace un module à l'intérieur de sa zone seulement", () => {
     const l = DEFAULT_PREFS.sidebar;
-    expect(zoneModules(l, "top")).toEqual(["search", "new", "home", "tasks", "calendar"]);
+    expect(zoneModules(l, "top")).toEqual(["search", "new", "home", "tasks", "calendar", "graph"]);
     const up = moveModule(l, "calendar", -1);
-    expect(zoneModules(up, "top")).toEqual(["search", "new", "home", "calendar", "tasks"]);
+    expect(zoneModules(up, "top")).toEqual(["search", "new", "home", "calendar", "tasks", "graph"]);
     // Premier de sa zone : rien ne bouge, même si un module d'une autre zone le précède.
     expect(moveModule(l, "favorites", -1)).toBe(l);
     expect(moveModule(l, "trash", 1)).toBe(l);

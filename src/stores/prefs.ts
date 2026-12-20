@@ -10,6 +10,7 @@ export type SidebarModuleId =
   | "home"
   | "tasks"
   | "calendar"
+  | "graph"
   | "favorites"
   | "categories"
   | "pages"
@@ -30,6 +31,7 @@ export const SIDEBAR_MODULES: SidebarModuleDef[] = [
   { id: "home", label: "Accueil", icon: "home", zone: "top", hint: "Tableau de bord du coffre" },
   { id: "tasks", label: "Tâches", icon: "tasks", zone: "top", hint: "Liste des tâches et compteur du jour" },
   { id: "calendar", label: "Calendrier", icon: "calendar", zone: "top", hint: "Agenda mois, semaine et jour" },
+  { id: "graph", label: "Graphe", icon: "graph", zone: "top", hint: "Carte des liens entre les pages" },
   { id: "favorites", label: "Favoris", icon: "star", zone: "middle", hint: "Pages marquées d'une étoile" },
   { id: "categories", label: "Catégories", icon: "tag", zone: "middle", hint: "Étiquettes de couleur" },
   { id: "pages", label: "Pages", icon: "page", zone: "middle", hint: "Arborescence complète du coffre" },

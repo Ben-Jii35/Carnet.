@@ -832,3 +832,23 @@ button.chip:hover { color: var(--fg); border-color: var(--accent); }
 .subtask.is-done .subtask-title { color: var(--fg-muted); text-decoration: line-through; }
 .subtask .icon-btn { opacity: 0; }
 .subtask:hover .icon-btn { opacity: 1; }
+
+/* Vue graphe */
+.graph-page { display: flex; flex-direction: column; height: 100%; }
+.graph-tools { display: flex; align-items: center; gap: 6px; }
+.graph-search { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border: 1px solid var(--border); border-radius: 999px; color: var(--fg-muted); background: var(--bg-elev); }
+.graph-search input { border: 0; outline: 0; background: transparent; color: var(--fg); font: inherit; font-size: 12.5px; width: 140px; }
+.graph-canvas { position: relative; flex: 1; min-height: 0; overflow: hidden; cursor: grab; touch-action: none; user-select: none; }
+.graph-canvas:active { cursor: grabbing; }
+.graph-canvas svg { display: block; }
+.graph-edges line { stroke: var(--fg-muted); stroke-opacity: 0.45; transition: opacity 0.15s; }
+.graph-edges line.child { stroke-dasharray: 3 3; }
+.graph-edges line.lit { stroke: var(--accent); stroke-opacity: 1; }
+.graph-edges line.dim { opacity: 0.15; }
+.graph-node { cursor: pointer; transition: opacity 0.15s; }
+.graph-node circle { fill: var(--fg-muted); stroke: var(--bg); stroke-width: 1.5; }
+.graph-node text { fill: var(--fg); text-anchor: middle; pointer-events: none; paint-order: stroke; stroke: var(--bg); stroke-width: 3px; stroke-linejoin: round; }
+.graph-node.active circle, .graph-node.focus circle { fill: var(--accent); }
+.graph-node.dim { opacity: 0.2; }
+.graph-empty { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 24px; pointer-events: none; }
+.graph-legend { position: absolute; left: 16px; bottom: 12px; font-size: 12px; pointer-events: none; }

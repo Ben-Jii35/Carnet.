@@ -110,6 +110,7 @@ pub fn run() {
             commands::db_row_of,
             commands::page_set_cover,
             commands::page_backlinks,
+            commands::page_links_all,
             commands::file_info,
             commands::file_open,
             commands::markdown_export,

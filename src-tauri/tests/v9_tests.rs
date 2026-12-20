@@ -188,3 +188,17 @@ fn repeating_task_moves_to_next_due() {
     assert!(agenda::task_create(&v.conn, &agenda::TaskInput { rrule: Some("FREQ=WEEKLY".into()), ..task("Sans date", None) }).is_err());
     assert!(agenda::task_create(&v.conn, &agenda::TaskInput { rrule: Some("n'importe quoi".into()), ..task("x", Some(far)) }).is_err());
 }
+
+#[test]
+fn all_links_for_graph_skip_trash() {
+    let (_dir, mut v) = new_vault();
+    let a = pages::create(&v.conn, None, "A", "document").unwrap();
+    let b = pages::create(&v.conn, None, "B", "document").unwrap();
+    let c = pages::create(&v.conn, None, "C", "document").unwrap();
+    let link = |id: &str| json!({"type":"pageLink","attrs":{"pageId": id, "label":"x"}});
+    let d = json!({"type":"doc","content":[{"type":"paragraph","content":[link(&b.id), link(&c.id), link(&b.id)]}]});
+    pages::save_content(&mut v.conn, &a.id, &d).unwrap();
+    assert_eq!(pages::all_links(&v.conn).unwrap().len(), 2);
+    pages::trash(&v.conn, &c.id).unwrap();
+    assert_eq!(pages::all_links(&v.conn).unwrap(), vec![(a.id.clone(), b.id.clone())]);
+}

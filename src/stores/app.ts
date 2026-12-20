@@ -22,6 +22,7 @@ export type View =
   | { kind: "home" }
   | { kind: "tasks" }
   | { kind: "calendar" }
+  | { kind: "graph"; focus?: string }
   | { kind: "category"; id: string };
 
 interface Toast {

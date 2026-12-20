@@ -144,6 +144,8 @@ export function Sidebar() {
         );
       case "calendar":
         return navBtn(id, view.kind === "calendar", () => setView({ kind: "calendar" }));
+      case "graph":
+        return navBtn(id, view.kind === "graph", () => setView({ kind: "graph" }));
       case "trash":
         return navBtn(id, view.kind === "trash", () => setView({ kind: "trash" }));
       case "favorites":

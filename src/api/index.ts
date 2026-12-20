@@ -23,6 +23,7 @@ export const api = {
   pageSetTemplate: (id: string, template: boolean) => invoke<T.PageMeta>("page_set_template", { id, template }),
   pageSetCover: (id: string, fileId: string | null) => invoke<T.PageMeta>("page_set_cover", { id, fileId }),
   pageBacklinks: (id: string) => invoke<T.PageMeta[]>("page_backlinks", { id }),
+  pageLinksAll: () => invoke<[string, string][]>("page_links_all"),
   pageMove: (id: string, parentId: string | null, index: number) =>
     invoke<T.PageMeta>("page_move", { id, parentId, index }),
   pageTrash: (id: string) => invoke<void>("page_trash", { id }),

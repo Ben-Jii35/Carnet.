@@ -199,6 +199,18 @@ pub fn backlinks(conn: &Connection, id: &str) -> Result<Vec<PageMeta>> {
     Ok(rows.collect::<rusqlite::Result<_>>()?)
 }
 
+/// Tous les liens entre pages vivantes (pour la vue graphe), sans doublon ni boucle.
+pub fn all_links(conn: &Connection) -> Result<Vec<(String, String)>> {
+    let mut stmt = conn.prepare(
+        "SELECT DISTINCT l.source_id, l.target_id FROM page_links l
+         JOIN pages s ON s.id = l.source_id JOIN pages t ON t.id = l.target_id
+         WHERE s.trashed_at IS NULL AND t.trashed_at IS NULL AND s.id != t.id
+         ORDER BY l.source_id, l.target_id",
+    )?;
+    let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
+    Ok(rows.collect::<rusqlite::Result<_>>()?)
+}
+
 pub fn set_favorite(conn: &Connection, id: &str, favorite: bool) -> Result<PageMeta> {
     conn.execute("UPDATE pages SET is_favorite = ?2 WHERE id = ?1", params![id, favorite as i64])?;
     get(conn, id)
