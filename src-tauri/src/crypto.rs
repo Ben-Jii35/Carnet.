@@ -41,6 +41,10 @@ impl Key {
         Key(k)
     }
 
+    pub fn from_bytes(b: &[u8]) -> Result<Self> {
+        Self::from_slice(b)
+    }
+
     fn from_slice(b: &[u8]) -> Result<Self> {
         if b.len() != KEY_LEN {
             return Err(AppError::Invalid("Clé de page invalide".into()));

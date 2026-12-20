@@ -1,0 +1,5 @@
+/* Styles des fonctions expérimentales (retirés avec elles). */
+.sync-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.sync-list li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--border); }
+.sync-list li:last-child { border-bottom: 0; }
+.sync-error { color: var(--danger); }

@@ -33,6 +33,9 @@ import { startClipper } from "./stores/clipper";
 import { useReadOnly } from "./stores/readOnly";
 import { getTrashAuto, runTrashAuto } from "./stores/trashAuto";
 import { t as tl } from "./i18n";
+import { startSync, useSyncRun } from "./experimental/sync/runtime";
+import { isMobile } from "./experimental/mobile/mobile";
+import { MobileOnboarding } from "./experimental/mobile/MobileOnboarding";
 
 function Toasts() {
   const toasts = useApp((s) => s.toasts);
@@ -88,6 +91,9 @@ export default function App() {
 
   useEffect(() => startGlobalShortcut(), []);
   useEffect(() => startClipper(), []);
+  // Synchro expérimentale (inactive tant qu'elle n'est pas activée dans les réglages).
+  useEffect(() => (vault ? startSync() : undefined), [vault?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const syncNonce = useSyncRun((s) => s.nonce);
 
   useEffect(() => {
     init();
@@ -171,7 +177,7 @@ export default function App() {
   return (
     <>
       {!vault ? (
-        <Onboarding />
+        isMobile ? <MobileOnboarding /> : <Onboarding />
       ) : (
         <div className={`layout${sidebarPinned && !focusMode ? "" : " collapsed"}${sidebarPeek && !focusMode ? " peek" : ""}${focusMode ? " focus" : ""}`}>
           {focusMode && (
@@ -191,7 +197,7 @@ export default function App() {
             <Sidebar />
           </div>
           <main className="main">
-            <ErrorBoundary key={view.kind === "page" ? view.id : view.kind} onHome={() => useApp.getState().setView({ kind: "home" })}>
+            <ErrorBoundary key={view.kind === "page" ? `${view.id}:${syncNonce}` : view.kind} onHome={() => useApp.getState().setView({ kind: "home" })}>
               <Suspense fallback={null}>
               {view.kind === "page" && <PageView id={view.id} />}
               {view.kind === "trash" && <TrashView />}

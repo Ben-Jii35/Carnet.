@@ -1150,4 +1150,6 @@ export const EN: Record<string, string> = {
   "fermer": "close",
   "Carnet en anglais": "Carnet in English",
   "Paramètres → Général → Langue : français ou anglais. Par défaut, Carnet suit la langue du système. Les dates et la saisie rapide (« demain 14h », « tomorrow 2pm ») marchent dans les deux langues.": "Settings → General → Language: French or English. By default, Carnet follows the system language. Dates and quick entry (“demain 14h”, “tomorrow 2pm”) work in both languages.",
+  "Expérimental": "Experimental",
+  "Fonctions en test, comme la synchro entre appareils.": "Features being tested, such as sync between devices.",
 };
