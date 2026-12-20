@@ -355,8 +355,23 @@ export interface VersionMeta {
 
 export interface ImportedFile {
   folders: string[];
+  /** Nom du fichier sans extension (nettoyé de l'identifiant Notion). */
+  name: string;
   title: string;
   markdown: string;
+  /** Chemin relatif d'origine, séparateurs `/`. */
+  path: string;
+}
+
+export interface ImportedCsv {
+  folders: string[];
+  title: string;
+  text: string;
+}
+
+export interface ImportedTree {
+  files: ImportedFile[];
+  csvs: ImportedCsv[];
 }
 
 export interface PageCheckbox {

@@ -129,7 +129,7 @@ fn export_and_import_markdown_tree() {
     std::fs::write(out.path().join(".obsidian/x.md"), "caché").unwrap();
     std::fs::create_dir_all(out.path().join("Notes 0123456789abcdef0123456789abcdef")).unwrap();
     std::fs::write(out.path().join("Notes 0123456789abcdef0123456789abcdef/Idée 0123456789abcdef0123456789abcdef.md"), "texte").unwrap();
-    let files = markdown::import_dir(&v, out.path()).unwrap();
+    let files = markdown::import_dir(&v, out.path()).unwrap().files;
     let names: Vec<_> = files.iter().map(|f| (f.folders.join("/"), f.title.clone())).collect();
     assert_eq!(
         names,

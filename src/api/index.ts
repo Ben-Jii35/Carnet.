@@ -62,7 +62,7 @@ export const api = {
   markdownImport: (path: string) => invoke<T.ImportedMarkdown>("markdown_import", { path }),
   markdownExportVault: (dir: string, entries: { path: string; markdown: string }[]) =>
     invoke<number>("markdown_export_vault", { dir, entries }),
-  markdownImportDir: (path: string) => invoke<T.ImportedFile[]>("markdown_import_dir", { path }),
+  markdownImportDir: (path: string) => invoke<T.ImportedTree>("markdown_import_dir", { path }),
   filesScan: () => invoke<T.CleanupReport>("files_scan"),
   filesCleanup: () => invoke<T.CleanupReport>("files_cleanup"),
 

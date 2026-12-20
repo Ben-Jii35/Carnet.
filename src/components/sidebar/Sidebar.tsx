@@ -10,14 +10,10 @@ import { buildTree, displayTitle, isSelfOrDescendant, type TreeNode } from "../.
 import { askMove } from "../common/MoveDialog";
 import { ContextMenu, type MenuItem } from "../common/ContextMenu";
 import { Icon, kindIcon } from "../common/Icon";
-import { importCsv } from "../database/importCsv";
 import { openWeeklyReview } from "../../stores/review";
-import { open } from "@tauri-apps/plugin-dialog";
-import { markdownToDoc } from "../editor/markdown";
-import { linkWikiRefs, stripFrontmatter } from "../../stores/importLinks";
 import { openTemplatePicker } from "../common/TemplatePicker";
 import { VaultSwitcher } from "./VaultSwitcher";
-import { importFolder } from "../../stores/vaultExport";
+import { openImportDialog } from "../common/ImportDialog";
 import { openJournal } from "../../stores/journal";
 import { journalTitle } from "../home/format";
 
@@ -29,29 +25,6 @@ export async function createDatabase(parentId: string | null) {
     openPage(db.page.id);
   } catch (e) {
     fail(e);
-  }
-}
-
-async function importMarkdown() {
-  const { upsertPage, openPage, fail, toast } = useApp.getState();
-  const picked = await open({ multiple: true, title: "Importer du Markdown", filters: [{ name: "Markdown", extensions: ["md", "markdown", "txt"] }] });
-  const paths = Array.isArray(picked) ? picked : picked ? [picked] : [];
-  let last: string | null = null;
-  for (const path of paths) {
-    try {
-      const imp = await api.markdownImport(path);
-      const page = await api.pageCreate(null, imp.title);
-      const byTitle = new Map(useApp.getState().pages.filter((p) => p.trashedAt === null && p.kind !== "folder").map((p) => [p.title.toLowerCase(), { id: p.id, title: p.title }]));
-      await api.pageSaveContent(page.id, linkWikiRefs(markdownToDoc(stripFrontmatter(imp.markdown)), (t) => byTitle.get(t.toLowerCase()) ?? null));
-      upsertPage(page);
-      last = page.id;
-    } catch (e) {
-      fail(e);
-    }
-  }
-  if (last) {
-    openPage(last);
-    toast(`${paths.length} fichier(s) importé(s)`);
   }
 }
 
@@ -91,9 +64,7 @@ export function Sidebar() {
     { label: "Carte mentale", onClick: () => createPage(null, "mindmap") },
     { label: "Depuis un modèle…", onClick: openTemplatePicker },
     { label: "Revue de la semaine", onClick: () => void openWeeklyReview() },
-    { label: "Importer du Markdown…", onClick: importMarkdown },
-    { label: "Importer un dossier (Obsidian, Notion…)…", onClick: () => void importFolder() },
-    { label: "Importer un CSV en base de données…", onClick: () => void importCsv() },
+    { label: "Importer (Notion, Obsidian, Markdown, CSV)…", onClick: openImportDialog },
   ];
 
   const toggle = (id: string, force?: boolean) =>
