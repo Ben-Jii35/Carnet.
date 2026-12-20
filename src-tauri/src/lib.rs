@@ -18,6 +18,8 @@ pub mod markdown;
 pub mod pages;
 pub mod search;
 pub mod state;
+/// Synchro expérimentale (désactivée par défaut, retirable en bloc).
+pub mod sync;
 pub mod trash;
 pub mod util;
 pub mod vault;
@@ -77,6 +79,7 @@ pub fn run() {
             let state = Arc::new(AppState::new(app_config::config_path(dir)));
             state::spawn_scheduler(state.clone());
             state::spawn_auto_lock(state.clone(), app.handle().clone());
+            sync::runner::spawn(state.clone(), app.handle().clone());
             app.manage(state);
             Ok(())
         })
@@ -198,6 +201,14 @@ pub fn run() {
             commands::page_property_delete,
             commands::page_property_values,
             commands::page_property_set,
+            sync::commands::sync_status,
+            sync::commands::sync_probe,
+            sync::commands::sync_setup,
+            sync::commands::sync_disable,
+            sync::commands::sync_options,
+            sync::commands::sync_now,
+            sync::commands::sync_devices,
+            sync::commands::sync_clear_conflicts,
         ])
         .build(tauri::generate_context!())
         .expect("erreur au démarrage de Carnet")
