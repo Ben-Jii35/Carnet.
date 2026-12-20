@@ -1,15 +1,11 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { flushAll } from "./components/editor/autosave";
 import { PageView } from "./components/editor/PageView";
 import { Onboarding } from "./components/onboarding/Onboarding";
 import { SearchPalette } from "./components/search/SearchPalette";
-import { SettingsView } from "./components/settings/SettingsView";
 import { Sidebar } from "./components/sidebar/Sidebar";
-import { TrashView } from "./components/trash/TrashView";
 import { TasksView } from "./components/agenda/TasksView";
-import { CalendarView } from "./components/agenda/CalendarView";
-import { GraphView } from "./components/graph/GraphView";
 import { openJournal } from "./stores/journal";
 import { CategoryView } from "./components/categories/CategoryView";
 import { Icon } from "./components/common/Icon";
@@ -19,6 +15,12 @@ import { WhatsNewHost } from "./components/common/WhatsNew";
 import { ErrorBoundary } from "./components/common/ErrorBoundary";
 import { TemplatePickerHost } from "./components/common/TemplatePicker";
 import { useApp } from "./stores/app";
+
+// Vues moins fréquentes : chargées à la demande pour un démarrage plus rapide.
+const SettingsView = lazy(() => import("./components/settings/SettingsView").then((m) => ({ default: m.SettingsView })));
+const TrashView = lazy(() => import("./components/trash/TrashView").then((m) => ({ default: m.TrashView })));
+const CalendarView = lazy(() => import("./components/agenda/CalendarView").then((m) => ({ default: m.CalendarView })));
+const GraphView = lazy(() => import("./components/graph/GraphView").then((m) => ({ default: m.GraphView })));
 import { HomeView } from "./components/home/HomeView";
 import { api } from "./api";
 import { useAgenda } from "./stores/agenda";
@@ -172,6 +174,7 @@ export default function App() {
           </div>
           <main className="main">
             <ErrorBoundary key={view.kind === "page" ? view.id : view.kind} onHome={() => useApp.getState().setView({ kind: "home" })}>
+              <Suspense fallback={null}>
               {view.kind === "page" && <PageView id={view.id} />}
               {view.kind === "trash" && <TrashView />}
               {view.kind === "settings" && <SettingsView tab={view.tab} />}
@@ -180,6 +183,7 @@ export default function App() {
               {view.kind === "calendar" && <CalendarView />}
               {view.kind === "graph" && <GraphView key={view.focus ?? ""} focus={view.focus} />}
               {view.kind === "category" && <CategoryView id={view.id} />}
+              </Suspense>
             </ErrorBoundary>
           </main>
           {searchOpen && <SearchPalette />}
