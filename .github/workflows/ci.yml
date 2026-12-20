@@ -92,6 +92,13 @@ jobs:
               src-tauri/target/release/bundle/msi/*.msi
     runs-on: ${{ matrix.os }}
     steps:
+      # Windows retire le point final des noms de dossier : « D:\a\Carnet.\Carnet. »
+      # désigne en fait « D:\a\Carnet\Carnet », qu'il faut créer avant le checkout.
+      - name: Dossier de travail (Windows)
+        if: runner.os == 'Windows'
+        working-directory: C:\
+        shell: pwsh
+        run: New-Item -ItemType Directory -Force -Path "${{ github.workspace }}" | Out-Null
       - uses: actions/checkout@v4
       - name: Dépendances système (Linux)
         if: runner.os == 'Linux'
