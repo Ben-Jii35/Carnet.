@@ -7,13 +7,26 @@ import { Icon } from "../../common/Icon";
 export const fmtSize = (n: number) =>
   n < 1024 ? `${n} o` : n < 1024 * 1024 ? `${Math.ceil(n / 1024)} Ko` : `${(n / 1024 / 1024).toFixed(1)} Mo`;
 
-function FileView({ node, selected }: ReactNodeViewProps) {
+function FileView({ node, selected, editor, getPos }: ReactNodeViewProps) {
   const { fileId, name, size } = node.attrs as { fileId: string; name: string; size: number };
   return (
     <NodeViewWrapper className={`file-block${selected ? " selected" : ""}`} contentEditable={false} data-drag-handle>
       <Icon name="file" size={18} />
       <span className="file-name">{name || "Fichier"}</span>
       <span className="muted small">{size ? fmtSize(size) : ""}</span>
+      {/\.pdf$/i.test(name) && editor.isEditable && (
+        <button
+          type="button"
+          className="btn small ghost"
+          title="Lire et annoter le PDF dans la page"
+          onClick={() => {
+            const pos = getPos();
+            if (typeof pos === "number") editor.chain().setNodeSelection(pos).insertContent({ type: "pdfBlock", attrs: { fileId, name, size } }).run();
+          }}
+        >
+          Afficher
+        </button>
+      )}
       <button type="button" className="btn small" onClick={() => api.fileOpen(fileId).catch(useApp.getState().fail)}>
         Ouvrir
       </button>

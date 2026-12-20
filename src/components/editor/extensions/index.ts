@@ -13,6 +13,7 @@ import { Callout } from "./Callout";
 import { CodeBlock } from "./CodeBlock";
 import { Embed } from "./Embed";
 import { FileBlock } from "./FileBlock";
+import { PdfBlock } from "./PdfBlock";
 import { BlockMove } from "./BlockMove";
 import { EmojiSuggest } from "./EmojiSuggest";
 import { FrenchTypography } from "./FrenchTypography";
@@ -56,6 +57,7 @@ export function buildExtensions(hooks?: EditorHooks) {
       blockOptions: { onClick: (node, pos) => hooks?.editMath("block", node.attrs.latex, pos) },
     }),
     FileBlock,
+    PdfBlock,
     Embed,
     PageLink,
     TableOfContents,

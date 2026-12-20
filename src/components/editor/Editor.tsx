@@ -4,8 +4,9 @@ import DragHandle from "@tiptap/extension-drag-handle-react";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
 import { useEffect, useMemo, useRef } from "react";
-import { api } from "../../api";
-import { importPath } from "../../api/importer";
+import { NodeSelection } from "@tiptap/pm/state";
+import { api, fileUrl } from "../../api";
+import { importFile, importPath } from "../../api/importer";
 import { useApp } from "../../stores/app";
 import { openExternal } from "../common/openExternal";
 import { openLightbox } from "../common/lightbox";
@@ -16,6 +17,7 @@ import { flush, schedule } from "./autosave";
 import { FormatMenu } from "./FormatMenu";
 import { looksLikeMarkdown, markdownToDoc } from "./markdown";
 import { buildExtensions, type EditorHooks } from "./extensions";
+import { isPdf } from "./extensions/PdfBlock";
 import { insertImageFiles, insertImageNode, isImageFile } from "./extensions/VaultImage";
 import { usePrefs } from "../../stores/prefs";
 
@@ -41,10 +43,37 @@ async function pickFile(editor: CoreEditor) {
     try {
       const info = await importPath(p);
       const name = p.split(/[\\/]/).pop() ?? "fichier";
-      editor.chain().focus().insertContent({ type: "fileBlock", attrs: { fileId: info.id, name, size: info.size } }).run();
+      const type = isPdf(name, info.mime) ? "pdfBlock" : "fileBlock";
+      editor.chain().focus().insertContent({ type, attrs: { fileId: info.id, name, size: info.size } }).run();
     } catch (e) {
       fail(e);
     }
+  }
+}
+
+/** OCR de l'image sélectionnée : le texte reconnu est inséré sous l'image. */
+async function extractImageText(editor: CoreEditor) {
+  const { toast, fail } = useApp.getState();
+  const sel = editor.state.selection;
+  if (!(sel instanceof NodeSelection) || sel.node.type.name !== "image") return;
+  const { fileId, src } = sel.node.attrs as { fileId: string | null; src: string | null };
+  const url = fileId ? fileUrl(fileId) : src;
+  if (!url) return;
+  const after = sel.to;
+  toast("Reconnaissance du texte…");
+  try {
+    const blob = await (await fetch(url)).blob();
+    const { recognize } = await import("../pdf/ocr");
+    const text = await recognize(blob);
+    if (!text) return toast("Aucun texte reconnu dans cette image", "error");
+    const paragraphs = text.split(/\n{2,}/).map((p) => ({
+      type: "paragraph",
+      content: p.split("\n").flatMap((line, i) => [...(i ? [{ type: "hardBreak" }] : []), ...(line ? [{ type: "text", text: line }] : [])]),
+    }));
+    editor.chain().focus().insertContentAt(Math.min(after, editor.state.doc.content.size), paragraphs).run();
+    toast("Texte ajouté sous l'image");
+  } catch (e) {
+    fail(e);
   }
 }
 
@@ -147,11 +176,21 @@ export function Editor({ pageId, initial, onReady }: { pageId: string; initial: 
             view.focus();
             return true;
           }
-          const files = Array.from(event.dataTransfer?.files ?? []).filter(isImageFile);
-          if (!files.length) return false;
+          const all = Array.from(event.dataTransfer?.files ?? []);
+          const files = all.filter(isImageFile);
+          const pdfs = all.filter((f) => isPdf(f.name, f.type));
+          if (!files.length && !pdfs.length) return false;
           event.preventDefault();
           const pos = view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos;
-          void insertImageFiles(view, files, pos, fail);
+          if (files.length) void insertImageFiles(view, files, pos, fail);
+          for (const f of pdfs) {
+            importFile(f)
+              .then((info) => {
+                const node = view.state.schema.nodes.pdfBlock?.create({ fileId: info.id, name: f.name, size: info.size });
+                if (node) view.dispatch(pos === undefined ? view.state.tr.replaceSelectionWith(node) : view.state.tr.insert(Math.min(pos, view.state.doc.content.size), node));
+              })
+              .catch(fail);
+          }
           return true;
         },
       },
@@ -208,6 +247,26 @@ export function Editor({ pageId, initial, onReady }: { pageId: string; initial: 
         <button onClick={() => editor.chain().focus().toggleHeaderRow().run()}>En-tête</button>
         <button className="danger-text" onClick={() => editor.chain().focus().deleteTable().run()}>
           Supprimer
+        </button>
+      </BubbleMenu>
+      <BubbleMenu
+        editor={editor}
+        pluginKey="imageMenu"
+        shouldShow={({ editor, state }) => editor.isEditable && state.selection instanceof NodeSelection && state.selection.node.type.name === "image"}
+        options={{ placement: "top" }}
+        className="table-menu"
+      >
+        <button onClick={() => void extractImageText(editor)} title="Reconnaît le texte de l'image (hors ligne) et l'ajoute dessous">
+          Extraire le texte
+        </button>
+        <button
+          onClick={() => {
+            const img = editor.view.nodeDOM(editor.state.selection.from) as HTMLElement | null;
+            const src = img instanceof HTMLImageElement ? img.src : img?.querySelector?.("img")?.src;
+            if (src) openLightbox(src, String((editor.state.selection as NodeSelection).node.attrs.alt ?? ""));
+          }}
+        >
+          Agrandir
         </button>
       </BubbleMenu>
       <FormatMenu editor={editor} pageId={pageId} />
