@@ -11,10 +11,12 @@ const NEWS: { title: string; text: string }[] = [
   { title: "Note du jour", text: "Ctrl Maj J ou le module de la barre latérale. Agenda du jour en tête, flèches veille / lendemain, souvenirs et série sur l'accueil." },
   { title: "Dates et liens", text: "@demain, @lundi ou @25 déc lient la note de ce jour. Aperçu d'une page liée au survol, glisser une page dans le texte pour la lier." },
   { title: "Rappels", text: "Notification à l'heure d'une tâche et avant un événement (Paramètres → Rappels)." },
-  { title: "Graphe", text: "Ctrl Maj G : toutes les pages et leurs liens, avec filtre et mise en évidence des voisins." },
+  { title: "Graphe", text: "Ctrl Maj G : toutes les pages et leurs liens, colorées par catégorie, avec filtre et mise en évidence des voisins." },
   { title: "Écrire plus vite", text: "Markdown collé mis en forme, typographie française, :cafe pour un emoji, Alt ↑/↓ pour déplacer un bloc, Ctrl Entrée pour cocher." },
   { title: "Tâches", text: "Sous-tâches, répétitions, cases à cocher des pages réunies, tâche depuis une sélection ou depuis Ctrl K." },
-  { title: "Modèles et icônes", text: "Semaine, lecture, recette, voyage… et un choix d'icône avec recherche." },
+  { title: "Modèles et icônes", text: "Semaine, lecture, recette, voyage… Variables {{date}}, {{heure}}, {{semaine}} dans tes modèles. Choix d'icône avec recherche." },
+  { title: "Venir d'Obsidian", text: "Import d'un dossier : [[liens]] reliés, encadrés > [!NOTE] convertis, en-tête YAML retiré." },
+  { title: "Recherche", text: "Un résultat de Ctrl K ouvre la page sur le mot cherché, sans souci d'accents. Ctrl K crée aussi pages, tâches et notes." },
 ];
 
 const useNews = create<{ open: boolean }>(() => ({ open: false }));
