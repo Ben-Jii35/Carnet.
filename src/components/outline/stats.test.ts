@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { docStats } from "./stats";
+import { countWords, docStats } from "./stats";
 
 const p = (text: string) => ({ type: "paragraph", content: [{ type: "text", text }] });
 
@@ -28,5 +28,12 @@ describe("statistiques de page", () => {
   });
   it("document vide", () => {
     expect(docStats(null)).toMatchObject({ words: 0, minutes: 0, headings: [] });
+  });
+});
+
+describe("countWords", () => {
+  it("ignore la ponctuation isolée", () => {
+    expect(countWords("Bonjour , le monde – 42 !")).toBe(4);
+    expect(countWords("   ")).toBe(0);
   });
 });

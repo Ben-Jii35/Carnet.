@@ -9,6 +9,7 @@ import { dueLabel, parseQuickTask } from "../agenda/dates";
 import { Icon } from "../common/Icon";
 import { askText } from "../common/prompt";
 import { openExternal } from "../common/openExternal";
+import { extractSelectionToPage } from "./extractPage";
 
 /** Couleurs lisibles en clair comme en sombre. */
 export const TEXT_COLORS = [
@@ -120,6 +121,7 @@ export function FormatMenu({ editor, pageId }: { editor: Editor; pageId?: string
           <>
             <span className="fm-sep" />
             {btn(false, "Créer une tâche avec ce texte", () => void selectionToTask(editor, pageId), <Icon name="tasks" size={15} />)}
+            {btn(false, "Déplacer dans une nouvelle sous-page (remplacée par un lien)", () => void extractSelectionToPage(editor, pageId), <Icon name="page" size={15} />)}
           </>
         )}
       </div>

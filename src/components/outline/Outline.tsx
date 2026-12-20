@@ -2,7 +2,7 @@ import type { Editor } from "@tiptap/core";
 import { useEffect, useState } from "react";
 import { Icon } from "../common/Icon";
 import { useApp } from "../../stores/app";
-import { docStats, type DocStats } from "./stats";
+import { countWords, docStats, type DocStats } from "./stats";
 
 /** DOM de l'éditeur, ou null tant qu'il n'est pas monté. */
 function editorDom(editor: Editor | null): HTMLElement | null {
@@ -31,6 +31,19 @@ async function copyHeadingLink(heading: string) {
 export function Outline({ editor, onClose }: { editor: Editor | null; onClose: () => void }) {
   const [stats, setStats] = useState<DocStats | null>(null);
   const [active, setActive] = useState(-1);
+  const [selWords, setSelWords] = useState(0);
+
+  useEffect(() => {
+    if (!editor) return;
+    const onSel = () => {
+      const { from, to, empty } = editor.state.selection;
+      setSelWords(empty ? 0 : countWords(editor.state.doc.textBetween(from, to, " ")));
+    };
+    editor.on("selectionUpdate", onSel);
+    return () => {
+      editor.off("selectionUpdate", onSel);
+    };
+  }, [editor]);
 
   useEffect(() => {
     if (!editor) return;
@@ -103,6 +116,11 @@ export function Outline({ editor, onClose }: { editor: Editor | null; onClose: (
             {stats.words.toLocaleString("fr-FR")} mot{stats.words > 1 ? "s" : ""}
           </span>
           <span>{stats.chars.toLocaleString("fr-FR")} caractères</span>
+          {selWords > 0 && (
+            <span className="outline-sel">
+              Sélection : {selWords.toLocaleString("fr-FR")} mot{selWords > 1 ? "s" : ""}
+            </span>
+          )}
           {stats.minutes > 0 && <span>≈ {stats.minutes} min de lecture</span>}
           {stats.tasksTotal > 0 && (
             <span>

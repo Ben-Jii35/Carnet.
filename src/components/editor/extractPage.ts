@@ -1,0 +1,46 @@
+import type { Editor, JSONContent } from "@tiptap/core";
+import { api } from "../../api";
+import { useApp } from "../../stores/app";
+
+/** Titre de la nouvelle page : la première ligne non vide, coupée proprement vers 60 caractères. */
+export function extractTitle(text: string, max = 60): string {
+  const line = text.split(/\n/).map((l) => l.replace(/\s+/g, " ").trim()).find(Boolean) ?? "";
+  if (line.length <= max) return line.replace(/[.:;,]+$/, "");
+  const cut = line.slice(0, max);
+  const space = cut.lastIndexOf(" ");
+  return `${(space > max / 2 ? cut.slice(0, space) : cut).replace(/[\s,;:.–-]+$/, "")}…`;
+}
+
+/** Si le premier bloc est un titre identique au titre de la page, il ferait doublon : on le retire. */
+export function dropTitleBlock(content: JSONContent[], title: string): JSONContent[] {
+  const first = content[0];
+  if (content.length > 1 && first?.type === "heading") {
+    const text = (first.content ?? []).map((c) => c.text ?? "").join("").trim();
+    if (text === title) return content.slice(1);
+  }
+  return content;
+}
+
+/** Déplace la sélection dans une nouvelle sous-page et la remplace par un lien vers elle. */
+export async function extractSelectionToPage(editor: Editor, pageId: string) {
+  const { state } = editor;
+  const { from, to, empty } = state.selection;
+  if (empty) return;
+  const title = extractTitle(state.doc.textBetween(from, to, "\n")) || "Sans titre";
+  const content = dropTitleBlock(state.selection.content().content.toJSON() as JSONContent[], title);
+  const app = useApp.getState();
+  try {
+    const page = await api.pageCreate(pageId, title);
+    await api.pageSaveContent(page.id, { type: "doc", content });
+    app.upsertPage(page);
+    editor
+      .chain()
+      .focus()
+      .deleteSelection()
+      .insertContent([{ type: "pageLink", attrs: { pageId: page.id, label: page.title } }, { type: "text", text: " " }])
+      .run();
+    app.toast(`Sélection déplacée dans « ${page.title} »`, "info", { label: "Ouvrir", run: () => useApp.getState().openPage(page.id) });
+  } catch (e) {
+    app.fail(e);
+  }
+}
