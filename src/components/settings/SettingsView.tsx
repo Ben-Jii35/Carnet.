@@ -428,6 +428,7 @@ const SHORTCUTS: [string, string][] = [
   ["Ctrl J", "Assistant IA sur la page"],
   ["Ctrl Maj O", "Sommaire et statistiques de la page"],
   ["Ctrl F", "Rechercher dans la page"],
+  ["Ctrl Maj V", "Coller sans mise en forme"],
   ["Ctrl H", "Rechercher et remplacer dans la page"],
   ["Ctrl Maj F", "Mode focus (Échap pour quitter)"],
   ["Ctrl [ / Ctrl ]", "Page précédente / suivante (aussi Alt ← / Alt → et boutons de la souris)"],

@@ -107,6 +107,8 @@ export function Editor({ pageId, initial, onReady }: { pageId: string; initial: 
           // L'instance vivante (en mode strict, editorRef peut pointer vers une instance détruite).
           const ed = ((view.dom as HTMLElement & { editor?: CoreEditor }).editor ?? editorRef.current) as CoreEditor | null;
           const text = event.clipboardData?.getData("text/plain") ?? "";
+          // Ctrl Maj V : coller sans mise en forme (ProseMirror s'en charge, on ne convertit pas le Markdown).
+          if ((view as unknown as { input?: { shiftKey?: boolean } }).input?.shiftKey) return false;
           if (!ed || event.clipboardData?.types.includes("text/html") || ed.isActive("codeBlock") || !looksLikeMarkdown(text)) return false;
           const byTitle = new Map(useApp.getState().pages.filter((p) => p.trashedAt === null && p.kind !== "folder").map((p) => [p.title.toLowerCase(), { id: p.id, title: p.title }]));
           const blocks = linkWikiRefs(markdownToDoc(text), (t) => byTitle.get(t.toLowerCase()) ?? null).content ?? [];
