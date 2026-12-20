@@ -113,12 +113,32 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           path: dist
           merge-multiple: true
-      - name: Brouillon de release
+      - name: Notes de version (CHANGELOG)
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          awk -v v="$version" '
+            /^## \[/ { if (on) exit; if (index($0, "## [" v "]") == 1) { on = 1; next } }
+            on { print }
+          ' CHANGELOG.md > notes.md
+          {
+            echo
+            echo "### Télécharger"
+            echo
+            echo "- **Linux** : \`.AppImage\` (toutes distributions), \`.deb\` (Debian, Ubuntu), \`.rpm\` (Fedora, openSUSE)"
+            echo "- **Windows** : \`.exe\` (installateur) ou \`.msi\`"
+            echo "- **macOS** : \`.dmg\` universel (Intel et Apple Silicon), non signé : clic droit → Ouvrir au premier lancement"
+          } >> notes.md
+          ls -l dist
+      - name: Release GitHub
         uses: softprops/action-gh-release@v2
         with:
-          draft: true
+          name: Carnet ${{ github.ref_name }}
+          body_path: notes.md
+          make_latest: true
+          fail_on_unmatched_files: true
           files: dist/**/*
