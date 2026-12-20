@@ -6,7 +6,7 @@ import { journalDateOf } from "../../stores/journal";
 import { displayTitle } from "../../stores/tree";
 import { sameDay } from "../agenda/dates";
 import { Icon } from "../common/Icon";
-import { taskTexts, uncheckedTasks, type JNode } from "./carryOver";
+import { taskTexts, uncheckedTasks, type JNode } from "./carryOverTasks";
 
 const seenKey = (id: string) => `carnet.carry.${id}`;
 
