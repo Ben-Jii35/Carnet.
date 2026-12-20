@@ -6,6 +6,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ### Ajouté
 
+- **Rappel de la note du jour** (Paramètres → Rappels) : une notification à l’heure choisie si la note du jour n’est pas encore créée.
 - Réglage « Souligner les fautes d’orthographe » (Paramètres → Général → Écriture).
 - **Sections repliables** : la petite flèche au bout d’un titre replie tout ce qui suit jusqu’au titre suivant de même niveau (le document n’est pas modifié, l’impression montre tout). « Replier / Déplier toutes les sections » dans `Ctrl K`.
 - Saisie rapide des tâches : comprend aussi « dans 3 jours », « dans 2 semaines », « la semaine prochaine » et les dates « 24/12 ».

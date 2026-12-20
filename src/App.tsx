@@ -7,6 +7,7 @@ import { SearchPalette } from "./components/search/SearchPalette";
 import { Sidebar } from "./components/sidebar/Sidebar";
 import { TasksView } from "./components/agenda/TasksView";
 import { openJournal } from "./stores/journal";
+import { journalTitle } from "./components/home/format";
 import { CategoryView } from "./components/categories/CategoryView";
 import { Icon } from "./components/common/Icon";
 import { PromptHost } from "./components/common/prompt";
@@ -76,6 +77,10 @@ export default function App() {
       events: api.agendaRange,
       options: () => usePrefs.getState().reminders,
       toast: (t) => useApp.getState().toast(t),
+      journalWritten: () => {
+        const title = journalTitle(new Date());
+        return useApp.getState().pages.some((p) => p.trashedAt === null && p.kind === "document" && p.title === title);
+      },
     });
   }, [vault?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 

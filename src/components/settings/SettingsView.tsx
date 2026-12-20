@@ -11,6 +11,7 @@ import {
   HOME_BLOCKS,
   ZONE_LABELS,
   EVENT_REMINDER_CHOICES,
+  JOURNAL_REMINDER_CHOICES,
   moduleDef,
   moveModule,
   toggleModule,
@@ -295,6 +296,14 @@ function RemindersSettings() {
           {EVENT_REMINDER_CHOICES.map((m) => (
             <option key={m} value={m}>
               {m === 0 ? "Pas de rappel" : m === 60 ? "1 heure avant" : `${m} minutes avant`}
+            </option>
+          ))}
+        </select>
+        <label htmlFor="rem-journal">Note du jour</label>
+        <select id="rem-journal" value={reminders.journalAt} onChange={(e) => setReminders({ journalAt: e.target.value })}>
+          {JOURNAL_REMINDER_CHOICES.map((h) => (
+            <option key={h} value={h}>
+              {h ? `À ${Number(h.slice(0, 2))} h si elle n'est pas encore créée` : "Pas de rappel"}
             </option>
           ))}
         </select>
