@@ -4,6 +4,7 @@ import type { Task } from "../../api/types";
 import { useAgenda } from "../../stores/agenda";
 import { useApp } from "../../stores/app";
 import { displayTitle } from "../../stores/tree";
+import { PageCheckboxes } from "./PageCheckboxes";
 import { Icon } from "../common/Icon";
 import { useCategories } from "../../stores/categories";
 import { CategoryChips, CategoryPicker } from "../categories/CategoryPicker";
@@ -352,6 +353,7 @@ export function TasksView() {
                 ))}
               </section>
             ))}
+            {!filter && <PageCheckboxes />}
           </>
         ) : (
           <>

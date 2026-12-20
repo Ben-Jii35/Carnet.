@@ -175,6 +175,16 @@ pub fn page_link_mention(state: St, source: String, target: String) -> Result<bo
 }
 
 #[tauri::command]
+pub fn page_checkboxes(state: St, include_checked: bool) -> Result<Vec<crate::checklist::PageCheckbox>> {
+    state.with_vault(|v| crate::checklist::list(&v.conn, include_checked, 300))
+}
+
+#[tauri::command]
+pub fn page_checkbox_set(state: St, page_id: String, index: usize, text: String, checked: bool) -> Result<()> {
+    state.with_vault(|v| crate::checklist::set(&mut v.conn, &page_id, index, &text, checked))
+}
+
+#[tauri::command]
 pub fn page_links_all(state: St) -> Result<Vec<(String, String)>> {
     state.with_vault(|v| pages::all_links(&v.conn))
 }
