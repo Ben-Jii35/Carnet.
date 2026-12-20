@@ -69,6 +69,6 @@ export async function inlineImages(html: string): Promise<string> {
     }),
   );
   // Cases à cocher : figées, pour un document en lecture.
-  root.querySelectorAll('input[type="checkbox"]').forEach((c) => c.setAttribute("disabled", ""));
+  root.querySelectorAll('input[type="checkbox"]').forEach((c) => c.setAttribute("onclick", "return false"));
   return root.innerHTML;
 }

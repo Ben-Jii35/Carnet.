@@ -12,7 +12,7 @@ describe("export HTML", () => {
 
   it("fige les cases et laisse les images web", async () => {
     const out = await inlineImages('<ul><li><input type="checkbox" checked></li></ul><img src="https://x.org/a.png">');
-    expect(out).toContain("disabled");
+    expect(out).toContain("return false");
     expect(out).toContain('src="https://x.org/a.png"');
   });
 });
