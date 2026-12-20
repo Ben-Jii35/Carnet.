@@ -30,6 +30,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 - **Images redimensionnables** : poignées sur les côtés et dans les coins au survol, proportions conservées.
 - **Blocs de code** : choix du langage de coloration et bouton « Copier » au survol.
 - **Précédent / suivant** : `Ctrl [` et `Ctrl ]` (ou `Alt ←` / `Alt →`, ou les boutons de la souris) pour revenir aux pages et vues déjà ouvertes.
+- **Quatre nouveaux modèles** : revue de la semaine, fiche de lecture, recette, voyage (avec tableau de budget). Tous les modèles sont aussi dans la palette (« Nouvelle page : … »).
 - **Mode focus** (`Ctrl Maj F`, Échap pour quitter) : barre latérale masquée, barre du haut qui n'apparaît qu'au survol.
 - **Apparence** : couleur d'accent (7 teintes), taille du texte, largeur et police des pages.
 
