@@ -14,4 +14,10 @@ describe("filterSlashItems", () => {
     expect(filterSlashItems(items, "h2").map((i) => i.title)).toEqual(["Titre 2"]);
     expect(filterSlashItems(items, "youtube").map((i) => i.title)).toEqual(["Intégration"]);
   });
+  it("propose la sous-page seulement quand l'éditeur sait la créer", () => {
+    expect(items.some((i) => i.title === "Sous-page")).toBe(false);
+    const withSub = slashItems({ pickImage: noop, pickFile: noop, editMath: noop, newSubpage: noop });
+    expect(filterSlashItems(withSub, "sous").map((i) => i.title)).toEqual(["Sous-page"]);
+    expect(filterSlashItems(withSub, "aujourd").map((i) => i.title)).toEqual(["Date du jour"]);
+  });
 });

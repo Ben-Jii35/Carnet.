@@ -51,6 +51,20 @@ export function Editor({ pageId, initial, onReady }: { pageId: string; initial: 
     () => ({
       pickImage,
       pickFile,
+      newSubpage: async (ed) => {
+        const { fail, toast, upsertPage, refreshPages } = useApp.getState();
+        const title = await askText({ title: "Nouvelle sous-page", label: "Titre", placeholder: "Sans titre", confirmLabel: "Créer" });
+        if (title === null) return;
+        try {
+          const p = await api.pageCreate(pageId, title.trim());
+          upsertPage(p);
+          void refreshPages();
+          ed.chain().focus().insertContent([{ type: "pageLink", attrs: { pageId: p.id, label: p.title } }, { type: "text", text: " " }]).run();
+          toast("Sous-page créée");
+        } catch (e) {
+          fail(e);
+        }
+      },
       editMath: async (kind, latex, pos) => {
         const ed = editorRef.current;
         if (!ed) return;
@@ -61,7 +75,7 @@ export function Editor({ pageId, initial, onReady }: { pageId: string; initial: 
         else (kind === "block" ? c.updateBlockMath({ latex: next, pos }) : c.updateInlineMath({ latex: next, pos })).run();
       },
     }),
-    [],
+    [pageId],
   );
 
   const editor = useEditor(

@@ -31,6 +31,11 @@ async function askMath(editor: Editor, block: boolean) {
   (block ? c.insertBlockMath({ latex }) : c.insertInlineMath({ latex })).run();
 }
 
+/** Date longue en français, ex. « samedi 20 décembre 2026 ». */
+export function longDate(d: Date): string {
+  return d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+}
+
 /** Catalogue des blocs insérables avec « / ». */
 export function slashItems(hooks: EditorHooks): SlashItem[] {
   const chain = (e: Editor, r: Range) => e.chain().focus().deleteRange(r);
@@ -63,6 +68,17 @@ export function slashItems(hooks: EditorHooks): SlashItem[] {
       run: (e, r) => chain(e, r).setHorizontalRule().run() },
     { title: "Lien vers une page", hint: "( @ ou [[ )", icon: "↗", keywords: ["lien", "page", "mention", "link"],
       run: (e, r) => chain(e, r).insertContent("@").run() },
+    ...(hooks.newSubpage
+      ? [{ title: "Sous-page", hint: "Nouvelle page rangée dans celle-ci", icon: "⊞", keywords: ["sous", "page", "enfant", "subpage", "nouvelle"],
+          run: (e: Editor, r: Range) => {
+            chain(e, r).run();
+            hooks.newSubpage?.(e);
+          } }]
+      : []),
+    { title: "Date du jour", hint: "Ex. « samedi 20 décembre »", icon: "📅", keywords: ["date", "aujourd'hui", "jour", "today"],
+      run: (e, r) => chain(e, r).insertContent(longDate(new Date()) + " ").run() },
+    { title: "Heure", hint: "Heure actuelle", icon: "🕒", keywords: ["heure", "maintenant", "time", "now"],
+      run: (e, r) => chain(e, r).insertContent(new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) + " ").run() },
     { title: "Image", hint: "Depuis un fichier", icon: "▣", keywords: ["image", "photo", "img"],
       run: (e, r) => {
         chain(e, r).run();
