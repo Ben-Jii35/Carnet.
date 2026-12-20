@@ -30,6 +30,7 @@ import { startReminders } from "./stores/reminders";
 import { startGlobalShortcut } from "./stores/globalShortcut";
 import { useReadOnly } from "./stores/readOnly";
 import { getTrashAuto, runTrashAuto } from "./stores/trashAuto";
+import { startSync, useSyncRun } from "./experimental/sync/runtime";
 
 function Toasts() {
   const toasts = useApp((s) => s.toasts);
@@ -85,6 +86,9 @@ export default function App() {
   }, [vault?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => startGlobalShortcut(), []);
+  // Synchro expérimentale (inactive tant qu'elle n'est pas activée dans les réglages).
+  useEffect(() => (vault ? startSync() : undefined), [vault?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const syncNonce = useSyncRun((s) => s.nonce);
 
   useEffect(() => {
     init();
@@ -188,7 +192,7 @@ export default function App() {
             <Sidebar />
           </div>
           <main className="main">
-            <ErrorBoundary key={view.kind === "page" ? view.id : view.kind} onHome={() => useApp.getState().setView({ kind: "home" })}>
+            <ErrorBoundary key={view.kind === "page" ? `${view.id}:${syncNonce}` : view.kind} onHome={() => useApp.getState().setView({ kind: "home" })}>
               <Suspense fallback={null}>
               {view.kind === "page" && <PageView id={view.id} />}
               {view.kind === "trash" && <TrashView />}

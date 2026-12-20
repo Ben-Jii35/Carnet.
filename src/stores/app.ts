@@ -14,6 +14,7 @@ export type SettingsTab =
   | "security"
   | "ai"
   | "shortcuts"
+  | "experimental"
   | "about";
 
 const sameView = (a: View, b: View) => JSON.stringify(a) === JSON.stringify(b);

@@ -79,7 +79,6 @@ pub fn run() {
             let state = Arc::new(AppState::new(app_config::config_path(dir)));
             state::spawn_scheduler(state.clone());
             state::spawn_auto_lock(state.clone(), app.handle().clone());
-            sync::runner::spawn(state.clone(), app.handle().clone());
             app.manage(state);
             Ok(())
         })

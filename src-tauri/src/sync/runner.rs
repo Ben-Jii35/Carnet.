@@ -5,8 +5,7 @@ use super::engine::{self, SyncReport};
 use crate::error::{AppError, Result};
 use crate::state::AppState;
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::sync::Mutex;
 
 /// Une seule synchro à la fois (minuterie et bouton « Synchroniser »).
 static RUNNING: Mutex<()> = Mutex::new(());
@@ -56,33 +55,4 @@ fn run_inner(state: &AppState, dir: &std::path::Path, id: &str) -> Result<SyncRe
         pages: applied.pages,
         at: crate::util::now_ms(),
     })
-}
-
-/// Synchro automatique selon l'intervalle choisi ; prévient l'interface (`sync-done`).
-pub fn spawn(state: Arc<AppState>, app: tauri::AppHandle) {
-    use tauri::Emitter;
-    std::thread::Builder::new()
-        .name("carnet-sync".into())
-        .spawn(move || loop {
-            std::thread::sleep(Duration::from_secs(20));
-            let Ok(id) = vault_id(&state) else { continue };
-            let c = super::load(&config_dir(&state), &id);
-            if !c.enabled || c.interval_minutes == 0 {
-                continue;
-            }
-            let due = c.last_attempt.is_none_or(|t| crate::util::now_ms() - t >= (c.interval_minutes * 60_000) as i64);
-            if !due {
-                continue;
-            }
-            match run(&state) {
-                Ok(r) => {
-                    let _ = app.emit("sync-done", r);
-                }
-                Err(e) => {
-                    log::warn!("Synchro échouée : {e}");
-                    let _ = app.emit("sync-error", e.to_string());
-                }
-            }
-        })
-        .expect("thread de synchro");
 }

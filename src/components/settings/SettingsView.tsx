@@ -28,6 +28,7 @@ import { Icon, type IconName } from "../common/Icon";
 import { AiSettings } from "./AiSettings";
 import { CategoriesSettings } from "../categories/CategoriesSettings";
 import { flushAll } from "../editor/autosave";
+import { ExperimentalSettings } from "../../experimental/sync/SyncSettings";
 import { exportVault, importFolder } from "../../stores/vaultExport";
 import { getJournalTemplate, setJournalTemplate } from "../../stores/journal";
 import { Confirm } from "../common/Modal";
@@ -218,6 +219,15 @@ const SECTIONS: Section[] = [
     description: "Fournisseurs d'IA (API ou modèle local) et clés.",
     keywords: "ia intelligence artificielle api cle modele ollama openai anthropic",
     Component: AiSettings,
+  },
+  {
+    id: "experimental",
+    label: "Expérimental",
+    icon: "refresh",
+    group: "Avancé",
+    description: "Fonctions en test, comme la synchro entre appareils.",
+    keywords: "synchro synchronisation appareils telephone mobile android webdav syncthing dropbox drive nextcloud test beta",
+    Component: ExperimentalSettings,
   },
   {
     id: "about",
