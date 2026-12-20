@@ -15,7 +15,7 @@ import { openTemplatePicker } from "../common/TemplatePicker";
 import { markdownToDoc } from "../editor/markdown";
 import { openWeeklyReview } from "../../stores/review";
 import { ContextMenu } from "../common/ContextMenu";
-import { taskMenuItems } from "../agenda/TasksView";
+import { repeatLabel, taskMenuItems } from "../agenda/TasksView";
 
 const QUICK: { kind: PageKind | "database"; label: string; icon: IconName }[] = [
   { kind: "document", label: "Page", icon: "page" },
@@ -404,7 +404,7 @@ function Capture() {
     try {
       let ok = false;
       if (mode === "task" && parsed?.title) {
-        ok = !!(await createTask({ title: parsed.title, notes: "", done: false, priority: parsed.priority, due: parsed.due, pageId: null }));
+        ok = !!(await createTask({ title: parsed.title, notes: "", done: false, priority: parsed.priority, due: parsed.due, pageId: null, rrule: parsed.rrule ?? null }));
         if (ok) toast(`Tâche ajoutée${parsed.due ? ` · ${dueLabel(parsed.due)}` : ""}`);
       } else if (mode === "event" && parsed?.title) {
         if (!calendar) throw new Error("Aucun calendrier modifiable. Crée-en un dans le calendrier.");
@@ -412,7 +412,7 @@ function Capture() {
         const allDay = !due.includes("T");
         const start = parseLocal(due);
         const end = allDay ? toDateStr(addDays(start, 1)) : toDateTimeStr(new Date(start.getTime() + 3600_000));
-        await api.eventCreate({ calendarId: calendar.id, title: parsed.title, description: "", location: "", start: due, end, allDay, rrule: null, pageId: null });
+        await api.eventCreate({ calendarId: calendar.id, title: parsed.title, description: "", location: "", start: due, end, allDay, rrule: parsed.rrule ?? null, pageId: null });
         bumpEvents();
         ok = true;
         toast(`Événement ajouté · ${dueLabel(due)}`);
@@ -474,6 +474,7 @@ function Capture() {
                   ? "aujourd'hui, journée"
                   : "sans date"}
             {parsed && parsed.priority > 0 && mode === "task" && ` · priorité ${PRIORITY[parsed.priority]}`}
+            {parsed?.rrule && mode !== "note" && ` · ${repeatLabel(parsed.rrule).toLowerCase()}`}
             <kbd>⏎</kbd>
           </span>
         )}

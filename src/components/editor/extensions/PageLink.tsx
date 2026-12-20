@@ -8,6 +8,7 @@ import { api } from "../../../api";
 import { useApp } from "../../../stores/app";
 import { displayTitle } from "../../../stores/tree";
 import { Icon } from "../../common/Icon";
+import { ContextMenu, type MenuItem } from "../../common/ContextMenu";
 import { journalDateOf, journalTitle, previewLines, relativeTime } from "../../home/format";
 import { ensureJournal } from "../../../stores/journal";
 import { scrollToHeading, setPendingAnchor } from "../anchor";
@@ -188,14 +189,38 @@ function LinkPreview({ pageId, at }: { pageId: string; at: DOMRect }) {
   );
 }
 
-function PageLinkView({ node }: ReactNodeViewProps) {
+function PageLinkView({ node, editor, getPos }: ReactNodeViewProps) {
   const pageId = node.attrs.pageId as string;
   const page = useApp((s) => s.pages.find((p) => p.id === pageId));
   const openPage = useApp((s) => s.openPage);
   const gone = !page || page.trashedAt !== null;
   const [hover, setHover] = useState<DOMRect | null>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
+  const shown = page ? displayTitle(page) : (node.attrs.label as string) || "Page";
+  /** Remplace le lien par son texte (le titre affiché). */
+  const unlink = () => {
+    const pos = typeof getPos === "function" ? getPos() : undefined;
+    if (typeof pos !== "number") return;
+    const text = node.attrs.anchor ? `${shown} › ${node.attrs.anchor as string}` : shown;
+    editor.chain().focus().insertContentAt({ from: pos, to: pos + node.nodeSize }, text).run();
+  };
+  const menuItems: MenuItem[] = [
+    ...(gone ? [] : [{ label: "Ouvrir la page", onClick: () => openPage(pageId) }]),
+    ...(page && !gone
+      ? [
+          {
+            label: "Copier le lien [[…]]",
+            onClick: () =>
+              void navigator.clipboard
+                .writeText(`[[${page.title}${node.attrs.anchor ? `#${node.attrs.anchor as string}` : ""}]]`)
+                .then(() => useApp.getState().toast("Lien copié"), useApp.getState().fail),
+          },
+        ]
+      : []),
+    ...(editor.isEditable ? [{ label: "Retirer le lien (garder le texte)", onClick: unlink }] : []),
+  ];
   return (
     <NodeViewWrapper as="span" className={`page-link${gone ? " gone" : ""}`} contentEditable={false}>
       <button
@@ -225,12 +250,19 @@ function PageLinkView({ node }: ReactNodeViewProps) {
           window.clearTimeout(timer.current);
           setHover(null);
         }}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          window.clearTimeout(timer.current);
+          setHover(null);
+          setMenu({ x: e.clientX, y: e.clientY });
+        }}
       >
         <Icon name={page && journalDateOf(page.title) ? "calendar" : "page"} size={13} />
-        {page ? displayTitle(page) : (node.attrs.label as string) || "Page"}
+        {shown}
         {node.attrs.anchor && <span className="page-link-anchor"> › {node.attrs.anchor as string}</span>}
       </button>
       {hover && <LinkPreview pageId={pageId} at={hover} />}
+      {menu && createPortal(<ContextMenu {...menu} items={menuItems} onClose={() => setMenu(null)} />, document.body)}
     </NodeViewWrapper>
   );
 }

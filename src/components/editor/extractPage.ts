@@ -44,3 +44,31 @@ export async function extractSelectionToPage(editor: Editor, pageId: string) {
     app.fail(e);
   }
 }
+
+/** Titre et corps d'un texte collé : un titre Markdown en tête devient le titre de la page. */
+export function splitClipboard(text: string): { title: string; body: string } {
+  const lines = text.split(/\n/);
+  const first = lines.find((l) => l.trim()) ?? "";
+  const heading = /^#{1,3}\s+(.+)/.exec(first.trim());
+  const title = extractTitle(heading ? heading[1] : first.replace(/^[-*>#\s]+|^\[[ xX]\]\s*/g, "")) || "Sans titre";
+  return { title, body: heading ? lines.slice(lines.indexOf(first) + 1).join("\n") : text };
+}
+
+/** Nouvelle page à partir du texte du presse-papiers (Markdown mis en forme, titre = premier titre ou première ligne). */
+export async function pageFromClipboard() {
+  const app = useApp.getState();
+  try {
+    const text = (await navigator.clipboard.readText()).trim();
+    if (!text) return app.toast("Le presse-papiers est vide");
+    const { markdownToDoc } = await import("./markdown");
+    const { title, body } = splitClipboard(text);
+    const page = await api.pageCreate(null, title);
+    const { linkWikiRefs } = await import("../../stores/importLinks");
+    const byTitle = new Map(app.pages.filter((p) => p.trashedAt === null && p.kind !== "folder").map((p) => [p.title.toLowerCase(), { id: p.id, title: p.title }]));
+    await api.pageSaveContent(page.id, linkWikiRefs(markdownToDoc(body), (t) => byTitle.get(t.toLowerCase()) ?? null));
+    app.upsertPage(page);
+    app.openPage(page.id);
+  } catch (e) {
+    app.fail(e);
+  }
+}

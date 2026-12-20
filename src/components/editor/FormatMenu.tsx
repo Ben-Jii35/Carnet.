@@ -55,7 +55,7 @@ async function selectionToTask(editor: Editor, pageId: string) {
   const text = editor.state.doc.textBetween(from, to, " ").replace(/\s+/g, " ").trim();
   if (!text) return;
   const q = parseQuickTask(text);
-  const task = await useAgenda.getState().createTask({ title: q.title || text, notes: "", done: false, priority: q.priority, due: q.due, pageId });
+  const task = await useAgenda.getState().createTask({ title: q.title || text, notes: "", done: false, priority: q.priority, due: q.due, pageId, rrule: q.rrule ?? null });
   if (task) useApp.getState().toast(task.due ? `Tâche créée, pour ${dueLabel(task.due)}` : "Tâche créée");
 }
 

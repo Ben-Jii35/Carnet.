@@ -555,6 +555,26 @@ export function CalendarView() {
   const move = (dir: number) =>
     setAnchor((a) => (mode === "week" ? addDays(a, 7 * dir) : new Date(a.getFullYear(), a.getMonth() + dir, 1)));
 
+  // Clavier : ← → pour changer de période, A pour aujourd'hui, M / S pour le mois ou la semaine.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      if (document.querySelector(".modal-backdrop, .menu")) return;
+      const k = e.key.toLowerCase();
+      if (e.key === "ArrowLeft") move(-1);
+      else if (e.key === "ArrowRight") move(1);
+      else if (k === "a") setAnchor(startOfDay(new Date()));
+      else if (k === "m") setMode("month");
+      else if (k === "s") setMode("week");
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
   const openItem = (it: Item) => {
     if (it.task) setTaskOpen(it.task.id);
     else setDialog({ mode: "edit", eventId: it.occ!.eventId, occurrence: it.occ!.start });
@@ -634,23 +654,23 @@ export function CalendarView() {
         <div className="cal-main">
           <div className="cal-toolbar">
             <div className="row">
-              <button className="btn small" onClick={() => setAnchor(startOfDay(new Date()))}>
+              <button className="btn small" title="Aujourd'hui (A)" onClick={() => setAnchor(startOfDay(new Date()))}>
                 Aujourd'hui
               </button>
-              <button className="icon-btn" title="Précédent" onClick={() => move(-1)}>
+              <button className="icon-btn" title="Précédent (←)" onClick={() => move(-1)}>
                 <Icon name="chevronRight" size={16} className="flip" />
               </button>
-              <button className="icon-btn" title="Suivant" onClick={() => move(1)}>
+              <button className="icon-btn" title="Suivant (→)" onClick={() => move(1)}>
                 <Icon name="chevronRight" size={16} />
               </button>
               <h2 className="cal-title">{mode === "week" ? weekLabel(startOfWeek(anchor)) : monthLabel(anchor.getFullYear(), anchor.getMonth())}</h2>
             </div>
             <div className="row">
               <div className="segmented">
-                <button className={mode === "month" ? "on" : ""} onClick={() => setMode("month")}>
+                <button className={mode === "month" ? "on" : ""} title="Mois (M)" onClick={() => setMode("month")}>
                   Mois
                 </button>
-                <button className={mode === "week" ? "on" : ""} onClick={() => setMode("week")}>
+                <button className={mode === "week" ? "on" : ""} title="Semaine (S)" onClick={() => setMode("week")}>
                   Semaine
                 </button>
               </div>

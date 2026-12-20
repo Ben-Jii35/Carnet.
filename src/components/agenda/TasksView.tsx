@@ -55,6 +55,17 @@ export function taskMenuItems(task: Task): MenuItem[] {
     task.priority === 3
       ? { label: "Retirer la priorité", onClick: () => void updateTask(task.id, { priority: 0 }) }
       : { label: "Priorité haute", onClick: () => void updateTask(task.id, { priority: 3 }) },
+    {
+      label: "Dupliquer",
+      onClick: () =>
+        void useAgenda
+          .getState()
+          .createTask({ title: task.title, notes: task.notes, done: false, priority: task.priority, due: task.due, pageId: task.pageId, parentId: task.parentId, rrule: task.rrule ?? null })
+          .then((t) => t && useApp.getState().toast("Tâche dupliquée")),
+    },
+    ...(task.pageId && useApp.getState().pages.some((p) => p.id === task.pageId && p.trashedAt === null)
+      ? [{ label: "Ouvrir la page liée", onClick: () => useApp.getState().openPage(task.pageId!) }]
+      : []),
     { label: "Supprimer", danger: true, onClick: () => void deleteTask(task.id) },
   ];
 }
@@ -286,7 +297,7 @@ export function QuickAdd({ due, pageId, autoFocus, categoryId }: { due?: string;
   const parsed = useMemo(() => parseQuickTask(text), [text]);
   const submit = async () => {
     if (!parsed.title) return;
-    const t = await createTask({ title: parsed.title, notes: "", done: false, priority: parsed.priority, due: parsed.due ?? due ?? null, pageId: pageId ?? null });
+    const t = await createTask({ title: parsed.title, notes: "", done: false, priority: parsed.priority, due: parsed.due ?? due ?? null, pageId: pageId ?? null, rrule: parsed.rrule ?? null });
     // Dans une vue filtrée, la nouvelle tâche prend la catégorie affichée.
     if (t && categoryId) await setItem("task", t.id, [categoryId]);
     setText("");
@@ -310,17 +321,18 @@ export function QuickAdd({ due, pageId, autoFocus, categoryId }: { due?: string;
             for (const line of lines) {
               const p = parseQuickTask(line);
               if (!p.title) continue;
-              const t = await createTask({ title: p.title, notes: "", done: false, priority: p.priority, due: p.due ?? due ?? null, pageId: pageId ?? null });
+              const t = await createTask({ title: p.title, notes: "", done: false, priority: p.priority, due: p.due ?? due ?? null, pageId: pageId ?? null, rrule: p.rrule ?? null });
               if (t && categoryId) await setItem("task", t.id, [categoryId]);
             }
             useApp.getState().toast(`${lines.length} tâches ajoutées`);
           })();
         }}
       />
-      {text && (parsed.due || parsed.priority > 0) && (
+      {text && (parsed.due || parsed.priority > 0 || parsed.rrule) && (
         <span className="quick-hint">
           {parsed.due && dueLabel(parsed.due)}
           {parsed.priority > 0 && ` · priorité ${PRIORITY_LABELS[parsed.priority].toLowerCase()}`}
+          {parsed.rrule && ` · ${repeatLabel(parsed.rrule).toLowerCase()}`}
         </span>
       )}
     </div>
@@ -358,6 +370,41 @@ export function TasksView() {
   const done = tasks.filter((t) => t.done && !isChild(t)).sort((a, b) => (b.completedAt ?? 0) - (a.completedAt ?? 0));
   const groups = GROUP_ORDER.map((g) => ({ g, items: todo.filter((t) => taskGroup(t.due) === g) })).filter((x) => x.items.length);
   const sel = tasks.find((t) => t.id === selected);
+
+  // Clavier : ↑ ↓ pour parcourir, Espace pour cocher, Suppr pour supprimer, Échap pour fermer le détail.
+  const visible = tab === "todo" ? groups.flatMap(({ items }) => items.flatMap((t) => [t, ...childrenOf(t.id, false)])) : done;
+  const visibleRef = useRef(visible);
+  visibleRef.current = visible;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented || document.querySelector(".modal-backdrop, .menu")) return;
+      const t = e.target as HTMLElement | null;
+      const inQuickAdd = t?.classList.contains("quick-input") && !(t as HTMLInputElement).value;
+      if (t && !inQuickAdd && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      if (inQuickAdd && e.key !== "ArrowDown") return;
+      const list = visibleRef.current;
+      const i = list.findIndex((x) => x.id === selected);
+      const cur = i >= 0 ? list[i] : undefined;
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        const next = list[Math.max(0, Math.min(list.length - 1, i < 0 ? 0 : i + (e.key === "ArrowDown" ? 1 : -1)))];
+        if (!next) return;
+        if (inQuickAdd) t!.blur();
+        setSelected(next.id);
+        requestAnimationFrame(() => document.querySelector(".task-row.selected")?.scrollIntoView({ block: "nearest" }));
+      } else if (e.key === " " && cur && !(t?.closest("button, a") && !t.closest(".task-row"))) {
+        void useAgenda.getState().updateTask(cur.id, { done: !cur.done });
+      } else if (e.key === "Delete" && cur) {
+        const after = list[i + 1] ?? list[i - 1];
+        void useAgenda.getState().deleteTask(cur.id);
+        setSelected(after?.id ?? null);
+      } else if (e.key === "Escape" && cur) {
+        setSelected(null);
+      } else return;
+      e.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selected]);
 
   const clearDone = async () => {
     const n = await api.taskClearDone().catch(useApp.getState().fail);

@@ -103,9 +103,10 @@ const WEEKDAY_WORDS: Record<string, number> = { dimanche: 0, lundi: 1, mardi: 2,
  * Saisie rapide : « Appeler Léa demain 14h !! » → titre, échéance, priorité.
  * Reconnaît aujourd'hui, demain, après-demain, un jour de la semaine, « 14h », « 14h30 », « 9:15 », et ! / !! / !!!.
  */
-export function parseQuickTask(text: string, now = new Date()): { title: string; due: string | null; priority: number } {
+export function parseQuickTask(text: string, now = new Date()): { title: string; due: string | null; priority: number; rrule?: string } {
   let rest = ` ${text} `;
   let priority = 0;
+  let rrule: string | undefined;
   rest = rest.replace(/\s(!{1,3})(?=\s)/, (_, b: string) => {
     priority = b.length;
     return " ";
@@ -118,6 +119,20 @@ export function parseQuickTask(text: string, now = new Date()): { title: string;
       rest = rest.replace(re, " ");
     }
   };
+  // Répétition : « chaque jour », « tous les lundis », « toutes les semaines », « chaque mois »…
+  take(/\s(?:chaque|tous\sles|toutes\sles)\s(jours?|semaines?|mois|ans|années?|lundis?|mardis?|mercredis?|jeudis?|vendredis?|samedis?|dimanches?)(?=\s)/i, (m) => {
+    const w = m[1].toLowerCase().replace(/s$/, "");
+    if (w === "jour") rrule = "FREQ=DAILY";
+    else if (w === "semaine") rrule = "FREQ=WEEKLY";
+    else if (w === "moi" || w === "mois") rrule = "FREQ=MONTHLY";
+    else if (w === "an" || w === "année") rrule = "FREQ=YEARLY";
+    else if (w in WEEKDAY_WORDS) {
+      const target = WEEKDAY_WORDS[w];
+      // Hebdomadaire à partir de ce jour-là : la tâche revient chaque semaine le même jour.
+      rrule = "FREQ=WEEKLY";
+      day = addDays(startOfDay(now), (target - now.getDay() + 7) % 7);
+    }
+  });
   take(/\s(après-demain|apres-demain)(?=\s)/i, () => (day = addDays(startOfDay(now), 2)));
   take(/\s(aujourd'hui|aujourd’hui)(?=\s)/i, () => (day = startOfDay(now)));
   take(/\s(demain)(?=\s)/i, () => (day = addDays(startOfDay(now), 1)));
@@ -139,17 +154,18 @@ export function parseQuickTask(text: string, now = new Date()): { title: string;
     });
   let time = null as [number, number] | null;
   take(/\s(?:à\s)?([01]?\d|2[0-3])(?:h|:)([0-5]\d)?(?=\s)/i, (m) => (time = [Number(m[1]), Number(m[2] ?? 0)]));
-  if (time && !day) day = startOfDay(now);
+  if ((time || rrule) && !day) day = startOfDay(now);
   const title = rest.replace(/\s+/g, " ").trim();
-  if (!day) return { title, due: null, priority };
+  const extra = rrule ? { rrule } : {};
+  if (!day) return { title, due: null, priority, ...extra };
   const d = day as Date;
   const tm = time as [number, number] | null;
   if (tm) {
     const [h, mi] = tm;
     d.setHours(h, mi);
-    return { title, due: toDateTimeStr(d), priority };
+    return { title, due: toDateTimeStr(d), priority, ...extra };
   }
-  return { title, due: toDateStr(d), priority };
+  return { title, due: toDateStr(d), priority, ...extra };
 }
 
 /** Disposition des événements d'une journée en colonnes quand ils se chevauchent. */

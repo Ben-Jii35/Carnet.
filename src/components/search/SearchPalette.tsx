@@ -10,6 +10,7 @@ import { exportVault, importFolder } from "../../stores/vaultExport";
 import { displayTitle } from "../../stores/tree";
 import { Icon, kindIcon, type IconName } from "../common/Icon";
 import { createDatabase } from "../sidebar/Sidebar";
+import { repeatLabel } from "../agenda/TasksView";
 import { matchScore } from "./match";
 import { askMove } from "../common/MoveDialog";
 import { setPendingFind } from "../editor/FindBar";
@@ -19,7 +20,7 @@ import { useReadOnly } from "../../stores/readOnly";
 import { openWeeklyReview } from "../../stores/review";
 import type { Editor } from "@tiptap/core";
 import { scrollToHeading } from "../editor/anchor";
-import { extractSelectionToPage } from "../editor/extractPage";
+import { extractSelectionToPage, pageFromClipboard } from "../editor/extractPage";
 import { docToMarkdown } from "../editor/markdown";
 import { listAt, sortListTr, type ListSort } from "../editor/listSort";
 import { foldKey, hiddenRanges } from "../editor/extensions/HeadingFold";
@@ -67,6 +68,7 @@ function actions(): Action[] {
     { label: "Nouvelle carte mentale", icon: "mindmap", run: create("mindmap") },
     { label: "Nouveau dossier", icon: "folder", run: create("folder") },
     ...BUILTIN_TEMPLATES.filter((t) => t.key !== "journal").map((t) => ({ label: `Nouvelle page : ${t.title}`, icon: "template" as IconName, run: () => void createFromTemplate(t) })),
+    { label: "Nouvelle page depuis le presse-papiers", icon: "page", run: () => void pageFromClipboard() },
     { label: "Note du jour", icon: "calendar", hint: "Ctrl Maj J", run: () => void openJournal() },
     { label: "Revue de la semaine", icon: "calendar", run: () => void openWeeklyReview() },
     ...(s.view.kind === "page"
@@ -279,14 +281,29 @@ export function SearchPalette() {
       ...(exact
         ? []
         : [{ key: "c:page", section: "Créer" as const, label: `Page « ${text} »`, icon: <Icon name="plus" size={15} />, run: close(() => void useApp.getState().createPage(null, "document", text)) }]),
+      ...(() => {
+        const v = useApp.getState().view;
+        const parent = v.kind === "page" ? live.find((p) => p.id === v.id && p.kind !== "database") : undefined;
+        return parent
+          ? [
+              {
+                key: "c:subpage",
+                section: "Créer" as const,
+                label: `Sous-page « ${text} » dans ${displayTitle(parent)}`,
+                icon: <Icon name="page" size={15} />,
+                run: close(() => void useApp.getState().createPage(parent.id, "document", text)),
+              },
+            ]
+          : [];
+      })(),
       {
         key: "c:task",
         section: "Créer",
         label: `Tâche « ${quick.title || text} »`,
         icon: <Icon name="tasks" size={15} />,
-        hint: quick.due ? dueLabel(quick.due) : undefined,
+        hint: [quick.due ? dueLabel(quick.due) : "", quick.rrule ? repeatLabel(quick.rrule).toLowerCase() : ""].filter(Boolean).join(" · ") || undefined,
         run: close(async () => {
-          const t = await useAgenda.getState().createTask({ title: quick.title || text, notes: "", done: false, priority: quick.priority, due: quick.due, pageId: null });
+          const t = await useAgenda.getState().createTask({ title: quick.title || text, notes: "", done: false, priority: quick.priority, due: quick.due, pageId: null, rrule: quick.rrule ?? null });
           if (t) useApp.getState().toast(t.due ? `Tâche créée, pour ${dueLabel(t.due)}` : "Tâche créée");
         }),
       },

@@ -13,7 +13,7 @@ const NEWS: { title: string; text: string }[] = [
   { title: "Rappels", text: "Notification à l'heure d'une tâche et avant un événement (Paramètres → Rappels)." },
   { title: "Graphe", text: "Ctrl Maj G : toutes les pages et leurs liens, colorées par catégorie, avec filtre et mise en évidence des voisins." },
   { title: "Écrire plus vite", text: "Markdown collé mis en forme, typographie française, :cafe pour un emoji, Alt ↑/↓ pour déplacer un bloc, Ctrl Entrée pour cocher." },
-  { title: "Tâches", text: "Sous-tâches, répétitions, cases à cocher des pages réunies, tâche depuis une sélection ou depuis Ctrl K." },
+  { title: "Tâches", text: "Sous-tâches, répétitions, cases à cocher des pages réunies, tâche depuis une sélection ou depuis Ctrl K. « Sortir les poubelles tous les lundis 20h » crée une tâche qui se répète." },
   { title: "Modèles et icônes", text: "Semaine, lecture, recette, voyage… Variables {{date}}, {{heure}}, {{semaine}} dans tes modèles. Choix d'icône avec recherche." },
   { title: "Venir d'Obsidian", text: "Import d'un dossier : [[liens]] reliés, encadrés > [!NOTE] convertis, en-tête YAML retiré." },
   { title: "Recherche", text: "Un résultat de Ctrl K ouvre la page sur le mot cherché, sans souci d'accents. Ctrl K crée aussi pages, tâches et notes." },

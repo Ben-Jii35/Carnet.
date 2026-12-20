@@ -6,6 +6,13 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ### Ajouté
 
+- Tâches au clavier : ↑ ↓ pour parcourir, Espace pour cocher, Suppr pour supprimer (avec « Annuler »), Échap pour fermer le détail.
+- Calendrier au clavier : ← → pour changer de période, A pour aujourd'hui, M / S pour le mois ou la semaine.
+- Ctrl K « Nouvelle page depuis le presse-papiers » : le Markdown copié (ChatGPT, GitHub…) devient une page mise en forme, `[[liens]]` reliés.
+- Saisie rapide des tâches : **répétitions en toutes lettres** (« chaque jour », « tous les lundis », « toutes les semaines », « chaque mois »…).
+- Clic droit sur un lien de page : ouvrir, copier le lien `[[…]]`, ou retirer le lien en gardant le texte.
+- Ctrl K : créer une **sous-page** de la page ouverte en tapant son titre.
+- Clic droit sur une tâche : « Dupliquer » et « Ouvrir la page liée ».
 - **Déplacer la sélection dans une sous-page** (bouton de la barre de mise en forme) : le texte part dans une nouvelle page, remplacé par un lien.
 - Palette : « Aller au titre : … » pour sauter à un titre de la page ouverte.
 - Palette : « Copier la sélection en Markdown ».
