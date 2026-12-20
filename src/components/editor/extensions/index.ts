@@ -14,6 +14,7 @@ import { CodeBlock } from "./CodeBlock";
 import { Embed } from "./Embed";
 import { FileBlock } from "./FileBlock";
 import { BlockMove } from "./BlockMove";
+import { EmojiSuggest } from "./EmojiSuggest";
 import { FrenchTypography } from "./FrenchTypography";
 import { usePrefs } from "../../../stores/prefs";
 import { FindReplace } from "./FindReplace";
@@ -67,6 +68,7 @@ export function buildExtensions(hooks?: EditorHooks) {
     ...base,
     FindReplace,
     BlockMove,
+    EmojiSuggest,
     FrenchTypography.configure({ enabled: () => usePrefs.getState().typography }),
     Placeholder.configure({
       includeChildren: true,
