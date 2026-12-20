@@ -6,6 +6,12 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ### Ajouté
 
+- **Web clipper** : enregistre une page web dans Carnet. Colle son adresse dans `Ctrl K` (ou Nouvelle page → Page web) : l'article est gardé sans menus ni publicités, ses images sont rangées dans le coffre, la source et la date sont notées en tête, dans le dossier « Pages web ».
+- **Extension de navigateur** (Firefox, Chrome, Edge, Brave, dossier `clipper/`) : un bouton ou un clic droit envoie l'article ou la sélection à Carnet, tel que tu le vois (pages d'abonnés comprises). Liaison par jeton dans Paramètres → Web clipper ; réception coupée par défaut, uniquement sur l'ordinateur (`127.0.0.1`).
+- **PDF dans la page** : un PDF joint (menu `/` → Fichier, ou glissé dans la page) s'affiche et se lit sans quitter Carnet : zoom, plein écran, pages chargées à la demande. Un fichier PDF déjà joint s'ouvre ainsi avec « Afficher ».
+- **Annoter un PDF** : sélectionne du texte pour le surligner (4 couleurs) et y attacher une note. Le panneau « Annotations » liste tout, mène à la bonne page et copie citations et notes dans la page. Les annotations restent dans le coffre, le fichier n'est pas modifié.
+- **Texte des PDF dans la recherche** : `Ctrl K` trouve un mot dans un PDF joint et dans tes notes d'annotation.
+- **Reconnaissance de texte (OCR), hors ligne** : sur une image, « Extraire le texte » ajoute le texte reconnu dessous ; un PDF scanné propose « Reconnaître le texte » pour le rendre cherchable. Français et anglais, rien n'est envoyé sur internet.
 - **Import Notion** : l'archive `.zip` exportée en « Markdown & CSV » s'importe directement (y compris les exports découpés en plusieurs parties). Les sous-pages restent sous leur page, les images sont copiées, les liens entre pages deviennent de vrais liens et chaque base Notion devient une base Carnet, ses pages remplissant les lignes.
 - **Fenêtre « Importer »** (Nouvelle page, `Ctrl K`, Paramètres) : Notion, Obsidian, dossier Markdown, fichiers Markdown ou CSV.
 - Import Obsidian : les images intégrées `![[photo.png]]` sont reprises, et les liens Markdown `[texte](Autre note.md)` sont reliés comme les `[[liens]]`.

@@ -531,6 +531,20 @@ pub fn extract_text(doc: &Value) -> String {
         if ty == "hardBreak" {
             out.push('\n');
         }
+        // PDF affiché dans la page : son texte (extrait ou reconnu) et les notes des surlignages.
+        if ty == "pdfBlock" {
+            if let Some(attrs) = node.get("attrs") {
+                for a in attrs.get("annotations").and_then(Value::as_array).into_iter().flatten() {
+                    if let Some(n) = a.get("note").and_then(Value::as_str).filter(|n| !n.trim().is_empty()) {
+                        out.push_str(n.trim());
+                        out.push('\n');
+                    }
+                }
+                if let Some(t) = attrs.get("text").and_then(Value::as_str) {
+                    out.push_str(t);
+                }
+            }
+        }
         if let Some(children) = node.get("content").and_then(Value::as_array) {
             for c in children {
                 walk(c, out);

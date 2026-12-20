@@ -14,11 +14,14 @@
   },
   "dependencies": {
     "@excalidraw/excalidraw": "^0.18.1",
+    "@mozilla/readability": "^0.6.0",
     "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-dialog": "^2.9.0",
     "@tauri-apps/plugin-global-shortcut": "^2.4.1",
     "@tauri-apps/plugin-notification": "^2.8.1",
     "@tauri-apps/plugin-opener": "^2.7.3",
+    "@tesseract.js-data/eng": "^1.0.0",
+    "@tesseract.js-data/fra": "^1.0.0",
     "@tiptap/extension-code-block-lowlight": "^3.35.3",
     "@tiptap/extension-details": "^3.35.3",
     "@tiptap/extension-drag-handle": "^3.35.3",
@@ -39,8 +42,11 @@
     "@tiptap/suggestion": "^3.35.3",
     "katex": "^0.18.10",
     "lowlight": "^3.3.0",
+    "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "tesseract.js": "^7.0.0",
+    "wasm-feature-detect": "^1.10.1",
     "zustand": "^5.1.0"
   },
   "devDependencies": {

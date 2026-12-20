@@ -47,6 +47,15 @@ jobs:
           sudo apt-get install -y appstream desktop-file-utils
           appstreamcli validate --no-net packaging/linux/app.carnet.desktop.metainfo.xml
           desktop-file-validate packaging/linux/Carnet.desktop
+      - name: Extension web clipper
+        run: |
+          python3 -c "import json; json.load(open('clipper/manifest.json'))"
+          (cd clipper && zip -qr ../carnet-clipper.zip . -x 'README.md')
+      - uses: actions/upload-artifact@v4
+        with:
+          name: carnet-clipper
+          path: carnet-clipper.zip
+          if-no-files-found: error
 
   bundle:
     name: Paquets ${{ matrix.name }}
@@ -132,6 +141,7 @@ jobs:
             echo "- **Linux** : \`.AppImage\` (toutes distributions), \`.deb\` (Debian, Ubuntu), \`.rpm\` (Fedora, openSUSE)"
             echo "- **Windows** : \`.exe\` (installateur) ou \`.msi\`"
             echo "- **macOS** : \`.dmg\` universel (Intel et Apple Silicon), non signé : clic droit → Ouvrir au premier lancement"
+            echo "- **Extension web clipper** : \`carnet-clipper.zip\` (Firefox, Chrome, Edge, Brave), voir \`clipper/README.md\`"
           } >> notes.md
           ls -l dist
       - name: Release GitHub

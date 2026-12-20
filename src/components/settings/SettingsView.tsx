@@ -26,6 +26,7 @@ import { testReminder } from "../../stores/reminders";
 import { getTrashAuto, setTrashAuto, TRASH_AUTO_CHOICES } from "../../stores/trashAuto";
 import { Icon, type IconName } from "../common/Icon";
 import { AiSettings } from "./AiSettings";
+import { ClipperSettings } from "./ClipperSettings";
 import { CategoriesSettings } from "../categories/CategoriesSettings";
 import { flushAll } from "../editor/autosave";
 import { ExperimentalSettings } from "../../experimental/sync/SyncSettings";
@@ -220,6 +221,15 @@ const SECTIONS: Section[] = [
     description: "Fournisseurs d'IA (API ou modèle local) et clés.",
     keywords: "ia intelligence artificielle api cle modele ollama openai anthropic",
     Component: AiSettings,
+  },
+  {
+    id: "clipper",
+    label: "Web clipper",
+    icon: "link",
+    group: "Avancé",
+    description: "Enregistrer une page web dans Carnet, depuis son adresse ou le navigateur.",
+    keywords: "web clipper page internet article navigateur extension firefox chrome url lien enregistrer",
+    Component: ClipperSettings,
   },
   {
     id: "experimental",

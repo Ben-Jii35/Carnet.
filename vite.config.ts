@@ -1,38 +1,57 @@
-import { cpSync, createReadStream, existsSync, statSync } from "node:fs";
-import { join, normalize } from "node:path";
+import { cpSync, createReadStream, existsSync, mkdirSync, readdirSync, statSync } from "node:fs";
+import { extname, join, normalize } from "node:path";
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 
 const host = process.env.TAURI_DEV_HOST;
 
-// Polices d'Excalidraw servies localement (l'application fonctionne hors ligne,
-// sans aller chercher les polices sur un CDN).
-const EXCALIDRAW_FONTS = "node_modules/@excalidraw/excalidraw/dist/prod/fonts";
-function excalidrawFonts(): Plugin {
+// Fichiers servis tels quels depuis node_modules : l'application fonctionne hors ligne, sans CDN.
+// Polices d'Excalidraw, ressources de pdf.js (polices, cmaps, wasm) et de la reconnaissance de texte (OCR).
+const VENDOR: { url: string; dir: string; only?: RegExp }[] = [
+  { url: "/excalidraw/fonts", dir: "node_modules/@excalidraw/excalidraw/dist/prod/fonts" },
+  { url: "/vendor/pdfjs/cmaps", dir: "node_modules/pdfjs-dist/cmaps" },
+  { url: "/vendor/pdfjs/standard_fonts", dir: "node_modules/pdfjs-dist/standard_fonts" },
+  { url: "/vendor/pdfjs/wasm", dir: "node_modules/pdfjs-dist/wasm" },
+  { url: "/vendor/ocr", dir: "node_modules/tesseract.js/dist", only: /^worker\.min\.js$/ },
+  { url: "/vendor/ocr", dir: "node_modules/tesseract.js-core", only: /^tesseract-core-simd-lstm\.wasm\.js$/ },
+  { url: "/vendor/ocr/lang", dir: "node_modules/@tesseract.js-data/fra/4.0.0_best_int" },
+  { url: "/vendor/ocr/lang", dir: "node_modules/@tesseract.js-data/eng/4.0.0_best_int" },
+];
+const MIME: Record<string, string> = { ".woff2": "font/woff2", ".js": "text/javascript", ".mjs": "text/javascript", ".wasm": "application/wasm" };
+function vendorFiles(): Plugin {
   let outDir = "dist";
   return {
-    name: "carnet-excalidraw-fonts",
+    name: "carnet-vendor-files",
     configResolved(c) {
       outDir = c.build.outDir;
     },
     configureServer(server) {
-      server.middlewares.use("/excalidraw/fonts", (req, res, next) => {
-        const rel = normalize(decodeURIComponent((req.url ?? "").split("?")[0])).replace(/^([/\\])+/, "");
-        const file = join(EXCALIDRAW_FONTS, rel);
-        if (rel.includes("..") || !existsSync(file) || !statSync(file).isFile()) return next();
-        res.setHeader("Content-Type", file.endsWith(".woff2") ? "font/woff2" : "application/octet-stream");
-        createReadStream(file).pipe(res);
-      });
+      for (const v of VENDOR) {
+        server.middlewares.use(v.url, (req, res, next) => {
+          const rel = normalize(decodeURIComponent((req.url ?? "").split("?")[0])).replace(/^([/\\])+/, "");
+          const file = join(v.dir, rel);
+          if (rel.includes("..") || (v.only && !v.only.test(rel)) || !existsSync(file) || !statSync(file).isFile()) return next();
+          res.setHeader("Content-Type", MIME[extname(file)] ?? "application/octet-stream");
+          createReadStream(file).pipe(res);
+        });
+      }
     },
     closeBundle() {
-      cpSync(EXCALIDRAW_FONTS, join(outDir, "excalidraw/fonts"), { recursive: true });
+      for (const v of VENDOR) {
+        const dest = join(outDir, v.url);
+        mkdirSync(dest, { recursive: true });
+        for (const name of readdirSync(v.dir)) {
+          if (v.only && !v.only.test(name)) continue;
+          cpSync(join(v.dir, name), join(dest, name), { recursive: true });
+        }
+      }
     },
   };
 }
 
 // https://v2.tauri.app/start/frontend/vite/
 export default defineConfig({
-  plugins: [react(), excalidrawFonts()],
+  plugins: [react(), vendorFiles()],
   clearScreen: false,
   server: {
     port: 1420,

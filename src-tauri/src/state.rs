@@ -16,6 +16,8 @@ pub struct AppState {
     pub last_backup: Mutex<Option<Instant>>,
     /// Requêtes d'IA en cours, annulables.
     pub ai_runs: Mutex<std::collections::HashMap<String, tokio::sync::oneshot::Sender<()>>>,
+    /// Serveur local qui reçoit les pages de l'extension web clipper.
+    pub clip_server: crate::clipper::ClipServer,
 }
 
 impl AppState {
@@ -27,6 +29,7 @@ impl AppState {
             config_path,
             last_backup: Mutex::new(None),
             ai_runs: Mutex::new(Default::default()),
+            clip_server: Default::default(),
         }
     }
 

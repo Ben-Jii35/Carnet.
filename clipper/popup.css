@@ -1,0 +1,16 @@
+:root { color-scheme: light dark; --accent: #e86f3d; --fg: #2b2a28; --muted: #7d7a73; --bg: #fbfaf7; --border: rgba(40, 36, 30, 0.14); }
+@media (prefers-color-scheme: dark) { :root { --fg: #e6e4df; --muted: #9a978f; --bg: #1d1e21; --border: rgba(255, 255, 255, 0.12); --accent: #f08a5d; } }
+body { width: 260px; margin: 0; padding: 12px; font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--fg); background: var(--bg); display: flex; flex-direction: column; gap: 8px; }
+header { display: flex; align-items: center; gap: 6px; }
+header .muted { margin-left: auto; font-size: 12px; }
+button { padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: transparent; color: var(--fg); font: inherit; cursor: pointer; text-align: left; }
+button:hover, button:focus-visible { border-color: var(--accent); }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button:disabled { opacity: 0.5; cursor: default; }
+.muted { color: var(--muted); }
+#message { margin: 0; min-height: 1em; }
+#message.ok { color: #3f8f5f; }
+#message.error { color: #c94335; }
+footer { font-size: 12px; }
+footer a, label a { color: var(--muted); }
+input { width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; background: transparent; color: var(--fg); font: 12px ui-monospace, monospace; }

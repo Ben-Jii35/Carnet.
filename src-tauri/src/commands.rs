@@ -979,3 +979,40 @@ pub fn page_property_values(state: St, page_id: String) -> Result<std::collectio
 pub fn page_property_set(state: St, page_id: String, property_id: String, value: serde_json::Value) -> Result<()> {
     state.with_vault(|v| categories::set_page_value(&v.conn, &page_id, &property_id, &value))
 }
+
+// ---------- Web clipper ----------
+
+#[tauri::command]
+pub async fn web_fetch(url: String) -> Result<crate::clipper::FetchedPage> {
+    crate::clipper::fetch_page(&url).await
+}
+
+/// Télécharge une image du web et la range dans le coffre.
+#[tauri::command]
+pub async fn file_import_url(state: St<'_>, url: String) -> Result<FileInfo> {
+    let (name, bytes) = crate::clipper::fetch_image(&url).await?;
+    state.with_vault(|v| files::import_bytes(v, &name, &bytes))
+}
+
+/// Démarre la réception des pages envoyées par l'extension (événement `web-clip`).
+#[tauri::command]
+pub fn clipper_start(app: tauri::AppHandle, state: St, token: String) -> Result<u16> {
+    use tauri::Emitter;
+    if token.len() < 16 {
+        return Err(AppError::Invalid("Jeton trop court".into()));
+    }
+    state.clip_server.start(token, move |clip| {
+        let _ = app.emit("web-clip", clip);
+    })?;
+    Ok(crate::clipper::PORT)
+}
+
+#[tauri::command]
+pub fn clipper_stop(state: St) {
+    state.clip_server.stop();
+}
+
+#[tauri::command]
+pub fn clipper_status(state: St) -> bool {
+    state.clip_server.running()
+}

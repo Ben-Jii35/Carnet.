@@ -29,6 +29,7 @@ import { useAgenda } from "./stores/agenda";
 import { usePrefs } from "./stores/prefs";
 import { startReminders } from "./stores/reminders";
 import { startGlobalShortcut } from "./stores/globalShortcut";
+import { startClipper } from "./stores/clipper";
 import { useReadOnly } from "./stores/readOnly";
 import { getTrashAuto, runTrashAuto } from "./stores/trashAuto";
 import { startSync, useSyncRun } from "./experimental/sync/runtime";
@@ -89,6 +90,7 @@ export default function App() {
   }, [vault?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => startGlobalShortcut(), []);
+  useEffect(() => startClipper(), []);
   // Synchro expérimentale (inactive tant qu'elle n'est pas activée dans les réglages).
   useEffect(() => (vault ? startSync() : undefined), [vault?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const syncNonce = useSyncRun((s) => s.nonce);
