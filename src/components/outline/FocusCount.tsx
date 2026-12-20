@@ -7,6 +7,8 @@ import { docStats } from "./stats";
 /** Compteur de mots discret en mode focus (avec l'objectif de la page s'il y en a un). */
 export function FocusCount({ editor, pageId }: { editor: Editor | null; pageId: string }) {
   const [words, setWords] = useState<number | null>(null);
+  // Mots au début de la séance de focus, pour afficher ce qui a été écrit depuis.
+  const [start, setStart] = useState<number | null>(null);
   const goal = useWordGoals((st) => st.goals[pageId]);
 
   useEffect(() => {
@@ -16,7 +18,9 @@ export function FocusCount({ editor, pageId }: { editor: Editor | null; pageId: 
       clearTimeout(t);
       t = setTimeout(() => setWords(docStats(editor.getJSON()).words), 300);
     };
-    setWords(docStats(editor.getJSON()).words);
+    const w0 = docStats(editor.getJSON()).words;
+    setWords(w0);
+    setStart(w0);
     editor.on("update", update);
     return () => {
       clearTimeout(t);
@@ -57,6 +61,7 @@ export function FocusCount({ editor, pageId }: { editor: Editor | null; pageId: 
     <div className={`focus-count${goal && words >= goal ? " done" : ""}`} aria-live="off">
       {words.toLocaleString("fr-FR")}
       {goal ? ` / ${goal.toLocaleString("fr-FR")}` : ""} mot{n > 1 ? "s" : ""}
+      {start !== null && words > start ? ` · +${(words - start).toLocaleString("fr-FR")} cette séance` : ""}
     </div>
   );
 }

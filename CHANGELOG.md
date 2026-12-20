@@ -6,6 +6,8 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ### Ajouté
 
+- Ctrl K « Dupliquer la page ».
+- Mentions non liées : bouton « Tout lier » quand plusieurs pages citent la page.
 - **Import CSV** (Excel, Notion, LibreOffice…) : le fichier devient une base de données, avec le type des colonnes deviné (nombre, date, case à cocher, lien). Menu « Nouvelle page » ou Ctrl K.
 - Bases de données : **export CSV** d'une vue (clic droit sur l'onglet de la vue), lignes filtrées et triées, prêt pour Excel ou LibreOffice ; champ de **recherche rapide** dans la barre d'outils (nom et valeurs, sans souci d'accents, Ctrl F).
 - Tâches au clavier : ↑ ↓ pour parcourir, Espace pour cocher, Suppr pour supprimer (avec « Annuler »), Échap pour fermer le détail.
@@ -19,7 +21,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 - Palette : « Aller au titre : … » pour sauter à un titre de la page ouverte.
 - Palette : « Copier la sélection en Markdown ».
 - Palette : **trier la liste** sous le curseur (A à Z, ou cases cochées en bas).
-- Sommaire : nombre de mots de la sélection, et **objectif de mots** par page (clic sur le compteur) avec barre de progression ; compteur discret en mode focus.
+- Sommaire : nombre de mots de la sélection, et **objectif de mots** par page (clic sur le compteur) avec barre de progression ; compteur discret en mode focus (avec les mots écrits pendant la séance).
 - **Défilement machine à écrire** en mode focus (Paramètres → Écriture) : la ligne en cours reste au milieu de l’écran.
 - **Liens vers un titre** : `[[Page#Titre]]` mène directement à ce titre (clic droit sur un titre du sommaire pour copier le lien ; aussi reconnu à l’import Obsidian).
 - **Coller une liste dans Tâches** : chaque ligne devient une tâche (puces et cases Markdown retirées, dates et priorités comprises).

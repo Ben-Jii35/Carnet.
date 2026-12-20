@@ -27,17 +27,18 @@ Application de prise de notes **100 % locale**, open source (MIT) : éditeur par
   - **Barre de mise en forme** sur la sélection : gras, italique, souligné, barré, code, lien, couleur et surlignage, type de bloc.
   - **Rechercher / remplacer** dans la page (`Ctrl F`, `Ctrl H`), **sommaire** et statistiques (`Ctrl Maj O`), **mode focus** (`Ctrl Maj F`).
   - **Sections repliables** sous chaque titre, **lecture seule** par page (`Ctrl Maj L`), image en grand au double-clic, collage sans mise en forme (`Ctrl Maj V`).
+  - **Pour écrire long** : objectif de mots par page, compteur et défilement « machine à écrire » en mode focus, sélection déplacée dans une sous-page en un clic, liens vers un titre (`[[Page#Titre]]`), tri d'une liste.
 - **Blocs avancés** : table des matières, sous-pages, encadrés, blocs dépliables, tableaux, équations LaTeX, pièces jointes, intégrations (vidéos, cartes, pages web), glisser-déposer des blocs avec la poignée à gauche.
 - **Liens entre pages** : tape `@` ou `[[` pour lier une page (ou en créer une), ou une date (`@demain`, `@25 déc`) pour lier la note de ce jour. Chaque page affiche ses rétroliens et ses **mentions non liées** (bouton « Lier »). **Vue graphe** (`Ctrl Maj G`) de toutes les pages et de leurs liens.
 - **Couvertures, icônes et modèles** : modèles fournis (journal, réunion, projet, revue de la semaine, fiche de lecture, recette, voyage) et pages personnelles réutilisables comme modèles (« Nouvelle page → Depuis un modèle… »).
 - **Import / export Markdown** (avec les images), **export de tout le coffre** en dossier Markdown, **import d'un dossier** (Obsidian, export Notion, Logseq) **export HTML** autonome (images incluses) et **export PDF** (menu ⋯ de la page → Exporter en PDF / imprimer).
-- **Bases de données** : propriétés typées (texte, nombre, date, sélection, multi-sélection, case, URL, relation, formule), vues tableau, kanban, liste, galerie et calendrier, filtres, tris et groupes. Chaque ligne est une page.
+- **Bases de données** : propriétés typées (texte, nombre, date, sélection, multi-sélection, case, URL, relation, formule), vues tableau, kanban, liste, galerie et calendrier, filtres, tris, groupes et recherche rapide. Chaque ligne est une page. **Import CSV** (Excel, Notion…) avec types de colonnes devinés, **export CSV** d'une vue.
 - **Dessins** : pages tableau blanc Excalidraw (formes, flèches, texte, main levée, images), export PNG / SVG.
 - **Cartes mentales** : ajout au clavier (`Tab` enfant, `Entrée` sœur, `F2`, flèches, `Espace` pour replier), couleurs par branche, glisser-déposer pour réorganiser, mise en page automatique, collage d'un plan, export PNG / SVG / Markdown, conversion liste à puces ↔ carte.
 - **Pages verrouillées** : menu ⋯ → « Verrouiller avec un mot de passe ». Contenu, images et pièces jointes chiffrés (Argon2id + XChaCha20-Poly1305), reverrouillage automatique après inactivité. ⚠️ Un mot de passe oublié rend la page **irrécupérable**.
 - **Assistant IA** (`Ctrl J`) : résumer, reformuler, traduire, continuer, questions sur la page ou le coffre, carte mentale générée. Anthropic, OpenAI, Mistral ou modèle local (Ollama, LM Studio, serveur compatible OpenAI), à régler dans Paramètres → Assistant IA. Les clés API vont dans le trousseau du système. Les pages verrouillées ne sont **jamais** envoyées à l'IA.
 - **Dossiers** pour ranger les pages (menu « Nouvelle page » → Dossier).
-- **Tâches et calendrier** en haut de la barre latérale : saisie rapide (« demain 14h ! »), sous-tâches, tâches répétées, cases à cocher des pages réunies dans Tâches, vues mois et semaine, répétitions, glisser-déposer, **rappels** (notifications du système). Import, abonnement (`webcal://`) et export **.ics** compatibles Google Agenda, Apple Calendrier, Outlook et Thunderbird.
+- **Tâches et calendrier** en haut de la barre latérale : saisie rapide (« demain 14h ! », « tous les lundis »), navigation au clavier, sous-tâches, tâches répétées, cases à cocher des pages réunies dans Tâches, vues mois et semaine, répétitions, glisser-déposer, **rappels** (notifications du système). Import, abonnement (`webcal://`) et export **.ics** compatibles Google Agenda, Apple Calendrier, Outlook et Thunderbird.
 - **Catégories et propriétés** : étiquettes de couleur sur pages, tâches et événements, champs libres (texte, nombre, date, case, lien, choix) sur n'importe quelle page, gérés dans Paramètres.
 - **Enregistrement automatique** en continu (pas de bouton « Enregistrer »).
 - **Images** : collage, glisser-déposer ou `/image`. Copiées dans `files/images/<sha256>.<ext>`. Une image retirée de toutes les pages part dans la corbeille ; elle est effacée du disque quand on vide la corbeille. Un fichier utilisé par plusieurs pages n'est supprimé qu'au retrait de la dernière référence.
@@ -61,6 +62,7 @@ Application de prise de notes **100 % locale**, open source (MIT) : éditeur par
 | `Ctrl F` / `Ctrl H` | Rechercher / remplacer dans la page |
 | `Ctrl Maj O` | Sommaire de la page |
 | `Ctrl Maj F` | Mode focus |
+| `Ctrl Maj L` | Lecture seule pour la page |
 | `Ctrl \` | Replier / épingler la barre latérale |
 | `/` | Insérer un bloc |
 | `@` ou `[[` | Lien vers une page (ou une date : `@demain`) |

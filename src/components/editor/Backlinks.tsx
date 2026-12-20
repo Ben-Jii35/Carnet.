@@ -44,6 +44,18 @@ export function Backlinks({ pageId, title }: { pageId: string; title: string }) 
     }
   };
 
+  /** Lie la première mention dans chacune des pages listées. */
+  const linkAll = async () => {
+    let n = 0;
+    try {
+      for (const m of mentions) if (await api.pageLinkMention(m.pageId, pageId)) n++;
+      toast(n ? `${n} mention${n > 1 ? "s" : ""} transformée${n > 1 ? "s" : ""} en lien` : "Aucune mention à lier");
+    } catch (e) {
+      fail(e);
+    }
+    load();
+  };
+
   if (!links.length && !mentions.length) return null;
   return (
     <section className="backlinks">
@@ -65,6 +77,11 @@ export function Backlinks({ pageId, title }: { pageId: string; title: string }) 
             <Icon name={showMentions ? "chevronDown" : "chevronRight"} size={14} />
             Mentions non liées · {mentions.length}
           </button>
+          {showMentions && mentions.length > 1 && (
+            <button className="link-btn mention-all" onClick={() => void linkAll()} title="Une mention par page devient un lien">
+              Tout lier ({mentions.length} pages)
+            </button>
+          )}
           {showMentions &&
             mentions.map((m) => (
               <div key={m.pageId} className="mention-row">
