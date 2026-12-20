@@ -10,6 +10,7 @@ import { buildTree, displayTitle, isSelfOrDescendant, type TreeNode } from "../.
 import { askMove } from "../common/MoveDialog";
 import { ContextMenu, type MenuItem } from "../common/ContextMenu";
 import { Icon, kindIcon } from "../common/Icon";
+import { importCsv } from "../database/importCsv";
 import { openWeeklyReview } from "../../stores/review";
 import { open } from "@tauri-apps/plugin-dialog";
 import { markdownToDoc } from "../editor/markdown";
@@ -92,6 +93,7 @@ export function Sidebar() {
     { label: "Revue de la semaine", onClick: () => void openWeeklyReview() },
     { label: "Importer du Markdown…", onClick: importMarkdown },
     { label: "Importer un dossier (Obsidian, Notion…)…", onClick: () => void importFolder() },
+    { label: "Importer un CSV en base de données…", onClick: () => void importCsv() },
   ];
 
   const toggle = (id: string, force?: boolean) =>

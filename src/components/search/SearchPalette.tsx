@@ -10,6 +10,7 @@ import { exportVault, importFolder } from "../../stores/vaultExport";
 import { displayTitle } from "../../stores/tree";
 import { Icon, kindIcon, type IconName } from "../common/Icon";
 import { createDatabase } from "../sidebar/Sidebar";
+import { importCsv } from "../database/importCsv";
 import { repeatLabel } from "../agenda/TasksView";
 import { matchScore } from "./match";
 import { askMove } from "../common/MoveDialog";
@@ -156,6 +157,7 @@ function actions(): Action[] {
     },
     { label: "Exporter tout le coffre en Markdown", icon: "download", run: () => void exportVault() },
     { label: "Importer un dossier Markdown (Obsidian, Notion…)", icon: "upload", run: () => void importFolder() },
+    { label: "Importer un CSV en base de données (Excel, Notion…)", icon: "table", run: () => void importCsv() },
     ...(s.back.length ? [{ label: "Revenir en arrière", icon: "chevronRight" as IconName, hint: "Ctrl [", run: s.goBack }] : []),
     { label: "Aller à l'accueil", icon: "home", run: () => s.setView({ kind: "home" }) },
     { label: "Aller aux tâches", icon: "tasks", run: () => s.setView({ kind: "tasks" }) },

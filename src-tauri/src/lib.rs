@@ -122,6 +122,7 @@ pub fn run() {
             commands::file_open,
             commands::markdown_export,
             commands::export_write,
+            commands::text_file_read,
             commands::markdown_import,
             commands::markdown_export_vault,
             commands::markdown_import_dir,

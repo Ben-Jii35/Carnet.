@@ -15,7 +15,7 @@ const NEWS: { title: string; text: string }[] = [
   { title: "Écrire plus vite", text: "Markdown collé mis en forme, typographie française, :cafe pour un emoji, Alt ↑/↓ pour déplacer un bloc, Ctrl Entrée pour cocher." },
   { title: "Tâches", text: "Sous-tâches, répétitions, cases à cocher des pages réunies, tâche depuis une sélection ou depuis Ctrl K. « Sortir les poubelles tous les lundis 20h » crée une tâche qui se répète." },
   { title: "Modèles et icônes", text: "Semaine, lecture, recette, voyage… Variables {{date}}, {{heure}}, {{semaine}} dans tes modèles. Choix d'icône avec recherche." },
-  { title: "Venir d'Obsidian", text: "Import d'un dossier : [[liens]] reliés, encadrés > [!NOTE] convertis, en-tête YAML retiré." },
+  { title: "Venir d'Obsidian", text: "Import d'un dossier : [[liens]] reliés, encadrés > [!NOTE] convertis, en-tête YAML retiré. Un fichier CSV (Excel, Notion) devient une base de données." },
   { title: "Recherche", text: "Un résultat de Ctrl K ouvre la page sur le mot cherché, sans souci d'accents. Ctrl K crée aussi pages, tâches et notes." },
   { title: "Pages longues", text: "Replie une section avec la flèche au bout d'un titre. [[Page#Titre]] mène droit à un titre (clic droit dans le sommaire pour copier le lien). Ctrl K puis « titre » pour sauter à un titre. Sélectionne un passage puis l'icône page pour le sortir dans une sous-page." },
   { title: "Écrire longtemps", text: "Objectif de mots par page (clic sur le compteur du sommaire), compteur discret et défilement machine à écrire en mode focus (Paramètres → Écriture). Ctrl K « trier » range une liste." },
