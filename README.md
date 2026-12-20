@@ -5,49 +5,127 @@
   </picture>
 </p>
 
+<p align="center">
+  <b>Tes notes, tes tâches et ton agenda au même endroit. 100 % local, open source.</b><br>
+  Linux · Windows · macOS — en français
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/01-accueil.jpg" alt="Page d'accueil de Carnet">
+</p>
+
 # Carnet.
 
-Application de prise de notes **100 % locale**, open source (MIT) : éditeur par blocs façon Notion, et bientôt dessins (Excalidraw) et cartes mentales. Tes données restent dans un dossier sur ton ordinateur.
+Carnet est une application de prise de notes **qui garde tout sur ton ordinateur** : pas de compte, pas de cloud, pas d'abonnement. Un éditeur par blocs façon Notion, une note du jour, des tâches, un calendrier, des bases de données, des dessins et des cartes mentales, reliés entre eux par des liens `[[…]]`. Tes données vivent dans un simple dossier (SQLite + fichiers), sauvegardé automatiquement.
 
-> Version actuelle : **0.8.0 (V8)**. Voir le [CHANGELOG](CHANGELOG.md) et le [plan des versions](docs/ARCHITECTURE.md#7-plan-des-versions).
+> Version actuelle : **0.8.0**. Voir le [CHANGELOG](CHANGELOG.md) et le [plan des versions](docs/ARCHITECTURE.md#7-plan-des-versions).
+
+## Aperçu
+
+### Accueil : ton poste de pilotage
+
+Capture rapide en langage naturel (« Appeler Léa demain 14h ! », « Sport tous les lundis »), agenda de la semaine, mini-calendrier, aperçu de la note du jour, pages récentes et favoris. Chaque bloc se masque, et l'app existe aussi en thème sombre.
+
+<p align="center"><img src="docs/screenshots/02-accueil-sombre.jpg" alt="Accueil en thème sombre"></p>
+
+### Un éditeur qui ne gêne pas
+
+Menu `/` pour insérer un bloc, Markdown à la frappe, typographie française automatique, sommaire et statistiques, sections repliables, liens vers une page ou vers un titre (`[[Page#Titre]]`).
+
+<p align="center"><img src="docs/screenshots/03-page.jpg" alt="Une page avec son sommaire"></p>
+
+### Note du jour
+
+`Ctrl Maj J` ouvre la page du jour, avec les événements et les tâches en tête. Les cases non cochées de la veille se reprennent en un clic, et la **revue de la semaine** fait le bilan.
+
+<p align="center"><img src="docs/screenshots/04-note-du-jour.jpg" alt="Note du jour"></p>
+
+### Tout au clavier avec `Ctrl K`
+
+Ouvrir une page, chercher dans le contenu (sans souci d'accents), créer une tâche ou une sous-page, aller à un titre, trier une liste… et toutes les actions de l'app.
+
+<p align="center"><img src="docs/screenshots/05-palette.jpg" alt="Palette de commandes"></p>
+
+### Tâches et calendrier
+
+Sous-tâches, priorités, répétitions écrites en toutes lettres, rappels, cases à cocher des pages réunies. Calendrier mois et semaine, glisser-déposer, import et abonnement `.ics` (Google Agenda, Apple, Outlook).
+
+<table>
+  <tr>
+    <td><img src="docs/screenshots/06-taches.jpg" alt="Tâches"></td>
+    <td><img src="docs/screenshots/07-calendrier.jpg" alt="Calendrier"></td>
+  </tr>
+</table>
+
+### Bases de données
+
+Propriétés typées (texte, nombre, date, sélection, relation, formule…), vues tableau, kanban, liste, galerie et calendrier. Filtres, tris, groupes, recherche rapide, import et export **CSV**. Chaque ligne est une page.
+
+<table>
+  <tr>
+    <td><img src="docs/screenshots/09-base-tableau.jpg" alt="Base de données en tableau"></td>
+    <td><img src="docs/screenshots/10-base-kanban.jpg" alt="Base de données en kanban"></td>
+  </tr>
+</table>
+
+### Cartes mentales et dessins
+
+Cartes mentales au clavier (`Tab`, `Entrée`), couleurs par branche, conversion depuis une liste. Tableau blanc Excalidraw pour les schémas. Export PNG et SVG.
+
+<table>
+  <tr>
+    <td><img src="docs/screenshots/11-carte-mentale.jpg" alt="Carte mentale"></td>
+    <td><img src="docs/screenshots/12-dessin.jpg" alt="Dessin"></td>
+  </tr>
+</table>
+
+### Graphe des pages
+
+`Ctrl Maj G` montre toutes tes pages et leurs liens, colorées par catégorie, avec filtre et mise en évidence des voisins.
+
+<p align="center"><img src="docs/screenshots/08-graphe.jpg" alt="Graphe des pages"></p>
+
+### Écrire sans distraction, protéger ce qui compte
+
+Mode focus avec compteur de mots, objectif par page et défilement « machine à écrire ». Pages verrouillées par mot de passe, chiffrées sur le disque (Argon2id + XChaCha20-Poly1305).
+
+<table>
+  <tr>
+    <td><img src="docs/screenshots/14-mode-focus.jpg" alt="Mode focus"></td>
+    <td><img src="docs/screenshots/15-page-verrouillee.jpg" alt="Page verrouillée"></td>
+  </tr>
+</table>
+
+### Des réglages rangés
+
+Apparence (thème, couleur d'accent, taille, police), barre latérale personnalisable, accueil, rappels, raccourcis, coffre et sauvegardes, catégories, sécurité, assistant IA.
+
+<p align="center"><img src="docs/screenshots/13-parametres.jpg" alt="Paramètres"></p>
 
 ## Fonctionnalités
 
-- **Accueil « poste de pilotage »** : capture rapide (tâche, événement ou note du jour en langage naturel), agenda de la semaine, mini-calendrier, aperçu de la note du jour, pages récentes, favoris, bloc-notes. Chaque bloc se masque.
-- **Note du jour** (`Ctrl Maj J`) : une page par jour dans le dossier Journal, flèches veille / lendemain, modèle au choix, événements et tâches du jour en tête de page, reprise en un clic des cases non cochées de la veille. **Revue de la semaine** générée (notes, pages travaillées, tâches faites et en retard).
-- **Capture rapide depuis n'importe où** : raccourci global `Ctrl Alt N` (à activer dans Paramètres).
-- **Palette de commandes** (`Ctrl K`) : pages, recherche dans le contenu et toutes les actions (`>` pour les actions seules).
-- **Coffres** : un coffre = un dossier autonome (`vault.db`, `vault.json`, `files/`, `backups/`). Création, ouverture, bascule entre plusieurs coffres.
-- **Pages imbriquées** dans la barre latérale : créer, renommer (double-clic), déplacer par glisser-déposer ou « Déplacer vers… », dupliquer, favoris, icônes (recherche d'emojis), corbeille avec restauration. Barre latérale personnalisable (modules masquables et réordonnables).
-- **Historique des versions** : une version par séance d'écriture, aperçu et restauration réversible.
-- **Éditeur par blocs** : texte, titres, listes à puces / numérotées, cases à cocher, citations, code avec coloration, séparateurs, images.
-  - Menu **`/`** pour insérer un bloc.
-  - **Typographie française** à la frappe : « guillemets », tiret long, …, espaces insécables (désactivable).
-  - Raccourcis Markdown : `#`, `##`, `###`, `-`, `1.`, `[ ]`, `>`, ` ``` `, `---`, `**gras**`, `*italique*`, `` `code` ``.
-  - **Barre de mise en forme** sur la sélection : gras, italique, souligné, barré, code, lien, couleur et surlignage, type de bloc.
-  - **Rechercher / remplacer** dans la page (`Ctrl F`, `Ctrl H`), **sommaire** et statistiques (`Ctrl Maj O`), **mode focus** (`Ctrl Maj F`).
-  - **Sections repliables** sous chaque titre, **lecture seule** par page (`Ctrl Maj L`), image en grand au double-clic, collage sans mise en forme (`Ctrl Maj V`).
-  - **Pour écrire long** : objectif de mots par page, compteur et défilement « machine à écrire » en mode focus, sélection déplacée dans une sous-page en un clic, liens vers un titre (`[[Page#Titre]]`), tri d'une liste.
-- **Blocs avancés** : table des matières, sous-pages, encadrés, blocs dépliables, tableaux, équations LaTeX, pièces jointes, intégrations (vidéos, cartes, pages web), glisser-déposer des blocs avec la poignée à gauche.
-- **Liens entre pages** : tape `@` ou `[[` pour lier une page (ou en créer une), ou une date (`@demain`, `@25 déc`) pour lier la note de ce jour. Chaque page affiche ses rétroliens et ses **mentions non liées** (bouton « Lier »). **Vue graphe** (`Ctrl Maj G`) de toutes les pages et de leurs liens.
-- **Couvertures, icônes et modèles** : modèles fournis (journal, réunion, projet, revue de la semaine, fiche de lecture, recette, voyage) et pages personnelles réutilisables comme modèles (« Nouvelle page → Depuis un modèle… »).
-- **Import / export Markdown** (avec les images), **export de tout le coffre** en dossier Markdown, **import d'un dossier** (Obsidian, export Notion, Logseq) **export HTML** autonome (images incluses) et **export PDF** (menu ⋯ de la page → Exporter en PDF / imprimer).
-- **Bases de données** : propriétés typées (texte, nombre, date, sélection, multi-sélection, case, URL, relation, formule), vues tableau, kanban, liste, galerie et calendrier, filtres, tris, groupes et recherche rapide. Chaque ligne est une page. **Import CSV** (Excel, Notion…) avec types de colonnes devinés, **export CSV** d'une vue.
-- **Dessins** : pages tableau blanc Excalidraw (formes, flèches, texte, main levée, images), export PNG / SVG.
-- **Cartes mentales** : ajout au clavier (`Tab` enfant, `Entrée` sœur, `F2`, flèches, `Espace` pour replier), couleurs par branche, glisser-déposer pour réorganiser, mise en page automatique, collage d'un plan, export PNG / SVG / Markdown, conversion liste à puces ↔ carte.
-- **Pages verrouillées** : menu ⋯ → « Verrouiller avec un mot de passe ». Contenu, images et pièces jointes chiffrés (Argon2id + XChaCha20-Poly1305), reverrouillage automatique après inactivité. ⚠️ Un mot de passe oublié rend la page **irrécupérable**.
-- **Assistant IA** (`Ctrl J`) : résumer, reformuler, traduire, continuer, questions sur la page ou le coffre, carte mentale générée. Anthropic, OpenAI, Mistral ou modèle local (Ollama, LM Studio, serveur compatible OpenAI), à régler dans Paramètres → Assistant IA. Les clés API vont dans le trousseau du système. Les pages verrouillées ne sont **jamais** envoyées à l'IA.
-- **Dossiers** pour ranger les pages (menu « Nouvelle page » → Dossier).
-- **Tâches et calendrier** en haut de la barre latérale : saisie rapide (« demain 14h ! », « tous les lundis »), navigation au clavier, sous-tâches, tâches répétées, cases à cocher des pages réunies dans Tâches, vues mois et semaine, répétitions, glisser-déposer, **rappels** (notifications du système). Import, abonnement (`webcal://`) et export **.ics** compatibles Google Agenda, Apple Calendrier, Outlook et Thunderbird.
-- **Catégories et propriétés** : étiquettes de couleur sur pages, tâches et événements, champs libres (texte, nombre, date, case, lien, choix) sur n'importe quelle page, gérés dans Paramètres.
-- **Enregistrement automatique** en continu (pas de bouton « Enregistrer »).
-- **Images** : collage, glisser-déposer ou `/image`. Copiées dans `files/images/<sha256>.<ext>`. Une image retirée de toutes les pages part dans la corbeille ; elle est effacée du disque quand on vide la corbeille. Un fichier utilisé par plusieurs pages n'est supprimé qu'au retrait de la dernière référence.
-- **Nettoyage** (Paramètres → Coffre et sauvegardes) : détecte fichiers inutilisés, fichiers inconnus, fichiers manquants et références cassées.
-- **Sauvegardes** : automatiques (intervalle en minutes / heures / jours, à la fermeture), dossier au choix, rotation, restauration depuis l'interface. Archive ZIP horodatée contenant une copie cohérente de la base (API backup SQLite) et `files/`.
-- **Recherche plein texte** (`Ctrl K`), insensible aux accents.
-- **Thème** clair / sombre / système. Interface en français.
+**Écrire**
+- Éditeur par blocs : titres, listes, cases à cocher, citations, encadrés, blocs dépliables, tableaux, code avec coloration, équations LaTeX, images, pièces jointes, intégrations (vidéos, cartes, pages web), table des matières.
+- Barre de mise en forme sur la sélection (couleurs, surlignage, lien, tâche depuis le texte, sortir le passage dans une sous-page).
+- Rechercher / remplacer (`Ctrl F`, `Ctrl H`), lecture seule par page (`Ctrl Maj L`), collage sans mise en forme (`Ctrl Maj V`), Markdown collé mis en forme.
+- Historique des versions par séance d'écriture, restauration réversible.
 
-### Raccourcis
+**Relier**
+- Liens `@` ou `[[` vers une page, un titre ou une date (`@demain`), rétroliens et mentions non liées (« Tout lier »), aperçu au survol, graphe.
+- Catégories de couleur et propriétés libres sur les pages, tâches et événements.
+
+**S'organiser**
+- Note du jour, revue de la semaine, modèles (réunion, projet, lecture, recette, voyage…) et modèles personnels.
+- Tâches et calendrier avec rappels, navigation au clavier, `.ics` en import, abonnement et export.
+- Capture rapide depuis n'importe quelle application : `Ctrl Alt N` (à activer dans Paramètres).
+
+**Garder la main sur ses données**
+- Un coffre = un dossier autonome (`vault.db`, `files/`, `backups/`), plusieurs coffres possibles.
+- Sauvegardes automatiques en ZIP, rotation et restauration depuis l'interface. Nettoyage des fichiers inutilisés.
+- Import / export Markdown (page ou coffre entier, Obsidian et Notion compris), export HTML et PDF, CSV pour les bases.
+- Assistant IA optionnel (`Ctrl J`) : Anthropic, OpenAI, Mistral ou modèle local (Ollama, LM Studio). Les pages verrouillées ne lui sont jamais envoyées.
+
+## Raccourcis clavier
 
 | Raccourci | Action |
 |---|---|
