@@ -154,6 +154,19 @@ Une base est une page `kind = 'database'` ; chaque ligne est une page enfant (on
 - **Sauvegarde** : réglages dans `vault.json` (actif, intervalle en minutes, à la fermeture, dossier, nombre conservé). Un thread Rust planifie les sauvegardes. Chaque sauvegarde : `rusqlite::backup` vers un fichier temporaire → ZIP horodaté avec `vault.db`, `vault.json`, `files/` → rotation.
 - **Restauration** : vérification de l'archive → sauvegarde de sécurité de l'état actuel → fermeture de la base → remplacement de `vault.db` et `files/` → réouverture (et migrations si l'archive est plus ancienne).
 
+## 5 bis. Tests
+
+| Niveau | Outil | Où |
+|---|---|---|
+| Rust (unitaires, intégration) | `cargo test` | `src-tauri/src/**`, `src-tauri/tests/` |
+| Front (logique, jsdom) | Vitest (`npm test`) | `src/**/*.test.ts` |
+| Bout en bout | Playwright (`npm run e2e`) | `e2e/*.e2e.ts` |
+| Gros coffre (5 000 pages) | `cargo test --release --test perf_tests -- --ignored --nocapture` | `src-tauri/tests/perf_tests.rs` |
+
+Les tests de bout en bout lancent le build de production dans Chromium avec un **faux cœur Rust** (`e2e/fake-tauri.js`) qui remplace `window.__TAURI_INTERNALS__` : pages, contenus et recherche sont gardés en mémoire. Ils couvrent les parcours principaux, un audit d'accessibilité automatique (axe, WCAG 2.1 AA, échec sur les violations sérieuses ou critiques) et des seuils de temps sur 5 000 pages.
+
+L'index plein texte `pages_fts` partage son `rowid` avec `pages` (migration 009) : une page y est retrouvée directement, sans parcours. Ne jamais lancer `VACUUM` sans reconstruire cet index (VACUUM peut renuméroter les `rowid`).
+
 ## 6. Préparé pour la suite
 
 - **Types de page** : `pages.kind` + `page_content.format`. Le front choisira le moteur selon `kind` (un dossier par moteur sous `src/components/`). Ajouter Dessin ou Carte mentale = un nouveau moteur, sans toucher au reste.

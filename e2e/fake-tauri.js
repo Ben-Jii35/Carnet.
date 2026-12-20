@@ -1,0 +1,152 @@
+// Faux cœur Rust pour les tests de bout en bout : l'interface tourne dans un navigateur
+// normal, les commandes Tauri sont servies en mémoire. Injecté avant le chargement de la page.
+// `window.__CARNET_SEED__ = { pages: 5000 }` crée un gros coffre pour les mesures.
+(() => {
+  const seed = window.__CARNET_SEED__ || {};
+  const now = () => Date.now();
+  let n = 0;
+  const id = () => `00000000-0000-7000-8000-${String(++n).padStart(12, "0")}`;
+  const vault = {
+    id: "vault-e2e",
+    name: "Coffre de test",
+    path: "/tmp/coffre-e2e",
+    settings: {
+      backup: { enabled: false, intervalMinutes: 60, onClose: false, directory: null, keep: 10 },
+      security: { autoLockMinutes: 10 },
+    },
+  };
+  const pages = new Map();
+  const content = new Map();
+  const tasks = [];
+  const emptyDoc = (kind) =>
+    kind === "drawing" ? { elements: [], appState: {}, files: {} } : kind === "mindmap" ? { root: { id: "root", text: "", children: [] } } : { type: "doc", content: [{ type: "paragraph" }] };
+  const textOf = (node) => {
+    if (!node || typeof node !== "object") return "";
+    let s = typeof node.text === "string" ? node.text : "";
+    for (const c of node.content || []) s += textOf(c) + " ";
+    return s;
+  };
+  function create(parentId, title, kind = "document") {
+    const siblings = [...pages.values()].filter((p) => p.parentId === parentId);
+    const p = {
+      id: id(),
+      parentId,
+      kind,
+      title,
+      icon: null,
+      position: siblings.length + 1,
+      isFavorite: false,
+      isLocked: false,
+      isTemplate: false,
+      coverFile: null,
+      createdAt: now(),
+      updatedAt: now(),
+      trashedAt: null,
+    };
+    pages.set(p.id, p);
+    content.set(p.id, emptyDoc(kind));
+    return p;
+  }
+  const count = seed.pages || 0;
+  let parent = null;
+  for (let i = 0; i < count; i++) {
+    const p = create(i % 10 === 0 ? null : parent, `Page ${i}`);
+    if (i % 10 === 0) parent = p.id;
+    content.set(p.id, { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: `Note ${i} sur les abeilles et le jardin.` }] }] });
+  }
+  const touch = (pid, patch) => {
+    const p = pages.get(pid);
+    if (!p) throw `page ${pid} introuvable`;
+    Object.assign(p, patch, { updatedAt: now() });
+    return { ...p };
+  };
+  const listeners = new Map();
+  let cb = 0;
+  const callbacks = new Map();
+
+  const handlers = {
+    bootstrap: () => ({ config: { vaults: [{ path: vault.path, name: vault.name, lastOpened: now() }], lastVault: vault.path, theme: "light" }, vault, error: null }),
+    vault_open: () => vault,
+    vault_create: () => vault,
+    vault_is_valid: () => true,
+    pages_list: () => [...pages.values()].map((p) => ({ ...p })),
+    page_create: ({ parentId, title, kind }) => ({ ...create(parentId ?? null, title ?? "", kind ?? "document") }),
+    page_rename: ({ id, title }) => touch(id, { title }),
+    page_set_icon: ({ id, icon }) => touch(id, { icon }),
+    page_set_favorite: ({ id, favorite }) => touch(id, { isFavorite: favorite }),
+    page_set_template: ({ id, template }) => touch(id, { isTemplate: template }),
+    page_set_cover: ({ id, fileId }) => touch(id, { coverFile: fileId }),
+    page_move: ({ id, parentId }) => touch(id, { parentId }),
+    page_trash: ({ id }) => void touch(id, { trashedAt: now() }),
+    page_restore: ({ id }) => touch(id, { trashedAt: null }),
+    page_get_content: ({ id }) => ({ pageId: id, format: "tiptap-json", data: content.get(id) ?? emptyDoc("document") }),
+    page_save_content: ({ id, doc }) => {
+      content.set(id, doc);
+      touch(id, {});
+    },
+    page_duplicate: ({ id }) => {
+      const src = pages.get(id);
+      const p = create(src.parentId, `${src.title} (copie)`, src.kind);
+      content.set(p.id, structuredClone(content.get(id)));
+      return { ...p };
+    },
+    search: ({ query }) => {
+      const q = String(query).toLowerCase();
+      const hits = [];
+      for (const p of pages.values()) {
+        if (p.trashedAt) continue;
+        const t = textOf(content.get(p.id));
+        if (p.title.toLowerCase().includes(q) || t.toLowerCase().includes(q)) hits.push({ pageId: p.id, title: p.title, icon: p.icon, snippet: t.slice(0, 80) });
+        if (hits.length >= 30) break;
+      }
+      return hits;
+    },
+    trash_list: () => ({ pages: [...pages.values()].filter((p) => p.trashedAt), files: [] }),
+    tasks_list: () => tasks,
+    task_create: ({ task }) => {
+      const t = { id: id(), parentId: null, position: tasks.length, createdAt: now(), updatedAt: now(), doneAt: null, ...task };
+      tasks.push(t);
+      return t;
+    },
+    lock_status: () => ({ unlocked: [], autoLockMinutes: 10 }),
+    lock_hint: () => null,
+    ai_providers: () => ({ providers: [], active: null }),
+    categories_assignments: () => ({}),
+    page_property_values: () => ({}),
+    clipper_status: () => false,
+    "plugin:event|listen": ({ event, handler }) => {
+      listeners.set(event, [...(listeners.get(event) || []), handler]);
+      return listeners.size;
+    },
+    "plugin:event|unlisten": () => null,
+    "plugin:dialog|open": () => null,
+    "plugin:dialog|save": () => null,
+    "plugin:notification|is_permission_granted": () => false,
+  };
+  const LISTS = new Set("vault_forget pages_list page_backlinks page_unlinked_mentions page_checkboxes page_links_all versions_list ai_models tasks_list calendars_list agenda_range categories_list page_properties_list search backup_list".split(" "));
+  const calls = [];
+  window.__carnetCalls = calls;
+  window.__TAURI_INTERNALS__ = {
+    metadata: { currentWindow: { label: "main" }, currentWebview: { windowLabel: "main", label: "main" } },
+    plugins: {},
+    convertFileSrc: (path, protocol = "asset") => `${protocol}://localhost/${path}`,
+    transformCallback: (fn, once) => {
+      const k = ++cb;
+      callbacks.set(k, fn);
+      window[`_${k}`] = (x) => {
+        fn(x);
+        if (once) delete window[`_${k}`];
+      };
+      return k;
+    },
+    unregisterCallback: (k) => callbacks.delete(k),
+    invoke: async (cmd, args = {}) => {
+      calls.push(cmd);
+      const h = handlers[cmd];
+      if (h) return structuredClone(h(args) ?? null);
+      if (LISTS.has(cmd)) return [];
+      return null;
+    },
+  };
+  window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: () => {} };
+})();

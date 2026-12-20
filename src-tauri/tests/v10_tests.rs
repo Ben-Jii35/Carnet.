@@ -119,3 +119,48 @@ fn clip_server_accepts_only_the_extension_with_token() {
     server.stop();
     assert!(!server.running());
 }
+
+#[test]
+fn fts_follows_pages_by_rowid() {
+    use carnet_lib::{pages, search};
+    let (_dir, mut v) = new_vault();
+    let a = pages::create(&v.conn, None, "Alpha", "document").unwrap();
+    let b = pages::create(&v.conn, None, "Bêta", "document").unwrap();
+    for i in 0..5 {
+        let d = serde_json::json!({ "type": "doc", "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": format!("version {i} zygomatique") }] }] });
+        pages::save_content(&mut v.conn, &a.id, &d).unwrap();
+    }
+    pages::rename(&v.conn, &a.id, "Alpha renommée").unwrap();
+    let count: i64 = v.conn.query_row("SELECT COUNT(*) FROM pages_fts", [], |r| r.get(0)).unwrap();
+    assert_eq!(count, 2, "une seule ligne d'index par page");
+    let hits = search::search(&v.conn, "zygomatique", 10).unwrap();
+    assert_eq!(hits.len(), 1);
+    assert_eq!(hits[0].title, "Alpha renommée");
+    pages::trash(&v.conn, &b.id).unwrap();
+    pages::purge(&v.conn, &b.id).unwrap();
+    let count: i64 = v.conn.query_row("SELECT COUNT(*) FROM pages_fts", [], |r| r.get(0)).unwrap();
+    assert_eq!(count, 1);
+}
+
+#[test]
+fn migration_009_realigns_existing_index() {
+    use carnet_lib::{pages, search};
+    let dir = TempDir::new().unwrap();
+    let root = {
+        let mut v = Vault::create(dir.path(), "Ancien").unwrap();
+        let p = pages::create(&v.conn, None, "Vieille page", "document").unwrap();
+        let d = serde_json::json!({ "type": "doc", "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "ornithorynque" }] }] });
+        pages::save_content(&mut v.conn, &p.id, &d).unwrap();
+        // État d'avant la migration : index plein texte à des rowid quelconques.
+        v.conn.execute_batch("CREATE TEMP TABLE t AS SELECT title, text, page_id FROM pages_fts; DELETE FROM pages_fts;
+             INSERT INTO pages_fts (rowid, title, text, page_id) SELECT 999, title, text, page_id FROM t; PRAGMA user_version = 8;").unwrap();
+        v.root.clone()
+    };
+    let mut v = Vault::open(&root).unwrap();
+    let id: String = v.conn.query_row("SELECT id FROM pages", [], |r| r.get(0)).unwrap();
+    let d = serde_json::json!({ "type": "doc", "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "ornithorynque et castor" }] }] });
+    pages::save_content(&mut v.conn, &id, &d).unwrap();
+    let count: i64 = v.conn.query_row("SELECT COUNT(*) FROM pages_fts", [], |r| r.get(0)).unwrap();
+    assert_eq!(count, 1);
+    assert_eq!(search::search(&v.conn, "castor", 10).unwrap().len(), 1);
+}
