@@ -18,6 +18,7 @@ const NEWS: { title: string; text: string }[] = [
   { title: "Venir d'Obsidian", text: "Import d'un dossier : [[liens]] reliés, encadrés > [!NOTE] convertis, en-tête YAML retiré." },
   { title: "Recherche", text: "Un résultat de Ctrl K ouvre la page sur le mot cherché, sans souci d'accents. Ctrl K crée aussi pages, tâches et notes." },
   { title: "Pages longues", text: "Replie une section avec la flèche au bout d'un titre. [[Page#Titre]] mène droit à un titre (clic droit dans le sommaire pour copier le lien). Ctrl K puis « titre » pour sauter à un titre. Sélectionne un passage puis l'icône page pour le sortir dans une sous-page." },
+  { title: "Écrire longtemps", text: "Objectif de mots par page (clic sur le compteur du sommaire), compteur discret et défilement machine à écrire en mode focus (Paramètres → Écriture). Ctrl K « trier » range une liste." },
   { title: "Capture rapide", text: "Ctrl Alt N depuis n'importe quelle application (à activer dans Paramètres → Général). Ctrl Maj V colle sans mise en forme. Une liste collée dans Tâches devient plusieurs tâches." },
   { title: "Ranger", text: "Tri A → Z par clic droit, module « Récents » pour la barre latérale, lien [[…]] à copier depuis le menu de la page." },
   { title: "Sécurité", text: "Lecture seule par page, « Annuler » juste après une mise à la corbeille, vidage automatique de la corbeille (Paramètres → Coffre)." },
