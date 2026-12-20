@@ -370,6 +370,7 @@ const SHORTCUTS: [string, string][] = [
   ["Ctrl F", "Rechercher dans la page"],
   ["Ctrl H", "Rechercher et remplacer dans la page"],
   ["Ctrl Maj F", "Mode focus (Échap pour quitter)"],
+  ["Ctrl [ / Ctrl ]", "Page précédente / suivante (aussi Alt ← / Alt → et boutons de la souris)"],
   ["Ctrl Maj J", "Note du jour"],
   ["Ctrl Maj G", "Graphe des pages"],
   ["/", "Menu des blocs dans l'éditeur"],

@@ -69,6 +69,13 @@ export default function App() {
         e.preventDefault();
         useApp.getState().toggleSidebar();
       }
+      const isMac = navigator.platform.toLowerCase().includes("mac");
+      if ((e.altKey && !isMac && !mod && (e.key === "ArrowLeft" || e.key === "ArrowRight")) || (mod && (e.key === "[" || e.key === "]"))) {
+        e.preventDefault();
+        const st = useApp.getState();
+        if (e.key === "ArrowLeft" || e.key === "[") st.goBack();
+        else st.goForward();
+      }
       if (mod && e.shiftKey && e.key.toLowerCase() === "j" && useApp.getState().vault) {
         e.preventDefault();
         void openJournal();
@@ -82,8 +89,17 @@ export default function App() {
         createPage(null);
       }
     };
+    // Boutons « précédent / suivant » de la souris.
+    const onMouse = (e: MouseEvent) => {
+      if (e.button === 3) useApp.getState().goBack();
+      if (e.button === 4) useApp.getState().goForward();
+    };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("mouseup", onMouse);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("mouseup", onMouse);
+    };
   }, [setSearchOpen, createPage]);
 
   if (!ready) return <div className="splash" />;
