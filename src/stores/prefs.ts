@@ -8,6 +8,7 @@ export type SidebarModuleId =
   | "search"
   | "new"
   | "home"
+  | "journal"
   | "tasks"
   | "calendar"
   | "graph"
@@ -29,6 +30,7 @@ export const SIDEBAR_MODULES: SidebarModuleDef[] = [
   { id: "search", label: "Rechercher", icon: "search", zone: "top", hint: "Palette de recherche (Ctrl K)" },
   { id: "new", label: "Nouvelle page", icon: "plus", zone: "top", hint: "Création rapide, modèles et import" },
   { id: "home", label: "Accueil", icon: "home", zone: "top", hint: "Tableau de bord du coffre" },
+  { id: "journal", label: "Note du jour", icon: "pen", zone: "top", hint: "Ouvre la note d'aujourd'hui (Ctrl Maj J)" },
   { id: "tasks", label: "Tâches", icon: "tasks", zone: "top", hint: "Liste des tâches et compteur du jour" },
   { id: "calendar", label: "Calendrier", icon: "calendar", zone: "top", hint: "Agenda mois, semaine et jour" },
   { id: "graph", label: "Graphe", icon: "graph", zone: "top", hint: "Carte des liens entre les pages" },
