@@ -5,6 +5,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 ## [Non publié]
 
 ### Ajouté
+- **Import Obsidian amélioré** : l'en-tête YAML est retiré et les `[[liens]]` (avec alias ou section) deviennent de vrais liens entre pages, rétroliens et graphe compris.
 - **Graphe en couleurs** : chaque page prend la couleur de sa catégorie.
 - **Ouvrir les liens web** : `Ctrl` + clic (ou `Cmd` + clic) sur un lien, ou bouton dans la barre de mise en forme.
 - **Variables dans les modèles personnels** : `{{date}}`, `{{jour}}`, `{{heure}}`, `{{semaine}}`, `{{iso}}`… remplacées à la création (et dans la note du jour).
