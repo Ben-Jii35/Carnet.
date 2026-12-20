@@ -19,8 +19,6 @@ pub mod markdown;
 pub mod pages;
 pub mod search;
 pub mod state;
-/// Synchro expérimentale (désactivée par défaut, retirable en bloc).
-pub mod sync;
 pub mod trash;
 pub mod util;
 pub mod vault;
@@ -70,14 +68,11 @@ fn serve_file(state: &AppState, path: &str) -> Response<Vec<u8>> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let builder = tauri::Builder::default()
+    tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
-        .plugin(tauri_plugin_notification::init());
-    // Raccourci global : ordinateur seulement (l'app mobile est expérimentale).
-    #[cfg(desktop)]
-    let builder = builder.plugin(tauri_plugin_global_shortcut::Builder::new().build());
-    builder
+        .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .setup(|app| {
             let dir = app.path().app_config_dir()?;
             let state = Arc::new(AppState::new(app_config::config_path(dir)));
@@ -210,15 +205,6 @@ pub fn run() {
             commands::page_property_delete,
             commands::page_property_values,
             commands::page_property_set,
-            sync::commands::sync_status,
-            sync::commands::sync_probe,
-            sync::commands::sync_setup,
-            sync::commands::sync_disable,
-            sync::commands::sync_options,
-            sync::commands::sync_now,
-            sync::commands::sync_devices,
-            sync::commands::sync_clear_conflicts,
-            sync::commands::mobile_vault_parent,
         ])
         .build(tauri::generate_context!())
         .expect("erreur au démarrage de Carnet")
