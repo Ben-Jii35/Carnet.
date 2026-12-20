@@ -5,6 +5,11 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 ## [Non publié]
 
 ### Ajouté
+- **Souvenirs** : le bloc « Note du jour » de l'accueil propose la note d'il y a une semaine, un mois ou un an quand elle existe.
+- **Glisser une page dans le texte** : depuis la barre latérale ou un dossier, une page déposée dans l'éditeur y devient un lien.
+- **Déplacer un bloc au clavier** : `Alt ↑` / `Alt ↓` monte ou descend le paragraphe, le titre ou l'élément de liste ; `Ctrl Maj D` le duplique, `Ctrl Entrée` coche la case.
+- **Dates dans le texte** : `@demain`, `@lundi`, `@25 déc`, `@14/07`, `@dans 3 jours`… insère un lien vers la note de ce jour (créée au besoin).
+- **Graphe** : les titres ne se chevauchent plus (les pages les plus reliées gardent le leur), titres longs tronqués, nom complet au survol.
 - **Page d'accueil** : salutation et date, création rapide (page, base, dessin, carte mentale, dossier), bloc « Aujourd'hui » (événements du jour et tâches en retard ou du jour, cochables), pages récemment modifiées et favoris. Chaque bloc peut être masqué.
 - **Barre latérale personnalisable** : afficher ou masquer chaque module (Rechercher, Nouvelle page, Accueil, Tâches, Calendrier, Favoris, Catégories, Pages, Corbeille) et changer leur ordre. Clic droit sur un module pour le masquer ou le déplacer. Options pour la pastille des tâches et les compteurs des catégories.
 - **Au démarrage** : afficher l'accueil ou reprendre la dernière page ouverte.
@@ -32,6 +37,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 - **Précédent / suivant** : `Ctrl [` et `Ctrl ]` (ou `Alt ←` / `Alt →`, ou les boutons de la souris) pour revenir aux pages et vues déjà ouvertes.
 - **Quatre nouveaux modèles** : revue de la semaine, fiche de lecture, recette, voyage (avec tableau de budget), dans une fenêtre de choix (« Nouvelle page → Depuis un modèle… », bouton « Modèle » de l'accueil) et dans la palette.
 - **Icônes de page** : plus de 120 emojis par groupe, recherche en français (« livre », « voyage »…) et n'importe quel emoji collé.
+- **Coller du Markdown** (depuis un éditeur de texte, GitHub, une IA…) le met en forme automatiquement : titres, listes, cases, code, liens.
 - **Mode focus** (`Ctrl Maj F`, Échap pour quitter) : barre latérale masquée, barre du haut qui n'apparaît qu'au survol.
 - **Apparence** : couleur d'accent (7 teintes), taille du texte, largeur et police des pages.
 

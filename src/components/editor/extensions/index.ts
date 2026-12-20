@@ -13,6 +13,7 @@ import { Callout } from "./Callout";
 import { CodeBlock } from "./CodeBlock";
 import { Embed } from "./Embed";
 import { FileBlock } from "./FileBlock";
+import { BlockMove } from "./BlockMove";
 import { FindReplace } from "./FindReplace";
 import { PageLink } from "./PageLink";
 import { SlashCommand } from "./SlashCommand";
@@ -63,6 +64,7 @@ export function buildExtensions(hooks?: EditorHooks) {
   return [
     ...base,
     FindReplace,
+    BlockMove,
     Placeholder.configure({
       includeChildren: true,
       placeholder: ({ node }) => {

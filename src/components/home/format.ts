@@ -48,6 +48,20 @@ function findJournalDate(title: string, now: Date): Date | null {
   return null;
 }
 
+/** Jours « souvenirs » à proposer à côté de la note du jour (une semaine, un mois, un an avant). */
+export function lookbackDays(now = new Date()): { label: string; date: Date }[] {
+  const y = now.getFullYear();
+  const m = now.getMonth();
+  const d = now.getDate();
+  const out = [
+    { label: "Il y a une semaine", date: new Date(y, m, d - 7) },
+    { label: "Il y a un mois", date: new Date(y, m - 1, d) },
+    { label: "Il y a un an", date: new Date(y - 1, m, d) },
+  ];
+  // 31 mars → « il y a un mois » n'existe pas : on l'omet plutôt que de tomber le 3 mars.
+  return out.filter((x, i) => i === 0 || x.date.getDate() === d);
+}
+
 export interface AgendaDay {
   date: Date;
   label: string;

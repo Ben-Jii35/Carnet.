@@ -7,10 +7,15 @@ import { api } from "../../../api";
 import { useApp } from "../../../stores/app";
 import { displayTitle } from "../../../stores/tree";
 import { Icon } from "../../common/Icon";
+import { journalDateOf, journalTitle } from "../../home/format";
+import { ensureJournal } from "../../../stores/journal";
+import { dateSuggestions, relativeName } from "../dateQuery";
 
 interface Item {
-  id: string | null; // null = créer une page
+  id: string | null; // null = créer une page (ou la note du jour si `date`)
   title: string;
+  date?: Date;
+  hint?: string;
 }
 
 const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -24,8 +29,17 @@ export function pageLinkItems(query: string): Item[] {
     .sort((a, b) => b.updatedAt - a.updatedAt)
     .slice(0, 8)
     .map((p): Item => ({ id: p.id, title: displayTitle(p) }));
-  if (q && !pages.some((p) => norm(p.title) === q)) hits.push({ id: null, title: query.trim() });
-  return hits;
+  const dates = dateSuggestions(query).map((d): Item => {
+    const title = journalTitle(d);
+    const existing = pages.find((p) => p.kind === "document" && p.title === title);
+    return { id: existing?.id ?? null, title, date: d, hint: relativeName(d) ?? undefined };
+  });
+  const dateIds = new Set(dates.map((d) => d.id).filter(Boolean));
+  const rest = hits.filter((h) => !dateIds.has(h.id));
+  // « demain » : la date d'abord ; « Ma » (Maquettes) : les pages d'abord.
+  const out = rest.some((h) => norm(h.title).startsWith(q)) ? [...rest, ...dates] : [...dates, ...rest];
+  if (q && !pages.some((p) => norm(p.title) === q) && !dates.length) out.push({ id: null, title: query.trim() });
+  return out.slice(0, 9);
 }
 
 interface Handle {
@@ -50,7 +64,7 @@ const LinkMenu = forwardRef<Handle, SuggestionProps<Item>>(function LinkMenu(pro
     <div className="slash-menu">
       {props.items.map((it, k) => (
         <button
-          key={it.id ?? "new"}
+          key={it.date ? `d${it.date.getTime()}` : (it.id ?? "new")}
           className={`slash-item compact${k === i ? " selected" : ""}`}
           onMouseEnter={() => setI(k)}
           onMouseDown={(e) => {
@@ -58,8 +72,9 @@ const LinkMenu = forwardRef<Handle, SuggestionProps<Item>>(function LinkMenu(pro
             props.command(it);
           }}
         >
-          <Icon name={it.id ? "page" : "plus"} size={15} />
-          <span className="slash-title">{it.id ? it.title : `Créer « ${it.title} »`}</span>
+          <Icon name={it.date ? "calendar" : it.id ? "page" : "plus"} size={15} />
+          <span className="slash-title">{it.id || it.date ? it.title : `Créer « ${it.title} »`}</span>
+          {it.hint && <span className="slash-hint">{it.hint}</span>}
         </button>
       ))}
     </div>
@@ -75,7 +90,11 @@ function place(el: HTMLElement, rect: DOMRect | null | undefined) {
 async function insertLink(editor: Editor, range: Range, item: Item) {
   let id = item.id;
   let label = item.title;
-  if (!id) {
+  if (!id && item.date) {
+    const p = await ensureJournal(item.date);
+    id = p.id;
+    label = p.title;
+  } else if (!id) {
     const p = await api.pageCreate(null, item.title);
     useApp.getState().upsertPage(p);
     id = p.id;
@@ -134,7 +153,7 @@ function PageLinkView({ node }: ReactNodeViewProps) {
         title={gone ? "Page supprimée" : "Ouvrir la page"}
         onClick={() => !gone && openPage(pageId)}
       >
-        <Icon name="page" size={13} />
+        <Icon name={page && journalDateOf(page.title) ? "calendar" : "page"} size={13} />
         {page ? displayTitle(page) : (node.attrs.label as string) || "Page"}
       </button>
     </NodeViewWrapper>

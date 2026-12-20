@@ -72,3 +72,16 @@ describe("aperçu de la note du jour", () => {
     expect(previewLines(null)).toEqual([]);
   });
 });
+
+describe("lookbackDays", () => {
+  it("une semaine, un mois, un an", async () => {
+    const { lookbackDays } = await import("./format");
+    const r = lookbackDays(new Date(2026, 11, 20));
+    expect(r.map((x) => x.date.toDateString())).toEqual([
+      new Date(2026, 11, 13).toDateString(),
+      new Date(2026, 10, 20).toDateString(),
+      new Date(2025, 11, 20).toDateString(),
+    ]);
+    expect(lookbackDays(new Date(2026, 2, 31)).map((x) => x.label)).toEqual(["Il y a une semaine", "Il y a un an"]);
+  });
+});
