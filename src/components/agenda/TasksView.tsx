@@ -30,15 +30,38 @@ export function TaskCheck({ task }: { task: Task }) {
   );
 }
 
-function TaskRow({ task, selected, onSelect }: { task: Task; selected: boolean; onSelect: () => void }) {
+export const REPEAT_OPTIONS: [string, string][] = [
+  ["", "Ne se répète pas"],
+  ["FREQ=DAILY", "Chaque jour"],
+  ["FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR", "Chaque jour ouvré"],
+  ["FREQ=WEEKLY", "Chaque semaine"],
+  ["FREQ=WEEKLY;INTERVAL=2", "Toutes les deux semaines"],
+  ["FREQ=MONTHLY", "Chaque mois"],
+  ["FREQ=YEARLY", "Chaque année"],
+];
+export const repeatLabel = (r: string | null) => REPEAT_OPTIONS.find(([v]) => v === r)?.[1] ?? (r ? "Répétition personnalisée" : "");
+
+function TaskRow({ task, selected, onSelect, sub }: { task: Task; selected: boolean; onSelect: () => void; sub?: boolean }) {
   const { pages, openPage } = useApp();
+  const allTasks = useAgenda((s) => s.tasks);
+  const children = allTasks.filter((t) => t.parentId === task.id);
   const page = task.pageId ? pages.find((p) => p.id === task.pageId) : undefined;
   const group = taskGroup(task.due);
   return (
-    <div className={`task-row${selected ? " selected" : ""}${task.done ? " is-done" : ""}`} onClick={onSelect}>
+    <div className={`task-row${selected ? " selected" : ""}${task.done ? " is-done" : ""}${sub ? " sub" : ""}`} onClick={onSelect}>
       <TaskCheck task={task} />
       <span className="task-title">{task.title}</span>
       <span className="task-meta">
+        {children.length > 0 && (
+          <span className="task-subcount" title="Sous-tâches terminées">
+            <Icon name="tasks" size={12} /> {children.filter((c) => c.done).length}/{children.length}
+          </span>
+        )}
+        {task.rrule && (
+          <span className="task-repeat" title={repeatLabel(task.rrule)}>
+            <Icon name="repeat" size={12} />
+          </span>
+        )}
         <CategoryChips itemType="task" itemId={task.id} max={2} />
         {task.priority > 0 && (
           <span className={`prio p${task.priority}`} title={`Priorité ${PRIORITY_LABELS[task.priority].toLowerCase()}`}>
@@ -113,6 +136,22 @@ export function TaskDetail({ task, onClose }: { task: Task; onClose: () => void 
             </option>
           ))}
         </select>
+        <label htmlFor="task-repeat">Répéter</label>
+        <select
+          id="task-repeat"
+          className="input"
+          value={task.rrule ?? ""}
+          disabled={!task.due}
+          title={task.due ? undefined : "Choisis d'abord une échéance"}
+          onChange={(e) => updateTask(task.id, { rrule: e.target.value || null })}
+        >
+          {REPEAT_OPTIONS.map(([v, l]) => (
+            <option key={v} value={v}>
+              {l}
+            </option>
+          ))}
+          {task.rrule && !REPEAT_OPTIONS.some(([v]) => v === task.rrule) && <option value={task.rrule}>Personnalisée</option>}
+        </select>
         <label>Catégories</label>
         <CategoryPicker itemType="task" itemId={task.id} label="Ajouter" />
         <label htmlFor="task-page">Page liée</label>
@@ -132,6 +171,7 @@ export function TaskDetail({ task, onClose }: { task: Task; onClose: () => void 
           )}
         </div>
       </div>
+      {!task.parentId && <Subtasks parent={task} />}
       <textarea
         className="input notes"
         placeholder="Notes"
@@ -152,6 +192,50 @@ export function TaskDetail({ task, onClose }: { task: Task; onClose: () => void 
         </button>
       </div>
     </aside>
+  );
+}
+
+function Subtasks({ parent }: { parent: Task }) {
+  const { tasks, createTask, updateTask, deleteTask } = useAgenda();
+  const [text, setText] = useState("");
+  const kids = tasks.filter((t) => t.parentId === parent.id).sort((a, b) => a.position - b.position);
+  const add = async () => {
+    const title = text.trim();
+    if (!title) return;
+    await createTask({ title, notes: "", done: false, priority: 0, due: null, pageId: null, parentId: parent.id, rrule: null });
+    setText("");
+  };
+  return (
+    <div className="subtasks">
+      <div className="field-label">
+        Sous-tâches {kids.length > 0 && `· ${kids.filter((k) => k.done).length}/${kids.length}`}
+      </div>
+      {kids.map((k) => (
+        <div key={k.id} className={`subtask${k.done ? " is-done" : ""}`}>
+          <TaskCheck task={k} />
+          <input
+            className="subtask-title"
+            defaultValue={k.title}
+            aria-label="Sous-tâche"
+            onBlur={(e) => e.target.value.trim() && e.target.value !== k.title && updateTask(k.id, { title: e.target.value })}
+            onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+          />
+          <button className="icon-btn tiny" title="Supprimer" onClick={() => deleteTask(k.id)}>
+            <Icon name="close" size={12} />
+          </button>
+        </div>
+      ))}
+      <div className="subtask add">
+        <Icon name="plus" size={13} className="muted" />
+        <input
+          className="subtask-title"
+          value={text}
+          placeholder="Ajouter une sous-tâche"
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && add()}
+        />
+      </div>
+    </div>
   );
 }
 
@@ -205,8 +289,10 @@ export function TasksView() {
     return () => window.clearInterval(t);
   }, [loadTasks]);
 
-  const todo = tasks.filter((t) => !t.done);
-  const done = tasks.filter((t) => t.done).sort((a, b) => (b.completedAt ?? 0) - (a.completedAt ?? 0));
+  const isChild = (t: Task) => !!t.parentId && allTasks.some((p) => p.id === t.parentId);
+  const childrenOf = (id: string, done: boolean) => allTasks.filter((t) => t.parentId === id && t.done === done);
+  const todo = tasks.filter((t) => !t.done && !isChild(t));
+  const done = tasks.filter((t) => t.done && !isChild(t)).sort((a, b) => (b.completedAt ?? 0) - (a.completedAt ?? 0));
   const groups = GROUP_ORDER.map((g) => ({ g, items: todo.filter((t) => taskGroup(t.due) === g) })).filter((x) => x.items.length);
   const sel = tasks.find((t) => t.id === selected);
 
@@ -257,7 +343,12 @@ export function TasksView() {
                   {GROUP_LABELS[g]} <span className="count">{items.length}</span>
                 </h4>
                 {items.map((t) => (
-                  <TaskRow key={t.id} task={t} selected={t.id === selected} onSelect={() => setSelected(t.id)} />
+                  <div key={t.id}>
+                    <TaskRow task={t} selected={t.id === selected} onSelect={() => setSelected(t.id)} />
+                    {childrenOf(t.id, false).map((c) => (
+                      <TaskRow key={c.id} task={c} sub selected={c.id === selected} onSelect={() => setSelected(c.id)} />
+                    ))}
+                  </div>
                 ))}
               </section>
             ))}

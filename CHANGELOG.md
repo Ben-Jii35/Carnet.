@@ -17,6 +17,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 - **Exporter tout le coffre en Markdown** (Paramètres → Coffre et sauvegardes, ou palette) : arborescence conservée, images dans `assets/`, cartes mentales en listes ; les pages verrouillées ne sont jamais exportées.
 - **Importer un dossier Markdown** (Obsidian, export Notion, Logseq…) : sous-dossiers recréés, images importées, identifiants Notion retirés des noms, dossiers cachés (`.obsidian`…) ignorés.
 - **Dupliquer** une page, un dessin ou une carte mentale (menu de la page).
+- **Sous-tâches** (un niveau) avec progression, et **tâches répétées** (chaque jour, semaine, mois, année, jours ouvrés) : cocher fait avancer l'échéance et décoche les sous-tâches. Migration de schéma 8.
 - **Mode focus** (`Ctrl Maj F`, Échap pour quitter) : barre latérale masquée, barre du haut qui n'apparaît qu'au survol.
 - **Apparence** : couleur d'accent (7 teintes), taille du texte, largeur et police des pages.
 

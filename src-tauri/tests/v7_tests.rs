@@ -14,7 +14,7 @@ fn new_vault() -> (TempDir, Vault) {
 }
 
 fn task(title: &str, due: Option<&str>) -> TaskInput {
-    TaskInput { title: title.into(), notes: String::new(), done: false, priority: 0, due: due.map(String::from), page_id: None }
+    TaskInput { title: title.into(), notes: String::new(), done: false, priority: 0, due: due.map(String::from), page_id: None, parent_id: None, rrule: None }
 }
 
 fn event(cal: &str, title: &str, start: &str, end: Option<&str>, all_day: bool, rrule: Option<&str>) -> EventInput {

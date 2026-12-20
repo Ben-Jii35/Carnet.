@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { api } from "../api";
 import type { Calendar, Task, TaskInput } from "../api/types";
 import { useApp } from "./app";
+import { dueLabel } from "../components/agenda/dates";
 
 export const taskInput = (t: Task): TaskInput => ({
   title: t.title,
@@ -10,6 +11,8 @@ export const taskInput = (t: Task): TaskInput => ({
   priority: t.priority,
   due: t.due,
   pageId: t.pageId,
+  parentId: t.parentId,
+  rrule: t.rrule,
 });
 
 interface AgendaStore {
@@ -61,13 +64,18 @@ export const useAgenda = create<AgendaStore>((set, get) => ({
     try {
       const saved = await api.taskUpdate(id, next);
       set({ tasks: get().tasks.map((t) => (t.id === id ? saved : t)) });
+      // Tâche répétée : elle repart à l'échéance suivante et ses sous-tâches sont remises à faire.
+      if (patch.done && !saved.done && saved.rrule) {
+        await get().loadTasks();
+        if (saved.due) useApp.getState().toast(`Tâche répétée : prochaine échéance ${dueLabel(saved.due)}`);
+      }
     } catch (e) {
       useApp.getState().fail(e);
       await get().loadTasks();
     }
   },
   deleteTask: async (id) => {
-    set({ tasks: get().tasks.filter((t) => t.id !== id) });
+    set({ tasks: get().tasks.filter((t) => t.id !== id && t.parentId !== id) });
     await api.taskDelete(id).catch(useApp.getState().fail);
   },
   bumpEvents: () => set({ eventsVersion: get().eventsVersion + 1 }),

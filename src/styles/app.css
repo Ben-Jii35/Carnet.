@@ -468,6 +468,8 @@ input[type="date"].input, input[type="time"].input { padding: 5px 8px; color-sch
 .input.notes { width: 100%; resize: vertical; line-height: 1.5; }
 .form-grid { display: grid; grid-template-columns: 96px 1fr; gap: 8px 12px; align-items: center; font-size: 13.5px; }
 .form-grid > label { color: var(--fg-muted); }
+.form-grid > * { min-width: 0; }
+.form-grid > .input, .form-grid > select, .form-grid > input { width: 100%; box-sizing: border-box; }
 .row.spread { justify-content: space-between; flex-wrap: wrap; }
 .flip { transform: scaleX(-1); }
 .icon-btn.tiny { width: 22px; height: 22px; }
@@ -818,3 +820,15 @@ button.chip:hover { color: var(--fg); border-color: var(--accent); }
 .history-date::first-letter { text-transform: uppercase; }
 .history-preview { overflow: auto; padding: 4px 12px 20px; border-radius: 8px; background: var(--bg); }
 .editor.readonly { pointer-events: none; }
+/* Sous-tâches et répétitions */
+.task-row.sub { margin-left: 28px; padding-top: 4px; padding-bottom: 4px; font-size: 14px; }
+.task-subcount, .task-repeat { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; color: var(--fg-muted); }
+.subtasks { display: flex; flex-direction: column; gap: 2px; }
+.subtasks .field-label { margin-bottom: 4px; }
+.subtask { display: flex; align-items: center; gap: 8px; padding: 2px 4px; border-radius: 6px; }
+.subtask:hover { background: var(--bg-hover); }
+.subtask.add { padding-left: 6px; }
+.subtask-title { flex: 1; border: 0 !important; background: transparent !important; padding: 4px 2px !important; font-size: 14px; min-width: 0; }
+.subtask.is-done .subtask-title { color: var(--fg-muted); text-decoration: line-through; }
+.subtask .icon-btn { opacity: 0; }
+.subtask:hover .icon-btn { opacity: 1; }

@@ -17,6 +17,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("migrations/005_agenda.sql"),
     include_str!("migrations/006_categories.sql"),
     include_str!("migrations/007_versions.sql"),
+    include_str!("migrations/008_tasks_subtasks_repeat.sql"),
 ];
 
 /// Version de schéma attendue par cette version de l'application.
