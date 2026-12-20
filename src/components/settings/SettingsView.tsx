@@ -231,7 +231,7 @@ const SECTIONS: Section[] = [
 ];
 
 function Writing() {
-  const { typography, setTypography, globalShortcut, setGlobalShortcut, spellcheck, setSpellcheck } = usePrefs();
+  const { typography, setTypography, globalShortcut, setGlobalShortcut, spellcheck, setSpellcheck, typewriter, setTypewriter } = usePrefs();
   return (
     <>
     <section className="card">
@@ -248,6 +248,11 @@ function Writing() {
         Souligner les fautes d'orthographe
       </label>
       <p className="muted small">Correcteur du système, en français. Il ne s'applique qu'aux pages ouvertes après le changement.</p>
+      <label className="check">
+        <input type="checkbox" checked={typewriter} onChange={(e) => setTypewriter(e.target.checked)} />
+        Défilement machine à écrire en mode focus
+      </label>
+      <p className="muted small">La ligne que tu écris reste au milieu de l'écran (mode focus : Ctrl Maj F).</p>
     </section>
     <section className="card">
       <h3>Capture rapide</h3>

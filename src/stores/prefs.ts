@@ -123,6 +123,8 @@ export interface Prefs {
   globalShortcut: boolean;
   /** Soulignement des fautes par le correcteur du système. */
   spellcheck: boolean;
+  /** Mode focus : la ligne en cours reste au milieu de l'écran (défilement « machine à écrire »). */
+  typewriter: boolean;
 }
 
 export const DEFAULT_PREFS: Prefs = {
@@ -139,6 +141,7 @@ export const DEFAULT_PREFS: Prefs = {
   typography: true,
   globalShortcut: false,
   spellcheck: true,
+  typewriter: false,
 };
 
 /** Applique l'apparence au document : couleur d'accent, taille du texte, largeur et police des pages. */
@@ -169,6 +172,7 @@ export function normalizePrefs(raw: unknown): Prefs {
     typography?: unknown;
     globalShortcut?: unknown;
     spellcheck?: unknown;
+    typewriter?: unknown;
   };
   const r = (raw && typeof raw === "object" ? raw : {}) as Loose;
   const sb = r.sidebar ?? {};
@@ -207,6 +211,7 @@ export function normalizePrefs(raw: unknown): Prefs {
     typography: r.typography !== false,
     globalShortcut: r.globalShortcut === true,
     spellcheck: r.spellcheck !== false,
+    typewriter: r.typewriter === true,
   };
 }
 
@@ -255,14 +260,15 @@ interface PrefsStore extends Prefs {
   setTypography: (on: boolean) => void;
   setGlobalShortcut: (on: boolean) => void;
   setSpellcheck: (on: boolean) => void;
+  setTypewriter: (on: boolean) => void;
 }
 
 export const usePrefs = create<PrefsStore>((set, get) => {
   const save = (patch: Partial<Prefs>) => {
     set(patch);
-    const { sidebar, homeHidden, startView, appearance, reminders, typography, globalShortcut, spellcheck } = get();
+    const { sidebar, homeHidden, startView, appearance, reminders, typography, globalShortcut, spellcheck, typewriter } = get();
     try {
-      localStorage.setItem(KEY, JSON.stringify({ sidebar, homeHidden, startView, appearance, reminders, typography, globalShortcut, spellcheck }));
+      localStorage.setItem(KEY, JSON.stringify({ sidebar, homeHidden, startView, appearance, reminders, typography, globalShortcut, spellcheck, typewriter }));
     } catch {
       /* stockage plein ou indisponible : la préférence reste pour la session */
     }
@@ -287,6 +293,7 @@ export const usePrefs = create<PrefsStore>((set, get) => {
     setTypography: (typography) => save({ typography }),
     setGlobalShortcut: (globalShortcut) => save({ globalShortcut }),
     setSpellcheck: (spellcheck) => save({ spellcheck }),
+    setTypewriter: (typewriter) => save({ typewriter }),
   };
 });
 

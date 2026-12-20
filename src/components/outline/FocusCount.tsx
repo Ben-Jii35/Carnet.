@@ -1,5 +1,6 @@
 import type { Editor } from "@tiptap/core";
 import { useEffect, useState } from "react";
+import { usePrefs } from "../../stores/prefs";
 import { useWordGoals } from "../../stores/wordGoals";
 import { docStats } from "./stats";
 
@@ -22,6 +23,33 @@ export function FocusCount({ editor, pageId }: { editor: Editor | null; pageId: 
       editor.off("update", update);
     };
   }, [editor]);
+
+  // Défilement « machine à écrire » : la ligne du curseur reste vers le milieu de l'écran.
+  const typewriter = usePrefs((st) => st.typewriter);
+  useEffect(() => {
+    if (!typewriter || !editor || editor.isDestroyed) return;
+    const scroller = document.querySelector(".main");
+    if (!scroller) return;
+    let raf = 0;
+    const center = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        if (editor.isDestroyed || !editor.isFocused || !editor.state.selection.empty) return;
+        const { top } = editor.view.coordsAtPos(editor.state.selection.head);
+        const box = scroller.getBoundingClientRect();
+        const delta = top - (box.top + box.height * 0.45);
+        if (Math.abs(delta) > 4) scroller.scrollBy({ top: delta, behavior: "auto" });
+      });
+    };
+    editor.on("selectionUpdate", center);
+    editor.on("update", center);
+    center();
+    return () => {
+      cancelAnimationFrame(raf);
+      editor.off("selectionUpdate", center);
+      editor.off("update", center);
+    };
+  }, [typewriter, editor]);
 
   if (words === null) return null;
   const n = goal ?? words;
