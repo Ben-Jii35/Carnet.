@@ -81,6 +81,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 - L'assistant IA et le sommaire utilisent toujours l'instance d'éditeur réellement affichée.
 
 ### Modifié
+- Démarrage plus léger : paramètres, corbeille, calendrier et graphe sont chargés à la première ouverture.
 - **Réglages → Paramètres** : vrai menu rangé par catégories (Général, Barre latérale, Accueil, Raccourcis clavier, Coffre et sauvegardes, Catégories et propriétés, Pages verrouillées, Assistant IA, À propos), avec recherche d'un réglage. Mêmes icônes que dans le reste de l'application.
 
 ## [0.8.0] — V8 — 2026-12-19
