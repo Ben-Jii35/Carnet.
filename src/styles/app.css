@@ -928,3 +928,14 @@ button.chip:hover { color: var(--fg); border-color: var(--accent); }
 /* Quoi de neuf */
 .news-list { display: flex; flex-direction: column; gap: 12px; margin: 4px 0 16px; max-width: 520px; }
 .news-item { display: flex; flex-direction: column; gap: 2px; font-size: 14px; line-height: 1.45; }
+
+/* Paramètres en fenêtre étroite : rien ne déborde de la carte. */
+.segmented { flex-wrap: wrap; max-width: 100%; }
+.appearance-grid > * { min-width: 0; }
+.appearance-grid .segmented { justify-self: start; }
+@media (max-width: 1100px) {
+  .settings-nav { width: 200px; padding-left: 12px; }
+  .settings-content { padding: 28px 24px 64px; }
+  .appearance-grid { grid-template-columns: 1fr; gap: 6px; }
+  .appearance-grid > span:not(:first-child) { margin-top: 8px; }
+}
