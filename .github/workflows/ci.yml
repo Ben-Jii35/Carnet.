@@ -146,7 +146,6 @@ jobs:
             echo
             echo "- **Linux** : \`.AppImage\` (toutes distributions), \`.deb\` (Debian, Ubuntu), \`.rpm\` (Fedora, openSUSE)"
             echo "- **Windows** : \`.exe\` (installateur) ou \`.msi\`"
-            echo "- **Android** (expérimental) : \`.apk\`, ajouté par le workflow Android"
             echo "- **macOS** : \`.dmg\` universel (Intel et Apple Silicon), non signé : clic droit → Ouvrir au premier lancement"
             echo "- **Extension web clipper** : \`carnet-clipper.zip\` (Firefox, Chrome, Edge, Brave), voir \`clipper/README.md\`"
           } >> notes.md

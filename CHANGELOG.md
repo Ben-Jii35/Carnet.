@@ -4,6 +4,8 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+## [1.0.0] — V1 — 2026-12-20
+
 ### Ajouté
 
 - **Choix du coffre au premier lancement** : écran sobre « Créer un coffre » (nom + emplacement, Documents proposé d'office) ou « Ouvrir un coffre existant », avec les coffres récents (introuvables grisés, retrait de la liste). Changer de coffre : menu du coffre dans la barre latérale (« Gérer les coffres… ») ou Paramètres → Coffre. Option « Au démarrage, demander quel coffre ouvrir ».
