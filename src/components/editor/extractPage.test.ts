@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { dropTitleBlock, extractTitle } from "./extractPage";
+import { dropTitleBlock, extractTitle, splitClipboard } from "./extractPage";
 
 describe("extractTitle", () => {
   it("prend la première ligne non vide", () => {
@@ -29,5 +29,14 @@ describe("dropTitleBlock", () => {
 describe("extractTitle ponctuation", () => {
   it("retire le point final", () => {
     expect(extractTitle("Budget serré, fin janvier.")).toBe("Budget serré, fin janvier");
+  });
+});
+
+describe("splitClipboard", () => {
+  it("un titre en tête devient le titre de la page", () => {
+    expect(splitClipboard("\n# Plan de voyage\n\n- train")).toEqual({ title: "Plan de voyage", body: "\n- train" });
+  });
+  it("sinon la première ligne, sans puce, et tout le texte reste", () => {
+    expect(splitClipboard("- Acheter du pain\n- Lait")).toEqual({ title: "Acheter du pain", body: "- Acheter du pain\n- Lait" });
   });
 });
