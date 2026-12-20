@@ -1012,3 +1012,4 @@ body:has(.editor .ProseMirror[contenteditable="false"]) .drag-grip { display: no
 /* Aide sous une case à cocher : collée à son libellé et alignée sur le texte. */
 .card > .check + p.small { margin: -6px 0 2px 26px; }
 .db-empty { margin: 8px 2px; }
+.mention-all { display: block; margin: 2px 0 6px; font-size: 13px; color: var(--accent); }
