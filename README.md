@@ -11,6 +11,12 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/Ben-Jii35/Carnet.-/releases/latest"><b>⬇ Télécharger Carnet</b></a>
+  ·
+  <a href="https://github.com/Ben-Jii35/Carnet.-/releases/latest"><img src="https://img.shields.io/github/v/release/Ben-Jii35/Carnet.-?label=version" alt="Dernière version"></a>
+</p>
+
+<p align="center">
   <img src="docs/screenshots/01-accueil.jpg" alt="Page d'accueil de Carnet">
 </p>
 
@@ -18,7 +24,7 @@
 
 Carnet est une application de prise de notes **qui garde tout sur ton ordinateur** : pas de compte, pas de cloud, pas d'abonnement. Un éditeur par blocs façon Notion, une note du jour, des tâches, un calendrier, des bases de données, des dessins et des cartes mentales, reliés entre eux par des liens `[[…]]`. Tes données vivent dans un simple dossier (SQLite + fichiers), sauvegardé automatiquement.
 
-> Version actuelle : **0.8.0**. Voir le [CHANGELOG](CHANGELOG.md) et le [plan des versions](docs/ARCHITECTURE.md#7-plan-des-versions).
+> Version actuelle : **0.9.0**. Voir le [CHANGELOG](CHANGELOG.md) et le [plan des versions](docs/ARCHITECTURE.md#7-plan-des-versions).
 
 ## Aperçu
 
@@ -152,11 +158,13 @@ Apparence (thème, couleur d'accent, taille, police), barre latérale personnali
 
 ## Installation
 
-Les paquets sont produits par la CI à chaque commit sur `main` (onglet **Actions** → dernier run → *Artifacts*) et attachés aux releases.
+**[⬇ Télécharger la dernière version](https://github.com/Ben-Jii35/Carnet.-/releases/latest)** (Linux, Windows, macOS) : les fichiers sont dans la section *Assets* de la release.
 
-- **Debian / Ubuntu** : `sudo apt install ./Carnet_0.8.0_amd64.deb`
-- **AppImage** : `chmod +x Carnet_0.8.0_amd64.AppImage && ./Carnet_0.8.0_amd64.AppImage`
-- **Fedora / openSUSE** : `sudo dnf install ./Carnet-0.8.0-1.x86_64.rpm`
+Chaque tag `vX.Y.Z` publie automatiquement une release avec tous les paquets.
+
+- **Debian / Ubuntu** : `sudo apt install ./Carnet_0.9.0_amd64.deb`
+- **AppImage** : `chmod +x Carnet_0.9.0_amd64.AppImage && ./Carnet_0.9.0_amd64.AppImage`
+- **Fedora / openSUSE** : `sudo dnf install ./Carnet-0.9.0-1.x86_64.rpm`
 - **Arch Linux** : `PKGBUILD` AUR dans `packaging/aur/` (`makepkg -si`).
 - **Windows** : installateur `.exe` (NSIS) ou `.msi`.
 - **macOS** (10.15+, Intel et Apple Silicon) : ouvrir le `.dmg` et glisser Carnet dans Applications. L'app n'est pas encore signée par Apple : au premier lancement, clic droit sur Carnet → **Ouvrir**, ou `xattr -dr com.apple.quarantine /Applications/Carnet.app`.
