@@ -980,3 +980,12 @@ body:has(.editor .ProseMirror[contenteditable="false"]) .drag-grip { display: no
 .vault-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
 .vault-stat { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; }
 .vault-stat strong { font-size: 18px; font-weight: 600; }
+
+/* Sections repliables */
+.fold-toggle { display: inline-grid; vertical-align: middle; margin-left: .35em; width: 1.3em; height: 1.3em; place-items: center; padding: 0; border: 0; background: transparent; color: var(--fg-muted); font-size: .55em; line-height: 1; border-radius: 4px; cursor: pointer; opacity: 0; transition: opacity .12s, transform .12s; user-select: none; }
+.ProseMirror :is(h1, h2, h3):hover > .fold-toggle, .fold-toggle.closed { opacity: 1; }
+.fold-toggle::before { content: "▾"; }
+.fold-toggle:hover { background: var(--bg-hover); color: var(--fg); }
+.fold-toggle.closed { transform: rotate(-90deg); }
+.ProseMirror .fold-hidden { display: none !important; }
+@media print { .ProseMirror .fold-hidden { display: revert !important; } .fold-toggle { display: none !important; } }
