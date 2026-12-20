@@ -6,6 +6,8 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ### Ajouté
 
+- **Web clipper** : enregistre une page web dans Carnet. Colle son adresse dans `Ctrl K` (ou Nouvelle page → Page web) : l'article est gardé sans menus ni publicités, ses images sont rangées dans le coffre, la source et la date sont notées en tête, dans le dossier « Pages web ».
+- **Extension de navigateur** (Firefox, Chrome, Edge, Brave, dossier `clipper/`) : un bouton ou un clic droit envoie l'article ou la sélection à Carnet, tel que tu le vois (pages d'abonnés comprises). Liaison par jeton dans Paramètres → Web clipper ; réception coupée par défaut, uniquement sur l'ordinateur (`127.0.0.1`).
 - **PDF dans la page** : un PDF joint (menu `/` → Fichier, ou glissé dans la page) s'affiche et se lit sans quitter Carnet : zoom, plein écran, pages chargées à la demande. Un fichier PDF déjà joint s'ouvre ainsi avec « Afficher ».
 - **Annoter un PDF** : sélectionne du texte pour le surligner (4 couleurs) et y attacher une note. Le panneau « Annotations » liste tout, mène à la bonne page et copie citations et notes dans la page. Les annotations restent dans le coffre, le fichier n'est pas modifié.
 - **Texte des PDF dans la recherche** : `Ctrl K` trouve un mot dans un PDF joint et dans tes notes d'annotation.

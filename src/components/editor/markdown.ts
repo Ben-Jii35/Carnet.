@@ -2,7 +2,7 @@ import { Editor, type JSONContent } from "@tiptap/core";
 import { buildExtensions } from "./extensions";
 
 /** Conversions sans interface entre le document TipTap et le Markdown. */
-function headless(content?: JSONContent) {
+function headless(content?: JSONContent | string) {
   return new Editor({ extensions: buildExtensions(), content: content ?? "" });
 }
 
@@ -10,6 +10,16 @@ export function docToMarkdown(doc: unknown): string {
   const ed = headless(doc as JSONContent);
   try {
     return ed.getMarkdown();
+  } finally {
+    ed.destroy();
+  }
+}
+
+/** HTML (page web, presse-papiers) → document : seuls les blocs connus de l'éditeur sont gardés. */
+export function htmlToDoc(html: string): JSONContent {
+  const ed = headless(html);
+  try {
+    return ed.getJSON();
   } finally {
     ed.destroy();
   }

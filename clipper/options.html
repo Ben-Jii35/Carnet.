@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="popup.css" />
+    <style>body { width: 340px; }</style>
+  </head>
+  <body>
+    <label for="token"><strong>Jeton de Carnet</strong></label>
+    <p class="muted">Dans Carnet : Paramètres → Web clipper → « Recevoir les pages de l'extension », puis « Copier ».</p>
+    <input id="token" autocomplete="off" spellcheck="false" placeholder="32 caractères" />
+    <button id="save" class="primary">Enregistrer</button>
+    <p id="message" class="muted" role="status"></p>
+    <script src="options.js"></script>
+  </body>
+</html>

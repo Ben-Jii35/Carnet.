@@ -29,6 +29,7 @@ import { useAgenda } from "./stores/agenda";
 import { usePrefs } from "./stores/prefs";
 import { startReminders } from "./stores/reminders";
 import { startGlobalShortcut } from "./stores/globalShortcut";
+import { startClipper } from "./stores/clipper";
 import { useReadOnly } from "./stores/readOnly";
 import { getTrashAuto, runTrashAuto } from "./stores/trashAuto";
 
@@ -86,6 +87,7 @@ export default function App() {
   }, [vault?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => startGlobalShortcut(), []);
+  useEffect(() => startClipper(), []);
 
   useEffect(() => {
     init();

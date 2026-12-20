@@ -14,6 +14,8 @@ import { openWeeklyReview } from "../../stores/review";
 import { openTemplatePicker } from "../common/TemplatePicker";
 import { VaultSwitcher } from "./VaultSwitcher";
 import { openImportDialog } from "../common/ImportDialog";
+import { askText } from "../common/prompt";
+import { clipUrl } from "../../stores/webClip";
 import { openJournal } from "../../stores/journal";
 import { journalTitle } from "../home/format";
 
@@ -26,6 +28,11 @@ export async function createDatabase(parentId: string | null) {
   } catch (e) {
     fail(e);
   }
+}
+
+async function askClipUrl() {
+  const url = await askText({ title: "Enregistrer une page web", label: "Adresse", placeholder: "https://…", confirmLabel: "Enregistrer" });
+  if (url?.trim()) void clipUrl(url);
 }
 
 type DropPos = "before" | "inside" | "after";
@@ -64,6 +71,7 @@ export function Sidebar() {
     { label: "Carte mentale", onClick: () => createPage(null, "mindmap") },
     { label: "Depuis un modèle…", onClick: openTemplatePicker },
     { label: "Revue de la semaine", onClick: () => void openWeeklyReview() },
+    { label: "Page web (adresse)…", onClick: () => void askClipUrl() },
     { label: "Importer (Notion, Obsidian, Markdown, CSV)…", onClick: openImportDialog },
   ];
 

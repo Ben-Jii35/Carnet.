@@ -8,6 +8,7 @@ const NEWS_ID = "2026-12-v10";
 const KEY = "carnet.newsSeen";
 
 const NEWS: { title: string; text: string }[] = [
+  { title: "Garder une page web", text: "Colle une adresse dans Ctrl K : l'article arrive dans « Pages web », sans publicités, images comprises. L'extension pour Firefox et Chrome envoie la page ou la sélection d'un clic (Paramètres → Web clipper)." },
   { title: "Lire et annoter les PDF", text: "Glisse un PDF dans une page : il s'affiche, se surligne et s'annote. Son texte et tes notes sont trouvés par Ctrl K. Clic sur une image puis « Extraire le texte » : reconnaissance hors ligne, aussi pour les PDF scannés." },
   { title: "Venir de Notion ou d'Obsidian", text: "Nouvelle page → Importer. L'archive .zip de Notion arrive telle quelle : sous-pages, images, liens et bases de données. D'Obsidian : [[liens]], ![[images]], encadrés et en-têtes YAML. Un CSV devient une base." },
   { title: "Note du jour", text: "Ctrl Maj J ou le module de la barre latérale. Les cases non cochées de la veille se reprennent en un clic. « Revue de la semaine » fait le bilan des 7 derniers jours. Agenda du jour en tête, flèches veille / lendemain, souvenirs et série sur l'accueil." },

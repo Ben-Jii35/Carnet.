@@ -8,6 +8,8 @@ import { useCategories } from "../../stores/categories";
 import { dueLabel, parseQuickTask } from "../agenda/dates";
 import { exportVault, importFolder } from "../../stores/vaultExport";
 import { openImportDialog } from "../common/ImportDialog";
+import { clipUrl } from "../../stores/webClip";
+import { askText } from "../common/prompt";
 import { displayTitle } from "../../stores/tree";
 import { Icon, kindIcon, type IconName } from "../common/Icon";
 import { createDatabase } from "../sidebar/Sidebar";
@@ -178,6 +180,14 @@ function actions(): Action[] {
       },
     },
     { label: "Exporter tout le coffre en Markdown", icon: "download", run: () => void exportVault() },
+    {
+      label: "Enregistrer une page web…",
+      icon: "link",
+      run: async () => {
+        const url = await askText({ title: "Enregistrer une page web", label: "Adresse", placeholder: "https://…", confirmLabel: "Enregistrer" });
+        if (url?.trim()) void clipUrl(url);
+      },
+    },
     { label: "Importer depuis Notion, Obsidian ou Markdown…", icon: "upload", run: openImportDialog },
     { label: "Importer un export Notion (.zip)", icon: "archive", run: () => void importFolder("notion") },
     { label: "Importer un CSV en base de données (Excel, Notion…)", icon: "table", run: () => void importCsv() },
@@ -302,7 +312,11 @@ export function SearchPalette() {
     const text = query.trim();
     const quick = parseQuickTask(text);
     const exact = live.some((p) => displayTitle(p).toLowerCase() === text.toLowerCase());
+    const isUrl = /^(https?:\/\/)?[\w-]+(\.[\w-]+)+(\/\S*)?$/i.test(text) && !/\s/.test(text);
     const create: Item[] = [
+      ...(isUrl
+        ? [{ key: "c:clip", section: "Créer" as const, label: `Enregistrer la page web ${text}`, icon: <Icon name="link" size={15} />, run: close(() => void clipUrl(text)) }]
+        : []),
       ...(exact
         ? []
         : [{ key: "c:page", section: "Créer" as const, label: `Page « ${text} »`, icon: <Icon name="plus" size={15} />, run: close(() => void useApp.getState().createPage(null, "document", text)) }]),
