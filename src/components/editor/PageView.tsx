@@ -27,6 +27,7 @@ import { PageTasks } from "./PageTasks";
 import { CarryOver } from "./CarryOver";
 import { sameDay } from "../agenda/dates";
 import { FindBar, takePendingFind } from "./FindBar";
+import { scrollToHeading, takePendingAnchor } from "./anchor";
 import { HistoryDialog } from "../history/HistoryDialog";
 import { fromTiptapDoc, toMarkdownList, toSvg, toTiptapDoc } from "../mindmap/model";
 
@@ -91,6 +92,8 @@ export function PageView({ id }: { id: string }) {
       setFindInit(q);
       setFind("find");
     }
+    const anchor = takePendingAnchor(id);
+    if (anchor) requestAnimationFrame(() => !editorState.isDestroyed && scrollToHeading(editorState, anchor));
   }, [editorState, id]);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [reload, setReload] = useState(0);
