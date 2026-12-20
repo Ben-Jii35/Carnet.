@@ -29,7 +29,6 @@ import { AiSettings } from "./AiSettings";
 import { ClipperSettings } from "./ClipperSettings";
 import { CategoriesSettings } from "../categories/CategoriesSettings";
 import { flushAll } from "../editor/autosave";
-import { ExperimentalSettings } from "../../experimental/sync/SyncSettings";
 import { exportVault } from "../../stores/vaultExport";
 import { openImportDialog } from "../common/ImportDialog";
 import { getJournalTemplate, setJournalTemplate } from "../../stores/journal";
@@ -232,15 +231,7 @@ const SECTIONS: Section[] = [
     keywords: tl("web clipper page internet article navigateur extension firefox chrome url lien enregistrer"),
     Component: ClipperSettings,
   },
-  {
-    id: "experimental",
-    label: tl("Expérimental"),
-    icon: "refresh",
-    group: "Avancé",
-    description: tl("Fonctions en test, comme la synchro entre appareils."),
-    keywords: "synchro synchronisation appareils telephone mobile android webdav syncthing dropbox drive nextcloud test beta sync devices phone experimental",
-    Component: ExperimentalSettings,
-  },
+
   {
     id: "about",
     label: tl("À propos"),

@@ -7,9 +7,7 @@ import "./styles/editor.css";
 import { lang } from "./i18n";
 
 document.documentElement.lang = lang();
-import { startMobile } from "./experimental/mobile/mobile";
 
-startMobile();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
