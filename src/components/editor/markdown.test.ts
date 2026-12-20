@@ -21,6 +21,25 @@ describe("conversion Markdown", () => {
     expect(md).toMatch(/- \[x\] fait/);
   });
 
+  it("exporte le surlignage, ignore la couleur et la table des matières", () => {
+    const md = docToMarkdown({
+      type: "doc",
+      content: [
+        { type: "tableOfContents" },
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "clé", marks: [{ type: "highlight", attrs: { color: "rgba(255, 212, 0, 0.35)" } }] },
+            { type: "text", text: " rouge", marks: [{ type: "textStyle", attrs: { color: "#e5484d" } }] },
+          ],
+        },
+      ],
+    });
+    expect(md).toContain("==clé==");
+    expect(md).toContain("rouge");
+    expect(md).not.toContain("#e5484d");
+  });
+
   it("importe le Markdown et retrouve les images du coffre", () => {
     const doc = markdownToDoc(`# H1\n\nTexte **gras**\n\n![x](carnet-file:${ID})\n\n| a | b |\n|---|---|\n| 1 | 2 |\n`);
     const types = (doc.content ?? []).map((n) => n.type);

@@ -91,3 +91,29 @@ export function agendaDays(
   }
   return { overdue, days: out };
 }
+
+interface PMNode {
+  type?: string;
+  text?: string;
+  attrs?: Record<string, unknown>;
+  content?: PMNode[];
+}
+
+const nodeText = (n: PMNode): string =>
+  n.type === "text" ? (n.text ?? "") : n.type === "pageLink" ? String(n.attrs?.label ?? "") : (n.content ?? []).map(nodeText).join("");
+
+/** Dernières lignes lisibles d'un document (aperçu de la note du jour sur l'accueil). */
+export function previewLines(doc: unknown, max = 6): { text: string; kind: "h" | "p" | "todo" | "done" }[] {
+  const out: { text: string; kind: "h" | "p" | "todo" | "done" }[] = [];
+  const walk = (n: PMNode) => {
+    if (n.type === "heading") out.push({ text: nodeText(n), kind: "h" });
+    else if (n.type === "paragraph") out.push({ text: nodeText(n), kind: "p" });
+    else if (n.type === "taskItem") {
+      const [first, ...rest] = n.content ?? [];
+      out.push({ text: first ? nodeText(first) : "", kind: n.attrs?.checked ? "done" : "todo" });
+      rest.forEach(walk);
+    } else (n.content ?? []).forEach(walk);
+  };
+  walk((doc ?? {}) as PMNode);
+  return out.filter((l) => l.text.trim()).slice(-max);
+}

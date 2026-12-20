@@ -64,6 +64,8 @@ export function slashItems(hooks: EditorHooks): SlashItem[] {
       run: (e, r) => chain(e, r).toggleCodeBlock().run() },
     { title: "Tableau", hint: "3 × 3 avec en-tête", icon: "▦", keywords: ["tableau", "table", "grille"],
       run: (e, r) => chain(e, r).insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run() },
+    { title: "Table des matières", hint: "Titres de la page, cliquables", icon: "≡", keywords: ["table", "matieres", "sommaire", "toc", "plan"],
+      run: (e, r) => chain(e, r).insertTableOfContents().run() },
     { title: "Séparateur", hint: "( --- )", icon: "—", keywords: ["separateur", "ligne", "hr", "divider"],
       run: (e, r) => chain(e, r).setHorizontalRule().run() },
     { title: "Lien vers une page", hint: "( @ ou [[ )", icon: "↗", keywords: ["lien", "page", "mention", "link"],
