@@ -23,6 +23,8 @@ export const api = {
   pageSetTemplate: (id: string, template: boolean) => invoke<T.PageMeta>("page_set_template", { id, template }),
   pageSetCover: (id: string, fileId: string | null) => invoke<T.PageMeta>("page_set_cover", { id, fileId }),
   pageBacklinks: (id: string) => invoke<T.PageMeta[]>("page_backlinks", { id }),
+  pageUnlinkedMentions: (id: string) => invoke<T.SearchHit[]>("page_unlinked_mentions", { id }),
+  pageLinkMention: (source: string, target: string) => invoke<boolean>("page_link_mention", { source, target }),
   pageLinksAll: () => invoke<[string, string][]>("page_links_all"),
   pageMove: (id: string, parentId: string | null, index: number) =>
     invoke<T.PageMeta>("page_move", { id, parentId, index }),

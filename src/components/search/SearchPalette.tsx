@@ -10,7 +10,7 @@ import { createDatabase } from "../sidebar/Sidebar";
 import { matchScore } from "./match";
 
 /** Affiche l'extrait FTS5 en surlignant les termes trouvés (`[[…]]`). */
-function Snippet({ text }: { text: string }) {
+export function Snippet({ text }: { text: string }) {
   const parts = text.split(/(\[\[.*?\]\])/g);
   return (
     <span className="hit-snippet">

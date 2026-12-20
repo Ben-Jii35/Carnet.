@@ -202,3 +202,32 @@ fn all_links_for_graph_skip_trash() {
     pages::trash(&v.conn, &c.id).unwrap();
     assert_eq!(pages::all_links(&v.conn).unwrap(), vec![(a.id.clone(), b.id.clone())]);
 }
+
+#[test]
+fn unlinked_mentions_and_link_first_mention() {
+    use carnet_lib::search;
+    let (_dir, mut v) = new_vault();
+    let target = pages::create(&v.conn, None, "Projet Atlas", "document").unwrap();
+    let a = pages::create(&v.conn, None, "Notes", "document").unwrap();
+    let b = pages::create(&v.conn, None, "Autre", "document").unwrap();
+    let d = json!({"type":"doc","content":[
+        {"type":"paragraph","content":[{"type":"text","text":"Code: "},{"type":"text","text":"projet atlas","marks":[{"type":"code"}]}]},
+        {"type":"paragraph","content":[{"type":"text","text":"Le projet atlas avance.","marks":[{"type":"bold"}]}]}]});
+    pages::save_content(&mut v.conn, &a.id, &d).unwrap();
+    pages::save_content(&mut v.conn, &b.id, &doc("Rien à voir, Atlasien.")).unwrap();
+    let hits = search::unlinked_mentions(&v.conn, &target.id, 10).unwrap();
+    assert_eq!(hits.iter().map(|h| h.page_id.as_str()).collect::<Vec<_>>(), vec![a.id.as_str()]);
+
+    assert!(pages::link_mention(&mut v.conn, &a.id, &target.id).unwrap());
+    let c = pages::get_content(&v.conn, &a.id).unwrap().data;
+    let p2 = &c["content"][1]["content"];
+    assert_eq!(p2[0]["text"], "Le ");
+    assert_eq!(p2[0]["marks"][0]["type"], "bold");
+    assert_eq!(p2[1]["type"], "pageLink");
+    assert_eq!(p2[1]["attrs"]["pageId"], target.id.as_str());
+    assert_eq!(p2[2]["text"], " avance.");
+    // Le code n'est pas touché, et la page n'est plus une mention « non liée ».
+    assert_eq!(c["content"][0]["content"][1]["text"], "projet atlas");
+    assert!(search::unlinked_mentions(&v.conn, &target.id, 10).unwrap().is_empty());
+    assert_eq!(pages::backlinks(&v.conn, &target.id).unwrap().len(), 1);
+}

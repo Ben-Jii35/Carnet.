@@ -111,6 +111,8 @@ pub fn run() {
             commands::page_set_cover,
             commands::page_backlinks,
             commands::page_links_all,
+            commands::page_unlinked_mentions,
+            commands::page_link_mention,
             commands::file_info,
             commands::file_open,
             commands::markdown_export,

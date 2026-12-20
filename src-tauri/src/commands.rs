@@ -165,6 +165,16 @@ pub fn page_backlinks(state: St, id: String) -> Result<Vec<PageMeta>> {
 }
 
 #[tauri::command]
+pub fn page_unlinked_mentions(state: St, id: String) -> Result<Vec<SearchHit>> {
+    state.with_vault(|v| search::unlinked_mentions(&v.conn, &id, 20))
+}
+
+#[tauri::command]
+pub fn page_link_mention(state: St, source: String, target: String) -> Result<bool> {
+    state.with_vault(|v| pages::link_mention(&mut v.conn, &source, &target))
+}
+
+#[tauri::command]
 pub fn page_links_all(state: St) -> Result<Vec<(String, String)>> {
     state.with_vault(|v| pages::all_links(&v.conn))
 }
