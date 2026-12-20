@@ -1007,3 +1007,7 @@ body:has(.editor .ProseMirror[contenteditable="false"]) .drag-grip { display: no
 .layout.focus .page-body { padding-bottom: 55vh; }
 .db-search { width: 160px; height: 28px; padding: 0 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--fg); font: inherit; font-size: 13px; transition: width 0.15s; }
 .db-search:focus { width: 220px; outline: none; border-color: var(--accent); }
+/* Les cartes espacent déjà leurs blocs (gap) : pas de marges de paragraphe en plus. */
+.card > p { margin: 0; }
+/* Aide sous une case à cocher : collée à son libellé et alignée sur le texte. */
+.card > .check + p.small { margin: -6px 0 2px 26px; }
