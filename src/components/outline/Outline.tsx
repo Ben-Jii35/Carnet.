@@ -2,7 +2,9 @@ import type { Editor } from "@tiptap/core";
 import { useEffect, useState } from "react";
 import { Icon } from "../common/Icon";
 import { useApp } from "../../stores/app";
-import { docStats, type DocStats } from "./stats";
+import { parseGoal, useWordGoals } from "../../stores/wordGoals";
+import { askText } from "../common/prompt";
+import { countWords, docStats, type DocStats } from "./stats";
 
 /** DOM de l'éditeur, ou null tant qu'il n'est pas monté. */
 function editorDom(editor: Editor | null): HTMLElement | null {
@@ -31,6 +33,28 @@ async function copyHeadingLink(heading: string) {
 export function Outline({ editor, onClose }: { editor: Editor | null; onClose: () => void }) {
   const [stats, setStats] = useState<DocStats | null>(null);
   const [active, setActive] = useState(-1);
+  const [selWords, setSelWords] = useState(0);
+  const pageId = useApp((st) => (st.view.kind === "page" ? st.view.id : null));
+  const goal = useWordGoals((st) => (pageId ? st.goals[pageId] : undefined));
+
+  const editGoal = async () => {
+    if (!pageId) return;
+    const v = await askText({ title: "Objectif de mots", label: "Nombre de mots visé pour cette page (vide = aucun)", initial: goal ? String(goal) : "", placeholder: "1000" });
+    if (v === null) return;
+    useWordGoals.getState().setGoal(pageId, v.trim() ? parseGoal(v) : null);
+  };
+
+  useEffect(() => {
+    if (!editor) return;
+    const onSel = () => {
+      const { from, to, empty } = editor.state.selection;
+      setSelWords(empty ? 0 : countWords(editor.state.doc.textBetween(from, to, " ")));
+    };
+    editor.on("selectionUpdate", onSel);
+    return () => {
+      editor.off("selectionUpdate", onSel);
+    };
+  }, [editor]);
 
   useEffect(() => {
     if (!editor) return;
@@ -99,10 +123,22 @@ export function Outline({ editor, onClose }: { editor: Editor | null; onClose: (
       </nav>
       {stats && (
         <div className="outline-stats">
-          <span>
-            {stats.words.toLocaleString("fr-FR")} mot{stats.words > 1 ? "s" : ""}
-          </span>
+          <button className="outline-goal" onClick={() => void editGoal()} title={goal ? "Modifier l'objectif de mots" : "Fixer un objectif de mots"}>
+            {stats.words.toLocaleString("fr-FR")}
+            {goal ? ` / ${goal.toLocaleString("fr-FR")}` : ""} mot{(goal ?? stats.words) > 1 ? "s" : ""}
+            {goal && stats.words >= goal ? " · objectif atteint" : ""}
+            {goal ? (
+              <span className={`outline-bar${stats.words >= goal ? " done" : ""}`}>
+                <span style={{ width: `${Math.min(100, (stats.words / goal) * 100)}%` }} />
+              </span>
+            ) : null}
+          </button>
           <span>{stats.chars.toLocaleString("fr-FR")} caractères</span>
+          {selWords > 0 && (
+            <span className="outline-sel">
+              Sélection : {selWords.toLocaleString("fr-FR")} mot{selWords > 1 ? "s" : ""}
+            </span>
+          )}
           {stats.minutes > 0 && <span>≈ {stats.minutes} min de lecture</span>}
           {stats.tasksTotal > 0 && (
             <span>

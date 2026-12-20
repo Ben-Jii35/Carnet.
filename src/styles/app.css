@@ -995,3 +995,13 @@ body:has(.editor .ProseMirror[contenteditable="false"]) .drag-grip { display: no
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
 .page-link-anchor { color: var(--fg-muted); font-weight: 400; }
+/* Objectif de mots (sommaire) */
+.outline-goal { all: unset; cursor: pointer; display: block; border-radius: 4px; }
+.outline-goal:hover { color: var(--fg); }
+.outline-goal:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.outline-bar.done > span { background: #30a46c; }
+.focus-count { position: fixed; right: 18px; bottom: 14px; z-index: 20; font-size: 12px; color: var(--fg-muted); opacity: 0.55; pointer-events: none; font-variant-numeric: tabular-nums; }
+.focus-count.done { color: #30a46c; opacity: 0.9; }
+@media print { .focus-count { display: none; } }
+/* Machine à écrire : de la marge en bas pour pouvoir centrer les dernières lignes. */
+.layout.focus .page-body { padding-bottom: 55vh; }

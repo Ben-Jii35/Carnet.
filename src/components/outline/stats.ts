@@ -21,6 +21,11 @@ interface Node {
   content?: Node[];
 }
 
+/** Nombre de mots d'un texte (un « mot » contient au moins une lettre ou un chiffre). */
+export function countWords(text: string): number {
+  return text.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
+}
+
 const textOf = (n: Node): string => (n.text ?? "") + (n.content ?? []).map(textOf).join(n.type === "paragraph" ? "" : " ");
 
 /** Statistiques d'un document Tiptap (JSON) : mots, caractères, temps de lecture, titres, cases à cocher. */
@@ -36,7 +41,7 @@ export function docStats(doc: unknown): DocStats {
     }
     if (typeof n.text === "string") {
       s.chars += n.text.length;
-      s.words += n.text.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
+      s.words += countWords(n.text);
     }
     n.content?.forEach(walk);
   };

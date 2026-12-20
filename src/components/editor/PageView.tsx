@@ -59,6 +59,7 @@ async function svgToPng(svg: string): Promise<Blob> {
 }
 import { docToMarkdown } from "./markdown";
 import { SaveIndicator } from "./SaveIndicator";
+import { FocusCount } from "../outline/FocusCount";
 import { useReadOnly } from "../../stores/readOnly";
 import { buildHtml, inlineImages } from "./exportHtml";
 
@@ -67,7 +68,7 @@ const IMAGE_EXTENSIONS = ["png", "jpg", "jpeg", "gif", "webp", "avif"];
 const safeFileName = (s: string) => s.replace(/[<>:"/\\|?*\u0000-\u001f]/g, "_").trim() || "page";
 
 export function PageView({ id }: { id: string }) {
-  const { pages, upsertPage, openPage, createPage, fail, toast, unlocked, setUnlocked } = useApp();
+  const { pages, upsertPage, openPage, createPage, fail, toast, unlocked, setUnlocked, focusMode } = useApp();
   const page = pages.find((p) => p.id === id);
   const isLockedPage = !!page?.isLocked;
   const locked = isLockedPage && !unlocked.has(id);
@@ -614,6 +615,7 @@ export function PageView({ id }: { id: string }) {
           }}
         />
       )}
+      {focusMode && isDoc && <FocusCount editor={editor} pageId={id} />}
       {outlineOpen && isDoc && !aiOpen && <Outline key={`ol-${id}`} editor={editor} onClose={() => toggleOutline(false)} />}
       {aiOpen && !folder && <AiPanel key={id} page={page} editor={editor ?? editorRef.current} onClose={() => setAiOpen(false)} />}
       {historyOpen && <HistoryDialog page={page} onClose={() => setHistoryOpen(false)} onRestored={() => setReload((r) => r + 1)} />}
