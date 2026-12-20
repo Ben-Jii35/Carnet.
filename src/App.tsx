@@ -24,6 +24,7 @@ import { api } from "./api";
 import { useAgenda } from "./stores/agenda";
 import { usePrefs } from "./stores/prefs";
 import { startReminders } from "./stores/reminders";
+import { getTrashAuto, runTrashAuto } from "./stores/trashAuto";
 
 function Toasts() {
   const toasts = useApp((s) => s.toasts);
@@ -45,6 +46,12 @@ export default function App() {
   // Rappels (tâches à leur heure, événements quelques minutes avant), tant qu'un coffre est ouvert.
   useEffect(() => {
     if (!vault) return;
+    void runTrashAuto(vault.id).then((n) => {
+      if (n) {
+        useApp.getState().toast(`Corbeille : ${n} page(s) de plus de ${getTrashAuto(vault.id)} jours effacée(s)`);
+        void useApp.getState().refreshPages();
+      }
+    });
     const agenda = useAgenda.getState();
     if (!agenda.tasks.length) void agenda.loadTasks();
     return startReminders({

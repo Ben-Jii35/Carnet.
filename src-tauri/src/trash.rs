@@ -40,7 +40,17 @@ pub struct EmptyReport {
 /// Vide la corbeille : suppression définitive des pages puis effacement du disque
 /// des fichiers qui ne sont plus référencés nulle part.
 pub fn empty(vault: &mut Vault) -> Result<EmptyReport> {
-    let roots = list(&vault.conn)?.pages;
+    purge_before(vault, i64::MAX)
+}
+
+/// Vidage automatique : seulement les pages mises à la corbeille avant `cutoff_ms`.
+/// Les fichiers ne sont effacés que s'il y a eu des pages supprimées.
+pub fn purge_before(vault: &mut Vault, cutoff_ms: i64) -> Result<EmptyReport> {
+    let roots: Vec<PageMeta> =
+        list(&vault.conn)?.pages.into_iter().filter(|p| p.trashed_at.map_or(false, |t| t < cutoff_ms)).collect();
+    if cutoff_ms != i64::MAX && roots.is_empty() {
+        return Ok(EmptyReport { pages_deleted: 0, files_deleted: 0 });
+    }
     let mut pages_deleted = 0;
     {
         let tx = vault.conn.transaction()?;

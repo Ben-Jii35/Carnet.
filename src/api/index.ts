@@ -44,6 +44,7 @@ export const api = {
 
   trashList: () => invoke<T.TrashContent>("trash_list"),
   trashEmpty: () => invoke<T.EmptyReport>("trash_empty"),
+  trashPurgeOlder: (days: number) => invoke<T.EmptyReport>("trash_purge_older", { days }),
 
   fileImportPath: (path: string) => invoke<T.FileInfo>("file_import_path", { path }),
   fileImportBytes: async (file: File) =>

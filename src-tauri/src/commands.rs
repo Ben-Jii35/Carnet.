@@ -266,6 +266,13 @@ pub fn trash_empty(state: St) -> Result<EmptyReport> {
     state.with_vault(trash::empty)
 }
 
+/// Supprime définitivement ce qui est dans la corbeille depuis plus de `days` jours.
+#[tauri::command]
+pub fn trash_purge_older(state: St, days: u32) -> Result<EmptyReport> {
+    let cutoff = crate::util::now_ms() - i64::from(days.max(1)) * 86_400_000;
+    state.with_vault(|v| trash::purge_before(v, cutoff))
+}
+
 // ---------- Fichiers ----------
 
 #[tauri::command]

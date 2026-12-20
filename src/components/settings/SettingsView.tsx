@@ -21,6 +21,7 @@ import {
   type TextSize,
 } from "../../stores/prefs";
 import { testReminder } from "../../stores/reminders";
+import { getTrashAuto, setTrashAuto, TRASH_AUTO_CHOICES } from "../../stores/trashAuto";
 import { Icon, type IconName } from "../common/Icon";
 import { AiSettings } from "./AiSettings";
 import { CategoriesSettings } from "../categories/CategoriesSettings";
@@ -177,12 +178,13 @@ const SECTIONS: Section[] = [
     icon: "folder",
     group: "Coffre",
     description: "Nom et emplacement du coffre, sauvegardes automatiques et nettoyage des fichiers.",
-    keywords: "renommer dossier sauvegarde restaurer backup nettoyage fichiers orphelins export import markdown obsidian notion",
+    keywords: "corbeille vider automatiquement renommer dossier sauvegarde restaurer backup nettoyage fichiers orphelins export import markdown obsidian notion",
     Component: () => (
       <>
         <VaultSection />
         <PortabilitySection />
         <BackupSection />
+        <TrashAutoSection />
         <Maintenance />
       </>
     ),
@@ -830,6 +832,36 @@ function SecuritySection() {
         Le contenu d'une page verrouillée est chiffré sur le disque (Argon2id + XChaCha20-Poly1305). Sans son mot de passe, il est
         irrécupérable.
       </p>
+    </section>
+  );
+}
+
+function TrashAutoSection() {
+  const vault = useApp((s) => s.vault);
+  const [days, setDays] = useState(() => (vault ? getTrashAuto(vault.id) : 0));
+  if (!vault) return null;
+  return (
+    <section className="card">
+      <h3>Corbeille</h3>
+      <div className="form-grid">
+        <label htmlFor="trash-auto">Vider automatiquement</label>
+        <select
+          id="trash-auto"
+          value={days}
+          onChange={(e) => {
+            const n = Number(e.target.value);
+            setDays(n);
+            setTrashAuto(vault.id, n);
+          }}
+        >
+          {TRASH_AUTO_CHOICES.map((d) => (
+            <option key={d} value={d}>
+              {d === 0 ? "Jamais" : `Après ${d} jours`}
+            </option>
+          ))}
+        </select>
+      </div>
+      <p className="muted small">Vérifié à l'ouverture du coffre. Une page effacée de la corbeille ne peut plus être restaurée (sauf depuis une sauvegarde).</p>
     </section>
   );
 }

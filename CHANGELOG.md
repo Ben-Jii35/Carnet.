@@ -5,6 +5,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 ## [Non publié]
 
 ### Ajouté
+- **Vidage automatique de la corbeille** (désactivé par défaut) : après 7, 30 ou 90 jours, réglé par coffre dans Paramètres → Coffre et sauvegardes.
 - **Tâches liées en bas de page** : les tâches rattachées à une page s'y affichent, cochables.
 - **Barre latérale au clavier** : `↑ ↓` pour parcourir les pages, `→ ←` pour déplier ou replier, `Entrée` pour ouvrir, `F2` pour renommer.
 - **Rechercher dans la page sans accents** : `cafe` trouve « café » (sauf avec « Respecter la casse »).
