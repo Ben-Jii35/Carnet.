@@ -8,6 +8,7 @@ import { api } from "../../api";
 import { importPath } from "../../api/importer";
 import { useApp } from "../../stores/app";
 import { openExternal } from "../common/openExternal";
+import { linkWikiRefs } from "../../stores/importLinks";
 import { Icon } from "../common/Icon";
 import { askText } from "../common/prompt";
 import { flush, schedule } from "./autosave";
@@ -107,7 +108,8 @@ export function Editor({ pageId, initial, onReady }: { pageId: string; initial: 
           const ed = ((view.dom as HTMLElement & { editor?: CoreEditor }).editor ?? editorRef.current) as CoreEditor | null;
           const text = event.clipboardData?.getData("text/plain") ?? "";
           if (!ed || event.clipboardData?.types.includes("text/html") || ed.isActive("codeBlock") || !looksLikeMarkdown(text)) return false;
-          const blocks = markdownToDoc(text).content ?? [];
+          const byTitle = new Map(useApp.getState().pages.filter((p) => p.trashedAt === null && p.kind !== "folder").map((p) => [p.title.toLowerCase(), { id: p.id, title: p.title }]));
+          const blocks = linkWikiRefs(markdownToDoc(text), (t) => byTitle.get(t.toLowerCase()) ?? null).content ?? [];
           if (!blocks.length) return false;
           const single = blocks.length === 1 && blocks[0].type === "paragraph";
           ed.chain().focus().insertContent(single ? (blocks[0].content ?? []) : blocks).run();
