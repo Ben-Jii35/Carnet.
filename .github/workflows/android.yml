@@ -32,15 +32,16 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: NDK
+        run: |
+          NDK="${ANDROID_NDK_LATEST_HOME:-$(ls -d "$ANDROID_HOME"/ndk/* | sort -V | tail -1)}"
+          echo "NDK_HOME=$NDK" >> "$GITHUB_ENV"
+          echo "NDK : $NDK"
       - name: Projet Android
-        env:
-          NDK_HOME: ${{ env.ANDROID_NDK_LATEST_HOME }}
         run: |
           npx tauri android init --ci
           npx tauri icon src-tauri/icons/icon.png
       - name: Build
-        env:
-          NDK_HOME: ${{ env.ANDROID_NDK_LATEST_HOME }}
         run: npx tauri android build --apk --target aarch64 --ci
       - name: Signature
         env:
