@@ -47,9 +47,6 @@
     <binary>carnet</binary>
   </provides>
   <releases>
-    <release version="0.9.0" date="2026-12-20">
-      <description><p>Import et export CSV des bases, accueil, graphe, journal, modèles, rappels et nombreux raccourcis clavier.</p></description>
-    </release>
     <release version="0.8.0" date="2026-12-19">
       <description><p>Catégories pour pages, tâches et événements, et propriétés libres sur les pages.</p></description>
     </release>

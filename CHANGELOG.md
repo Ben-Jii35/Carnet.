@@ -4,8 +4,6 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
-## [0.9.0] — V9 — 2026-12-20
-
 ### Ajouté
 
 - Ctrl K « Dupliquer la page ».
