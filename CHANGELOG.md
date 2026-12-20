@@ -21,7 +21,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 - **Vue graphe** (barre latérale, palette, ou « Voir dans le graphe » depuis une page) : les pages et leurs liens disposés par forces, survol = voisins mis en avant, clic = ouvrir, glisser, zoom, filtre par titre, hiérarchie et pages isolées en option.
 - **Barre de mise en forme** sur la sélection : type de bloc, gras, italique, souligné, barré, code, lien, couleur du texte et surlignage (6 couleurs lisibles en clair comme en sombre, `Ctrl Maj H` pour surligner).
 - **Mentions non liées** sous les rétroliens : les pages qui citent le titre sans lien, avec extrait et bouton « Lier » qui transforme la première mention en lien (code et liens existants ignorés).
-- Commandes `/` : **Sous-page** (crée une page rangée dans la page courante et insère le lien), **Date du jour**, **Heure**.
+- Commandes `/` : **Sous-page** (crée une page rangée dans la page courante et insère le lien), **Table des matières** (toujours à jour, titres cliquables), **Date du jour**, **Heure**.
 - **Note du jour** : flèches veille / lendemain et « Aujourd'hui » en haut de chaque note du jour, et choix de son modèle (Paramètres → Accueil) parmi tes modèles.
 - **Déplacer vers…** (clic droit dans la barre latérale, menu de la page ou palette) : recherche d'un dossier ou d'une page cible au clavier, ou retour à la racine.
 - **Accueil** : bloc « Note du jour » qui montre les dernières lignes de la note d'aujourd'hui (titres, cases cochées ou non) et se met à jour après chaque capture.

@@ -17,6 +17,7 @@ import { FindReplace } from "./FindReplace";
 import { PageLink } from "./PageLink";
 import { SlashCommand } from "./SlashCommand";
 import { VaultImage } from "./VaultImage";
+import { TableOfContents } from "./TableOfContents";
 
 const lowlight = createLowlight(common);
 
@@ -52,6 +53,7 @@ export function buildExtensions(hooks?: EditorHooks) {
     FileBlock,
     Embed,
     PageLink,
+    TableOfContents,
     Highlight.configure({ multicolor: true }),
     TextStyle,
     Color,
