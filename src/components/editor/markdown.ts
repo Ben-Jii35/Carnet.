@@ -53,7 +53,7 @@ function admonitions(node: JSONContent): JSONContent {
 /** Heuristique : un texte collé sans HTML ressemble-t-il à du Markdown (titres, listes, code…) ? */
 export function looksLikeMarkdown(text: string): boolean {
   const lines = text.split(/\r?\n/);
-  const inline = /(\*\*[^*\n]+\*\*|`[^`\n]+`|\[[^\]\n]+\]\([^)\n]+\))/;
+  const inline = /(\[\[[^\]\n]+\]\]|\*\*[^*\n]+\*\*|`[^`\n]+`|\[[^\]\n]+\]\([^)\n]+\))/;
   if (lines.length < 2) return inline.test(text) || /^\s{0,3}#{1,6}\s/.test(text);
   let hits = 0;
   for (const l of lines) {

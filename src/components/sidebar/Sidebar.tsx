@@ -10,6 +10,7 @@ import { buildTree, displayTitle, isSelfOrDescendant, type TreeNode } from "../.
 import { askMove } from "../common/MoveDialog";
 import { ContextMenu, type MenuItem } from "../common/ContextMenu";
 import { Icon, kindIcon } from "../common/Icon";
+import { openWeeklyReview } from "../../stores/review";
 import { open } from "@tauri-apps/plugin-dialog";
 import { markdownToDoc } from "../editor/markdown";
 import { linkWikiRefs, stripFrontmatter } from "../../stores/importLinks";
@@ -88,6 +89,7 @@ export function Sidebar() {
     { label: "Dessin", onClick: () => createPage(null, "drawing") },
     { label: "Carte mentale", onClick: () => createPage(null, "mindmap") },
     { label: "Depuis un modèle…", onClick: openTemplatePicker },
+    { label: "Revue de la semaine", onClick: () => void openWeeklyReview() },
     { label: "Importer du Markdown…", onClick: importMarkdown },
     { label: "Importer un dossier (Obsidian, Notion…)…", onClick: () => void importFolder() },
   ];
@@ -268,6 +270,7 @@ export function Sidebar() {
         { label: `Masquer « ${moduleDef(modMenu.id).label} »`, onClick: () => setSidebar(toggleModule(layout, modMenu.id, false)) },
         { label: "Monter", onClick: () => setSidebar(moveModule(layout, modMenu.id, -1)) },
         { label: "Descendre", onClick: () => setSidebar(moveModule(layout, modMenu.id, 1)) },
+        ...(modMenu.id === "pages" ? [{ label: "Trier les pages de A à Z", onClick: () => void sortChildren(null) }] : []),
         { label: "Personnaliser la barre latérale…", onClick: () => setView({ kind: "settings", tab: "sidebar" }) },
       ]
     : [];
@@ -310,7 +313,8 @@ export function Sidebar() {
 function PageMenu({
   x, y, page, onClose, onRename, onChildCreated,
 }: { x: number; y: number; page: PageMeta; onClose: () => void; onRename: () => void; onChildCreated: () => void }) {
-  const { createPage, trashPage, upsertPage, fail } = useApp();
+  const { createPage, trashPage, upsertPage, fail, pages } = useApp();
+  const childCount = pages.filter((p) => p.parentId === page.id && p.trashedAt === null).length;
   const items: MenuItem[] = [
     ...(page.kind !== "document" && page.kind !== "folder"
       ? []
@@ -323,6 +327,7 @@ function PageMenu({
         ]),
     { label: "Renommer", onClick: onRename },
     { label: "Déplacer vers…", onClick: () => askMove(page.id) },
+    ...(childCount > 1 ? [{ label: "Trier les sous-pages de A à Z", onClick: () => void sortChildren(page.id) }] : []),
     {
       label: page.isFavorite ? "Retirer des favoris" : "Ajouter aux favoris",
       onClick: () => api.pageSetFavorite(page.id, !page.isFavorite).then(upsertPage).catch(fail),
@@ -330,6 +335,25 @@ function PageMenu({
     { label: "Mettre à la corbeille", danger: true, onClick: () => trashPage(page.id) },
   ];
   return <ContextMenu x={x} y={y} items={items} onClose={onClose} />;
+}
+
+/** Range les enfants vivants de `parentId` par ordre alphabétique, dossiers en tête. */
+async function sortChildren(parentId: string | null) {
+  const { pages, refreshPages, toast, fail } = useApp.getState();
+  const kids = pages
+    .filter((p) => p.parentId === parentId && p.trashedAt === null)
+    .sort(
+      (a, b) =>
+        Number(b.kind === "folder") - Number(a.kind === "folder") ||
+        displayTitle(a).localeCompare(displayTitle(b), "fr", { numeric: true, sensitivity: "base" }),
+    );
+  try {
+    await api.pageReorder(parentId, kids.map((p) => p.id));
+    await refreshPages();
+    toast("Pages triées de A à Z");
+  } catch (e) {
+    fail(e);
+  }
 }
 
 const DRAG_TYPE = "application/x-carnet-page";

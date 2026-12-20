@@ -13,6 +13,7 @@ import { agendaDays, greeting, journalStreak, journalTitle, lookbackDays, previe
 import { appendToJournal, openJournal } from "../../stores/journal";
 import { openTemplatePicker } from "../common/TemplatePicker";
 import { markdownToDoc } from "../editor/markdown";
+import { openWeeklyReview } from "../../stores/review";
 
 const QUICK: { kind: PageKind | "database"; label: string; icon: IconName }[] = [
   { kind: "document", label: "Page", icon: "page" },
@@ -151,6 +152,11 @@ export function HomeView() {
               <button className="quick-chip accent" onClick={() => void openJournal()} title={journalTitle(now)}>
                 <Icon name="pen" size={14} /> Note du jour
               </button>
+              {[0, 5, 6].includes(now.getDay()) && (
+                <button className="quick-chip" onClick={() => void openWeeklyReview()} title="Bilan des 7 derniers jours">
+                  <Icon name="calendar" size={14} /> Revue de la semaine
+                </button>
+              )}
             </div>
           )}
         </div>

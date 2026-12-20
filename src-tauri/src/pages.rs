@@ -254,6 +254,20 @@ pub fn move_page(conn: &Connection, id: &str, new_parent: Option<&str>, index: u
     get(conn, id)
 }
 
+/// Range les pages `ids` (enfants de `parent`) dans cet ordre, sans toucher à leur date de modification.
+/// Les ids qui ne sont pas des enfants vivants de `parent` sont ignorés.
+pub fn reorder(conn: &mut Connection, parent: Option<&str>, ids: &[String]) -> Result<()> {
+    let tx = conn.transaction()?;
+    for (i, id) in ids.iter().enumerate() {
+        tx.execute(
+            "UPDATE pages SET position = ?3 WHERE id = ?1 AND parent_id IS ?2 AND trashed_at IS NULL",
+            params![id, parent, (i + 1) as f64],
+        )?;
+    }
+    tx.commit()?;
+    Ok(())
+}
+
 /// Met une page et ses sous-pages à la corbeille. Leurs fichiers restent sur disque.
 pub fn trash(conn: &Connection, id: &str) -> Result<()> {
     let now = now_ms();

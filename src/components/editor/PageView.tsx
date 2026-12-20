@@ -24,6 +24,7 @@ import { askMove } from "../common/MoveDialog";
 import { journalDateOf, openJournal } from "../../stores/journal";
 import { DayAgenda } from "./DayAgenda";
 import { PageTasks } from "./PageTasks";
+import { CarryOver } from "./CarryOver";
 import { sameDay } from "../agenda/dates";
 import { FindBar, takePendingFind } from "./FindBar";
 import { HistoryDialog } from "../history/HistoryDialog";
@@ -241,6 +242,16 @@ export function PageView({ id }: { id: string }) {
     }
   };
 
+  /** `[[Titre]]` dans le presse-papiers : collé dans une autre page, il devient un lien vers celle-ci. */
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(`[[${page.title || displayTitle(page)}]]`);
+      toast("Lien copié : colle-le dans une autre page");
+    } catch (e) {
+      fail(e);
+    }
+  };
+
   const exportImage = async (format: "png" | "svg") => {
     const dest = await save({
       title: `Exporter en ${format.toUpperCase()}`,
@@ -331,6 +342,7 @@ export function PageView({ id }: { id: string }) {
       ? [
           { label: "Historique des versions…", onClick: () => setHistoryOpen(true) },
           { label: "Déplacer vers…", onClick: () => askMove(id) },
+          { label: "Copier le lien vers la page", onClick: () => void copyLink() },
           { label: "Voir dans le graphe", onClick: () => flush(id).then(() => useApp.getState().setView({ kind: "graph", focus: id })) },
           {
             label: "Dupliquer",
@@ -530,6 +542,7 @@ export function PageView({ id }: { id: string }) {
         {page.kind === "document" && !locked && <RowProperties key={`rp-${id}`} pageId={id} />}
         {!page.isTemplate && <PageProps key={`pp-${id}`} page={page} locked={locked || page.isLocked} />}
         {journalDay && !locked && <DayAgenda day={journalDay} />}
+        {journalDay && isDoc && !readOnly && editor && <CarryOver pageId={id} day={journalDay} editor={editor} />}
         {locked ? (
           <LockScreen page={page} />
         ) : folder ? (

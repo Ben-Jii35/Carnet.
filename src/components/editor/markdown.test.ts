@@ -54,6 +54,7 @@ describe("conversion Markdown", () => {
     expect(looksLikeMarkdown("- [ ] lait\n- [x] pain")).toBe(true);
     expect(looksLikeMarkdown("Bonjour,\nà demain.")).toBe(false);
     expect(looksLikeMarkdown("un mot")).toBe(false);
+    expect(looksLikeMarkdown("[[Refonte du site]]")).toBe(true);
     expect(looksLikeMarkdown("voir **ceci**")).toBe(true);
   });
 });

@@ -6,6 +6,11 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ### Ajouté
 
+- **Revue de la semaine** (`Ctrl K` ou « Nouvelle page ») : une page qui réunit les notes du jour, les pages travaillées, les tâches faites et en retard des 7 derniers jours, avec un bilan à remplir.
+- **Reprise des cases de la veille** : la note du jour propose de reprendre les cases non cochées de la note précédente (sans doublons).
+- « Copier le lien vers la page » (menu de la page) : `[[Titre]]` collé dans une autre page devient un lien.
+- **Tri A → Z** : clic droit sur une page (ses sous-pages) ou sur le titre « Pages » (racine), dossiers en tête.
+- `Ctrl Maj V` colle le texte tel quel, sans convertir le Markdown.
 - **Module « Récents »** pour la barre latérale (à activer dans Paramètres → Barre latérale) : les 5 dernières pages modifiées.
 - `Ctrl /` affiche la liste des raccourcis clavier.
 - `Ctrl K` : « Ouvrir une page au hasard » pour redécouvrir ses notes, et bascule lecture seule de la page courante.
@@ -76,6 +81,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 - L'assistant IA et le sommaire utilisent toujours l'instance d'éditeur réellement affichée.
 
 ### Modifié
+- Démarrage plus léger : paramètres, corbeille, calendrier et graphe sont chargés à la première ouverture.
 - **Réglages → Paramètres** : vrai menu rangé par catégories (Général, Barre latérale, Accueil, Raccourcis clavier, Coffre et sauvegardes, Catégories et propriétés, Pages verrouillées, Assistant IA, À propos), avec recherche d'un réglage. Mêmes icônes que dans le reste de l'application.
 
 ## [0.8.0] — V8 — 2026-12-19

@@ -8,7 +8,7 @@ const NEWS_ID = "2026-12-nuit";
 const KEY = "carnet.newsSeen";
 
 const NEWS: { title: string; text: string }[] = [
-  { title: "Note du jour", text: "Ctrl Maj J ou le module de la barre latérale. Agenda du jour en tête, flèches veille / lendemain, souvenirs et série sur l'accueil." },
+  { title: "Note du jour", text: "Ctrl Maj J ou le module de la barre latérale. Les cases non cochées de la veille se reprennent en un clic. « Revue de la semaine » fait le bilan des 7 derniers jours. Agenda du jour en tête, flèches veille / lendemain, souvenirs et série sur l'accueil." },
   { title: "Dates et liens", text: "@demain, @lundi ou @25 déc lient la note de ce jour. Aperçu d'une page liée au survol, glisser une page dans le texte pour la lier." },
   { title: "Rappels", text: "Notification à l'heure d'une tâche et avant un événement (Paramètres → Rappels)." },
   { title: "Graphe", text: "Ctrl Maj G : toutes les pages et leurs liens, colorées par catégorie, avec filtre et mise en évidence des voisins." },

@@ -16,6 +16,7 @@ import { setPendingFind } from "../editor/FindBar";
 import { openWhatsNew } from "../common/WhatsNew";
 import { BUILTIN_TEMPLATES, createFromTemplate } from "../../stores/templates";
 import { useReadOnly } from "../../stores/readOnly";
+import { openWeeklyReview } from "../../stores/review";
 
 /** Affiche l'extrait FTS5 en surlignant les termes trouvés (`[[…]]`). */
 export function Snippet({ text }: { text: string }) {
@@ -61,6 +62,7 @@ function actions(): Action[] {
     { label: "Nouveau dossier", icon: "folder", run: create("folder") },
     ...BUILTIN_TEMPLATES.filter((t) => t.key !== "journal").map((t) => ({ label: `Nouvelle page : ${t.title}`, icon: "template" as IconName, run: () => void createFromTemplate(t) })),
     { label: "Note du jour", icon: "calendar", hint: "Ctrl Maj J", run: () => void openJournal() },
+    { label: "Revue de la semaine", icon: "calendar", run: () => void openWeeklyReview() },
     ...(s.view.kind === "page"
       ? [
           { label: "Déplacer la page vers…", icon: "folder" as IconName, run: () => askMove((s.view as { id: string }).id) },

@@ -31,6 +31,7 @@ export const api = {
   pageLinksAll: () => invoke<[string, string][]>("page_links_all"),
   pageMove: (id: string, parentId: string | null, index: number) =>
     invoke<T.PageMeta>("page_move", { id, parentId, index }),
+  pageReorder: (parentId: string | null, ids: string[]) => invoke<void>("page_reorder", { parentId, ids }),
   pageTrash: (id: string) => invoke<void>("page_trash", { id }),
   pageRestore: (id: string) => invoke<T.PageMeta>("page_restore", { id }),
   pagePurge: (id: string) => invoke<number>("page_purge", { id }),
