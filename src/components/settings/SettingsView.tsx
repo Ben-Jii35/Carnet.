@@ -162,7 +162,7 @@ const SECTIONS: Section[] = [
     label: "Rappels",
     icon: "clock",
     group: "Application",
-    description: "Notifications pour les tâches à leur heure et avant les événements.",
+    description: "Notifications pour les tâches, les événements et la note du jour.",
     keywords: "notification rappel alerte alarme tache evenement minutes avant",
     Component: RemindersSettings,
   },
