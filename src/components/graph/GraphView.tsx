@@ -166,8 +166,33 @@ export function GraphView({ focus }: { focus?: string }) {
   const vb = `${cam.x - w / 2 / cam.k} ${cam.y - h / 2 / cam.k} ${w / cam.k} ${h / cam.k}`;
   const nodes = graph.ids.map((id) => nodesRef.current.get(id)).filter((n): n is GNode => !!n);
   const dim = (id: string) => (near ? !near.has(id) : matches ? !matches.has(id) : false);
-  const showLabel = (n: GNode) =>
-    n.id === active || (matches?.has(n.id) ?? false) || (opts.labels && (cam.k > 0.75 || n.degree >= 3)) || (near?.has(n.id) ?? false);
+  const forced = (n: GNode) => n.id === active || (matches?.has(n.id) ?? false) || (near?.has(n.id) ?? false);
+  const labelText = (n: GNode) => {
+    const p = byId.get(n.id);
+    const t = displayTitle(p);
+    return (p?.icon ? `${p.icon} ` : "") + (t.length > 32 ? `${t.slice(0, 31)}…` : t);
+  };
+  // Titres sans chevauchement : les plus importants d'abord, les autres
+  // seulement s'il reste de la place (en coordonnées écran).
+  const labeled = new Set<string>();
+  {
+    const boxes: [number, number, number, number][] = [];
+    const cands = nodes
+      .filter((n) => forced(n) || opts.labels)
+      .sort((a, b) => Number(forced(b)) - Number(forced(a)) || b.degree - a.degree);
+    for (const n of cands) {
+      const r = nodeRadius(n.degree) / Math.sqrt(cam.k);
+      const cx = (n.x - cam.x) * cam.k;
+      const top = (n.y + r - cam.y) * cam.k + 2;
+      const half = (labelText(n).length * 6.6) / 2 + 3;
+      const box: [number, number, number, number] = [cx - half, top, cx + half, top + 15];
+      const hit = boxes.some((b) => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1]);
+      if (hit && !forced(n)) continue;
+      boxes.push(box);
+      labeled.add(n.id);
+    }
+  }
+  const showLabel = (n: GNode) => labeled.has(n.id);
   const toggle = (k: keyof Opts) => setOpts((o) => ({ ...o, [k]: !o[k] }));
 
   return (
@@ -223,7 +248,6 @@ export function GraphView({ focus }: { focus?: string }) {
           </g>
           <g>
             {nodes.map((n) => {
-              const p = byId.get(n.id);
               const r = nodeRadius(n.degree) / Math.sqrt(cam.k);
               return (
                 <g
@@ -234,11 +258,11 @@ export function GraphView({ focus }: { focus?: string }) {
                   onPointerEnter={() => setHover(n.id)}
                   onPointerLeave={() => setHover((x) => (x === n.id ? null : x))}
                 >
+                  <title>{displayTitle(byId.get(n.id))}</title>
                   <circle r={r} />
                   {showLabel(n) && (
                     <text y={r + 13 / cam.k} fontSize={12 / cam.k}>
-                      {p?.icon ? `${p.icon} ` : ""}
-                      {displayTitle(p)}
+                      {labelText(n)}
                     </text>
                   )}
                 </g>
