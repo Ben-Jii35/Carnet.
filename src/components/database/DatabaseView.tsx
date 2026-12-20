@@ -193,6 +193,14 @@ export function DatabaseView({ pageId }: { pageId: string }) {
       </div>
       <Toolbar db={liveDb} view={view} onConfig={saveConfig} onNewRow={() => addRow()} query={query} onQuery={setQuery} />
       <View {...props} />
+      {query.trim() && props.rows.length === 0 && (
+        <p className="muted small db-empty">
+          Aucune ligne ne contient « {query.trim()} ».{" "}
+          <button className="link-btn" onClick={() => setQuery("")}>
+            Effacer la recherche
+          </button>
+        </p>
+      )}
       {viewMenu && <ContextMenu x={viewMenu.x} y={viewMenu.y} items={menuItems(viewMenu.view)} onClose={() => setViewMenu(null)} />}
     </div>
   );
