@@ -121,6 +121,16 @@ export function parseQuickTask(text: string, now = new Date()): { title: string;
   take(/\s(après-demain|apres-demain)(?=\s)/i, () => (day = addDays(startOfDay(now), 2)));
   take(/\s(aujourd'hui|aujourd’hui)(?=\s)/i, () => (day = startOfDay(now)));
   take(/\s(demain)(?=\s)/i, () => (day = addDays(startOfDay(now), 1)));
+  if (!day) take(/\sdans\s(\d{1,3})\s(jours?|semaines?)(?=\s)/i, (m) => (day = addDays(startOfDay(now), Number(m[1]) * (/^s/i.test(m[2]) ? 7 : 1))));
+  if (!day) take(/\s(la\s)?semaine\sprochaine(?=\s)/i, () => (day = nextMonday(now)));
+  if (!day)
+    take(/\s(?:le\s)?(\d{1,2})\/(\d{1,2})(?=\s)/, (m) => {
+      const [dd, mm] = [Number(m[1]), Number(m[2])];
+      if (dd < 1 || dd > 31 || mm < 1 || mm > 12) return;
+      let d = new Date(now.getFullYear(), mm - 1, dd);
+      if (d < startOfDay(now)) d = new Date(now.getFullYear() + 1, mm - 1, dd);
+      day = d;
+    });
   if (!day)
     take(/\s(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?=\s)/i, (m) => {
       const target = WEEKDAY_WORDS[m[1].toLowerCase()];

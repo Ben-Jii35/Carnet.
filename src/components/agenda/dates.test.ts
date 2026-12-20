@@ -41,6 +41,11 @@ describe("dates", () => {
     expect(parseQuickTask("Appeler Léa demain 14h !!", NOW)).toEqual({ title: "Appeler Léa", due: "2026-12-20T14:00:00", priority: 2 });
     expect(parseQuickTask("Rendre le rapport lundi", NOW)).toEqual({ title: "Rendre le rapport", due: "2026-12-21", priority: 0 });
     expect(parseQuickTask("Sport samedi 18h30", NOW).due).toBe("2026-12-26T18:30:00");
+    expect(parseQuickTask("Relancer dans 3 jours", NOW)).toEqual({ title: "Relancer", due: "2026-12-22", priority: 0 });
+    expect(parseQuickTask("Bilan dans 2 semaines", NOW).due).toBe("2027-01-02");
+    expect(parseQuickTask("Ranger la semaine prochaine", NOW)).toEqual({ title: "Ranger", due: "2026-12-21", priority: 0 });
+    expect(parseQuickTask("Cadeau le 24/12 18h", NOW).due).toBe("2026-12-24T18:00:00");
+    expect(parseQuickTask("Impôts 15/05", NOW).due).toBe("2027-05-15");
     expect(parseQuickTask("Lire 2 chapitres", NOW)).toEqual({ title: "Lire 2 chapitres", due: null, priority: 0 });
     expect(parseQuickTask("Payer ! aujourd'hui", NOW)).toEqual({ title: "Payer", due: "2026-12-19", priority: 1 });
   });
