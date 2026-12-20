@@ -36,6 +36,7 @@ import { t as tl } from "./i18n";
 import { startSync, useSyncRun } from "./experimental/sync/runtime";
 import { isMobile } from "./experimental/mobile/mobile";
 import { MobileOnboarding } from "./experimental/mobile/MobileOnboarding";
+import { MobileApp } from "./experimental/mobile/MobileApp";
 
 function Toasts() {
   const toasts = useApp((s) => s.toasts);
@@ -178,6 +179,8 @@ export default function App() {
     <>
       {!vault ? (
         isMobile ? <MobileOnboarding /> : <Onboarding />
+      ) : isMobile ? (
+        <MobileApp />
       ) : (
         <div className={`layout${sidebarPinned && !focusMode ? "" : " collapsed"}${sidebarPeek && !focusMode ? " peek" : ""}${focusMode ? " focus" : ""}`}>
           {focusMode && (
@@ -215,7 +218,7 @@ export default function App() {
       )}
       <PromptHost />
       <MoveHost />
-      <WhatsNewHost />
+      {!isMobile && <WhatsNewHost />}
       <TemplatePickerHost />
       <ImportDialogHost />
       <Toasts />
