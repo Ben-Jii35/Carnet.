@@ -949,3 +949,6 @@ button.chip:hover { color: var(--fg); border-color: var(--accent); }
 .tpl-vars { margin-top: 14px; }
 .tree-row[role=treeitem]:focus { outline: none; }
 .tree-row[role=treeitem]:focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 60%, transparent); outline-offset: -2px; }
+.page-tasks h4 { display: flex; align-items: center; gap: 8px; }
+.page-tasks h4 .link-btn { margin-left: auto; text-transform: none; letter-spacing: 0; font-weight: 500; }
+.page-tasks + .backlinks { margin-top: 20px; }

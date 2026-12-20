@@ -23,6 +23,7 @@ import { EmojiPicker } from "../common/EmojiPicker";
 import { askMove } from "../common/MoveDialog";
 import { journalDateOf, openJournal } from "../../stores/journal";
 import { DayAgenda } from "./DayAgenda";
+import { PageTasks } from "./PageTasks";
 import { sameDay } from "../agenda/dates";
 import { FindBar, takePendingFind } from "./FindBar";
 import { HistoryDialog } from "../history/HistoryDialog";
@@ -541,6 +542,7 @@ export function PageView({ id }: { id: string }) {
         ) : (
           <div className="editor loading" />
         )}
+        {!canvas && !locked && <PageTasks pageId={id} />}
         {!canvas && <Backlinks key={`bl-${id}-${reload}`} pageId={id} title={page.title} />}
       </div>
       {menu && <ContextMenu {...menu} items={items} onClose={() => setMenu(null)} />}
