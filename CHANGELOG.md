@@ -5,6 +5,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 ## [Non publié]
 
 ### Ajouté
+- **Tâche depuis une sélection** : bouton de la barre de mise en forme ; « demain 14h » et « ! » dans le texte règlent l'échéance et la priorité, la tâche est liée à la page.
 - **Agenda dans la note du jour** : en haut de chaque note du jour, les événements et les tâches de ce jour-là (cochables).
 - **Souvenirs** : le bloc « Note du jour » de l'accueil propose la note d'il y a une semaine, un mois ou un an quand elle existe.
 - **Glisser une page dans le texte** : depuis la barre latérale ou un dossier, une page déposée dans l'éditeur y devient un lien.

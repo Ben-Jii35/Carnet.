@@ -176,7 +176,7 @@ export function Editor({ pageId, initial, onReady }: { pageId: string; initial: 
           Supprimer
         </button>
       </BubbleMenu>
-      <FormatMenu editor={editor} />
+      <FormatMenu editor={editor} pageId={pageId} />
       <EditorContent editor={editor} className="editor" />
     </>
   );
