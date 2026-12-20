@@ -5,6 +5,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 ## [Non publié]
 
 ### Ajouté
+- **Rechercher dans la page sans accents** : `cafe` trouve « café » (sauf avec « Respecter la casse »).
 - **Recherche jusqu'au mot** : ouvrir un résultat « Contenu » de `Ctrl K` ouvre la page avec le terme surligné et amené à l'écran.
 - **Import Obsidian amélioré** : l'en-tête YAML est retiré et les `[[liens]]` (avec alias ou section) deviennent de vrais liens entre pages, rétroliens et graphe compris.
 - **Graphe en couleurs** : chaque page prend la couleur de sa catégorie.

@@ -25,4 +25,12 @@ describe("rechercher dans la page", () => {
     expect(findMatches(doc, ".")).toHaveLength(1);
     expect(findMatches(doc, "")).toEqual([]);
   });
+  it("ignore les accents sans « Respecter la casse »", () => {
+    const d = schema.nodeFromJSON({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Un café, deux cafes" }] }] });
+    const m = findMatches(d, "cafe");
+    expect(m).toHaveLength(2);
+    expect(d.textBetween(m[0].from, m[0].to)).toBe("café");
+    expect(findMatches(d, "café")).toHaveLength(2);
+    expect(findMatches(d, "cafe", true)).toHaveLength(1);
+  });
 });
