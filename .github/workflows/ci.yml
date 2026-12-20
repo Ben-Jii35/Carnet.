@@ -144,10 +144,7 @@ jobs:
             echo
             echo "### Télécharger"
             echo
-            echo "- **Linux** : \`.AppImage\` (toutes distributions), \`.deb\` (Debian, Ubuntu), \`.rpm\` (Fedora, openSUSE)"
-            echo "- **Windows** : \`.exe\` (installateur) ou \`.msi\`"
-            echo "- **macOS** : \`.dmg\` universel (Intel et Apple Silicon), non signé : clic droit → Ouvrir au premier lancement"
-            echo "- **Extension web clipper** : \`carnet-clipper.zip\` (Firefox, Chrome, Edge, Brave), voir \`clipper/README.md\`"
+            echo "Linux \`.AppImage\` \`.deb\` \`.rpm\` · Windows \`.exe\` \`.msi\` · macOS \`.dmg\` (non signé : clic droit → Ouvrir). Extension web clipper : \`carnet-clipper.zip\`."
           } >> notes.md
           ls -l dist
       - name: Release GitHub

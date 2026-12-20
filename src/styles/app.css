@@ -187,8 +187,8 @@ input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color:
 .root-drop.over { background: var(--accent); }
 
 /* Menus, modales, toasts */
-.menu { position: fixed; z-index: 50; min-width: 200px; background: var(--bg-elev); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow); padding: 4px; }
-.menu-item { display: block; width: 100%; text-align: left; padding: 6px 10px; border-radius: 5px; font-size: 14px; }
+.menu { position: fixed; z-index: 1000; min-width: 200px; max-width: min(320px, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow-y: auto; background: var(--bg-elev); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow); padding: 4px; }
+.menu-item { display: block; width: 100%; text-align: left; padding: 6px 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-radius: 5px; font-size: 14px; }
 .menu-item:hover { background: var(--bg-hover); }
 .menu-item.danger { color: var(--danger); }
 .modal-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.35); display: grid; place-items: center; z-index: 40; }
@@ -1041,3 +1041,13 @@ body:has(.editor .ProseMirror[contenteditable="false"]) .drag-grip { display: no
 :where(button, a[href], summary, select, [tabindex]:not([tabindex="-1"]), input[type="checkbox"], input[type="radio"]):focus-visible { outline: 2px solid var(--accent-strong); outline-offset: 2px; }
 :where(.input, .textarea, .token-box):focus-visible { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent); }
 .modal:focus { outline: none; }
+
+/* Barre de titre intégrée (macOS) : la fenêtre n'a plus de bandeau gris, les
+   feux tricolores se posent en haut de la barre latérale. Ailleurs, la barre
+   native suit simplement le thème clair/sombre. */
+.titlebar-drag { display: none; }
+:root[data-platform="mac"][data-desktop] .titlebar-drag { display: block; position: fixed; z-index: 15; top: 0; left: 0; right: 0; height: 28px; -webkit-user-select: none; user-select: none; }
+:root[data-platform="mac"][data-desktop] .main { margin-top: 28px; }
+:root[data-platform="mac"][data-desktop] .sidebar { padding-top: 24px; }
+:root[data-platform="mac"][data-desktop] .sidebar-open { top: 3px; left: 88px; width: 26px; height: 22px; box-shadow: none; }
+:root[data-platform="mac"][data-desktop] .layout.collapsed .page-topbar { padding-left: 16px; }

@@ -26,8 +26,8 @@
   </description>
   <launchable type="desktop-id">Carnet.desktop</launchable>
   <icon type="stock">carnet</icon>
-  <url type="homepage">https://github.com/Ben-Jii35/Carnet.-</url>
-  <url type="bugtracker">https://github.com/Ben-Jii35/Carnet.-/issues</url>
+  <url type="homepage">https://github.com/Ben-Jii35/Carnet.</url>
+  <url type="bugtracker">https://github.com/Ben-Jii35/Carnet./issues</url>
   <branding>
     <color type="primary" scheme_preference="light">#f3efe6</color>
     <color type="primary" scheme_preference="dark">#2b2a28</color>
@@ -47,6 +47,9 @@
     <binary>carnet</binary>
   </provides>
   <releases>
+    <release version="1.0.1" date="2026-12-20">
+      <description><p>Corrections : la fenêtre se ferme normalement, menus contextuels entiers, barre de titre assortie au thème.</p></description>
+    </release>
     <release version="1.0.0" date="2026-12-20">
       <description><p>Première version stable : accueil, graphe, journal, modèles, import Notion et CSV, PDF annotés, web clipper, interface en anglais et nombreux raccourcis clavier.</p></description>
     </release>

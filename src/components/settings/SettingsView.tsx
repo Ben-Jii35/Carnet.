@@ -530,7 +530,7 @@ function About() {
       </h3>
       <p className="muted small">{tl("Notes locales, chiffrables et sans compte. Logiciel libre sous licence MIT.")}</p>
       <div className="row">
-        <button className="btn" onClick={() => openUrl("https://github.com/Ben-Jii35/Carnet.-").catch(() => undefined)}>
+        <button className="btn" onClick={() => openUrl("https://github.com/Ben-Jii35/Carnet.").catch(() => undefined)}>
           {tl("Code source sur GitHub")}
         </button>
       </div>

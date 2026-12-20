@@ -171,5 +171,9 @@
       return null;
     },
   };
+  // Simule un évènement émis par le cœur (ex. « tauri://close-requested »).
+  window.__carnetEmit = (event, payload = null) => {
+    for (const id of listeners.get(event) || []) window[`_${id}`]?.({ event, id, payload });
+  };
   window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: () => {} };
 })();

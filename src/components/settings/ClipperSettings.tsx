@@ -6,7 +6,7 @@ import { clipUrl } from "../../stores/webClip";
 import { openExternal } from "../common/openExternal";
 import { t } from "../../i18n";
 
-const EXTENSION_HELP = "https://github.com/Ben-Jii35/Carnet.-/tree/main/clipper#readme";
+const EXTENSION_HELP = "https://github.com/Ben-Jii35/Carnet./tree/main/clipper#readme";
 
 /** Paramètres → Web clipper : enregistrer une adresse, et l'extension de navigateur. */
 export function ClipperSettings() {

@@ -5,9 +5,10 @@ import "katex/dist/katex.min.css";
 import "./styles/app.css";
 import "./styles/editor.css";
 import { lang } from "./i18n";
+import { initWindowChrome } from "./stores/windowChrome";
 
 document.documentElement.lang = lang();
-
+initWindowChrome();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

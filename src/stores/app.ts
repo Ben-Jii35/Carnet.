@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { syncWindowTheme } from "./windowChrome";
 import { api, errorMessage } from "../api";
 import { flushAll } from "../components/editor/autosave";
 import type { AppConfig, PageKind, PageMeta, Theme, VaultInfo } from "../api/types";
@@ -289,6 +290,7 @@ export function applyTheme(theme: Theme) {
   currentTheme = theme;
   const dark = theme === "dark" || (theme === "system" && !!media?.matches);
   document.documentElement.dataset.theme = dark ? "dark" : "light";
+  syncWindowTheme(theme, dark);
 }
 
 media?.addEventListener("change", () => applyTheme(currentTheme));

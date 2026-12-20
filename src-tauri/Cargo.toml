@@ -1,10 +1,10 @@
 [package]
 name = "carnet"
-version = "1.0.0"
+version = "1.0.1"
 description = "Carnet. — notes, dessins et cartes mentales, 100 % local"
 authors = ["Ben-J"]
 license = "MIT"
-repository = "https://github.com/Ben-Jii35/Carnet.-"
+repository = "https://github.com/Ben-Jii35/Carnet."
 edition = "2021"
 rust-version = "1.94"
 
