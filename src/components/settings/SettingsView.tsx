@@ -275,6 +275,9 @@ function Startup() {
         <button className={startView === "last" ? "on" : ""} onClick={() => setStartView("last")}>
           Reprendre la dernière page
         </button>
+        <button className={startView === "journal" ? "on" : ""} onClick={() => setStartView("journal")}>
+          Ouvrir la note du jour
+        </button>
       </div>
       <p className="muted small">S'applique aussi quand tu changes de coffre.</p>
     </section>

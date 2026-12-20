@@ -146,11 +146,13 @@ export const useApp = create<AppStore>((set, get) => ({
     set({ vault, pages: [], view: { kind: "home" }, back: [], forward: [], unlocked: new Set() });
     if (!vault) return;
     await get().refreshPages();
-    // Démarrage : l'accueil, ou la dernière page ouverte si on l'a demandé dans les réglages.
+    // Démarrage : l'accueil, la dernière page ouverte ou la note du jour, selon les réglages.
     if (usePrefs.getState().startView === "last") {
       const last = localStorage.getItem(lastPageKey(vault.id));
       const page = last ? get().pages.find((p) => p.id === last && p.trashedAt === null) : undefined;
       if (page) set({ view: { kind: "page", id: page.id } });
+    } else if (usePrefs.getState().startView === "journal") {
+      void import("./journal").then((m) => m.openJournal());
     }
     // Met à jour la liste des coffres connus.
     try {

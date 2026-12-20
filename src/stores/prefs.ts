@@ -69,7 +69,7 @@ export const HOME_BLOCKS: { id: HomeBlockId; label: string }[] = [
   { id: "scratch", label: "Bloc-notes" },
 ];
 
-export type StartView = "home" | "last";
+export type StartView = "home" | "last" | "journal";
 
 export const ACCENTS = [
   { id: "orange", label: "Orange", color: "#e86f3d" },
@@ -192,7 +192,7 @@ export function normalizePrefs(raw: unknown): Prefs {
       categoryCounts: sb.categoryCounts ?? true,
     },
     homeHidden: Array.isArray(r.homeHidden) ? r.homeHidden.filter((b): b is HomeBlockId => HOME_BLOCKS.some((x) => x.id === b)) : [],
-    startView: r.startView === "last" ? "last" : "home",
+    startView: r.startView === "last" || r.startView === "journal" ? r.startView : "home",
     appearance: {
       accent: pick(ap.accent, ACCENTS.map((x) => x.id), "orange"),
       textSize: pick(ap.textSize, Object.keys(TEXT_SIZES) as TextSize[], "normal"),
