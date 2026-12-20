@@ -5,6 +5,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 ## [Non publié]
 
 ### Ajouté
+- **Créer depuis la palette** (`Ctrl K`) : le texte tapé devient une page, une tâche (« demain 14h » compris) ou une ligne de la note du jour.
 - **Module « Note du jour »** dans la barre latérale (masquable comme les autres).
 - **Copier en Markdown** : menu ⋯ de la page, pour coller ailleurs (messagerie, GitHub, autre éditeur).
 - **Typographie française à la frappe** : « guillemets », tiret long (`--`), points de suspension, espaces insécables avant `? ! ; :`. Retour arrière annule ; désactivable dans Paramètres → Général.

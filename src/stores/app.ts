@@ -75,7 +75,7 @@ interface AppStore {
   forward: View[];
   goBack: () => void;
   goForward: () => void;
-  createPage: (parentId: string | null, kind?: PageKind) => Promise<PageMeta | undefined>;
+  createPage: (parentId: string | null, kind?: PageKind, title?: string) => Promise<PageMeta | undefined>;
   trashPage: (id: string) => Promise<void>;
   setTheme: (t: Theme) => void;
   setSearchOpen: (open: boolean) => void;
@@ -195,9 +195,9 @@ export const useApp = create<AppStore>((set, get) => ({
     set({ view: next, forward: forward.slice(0, -1), back: [...back, view] });
   },
 
-  createPage: async (parentId, kind = "document") => {
+  createPage: async (parentId, kind = "document", title) => {
     try {
-      const p = await api.pageCreate(parentId, kind === "folder" ? "Nouveau dossier" : "", kind);
+      const p = await api.pageCreate(parentId, title ?? (kind === "folder" ? "Nouveau dossier" : ""), kind);
       get().upsertPage(p);
       get().openPage(p.id);
       return p;

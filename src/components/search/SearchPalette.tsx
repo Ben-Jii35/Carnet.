@@ -2,7 +2,9 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api } from "../../api";
 import type { PageKind, SearchHit } from "../../api/types";
 import { useApp, type SettingsTab } from "../../stores/app";
-import { openJournal } from "../../stores/journal";
+import { appendToJournal, openJournal } from "../../stores/journal";
+import { useAgenda } from "../../stores/agenda";
+import { dueLabel, parseQuickTask } from "../agenda/dates";
 import { exportVault, importFolder } from "../../stores/vaultExport";
 import { displayTitle } from "../../stores/tree";
 import { Icon, kindIcon, type IconName } from "../common/Icon";
@@ -23,7 +25,7 @@ export function Snippet({ text }: { text: string }) {
 
 interface Item {
   key: string;
-  section: "Actions" | "Pages" | "Récentes" | "Contenu";
+  section: "Actions" | "Pages" | "Récentes" | "Contenu" | "Créer";
   label: string;
   icon: ReactNode;
   hint?: string;
@@ -159,7 +161,36 @@ export function SearchPalette() {
         snippet: h.snippet,
         run: () => openPage(h.pageId),
       }));
-    return [...titled.map((x) => pageItem(x.p, "Pages")), ...actItems(4), ...content];
+    // Saisie libre : créer directement une page, une tâche ou une ligne dans la note du jour.
+    const text = query.trim();
+    const quick = parseQuickTask(text);
+    const exact = live.some((p) => displayTitle(p).toLowerCase() === text.toLowerCase());
+    const create: Item[] = [
+      ...(exact
+        ? []
+        : [{ key: "c:page", section: "Créer" as const, label: `Page « ${text} »`, icon: <Icon name="plus" size={15} />, run: close(() => void useApp.getState().createPage(null, "document", text)) }]),
+      {
+        key: "c:task",
+        section: "Créer",
+        label: `Tâche « ${quick.title || text} »`,
+        icon: <Icon name="tasks" size={15} />,
+        hint: quick.due ? dueLabel(quick.due) : undefined,
+        run: close(async () => {
+          const t = await useAgenda.getState().createTask({ title: quick.title || text, notes: "", done: false, priority: quick.priority, due: quick.due, pageId: null });
+          if (t) useApp.getState().toast(t.due ? `Tâche créée, pour ${dueLabel(t.due)}` : "Tâche créée");
+        }),
+      },
+      {
+        key: "c:journal",
+        section: "Créer",
+        label: `Ajouter à la note du jour : « ${text} »`,
+        icon: <Icon name="pen" size={15} />,
+        run: close(async () => {
+          if (await appendToJournal(text)) useApp.getState().toast("Ajouté à la note du jour");
+        }),
+      },
+    ];
+    return [...titled.map((x) => pageItem(x.p, "Pages")), ...actItems(4), ...content, ...create];
   }, [query, commandsOnly, pages, hits, openPage, setSearchOpen]);
 
   useEffect(() => setSel(0), [q]);
