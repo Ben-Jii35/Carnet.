@@ -28,11 +28,24 @@ import { getTrashAuto, runTrashAuto } from "./stores/trashAuto";
 
 function Toasts() {
   const toasts = useApp((s) => s.toasts);
+  const dismiss = useApp((s) => s.dismissToast);
   return (
     <div className="toasts" aria-live="polite">
       {toasts.map((t) => (
         <div key={t.id} className={`toast ${t.tone}`}>
           {t.text}
+          {t.action && (
+            <button
+              type="button"
+              className="toast-action"
+              onClick={() => {
+                t.action!.run();
+                dismiss(t.id);
+              }}
+            >
+              {t.action.label}
+            </button>
+          )}
         </div>
       ))}
     </div>
