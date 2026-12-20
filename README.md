@@ -58,7 +58,9 @@ Application de prise de notes **100 % locale**, open source (MIT) : éditeur par
 | `Ctrl Maj F` | Mode focus |
 | `Ctrl \` | Replier / épingler la barre latérale |
 | `/` | Insérer un bloc |
-| `@` ou `[[` | Lien vers une page |
+| `@` ou `[[` | Lien vers une page (ou une date : `@demain`) |
+| `Alt ↑` / `Alt ↓` | Monter / descendre un bloc |
+| `Ctrl Maj D` | Dupliquer un bloc |
 | `Entrée` dans le titre | Aller au contenu |
 
 ## Installation
