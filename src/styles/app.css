@@ -869,3 +869,13 @@ button.chip:hover { color: var(--fg); border-color: var(--accent); }
 .journal-today { font-size: 12.5px; padding: 3px 8px; border-radius: 5px; color: var(--fg-muted); }
 .journal-today:hover:not(:disabled) { background: var(--bg-hover); color: var(--fg); }
 .journal-today:disabled { opacity: 0.45; cursor: default; }
+
+/* Déplacer vers… */
+.move-list { margin-top: 10px; max-height: 50vh; overflow: auto; display: flex; flex-direction: column; gap: 1px; }
+.move-item { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; text-align: left; color: var(--fg); min-width: 0; }
+.move-item.sel { background: var(--bg-hover); }
+.move-item .icon { color: var(--fg-muted); flex: none; }
+.move-emoji { width: 15px; text-align: center; flex: none; }
+.move-title { white-space: nowrap; }
+.move-path { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-left: auto; }
+.modal .input { width: 100%; box-sizing: border-box; }

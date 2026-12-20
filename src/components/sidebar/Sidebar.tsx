@@ -7,6 +7,7 @@ import { api } from "../../api";
 import type { PageMeta } from "../../api/types";
 import { useApp } from "../../stores/app";
 import { buildTree, displayTitle, isSelfOrDescendant, type TreeNode } from "../../stores/tree";
+import { askMove } from "../common/MoveDialog";
 import { ContextMenu, type MenuItem } from "../common/ContextMenu";
 import { Icon, kindIcon } from "../common/Icon";
 import { open } from "@tauri-apps/plugin-dialog";
@@ -288,6 +289,7 @@ function PageMenu({
           { label: "Nouvelle carte mentale ici", onClick: () => createPage(page.id, "mindmap").then(onChildCreated) },
         ]),
     { label: "Renommer", onClick: onRename },
+    { label: "Déplacer vers…", onClick: () => askMove(page.id) },
     {
       label: page.isFavorite ? "Retirer des favoris" : "Ajouter aux favoris",
       onClick: () => api.pageSetFavorite(page.id, !page.isFavorite).then(upsertPage).catch(fail),

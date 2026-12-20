@@ -19,6 +19,7 @@ import { FolderView } from "../folder/FolderView";
 import { PageProps } from "../categories/PageProps";
 import { Outline } from "../outline/Outline";
 import { Backlinks } from "./Backlinks";
+import { askMove } from "../common/MoveDialog";
 import { journalDateOf, openJournal } from "../../stores/journal";
 import { sameDay } from "../agenda/dates";
 import { FindBar } from "./FindBar";
@@ -299,6 +300,7 @@ export function PageView({ id }: { id: string }) {
     ...(!page.isLocked && page.kind !== "database"
       ? [
           { label: "Historique des versions…", onClick: () => setHistoryOpen(true) },
+          { label: "Déplacer vers…", onClick: () => askMove(id) },
           { label: "Voir dans le graphe", onClick: () => flush(id).then(() => useApp.getState().setView({ kind: "graph", focus: id })) },
           {
             label: "Dupliquer",

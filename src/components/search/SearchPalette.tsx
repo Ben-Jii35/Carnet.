@@ -8,6 +8,7 @@ import { displayTitle } from "../../stores/tree";
 import { Icon, kindIcon, type IconName } from "../common/Icon";
 import { createDatabase } from "../sidebar/Sidebar";
 import { matchScore } from "./match";
+import { askMove } from "../common/MoveDialog";
 
 /** Affiche l'extrait FTS5 en surlignant les termes trouvés (`[[…]]`). */
 export function Snippet({ text }: { text: string }) {
@@ -52,6 +53,12 @@ function actions(): Action[] {
     { label: "Nouvelle carte mentale", icon: "mindmap", run: create("mindmap") },
     { label: "Nouveau dossier", icon: "folder", run: create("folder") },
     { label: "Note du jour", icon: "calendar", run: () => void openJournal() },
+    ...(s.view.kind === "page"
+      ? [
+          { label: "Déplacer la page vers…", icon: "folder" as IconName, run: () => askMove((s.view as { id: string }).id) },
+          { label: "Voir la page dans le graphe", icon: "graph" as IconName, run: () => s.setView({ kind: "graph", focus: (s.view as { id: string }).id }) },
+        ]
+      : []),
     { label: "Exporter tout le coffre en Markdown", icon: "download", run: () => void exportVault() },
     { label: "Importer un dossier Markdown (Obsidian, Notion…)", icon: "upload", run: () => void importFolder() },
     { label: "Aller à l'accueil", icon: "home", run: () => s.setView({ kind: "home" }) },
