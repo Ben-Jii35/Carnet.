@@ -79,6 +79,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 - **Apparence** : couleur d'accent (7 teintes), taille du texte, largeur et police des pages.
 
 ### Corrigé
+- La fenêtre « Quoi de neuf » défile au lieu de déborder de l’écran.
 - L'assistant IA et le sommaire utilisent toujours l'instance d'éditeur réellement affichée.
 
 ### Modifié

@@ -1,5 +1,5 @@
 import type { Editor as CoreEditor } from "@tiptap/core";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { api } from "../../api";
 import { useApp } from "../../stores/app";
 import { journalDateOf } from "../../stores/journal";
@@ -15,9 +15,10 @@ export function CarryOver({ pageId, day, editor }: { pageId: string; day: Date; 
   const pages = useApp((s) => s.pages);
   const [offer, setOffer] = useState<{ from: string; items: JNode[] } | null>(null);
 
-  useEffect(() => {
-    setOffer(null);
-    if (!sameDay(day, new Date()) || localStorage.getItem(seenKey(pageId))) return;
+  const isToday = sameDay(day, new Date());
+  // Note du jour précédente (même dossier) : recalculée seulement si l'ensemble des titres change.
+  const prev = useMemo(() => {
+    if (!isToday) return null;
     const me = pages.find((p) => p.id === pageId);
     let best: { id: string; title: string; d: Date } | null = null;
     for (const p of pages) {
@@ -25,21 +26,27 @@ export function CarryOver({ pageId, day, editor }: { pageId: string; day: Date; 
       const d = journalDateOf(p.title);
       if (d && d < day && !sameDay(d, day) && (!best || d > best.d)) best = { id: p.id, title: displayTitle(p), d };
     }
-    if (!best) return;
+    return best;
+  }, [pages, pageId, day, isToday]);
+  const prevId = prev?.id ?? null;
+  const prevTitle = prev?.title ?? "";
+
+  useEffect(() => {
+    setOffer(null);
+    if (!prevId || localStorage.getItem(seenKey(pageId))) return;
     let alive = true;
-    const prev = best;
     api
-      .pageGetContent(prev.id)
+      .pageGetContent(prevId)
       .then((c) => {
         if (!alive || editor.isDestroyed) return;
         const items = uncheckedTasks(c.data as JNode, taskTexts(editor.getJSON() as JNode));
-        if (items.length) setOffer({ from: prev.title, items });
+        if (items.length) setOffer({ from: prevTitle, items });
       })
       .catch(() => {});
     return () => {
       alive = false;
     };
-  }, [pageId, day, editor, pages]);
+  }, [pageId, prevId, prevTitle, editor]);
 
   if (!offer) return null;
   const close = () => {
