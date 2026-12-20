@@ -4,6 +4,7 @@ import type { PageKind, SearchHit } from "../../api/types";
 import { useApp, type SettingsTab } from "../../stores/app";
 import { appendToJournal, openJournal } from "../../stores/journal";
 import { useAgenda } from "../../stores/agenda";
+import { useCategories } from "../../stores/categories";
 import { dueLabel, parseQuickTask } from "../agenda/dates";
 import { exportVault, importFolder } from "../../stores/vaultExport";
 import { displayTitle } from "../../stores/tree";
@@ -27,7 +28,7 @@ export function Snippet({ text }: { text: string }) {
 
 interface Item {
   key: string;
-  section: "Actions" | "Pages" | "Récentes" | "Contenu" | "Créer";
+  section: "Actions" | "Pages" | "Récentes" | "Contenu" | "Créer" | "Catégories";
   label: string;
   icon: ReactNode;
   hint?: string;
@@ -104,7 +105,7 @@ export function SearchPalette() {
 
   useEffect(() => {
     const id = ++reqId.current;
-    if (commandsOnly || !query.trim()) {
+    if (commandsOnly || !query.trim() || query.startsWith("#")) {
       setHits([]);
       return;
     }
@@ -144,6 +145,23 @@ export function SearchPalette() {
       run: () => openPage(p.id),
     });
     if (commandsOnly) return actItems(50);
+    // « #tra » : aller à une catégorie (pages, tâches et événements étiquetés).
+    if (query.startsWith("#")) {
+      const cq = query.slice(1).trim();
+      return useCategories
+        .getState()
+        .categories.map((c) => ({ c, score: cq ? matchScore(c.name, cq) : 1 }))
+        .filter((x) => x.score > 0)
+        .sort((a, b) => b.score - a.score)
+        .map(({ c }) => ({
+          key: `k:${c.id}`,
+          section: "Catégories" as const,
+          label: c.name,
+          icon: <span className="cat-dot" style={{ ["--cat" as string]: c.color }} />,
+          hint: `${c.pages + c.tasks + c.events}`,
+          run: close(() => useApp.getState().setView({ kind: "category", id: c.id })),
+        }));
+    }
     if (!query.trim()) {
       const recent = [...live].filter((p) => p.kind !== "folder").sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 5);
       return [...recent.map((p) => pageItem(p, "Récentes")), ...actItems(6)];
@@ -212,7 +230,7 @@ export function SearchPalette() {
           <input
             autoFocus
             className="palette-input"
-            placeholder="Rechercher une page, un texte ou une action…"
+            placeholder="Rechercher une page, un texte, une action (>) ou une catégorie (#)…"
             aria-label="Rechercher"
             value={q}
             onChange={(e) => setQ(e.target.value)}
@@ -255,7 +273,10 @@ export function SearchPalette() {
             <kbd>⏎</kbd> ouvrir
           </span>
           <span>
-            <kbd>&gt;</kbd> actions seulement
+            <kbd>&gt;</kbd> actions
+          </span>
+          <span>
+            <kbd>#</kbd> catégories
           </span>
           <span>
             <kbd>Échap</kbd> fermer

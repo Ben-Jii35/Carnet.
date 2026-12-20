@@ -5,6 +5,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 ## [Non publié]
 
 ### Ajouté
+- **Catégories dans `Ctrl K`** : tape `#` puis un nom pour ouvrir une catégorie.
 - **Notes du jour dans le calendrier** : une icône dans la case du mois ouvre la note de ce jour.
 - **Vidage automatique de la corbeille** (désactivé par défaut) : après 7, 30 ou 90 jours, réglé par coffre dans Paramètres → Coffre et sauvegardes.
 - **Tâches liées en bas de page** : les tâches rattachées à une page s'y affichent, cochables.
