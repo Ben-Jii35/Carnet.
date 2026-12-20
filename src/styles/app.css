@@ -989,3 +989,8 @@ body:has(.editor .ProseMirror[contenteditable="false"]) .drag-grip { display: no
 .fold-toggle.closed { transform: rotate(-90deg); }
 .ProseMirror .fold-hidden { display: none !important; }
 @media print { .ProseMirror .fold-hidden { display: revert !important; } .fold-toggle { display: none !important; } }
+
+/* Mouvements réduits (réglage d'accessibilité du système) */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
