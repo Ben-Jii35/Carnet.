@@ -75,8 +75,30 @@ export const useAgenda = create<AgendaStore>((set, get) => ({
     }
   },
   deleteTask: async (id) => {
+    const gone = get().tasks.filter((t) => t.id === id || t.parentId === id);
     set({ tasks: get().tasks.filter((t) => t.id !== id && t.parentId !== id) });
-    await api.taskDelete(id).catch(useApp.getState().fail);
+    try {
+      await api.taskDelete(id);
+    } catch (e) {
+      useApp.getState().fail(e);
+      return;
+    }
+    const main = gone.find((t) => t.id === id);
+    if (!main) return;
+    // « Annuler » recrée la tâche et ses sous-tâches (nouveaux identifiants).
+    useApp.getState().toast("Tâche supprimée", "info", {
+      label: "Annuler",
+      run: () =>
+        void (async () => {
+          try {
+            const back = await api.taskCreate(taskInput(main));
+            for (const c of gone.filter((t) => t.parentId === id)) await api.taskCreate({ ...taskInput(c), parentId: back.id });
+            await get().loadTasks();
+          } catch (e) {
+            useApp.getState().fail(e);
+          }
+        })(),
+    });
   },
   bumpEvents: () => set({ eventsVersion: get().eventsVersion + 1 }),
 }));
