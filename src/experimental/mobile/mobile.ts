@@ -23,6 +23,10 @@ export function startMobile(): void {
       if (s.sidebarPinned) useApp.setState({ sidebarPinned: false, sidebarPeek: false });
     }
   });
+  // La rubrique active des réglages reste visible dans le bandeau.
+  useApp.subscribe((s) => {
+    if (s.view.kind === "settings") setTimeout(() => document.querySelector(".settings-nav .active")?.scrollIntoView({ inline: "center", block: "nearest" }), 50);
+  });
   // Toucher le voile derrière le tiroir le referme.
   document.addEventListener("click", (e) => {
     const t = e.target as HTMLElement | null;
