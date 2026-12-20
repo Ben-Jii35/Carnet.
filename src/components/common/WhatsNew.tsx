@@ -1,0 +1,60 @@
+import { useEffect } from "react";
+import { create } from "zustand";
+import { useApp } from "../../stores/app";
+import { Modal } from "./Modal";
+
+/** À changer à chaque lot de nouveautés qui mérite d'être montré. */
+const NEWS_ID = "2026-12-nuit";
+const KEY = "carnet.newsSeen";
+
+const NEWS: { title: string; text: string }[] = [
+  { title: "Note du jour", text: "Ctrl Maj J ou le module de la barre latérale. Agenda du jour en tête, flèches veille / lendemain, souvenirs et série sur l'accueil." },
+  { title: "Dates et liens", text: "@demain, @lundi ou @25 déc lient la note de ce jour. Aperçu d'une page liée au survol, glisser une page dans le texte pour la lier." },
+  { title: "Rappels", text: "Notification à l'heure d'une tâche et avant un événement (Paramètres → Rappels)." },
+  { title: "Graphe", text: "Ctrl Maj G : toutes les pages et leurs liens, avec filtre et mise en évidence des voisins." },
+  { title: "Écrire plus vite", text: "Markdown collé mis en forme, typographie française, :cafe pour un emoji, Alt ↑/↓ pour déplacer un bloc, Ctrl Entrée pour cocher." },
+  { title: "Tâches", text: "Sous-tâches, répétitions, cases à cocher des pages réunies, tâche depuis une sélection ou depuis Ctrl K." },
+  { title: "Modèles et icônes", text: "Semaine, lecture, recette, voyage… et un choix d'icône avec recherche." },
+];
+
+const useNews = create<{ open: boolean }>(() => ({ open: false }));
+export const openWhatsNew = () => useNews.setState({ open: true });
+
+export function WhatsNewHost() {
+  const open = useNews((s) => s.open);
+  const vault = useApp((s) => s.vault);
+  useEffect(() => {
+    if (!vault) return;
+    try {
+      if (localStorage.getItem(KEY) !== NEWS_ID) useNews.setState({ open: true });
+    } catch {
+      /* stockage indisponible : on ne montre rien */
+    }
+  }, [vault?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!open) return null;
+  const close = () => {
+    try {
+      localStorage.setItem(KEY, NEWS_ID);
+    } catch {
+      /* rien */
+    }
+    useNews.setState({ open: false });
+  };
+  return (
+    <Modal title="Quoi de neuf dans Carnet" onClose={close}>
+      <div className="news-list">
+        {NEWS.map((n) => (
+          <div key={n.title} className="news-item">
+            <strong>{n.title}</strong>
+            <span className="muted">{n.text}</span>
+          </div>
+        ))}
+      </div>
+      <div className="row end">
+        <button className="btn primary" onClick={close}>
+          C'est parti
+        </button>
+      </div>
+    </Modal>
+  );
+}

@@ -11,6 +11,7 @@ import { Icon, kindIcon, type IconName } from "../common/Icon";
 import { createDatabase } from "../sidebar/Sidebar";
 import { matchScore } from "./match";
 import { askMove } from "../common/MoveDialog";
+import { openWhatsNew } from "../common/WhatsNew";
 import { BUILTIN_TEMPLATES, createFromTemplate } from "../../stores/templates";
 
 /** Affiche l'extrait FTS5 en surlignant les termes trouvés (`[[…]]`). */
@@ -73,6 +74,7 @@ function actions(): Action[] {
     { label: "Ouvrir la corbeille", icon: "trash", run: () => s.setView({ kind: "trash" }) },
     { label: dark ? "Passer au thème clair" : "Passer au thème sombre", icon: "palette", run: () => s.setTheme(dark ? "light" : "dark") },
     { label: s.sidebarPinned ? "Replier la barre latérale" : "Afficher la barre latérale", icon: "panelLeft", hint: "Ctrl \\", run: s.toggleSidebar },
+    { label: "Quoi de neuf dans Carnet", icon: "sparkle", run: openWhatsNew },
     { label: s.focusMode ? "Quitter le mode focus" : "Mode focus (écriture sans distraction)", icon: "eye", hint: "Ctrl Maj F", run: () => s.setFocusMode(!s.focusMode) },
     ...(s.unlocked.size > 0
       ? [{ label: "Reverrouiller toutes les pages", icon: "lock" as IconName, run: () => void s.relockAll().catch(s.fail) }]

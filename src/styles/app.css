@@ -924,3 +924,7 @@ button.chip:hover { color: var(--fg); border-color: var(--accent); }
 .day-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .day-item.task input { margin: 0 2px 0 3px; flex-shrink: 0; accent-color: var(--accent); }
 .day-item.task.done .day-title { color: var(--fg-muted); text-decoration: line-through; }
+
+/* Quoi de neuf */
+.news-list { display: flex; flex-direction: column; gap: 12px; margin: 4px 0 16px; max-width: 520px; }
+.news-item { display: flex; flex-direction: column; gap: 2px; font-size: 14px; line-height: 1.45; }

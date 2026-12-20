@@ -5,6 +5,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 ## [Non publié]
 
 ### Ajouté
+- **Quoi de neuf** : une fenêtre résume les nouveautés à la première ouverture après une mise à jour (et via `Ctrl K` → « Quoi de neuf »).
 - **Aperçu au survol** d'un lien vers une page : titre, premières lignes et date de modification.
 - **Emojis au clavier** : `:cafe`, `:fusee`, `:coeur`… propose les emojis correspondants dans l'éditeur.
 - **Créer depuis la palette** (`Ctrl K`) : le texte tapé devient une page, une tâche (« demain 14h » compris) ou une ligne de la note du jour.
