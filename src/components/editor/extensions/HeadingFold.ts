@@ -50,8 +50,35 @@ function decorations(state: EditorState, folded: Set<number>): DecorationSet {
   return DecorationSet.create(state.doc, decos);
 }
 
+declare module "@tiptap/core" {
+  interface Commands<ReturnType> {
+    headingFold: {
+      /** Replie toutes les sections de la page. */
+      foldAll: () => ReturnType;
+      /** Déplie toutes les sections. */
+      unfoldAll: () => ReturnType;
+    };
+  }
+}
+
 export const HeadingFold = Extension.create({
   name: "headingFold",
+  addCommands() {
+    return {
+      foldAll:
+        () =>
+        ({ tr, dispatch }) => {
+          if (dispatch) tr.setMeta(foldKey, "all");
+          return true;
+        },
+      unfoldAll:
+        () =>
+        ({ tr, dispatch }) => {
+          if (dispatch) tr.setMeta(foldKey, "none");
+          return true;
+        },
+    };
+  },
   addProseMirrorPlugins() {
     return [
       new Plugin<Set<number>>({
@@ -59,7 +86,14 @@ export const HeadingFold = Extension.create({
         state: {
           init: () => new Set(),
           apply(tr, prev, _old, state) {
-            const toggle = tr.getMeta(foldKey) as number | undefined;
+            const meta = tr.getMeta(foldKey) as number | "all" | "none" | undefined;
+            if (meta === "none") return new Set();
+            if (meta === "all") {
+              const all = new Set<number>();
+              state.doc.forEach((n, o) => n.type.name === "heading" && all.add(o));
+              return all;
+            }
+            const toggle = meta;
             let next = prev;
             if (tr.docChanged) {
               next = new Set();
