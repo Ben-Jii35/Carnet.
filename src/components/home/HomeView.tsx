@@ -9,7 +9,7 @@ import { addDays, dayLabel, dueLabel, monthGrid, monthLabel, parseLocal, parseQu
 import { EventDialog, type EventTarget } from "../agenda/EventDialog";
 import { Icon, kindIcon, type IconName } from "../common/Icon";
 import { createDatabase } from "../sidebar/Sidebar";
-import { agendaDays, greeting, journalTitle, previewLines, relativeTime } from "./format";
+import { agendaDays, greeting, journalTitle, lookbackDays, previewLines, relativeTime } from "./format";
 import { appendToJournal, openJournal } from "../../stores/journal";
 import { openTemplatePicker } from "../common/TemplatePicker";
 import { markdownToDoc } from "../editor/markdown";
@@ -507,7 +507,32 @@ function JournalPreview() {
           ))}
         </button>
       )}
+      <Lookback />
     </section>
+  );
+}
+
+/** Liens vers les notes du jour d'il y a une semaine, un mois, un an (s'il y en a). */
+function Lookback() {
+  const pages = useApp((s) => s.pages);
+  const openPage = useApp((s) => s.openPage);
+  const today = new Date().toDateString();
+  const found = useMemo(() => {
+    const byTitle = new Map(pages.filter((p) => p.trashedAt === null && p.kind === "document").map((p) => [p.title, p]));
+    return lookbackDays().flatMap((x) => {
+      const p = byTitle.get(journalTitle(x.date));
+      return p ? [{ ...x, page: p }] : [];
+    });
+  }, [pages, today]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!found.length) return null;
+  return (
+    <div className="journal-lookback">
+      {found.map((x) => (
+        <button key={x.label} className="chip" onClick={() => openPage(x.page.id)} title={x.page.title}>
+          <Icon name="clock" size={13} /> {x.label}
+        </button>
+      ))}
+    </div>
   );
 }
 
