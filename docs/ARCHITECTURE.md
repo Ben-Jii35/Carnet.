@@ -169,7 +169,7 @@ Une base est une page `kind = 'database'` ; chaque ligne est une page enfant (on
 | V3 (livrée, 0.3.0) | Bases de données (propriétés typées, vues tableau/kanban/liste/galerie/calendrier, filtres, tris, groupes, formules) · packaging complet (`.rpm`, `.msi`/NSIS, PKGBUILD AUR, AppStream). |
 | V4 (livrée, 0.4.0) | Pages « Dessin » (Excalidraw) et « Carte mentale » (moteur maison : mise en page auto, clavier, replis, couleurs, glisser-déposer, conversion liste ↔ carte, export PNG/SVG). |
 | V5 (livrée, 0.5.0) | Pages verrouillées chiffrées (Argon2id + XChaCha20-Poly1305), fichiers chiffrés, reverrouillage automatique. |
-| V9 (en cours) | Paramètres par catégories, barre latérale personnalisable, accueil « poste de pilotage », palette de commandes, apparence, sommaire, rechercher/remplacer, mode focus, historique des versions, duplication. |
+| V9 (en cours) | Paramètres par catégories, barre latérale personnalisable, accueil « poste de pilotage », palette de commandes, apparence, sommaire, rechercher/remplacer, mode focus, historique des versions, duplication, export/import de dossiers Markdown, sous-tâches et tâches répétées (migration 008), vue graphe, mentions non liées, barre de mise en forme, navigation de la note du jour. |
 | V8 (livrée, 0.8.0) | Catégories (pages, tâches, événements), propriétés libres des pages, gestion dans les Paramètres. |
 | V7 (livrée, 0.7.0) | Dossiers, tâches, calendrier (mois/semaine, répétitions), import / abonnement / export iCalendar. |
 | V6 (livrée, 0.6.0) | Assistant IA (Anthropic, OpenAI, Mistral, Ollama, LM Studio, compatible OpenAI), clés dans le trousseau, pages verrouillées jamais envoyées. |
@@ -228,3 +228,9 @@ clé de page ──XChaCha20-Poly1305──▶ contenu (page_content.format = 'e
 - Restaurer garde d'abord l'état courant : la restauration se défait depuis l'historique.
 - Une page verrouillée n'a pas d'historique : ses versions en clair sont effacées dans la transaction du verrouillage.
 - Préférences d'interface (barre latérale, accueil, apparence, démarrage) : `localStorage`, propres à l'ordinateur (`src/stores/prefs.ts`).
+
+### Tâches, liens et graphe (V9)
+
+- Migration 8 : `tasks.parent_id` (sous-tâches, un seul niveau, vérifié dans `agenda::check_parent`) et `tasks.rrule` (`FREQ=DAILY|WEEKLY|MONTHLY|YEARLY`, ou jours ouvrés). Pas de clé étrangère : la suppression en cascade est faite dans le code. Cocher une tâche répétée avance son échéance (`agenda::next_due`) et décoche ses sous-tâches.
+- `page_links_all` alimente la vue graphe (disposition par forces côté interface, `src/components/graph/layout.ts`, déterministe).
+- `page_unlinked_mentions` cherche le titre exact dans l'index plein texte, hors pages qui ont déjà un lien ; `page_link_mention` remplace la première mention (hors code et liens) par un `pageLink` et réenregistre la page (donc historique et index à jour).
