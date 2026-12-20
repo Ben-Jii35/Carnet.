@@ -92,8 +92,10 @@ export default function App() {
   useEffect(() => {
     init();
     // Avant fermeture : on enregistre ce qui est encore en attente.
+    // Jamais bloquant : une erreur ou une sauvegarde qui traîne ne doit pas
+    // empêcher la fenêtre de se fermer (2 s au plus).
     const un = getCurrentWindow().onCloseRequested(async () => {
-      await flushAll();
+      await Promise.race([flushAll().catch(() => {}), new Promise((r) => setTimeout(r, 2000))]);
     });
     return () => {
       un.then((f) => f());
@@ -170,6 +172,8 @@ export default function App() {
 
   return (
     <>
+      {/* macOS : bande de déplacement sous la barre de titre fondue dans l'interface. */}
+      <div className="titlebar-drag" data-tauri-drag-region aria-hidden="true" />
       {!vault ? (
         <Onboarding />
       ) : (
