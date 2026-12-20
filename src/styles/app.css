@@ -852,3 +852,10 @@ button.chip:hover { color: var(--fg); border-color: var(--accent); }
 .graph-node.dim { opacity: 0.2; }
 .graph-empty { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 24px; pointer-events: none; }
 .graph-legend { position: absolute; left: 16px; bottom: 12px; font-size: 12px; pointer-events: none; }
+
+/* Corbeille */
+.agenda-body > .empty-state { height: auto; padding: 12vh 0; gap: 6px; text-align: center; }
+.agenda-body > .empty-state p { margin: 0; }
+.agenda-body section h3 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--fg-muted); margin: 20px 0 8px; }
+.trash-title { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.trash-icon { color: var(--fg-muted); flex: none; }
