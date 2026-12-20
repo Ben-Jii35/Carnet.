@@ -2,9 +2,10 @@ import { getSchema } from "@tiptap/core";
 import { EditorState, TextSelection } from "@tiptap/pm/state";
 import StarterKit from "@tiptap/starter-kit";
 import { describe, expect, it } from "vitest";
-import { duplicateBlock, moveBlock } from "./BlockMove";
+import { TaskItem, TaskList } from "@tiptap/extension-list";
+import { duplicateBlock, moveBlock, toggleTask } from "./BlockMove";
 
-const schema = getSchema([StarterKit]);
+const schema = getSchema([StarterKit, TaskList, TaskItem]);
 const p = (t: string) => ({ type: "paragraph", content: [{ type: "text", text: t }] });
 const li = (t: string) => ({ type: "listItem", content: [p(t)] });
 
@@ -52,5 +53,11 @@ describe("déplacer un bloc", () => {
     const s = run(stateAt(doc, "A"), duplicateBlock);
     expect(texts(s)).toEqual(["A", "A", "B", "C"]);
     expect(s.selection.from).toBeGreaterThan(3);
+  });
+  it("coche une case avec Ctrl Entrée", () => {
+    const tasks = { type: "doc", content: [{ type: "taskList", content: [{ type: "taskItem", attrs: { checked: false }, content: [p("faire")] }] }] };
+    const s = run(stateAt(tasks, "faire"), toggleTask);
+    expect(s.doc.firstChild!.firstChild!.attrs.checked).toBe(true);
+    expect(toggleTask(stateAt(doc, "A"))).toBe(false);
   });
 });

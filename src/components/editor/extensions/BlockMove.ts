@@ -50,7 +50,19 @@ export function duplicateBlock(state: EditorState, dispatch?: (tr: Transaction) 
   return true;
 }
 
-/** Alt ↑ / Alt ↓ : déplacer le bloc ; Ctrl Maj D : le dupliquer. */
+/** Coche ou décoche la case la plus proche du curseur. Faux hors d'une liste de cases. */
+export function toggleTask(state: EditorState, dispatch?: (tr: Transaction) => void): boolean {
+  const { $from } = state.selection;
+  for (let d = $from.depth; d > 0; d--) {
+    const node = $from.node(d);
+    if (node.type.name !== "taskItem") continue;
+    if (dispatch) dispatch(state.tr.setNodeMarkup($from.before(d), undefined, { ...node.attrs, checked: !node.attrs.checked }));
+    return true;
+  }
+  return false;
+}
+
+/** Alt ↑ / Alt ↓ : déplacer le bloc ; Ctrl Maj D : le dupliquer ; Ctrl Entrée : cocher. */
 export const BlockMove = Extension.create({
   name: "blockMove",
   addKeyboardShortcuts() {
@@ -58,6 +70,7 @@ export const BlockMove = Extension.create({
       "Alt-ArrowUp": () => moveBlock(this.editor.state, -1, this.editor.view.dispatch) || true,
       "Alt-ArrowDown": () => moveBlock(this.editor.state, 1, this.editor.view.dispatch) || true,
       "Mod-Shift-d": () => duplicateBlock(this.editor.state, this.editor.view.dispatch),
+      "Mod-Enter": () => toggleTask(this.editor.state, this.editor.view.dispatch),
     };
   },
 });

@@ -377,6 +377,7 @@ const SHORTCUTS: [string, string][] = [
   ["@", "Lier une autre page ou une date (@demain, @25 déc)"],
   ["Alt ↑ / Alt ↓", "Monter / descendre le bloc ou l'élément de liste"],
   ["Ctrl Maj D", "Dupliquer le bloc"],
+  ["Ctrl Entrée", "Cocher / décocher la case"],
   ["Ctrl B / Ctrl I / Ctrl U", "Gras, italique, souligné"],
   ["Ctrl Maj H", "Surligner la sélection"],
   ["Ctrl E", "Code dans le texte"],

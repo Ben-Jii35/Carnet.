@@ -61,6 +61,7 @@ Application de prise de notes **100 % locale**, open source (MIT) : éditeur par
 | `@` ou `[[` | Lien vers une page (ou une date : `@demain`) |
 | `Alt ↑` / `Alt ↓` | Monter / descendre un bloc |
 | `Ctrl Maj D` | Dupliquer un bloc |
+| `Ctrl Entrée` | Cocher / décocher une case |
 | `Entrée` dans le titre | Aller au contenu |
 
 ## Installation
