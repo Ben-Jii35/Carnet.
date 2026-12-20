@@ -929,7 +929,7 @@ button.chip:hover { color: var(--fg); border-color: var(--accent); }
 .day-item.task.done .day-title { color: var(--fg-muted); text-decoration: line-through; }
 
 /* Quoi de neuf */
-.news-list { display: flex; flex-direction: column; gap: 12px; margin: 4px 0 16px; max-width: 520px; }
+.news-list { display: flex; flex-direction: column; gap: 12px; margin: 4px 0 16px; max-width: 520px; max-height: min(62vh, 560px); overflow-y: auto; padding-right: 6px; }
 .news-item { display: flex; flex-direction: column; gap: 2px; font-size: 14px; line-height: 1.45; }
 
 /* Paramètres en fenêtre étroite : rien ne déborde de la carte. */
