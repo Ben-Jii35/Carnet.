@@ -31,6 +31,8 @@ import { startGlobalShortcut } from "./stores/globalShortcut";
 import { useReadOnly } from "./stores/readOnly";
 import { getTrashAuto, runTrashAuto } from "./stores/trashAuto";
 import { startSync, useSyncRun } from "./experimental/sync/runtime";
+import { isMobile } from "./experimental/mobile/mobile";
+import { MobileOnboarding } from "./experimental/mobile/MobileOnboarding";
 
 function Toasts() {
   const toasts = useApp((s) => s.toasts);
@@ -172,7 +174,7 @@ export default function App() {
   return (
     <>
       {!vault ? (
-        <Onboarding />
+        isMobile ? <MobileOnboarding /> : <Onboarding />
       ) : (
         <div className={`layout${sidebarPinned && !focusMode ? "" : " collapsed"}${sidebarPeek && !focusMode ? " peek" : ""}${focusMode ? " focus" : ""}`}>
           {focusMode && (

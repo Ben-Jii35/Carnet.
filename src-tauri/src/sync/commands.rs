@@ -66,3 +66,12 @@ pub async fn sync_devices(state: St<'_>) -> Result<Vec<DeviceInfo>> {
 pub fn sync_clear_conflicts(state: St) -> Result<()> {
     super::clear_conflicts(&config_dir(&state), &vault_id(&state)?)
 }
+
+/// Dossier où l'app mobile range son coffre (créé au besoin).
+#[tauri::command]
+pub fn mobile_vault_parent(app: tauri::AppHandle) -> Result<String> {
+    use tauri::Manager;
+    let dir = app.path().app_data_dir().map_err(|e| AppError::Invalid(format!("Dossier de l'application : {e}")))?;
+    std::fs::create_dir_all(&dir)?;
+    Ok(dir.to_string_lossy().into_owned())
+}

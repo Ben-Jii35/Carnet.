@@ -6,6 +6,7 @@ import { useApp } from "../../stores/app";
 import { useExperimental } from "../flags";
 import { syncApi, type DeviceInfo, type SpaceMeta, type SyncStatus, type TransportConfig } from "./api";
 import { syncNow, useSyncRun } from "./runtime";
+import { isMobile } from "../mobile/mobile";
 
 const INTERVALS = [
   { v: 0, label: "À la main seulement" },
@@ -63,7 +64,7 @@ function SyncSection() {
 
 function SyncSetup({ onDone, defaultName }: { onDone: (s: SyncStatus) => void; defaultName: string }) {
   const { fail } = useApp();
-  const [kind, setKind] = useState<"folder" | "webdav">("folder");
+  const [kind, setKind] = useState<"folder" | "webdav">(isMobile ? "webdav" : "folder");
   const [path, setPath] = useState("");
   const [url, setUrl] = useState("");
   const [user, setUser] = useState("");
@@ -126,7 +127,12 @@ function SyncSetup({ onDone, defaultName }: { onDone: (s: SyncStatus) => void; d
         Chaque appareil dépose ses modifications, chiffrées, dans un emplacement partagé ; les autres les rejouent. Aucun serveur Carnet :
         un dossier synchronisé par Syncthing, Dropbox ou Drive suffit, ou un serveur WebDAV (Nextcloud…), plus pratique sur téléphone.
       </p>
-      <div className="row wrap">
+      {isMobile && (
+        <p className="muted small">
+          Sur téléphone, utilise WebDAV : l'ordinateur doit pointer vers le même dossier WebDAV (ou un dossier synchronisé avec lui).
+        </p>
+      )}
+      <div className="row wrap" hidden={isMobile}>
         <label className="check">
           <input type="radio" checked={kind === "folder"} onChange={() => (setKind("folder"), reset())} /> Dossier partagé
         </label>

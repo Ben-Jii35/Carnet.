@@ -69,11 +69,14 @@ fn serve_file(state: &AppState, path: &str) -> Response<Vec<u8>> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
-        .plugin(tauri_plugin_notification::init())
-        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        .plugin(tauri_plugin_notification::init());
+    // Raccourci global : ordinateur seulement (l'app mobile est expérimentale).
+    #[cfg(desktop)]
+    let builder = builder.plugin(tauri_plugin_global_shortcut::Builder::new().build());
+    builder
         .setup(|app| {
             let dir = app.path().app_config_dir()?;
             let state = Arc::new(AppState::new(app_config::config_path(dir)));
@@ -208,6 +211,7 @@ pub fn run() {
             sync::commands::sync_now,
             sync::commands::sync_devices,
             sync::commands::sync_clear_conflicts,
+            sync::commands::mobile_vault_parent,
         ])
         .build(tauri::generate_context!())
         .expect("erreur au démarrage de Carnet")
