@@ -20,6 +20,7 @@ import { openWeeklyReview } from "../../stores/review";
 import type { Editor } from "@tiptap/core";
 import { scrollToHeading } from "../editor/anchor";
 import { extractSelectionToPage } from "../editor/extractPage";
+import { listAt, sortListTr, type ListSort } from "../editor/listSort";
 import { foldKey, hiddenRanges } from "../editor/extensions/HeadingFold";
 
 /** Affiche l'extrait FTS5 en surlignant les termes trouvés (`[[…]]`). */
@@ -93,6 +94,19 @@ function actions(): Action[] {
               ...(ed.state.selection.empty || !ed.isEditable
                 ? []
                 : [{ label: "Déplacer la sélection dans une sous-page", icon: "page" as IconName, run: () => void extractSelectionToPage(ed, (s.view as { id: string }).id) }]),
+              ...(() => {
+                const list = ed.isEditable ? listAt(ed.state) : null;
+                if (!list) return [];
+                const sort = (mode: ListSort) => () => {
+                  const tr = sortListTr(ed.state, mode);
+                  if (tr) ed.view.dispatch(tr);
+                  ed.commands.focus();
+                };
+                return [
+                  { label: "Trier la liste de A à Z", icon: "arrowDown" as IconName, run: sort("alpha") },
+                  ...(list.node.type.name === "taskList" ? [{ label: "Trier la liste : cases cochées en bas", icon: "arrowDown" as IconName, run: sort("checkedLast") }] : []),
+                ];
+              })(),
               { label: "Replier toutes les sections", icon: "outline" as IconName, run: () => ed.commands.foldAll() },
               { label: "Déplier toutes les sections", icon: "outline" as IconName, run: () => ed.commands.unfoldAll() },
               ...[...headings].map(([h, isHidden]) => ({
