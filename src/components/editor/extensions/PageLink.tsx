@@ -2,12 +2,13 @@ import type { Editor, Range } from "@tiptap/core";
 import Mention from "@tiptap/extension-mention";
 import { NodeViewWrapper, ReactNodeViewRenderer, ReactRenderer, type ReactNodeViewProps } from "@tiptap/react";
 import type { SuggestionKeyDownProps, SuggestionOptions, SuggestionProps } from "@tiptap/suggestion";
-import { forwardRef, useEffect, useImperativeHandle, useState } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { api } from "../../../api";
 import { useApp } from "../../../stores/app";
 import { displayTitle } from "../../../stores/tree";
 import { Icon } from "../../common/Icon";
-import { journalDateOf, journalTitle } from "../../home/format";
+import { journalDateOf, journalTitle, previewLines, relativeTime } from "../../home/format";
 import { ensureJournal } from "../../../stores/journal";
 import { dateSuggestions, relativeName } from "../dateQuery";
 
@@ -141,21 +142,83 @@ function suggestion(char: string): Omit<SuggestionOptions<Item>, "editor"> {
   };
 }
 
+/** Aperçu d'une page liée, affiché au survol du lien. */
+function LinkPreview({ pageId, at }: { pageId: string; at: DOMRect }) {
+  const page = useApp((s) => s.pages.find((p) => p.id === pageId));
+  const [lines, setLines] = useState<ReturnType<typeof previewLines> | null>(null);
+  useEffect(() => {
+    if (!page || page.isLocked || page.kind !== "document") return setLines([]);
+    let alive = true;
+    api
+      .pageGetContent(pageId)
+      .then((c) => alive && setLines(previewLines(c.data, 7)))
+      .catch(() => alive && setLines([]));
+    return () => {
+      alive = false;
+    };
+  }, [pageId, page?.updatedAt]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!page) return null;
+  const top = at.bottom + 260 > window.innerHeight ? Math.max(8, at.top - 236) : at.bottom + 6;
+  return createPortal(
+    <div className="link-preview" style={{ top, left: Math.min(at.left, window.innerWidth - 330) }}>
+      <div className="lp-title">
+        {page.icon ? `${page.icon} ` : ""}
+        {displayTitle(page)}
+      </div>
+      {page.isLocked ? (
+        <p className="muted small">Page verrouillée</p>
+      ) : page.kind !== "document" ? (
+        <p className="muted small">Ouvrir pour voir le contenu</p>
+      ) : lines === null ? null : lines.length === 0 ? (
+        <p className="muted small">Page vide</p>
+      ) : (
+        <div className="journal-lines static">
+          {lines.map((l, i) => (
+            <span key={i} className={`jl ${l.kind}`}>
+              {l.kind === "todo" ? "☐ " : l.kind === "done" ? "☑ " : ""}
+              {l.text}
+            </span>
+          ))}
+        </div>
+      )}
+      <div className="lp-foot muted">Modifiée {relativeTime(page.updatedAt)}</div>
+    </div>,
+    document.body,
+  );
+}
+
 function PageLinkView({ node }: ReactNodeViewProps) {
   const pageId = node.attrs.pageId as string;
   const page = useApp((s) => s.pages.find((p) => p.id === pageId));
   const openPage = useApp((s) => s.openPage);
   const gone = !page || page.trashedAt !== null;
+  const [hover, setHover] = useState<DOMRect | null>(null);
+  const timer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
   return (
     <NodeViewWrapper as="span" className={`page-link${gone ? " gone" : ""}`} contentEditable={false}>
       <button
         type="button"
-        title={gone ? "Page supprimée" : "Ouvrir la page"}
-        onClick={() => !gone && openPage(pageId)}
+        title={gone ? "Page supprimée" : undefined}
+        onClick={() => {
+          window.clearTimeout(timer.current);
+          setHover(null);
+          if (!gone) openPage(pageId);
+        }}
+        onMouseEnter={(e) => {
+          if (gone) return;
+          const r = e.currentTarget.getBoundingClientRect();
+          timer.current = window.setTimeout(() => setHover(r), 450);
+        }}
+        onMouseLeave={() => {
+          window.clearTimeout(timer.current);
+          setHover(null);
+        }}
       >
         <Icon name={page && journalDateOf(page.title) ? "calendar" : "page"} size={13} />
         {page ? displayTitle(page) : (node.attrs.label as string) || "Page"}
       </button>
+      {hover && <LinkPreview pageId={pageId} at={hover} />}
     </NodeViewWrapper>
   );
 }
