@@ -423,6 +423,7 @@ const SHORTCUTS: [string, string][] = [
   ["Ctrl K", "Rechercher dans le coffre"],
   ["Ctrl N", "Nouvelle page"],
   ["Ctrl ,", "Ouvrir les paramètres"],
+  ["Ctrl /", "Afficher ces raccourcis"],
   ["Ctrl \\", "Afficher ou replier la barre latérale"],
   ["Ctrl J", "Assistant IA sur la page"],
   ["Ctrl Maj O", "Sommaire et statistiques de la page"],

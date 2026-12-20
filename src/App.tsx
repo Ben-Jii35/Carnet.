@@ -105,6 +105,10 @@ export default function App() {
         e.preventDefault();
         useApp.getState().setView({ kind: "settings" });
       }
+      if (mod && e.key === "/" && useApp.getState().vault) {
+        e.preventDefault();
+        useApp.getState().setView({ kind: "settings", tab: "shortcuts" });
+      }
       if (mod && e.key === "\\") {
         e.preventDefault();
         useApp.getState().toggleSidebar();
