@@ -10,7 +10,7 @@ import { displayTitle } from "../../../stores/tree";
 import { Icon } from "../../common/Icon";
 import { journalDateOf, journalTitle, previewLines, relativeTime } from "../../home/format";
 import { ensureJournal } from "../../../stores/journal";
-import { setPendingAnchor } from "../anchor";
+import { scrollToHeading, setPendingAnchor } from "../anchor";
 import { dateSuggestions, relativeName } from "../dateQuery";
 
 interface Item {
@@ -206,6 +206,13 @@ function PageLinkView({ node }: ReactNodeViewProps) {
           setHover(null);
           if (gone) return;
           const anchor = node.attrs.anchor as string | null;
+          const v = useApp.getState().view;
+          if (anchor && v.kind === "page" && v.id === pageId) {
+            // Lien vers un titre de la même page : on y va directement.
+            const ed = (document.querySelector(".editor .ProseMirror") as (HTMLElement & { editor?: Editor }) | null)?.editor;
+            if (ed && !ed.isDestroyed) scrollToHeading(ed, anchor);
+            return;
+          }
           if (anchor) setPendingAnchor(pageId, anchor);
           openPage(pageId);
         }}
