@@ -24,6 +24,7 @@ import { SlashCommand } from "./SlashCommand";
 import { VaultImage } from "./VaultImage";
 import { HeadingFold } from "./HeadingFold";
 import { TableOfContents } from "./TableOfContents";
+import { t } from "../../../i18n";
 
 const lowlight = createLowlight(common);
 
@@ -41,7 +42,7 @@ export interface EditorHooks {
  */
 export function buildExtensions(hooks?: EditorHooks) {
   const base = [
-    StarterKit.configure({ codeBlock: false, link: { openOnClick: false, HTMLAttributes: { title: "Ctrl + clic pour ouvrir" } } }),
+    StarterKit.configure({ codeBlock: false, link: { openOnClick: false, HTMLAttributes: { title: t("Ctrl + clic pour ouvrir") } } }),
     CodeBlock.configure({ lowlight, defaultLanguage: null }),
     TaskList,
     TaskItem.configure({ nested: true }),
@@ -77,9 +78,9 @@ export function buildExtensions(hooks?: EditorHooks) {
     Placeholder.configure({
       includeChildren: true,
       placeholder: ({ node }) => {
-        if (node.type.name === "heading") return "Titre";
-        if (node.type.name === "detailsSummary") return "Titre du bloc dépliable";
-        return "Écris, ou tape « / » pour insérer un bloc…";
+        if (node.type.name === "heading") return t("Titre");
+        if (node.type.name === "detailsSummary") return t("Titre du bloc dépliable");
+        return t("Écris, ou tape « / » pour insérer un bloc…");
       },
     }),
     SlashCommand.configure({ hooks }),

@@ -11,6 +11,7 @@ import { normalize, toMarkdownList } from "../components/mindmap/model";
 import { useApp } from "./app";
 import { displayTitle } from "./tree";
 import { exportPaths } from "./exportPaths";
+import { t as tl } from "../i18n";
 
 export interface ExportReport {
   written: number;
@@ -19,7 +20,7 @@ export interface ExportReport {
 
 export async function exportVault(): Promise<ExportReport | null> {
   const { pages, fail, toast } = useApp.getState();
-  const dir = await open({ directory: true, title: "Dossier où exporter le coffre" });
+  const dir = await open({ directory: true, title: tl("Dossier où exporter le coffre") });
   if (typeof dir !== "string") return null;
   try {
     await flushAll();
@@ -44,8 +45,8 @@ export async function exportVault(): Promise<ExportReport | null> {
     }
     const written = await api.markdownExportVault(dir, entries);
     toast(
-      `${written} page(s) exportée(s)` +
-        (skipped.locked ? ` · ${skipped.locked} verrouillée(s) ignorée(s)` : "") +
+      tl("{0} page(s) exportée(s)", written) +
+        (skipped.locked ? tl(" · {0} verrouillée(s) ignorée(s)", skipped.locked) : "") +
         (skipped.other ? ` · ${skipped.other} base(s) ou dessin(s) non convertis` : ""),
     );
     return { written, skipped };
@@ -58,16 +59,16 @@ export async function exportVault(): Promise<ExportReport | null> {
 export type ImportSource = "notion" | "obsidian" | "folder";
 
 const PICK_TITLE: Record<ImportSource, string> = {
-  notion: "Export Notion (archive .zip ou dossier décompressé)",
-  obsidian: "Coffre Obsidian (dossier)",
-  folder: "Dossier de fichiers Markdown",
+  notion: tl("Export Notion (archive .zip ou dossier décompressé)"),
+  obsidian: tl("Coffre Obsidian (dossier)"),
+  folder: tl("Dossier de fichiers Markdown"),
 };
 
 /** Choisit la source puis importe. Notion : archive .zip ou dossier ; les autres : un dossier. */
 export async function importFolder(source: ImportSource = "folder"): Promise<number> {
   const picked =
     source === "notion"
-      ? await open({ title: PICK_TITLE.notion, filters: [{ name: "Export Notion", extensions: ["zip"] }] })
+      ? await open({ title: PICK_TITLE.notion, filters: [{ name: tl("Export Notion"), extensions: ["zip"] }] })
       : await open({ directory: true, title: PICK_TITLE[source] });
   if (typeof picked !== "string") return 0;
   return importTreeFrom(picked);
@@ -79,15 +80,15 @@ export async function importTreeFrom(path: string): Promise<number> {
   try {
     const tree = await api.markdownImportDir(path);
     if (!tree.files.length && !tree.csvs.length) {
-      toast("Aucun fichier Markdown ou CSV trouvé ici");
+      toast(tl("Aucun fichier Markdown ou CSV trouvé ici"));
       return 0;
     }
     const name = (path.split(/[\\/]/).filter(Boolean).pop() ?? "Import").replace(/\.zip$/i, "");
-    const root = await api.pageCreate(null, `Import — ${name}`, "folder");
+    const root = await api.pageCreate(null, tl("Import — {0}", name), "folder");
     const count = await importTree(tree, root.id);
     await refreshPages();
     openPage(root.id);
-    toast(`${count} page(s) importée(s) dans « Import — ${name} »`);
+    toast(tl("{0} page(s) importée(s) dans « Import — {1} »", count, name));
     return count;
   } catch (e) {
     fail(e);
@@ -183,7 +184,7 @@ export async function importTree(tree: ImportedTree, rootId: string): Promise<nu
 /** Importe un ou plusieurs fichiers Markdown à la racine du coffre. */
 export async function importMarkdownFiles() {
   const { upsertPage, openPage, fail, toast } = useApp.getState();
-  const picked = await open({ multiple: true, title: "Importer du Markdown", filters: [{ name: "Markdown", extensions: ["md", "markdown", "txt"] }] });
+  const picked = await open({ multiple: true, title: tl("Importer du Markdown"), filters: [{ name: "Markdown", extensions: ["md", "markdown", "txt"] }] });
   const paths = Array.isArray(picked) ? picked : picked ? [picked] : [];
   let last: string | null = null;
   for (const path of paths) {
@@ -200,6 +201,6 @@ export async function importMarkdownFiles() {
   }
   if (last) {
     openPage(last);
-    toast(`${paths.length} fichier(s) importé(s)`);
+    toast(tl("{0} fichier(s) importé(s)", paths.length));
   }
 }

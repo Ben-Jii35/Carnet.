@@ -1,9 +1,10 @@
+import { t as tl } from "../../i18n";
 // Annotations d'un PDF : surlignages (avec note facultative) rangés dans le bloc du document.
 // Les rectangles sont en fractions de la page (0 à 1) : indépendants du zoom.
 
 export type HighlightColor = "yellow" | "green" | "blue" | "pink";
 export const COLORS: HighlightColor[] = ["yellow", "green", "blue", "pink"];
-export const COLOR_LABEL: Record<HighlightColor, string> = { yellow: "Jaune", green: "Vert", blue: "Bleu", pink: "Rose" };
+export const COLOR_LABEL: Record<HighlightColor, string> = { yellow: tl("Jaune"), green: tl("Vert"), blue: tl("Bleu"), pink: tl("Rose") };
 
 export type Rect = [x: number, y: number, w: number, h: number];
 

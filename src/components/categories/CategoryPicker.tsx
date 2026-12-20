@@ -3,6 +3,7 @@ import type { Category, ItemType } from "../../api/types";
 import { useCategories } from "../../stores/categories";
 import { Icon } from "../common/Icon";
 import { Popover, usePopover } from "../common/Popover";
+import { t } from "../../i18n";
 
 export function CategoryChip({ c, onRemove, small }: { c: Category; onRemove?: () => void; small?: boolean }) {
   return (
@@ -12,7 +13,7 @@ export function CategoryChip({ c, onRemove, small }: { c: Category; onRemove?: (
       {onRemove && (
         <button
           className="cat-remove"
-          aria-label={`Retirer ${c.name}`}
+          aria-label={t("Retirer {0}", c.name)}
           onClick={(e) => {
             e.stopPropagation();
             onRemove();
@@ -42,7 +43,7 @@ export function CategoryChips({ itemType, itemId, max = 3 }: { itemType: ItemTyp
 }
 
 /** Choix des catégories d'un élément : puces + menu pour en ajouter ou en créer. */
-export function CategoryPicker({ itemType, itemId, disabled, label = "Catégorie" }: { itemType: ItemType; itemId: string; disabled?: boolean; label?: string }) {
+export function CategoryPicker({ itemType, itemId, disabled, label = t("Catégorie") }: { itemType: ItemType; itemId: string; disabled?: boolean; label?: string }) {
   const { categories, byType, setItem, create } = useCategories();
   const pop = usePopover();
   const [q, setQ] = useState("");
@@ -70,7 +71,7 @@ export function CategoryPicker({ itemType, itemId, disabled, label = "Catégorie
           <input
             className="input"
             autoFocus
-            placeholder="Chercher ou créer…"
+            placeholder={t("Chercher ou créer…")}
             value={q}
             onChange={(e) => setQ(e.target.value)}
             onKeyDown={async (e) => {
@@ -90,7 +91,7 @@ export function CategoryPicker({ itemType, itemId, disabled, label = "Catégorie
                 <CategoryChip c={c} small />
               </label>
             ))}
-            {categories.length === 0 && !q && <p className="muted small pad">Aucune catégorie. Tape un nom pour en créer une.</p>}
+            {categories.length === 0 && !q && <p className="muted small pad">{t("Aucune catégorie. Tape un nom pour en créer une.")}</p>}
             {q.trim() && !exact && (
               <button
                 className="cat-create"
@@ -100,7 +101,7 @@ export function CategoryPicker({ itemType, itemId, disabled, label = "Catégorie
                   setQ("");
                 }}
               >
-                <Icon name="plus" size={12} /> Créer « {q.trim()} »
+                <Icon name="plus" size={12} /> {t("Créer «")} {q.trim()} »
               </button>
             )}
           </div>

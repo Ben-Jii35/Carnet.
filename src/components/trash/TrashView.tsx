@@ -7,8 +7,9 @@ import { displayTitle } from "../../stores/tree";
 import { Confirm } from "../common/Modal";
 import { Icon, kindIcon } from "../common/Icon";
 import { relativeTime } from "../home/format";
+import { locale, t } from "../../i18n";
 
-const fmtDate = (ms: number | null) => (ms ? new Date(ms).toLocaleString("fr-FR") : "");
+const fmtDate = (ms: number | null) => (ms ? new Date(ms).toLocaleString(locale()) : "");
 const fmtSize = (n: number) => (n < 1024 * 1024 ? `${Math.ceil(n / 1024)} Ko` : `${(n / 1024 / 1024).toFixed(1)} Mo`);
 
 export function TrashView() {
@@ -24,7 +25,7 @@ export function TrashView() {
       await api.pageRestore(id);
       await refreshPages();
       await load();
-      toast("Page restaurée");
+      toast(t("Page restaurée"));
     } catch (e) {
       fail(e);
     }
@@ -36,10 +37,10 @@ export function TrashView() {
     try {
       if (c?.kind === "empty") {
         const r = await api.trashEmpty();
-        toast(`${r.pagesDeleted} page(s) et ${r.filesDeleted} fichier(s) supprimés définitivement`);
+        toast(t("{0} page(s) et {1} fichier(s) supprimés définitivement", r.pagesDeleted, r.filesDeleted));
       } else if (c?.kind === "purge") {
         await api.pagePurge(c.id);
-        toast("Page supprimée définitivement");
+        toast(t("Page supprimée définitivement"));
       }
       await refreshPages();
       await load();
@@ -56,51 +57,51 @@ export function TrashView() {
     <div className="agenda-page">
       <header className="page-topbar">
         <nav className="crumbs">
-          <span className="crumb current">Corbeille</span>
+          <span className="crumb current">{t("Corbeille")}</span>
         </nav>
       </header>
       <div className="agenda-body">
       <div className="agenda-head">
-        <h1>Corbeille</h1>
+        <h1>{t("Corbeille")}</h1>
         {!empty && trash && (
           <button className="btn danger" onClick={() => setConfirm({ kind: "empty" })}>
-            Vider la corbeille
+            {t("Vider la corbeille")}
           </button>
         )}
       </div>
       <p className="muted small trash-auto">
-        {autoDays ? `Les pages sont effacées définitivement après ${autoDays} jours dans la corbeille. ` : ""}
+        {autoDays ? t("Les pages sont effacées définitivement après {0} jours dans la corbeille. ", autoDays) : ""}
         <button className="link-btn" onClick={() => useApp.getState().setView({ kind: "settings", tab: "vault" })}>
-          {autoDays ? "Modifier" : "Vider automatiquement…"}
+          {autoDays ? t("Modifier") : t("Vider automatiquement…")}
         </button>
       </p>
       {empty && (
         <div className="empty-state">
           <Icon name="trash" size={28} />
-          <p>La corbeille est vide.</p>
-          <p className="muted small">Les pages supprimées arrivent ici et peuvent être restaurées.</p>
+          <p>{t("La corbeille est vide.")}</p>
+          <p className="muted small">{t("Les pages supprimées arrivent ici et peuvent être restaurées.")}</p>
         </div>
       )}
       {trash && trash.pages.length > 0 && (
         <section>
-          <h3>Pages</h3>
+          <h3>{t("Pages")}</h3>
           <ul className="list">
             {trash.pages.map((p) => (
               <li key={p.id} className="list-row">
                 <span className="trash-title">
                   {p.icon ? <span className="trash-icon">{p.icon}</span> : <Icon name={kindIcon(p.kind)} size={15} className="trash-icon" />}
                   {displayTitle(p)}
-                  <span className="muted small" title={fmtDate(p.trashedAt)}> · supprimée {p.trashedAt ? relativeTime(p.trashedAt) : ""}</span>
+                  <span className="muted small" title={fmtDate(p.trashedAt)}> {t("· supprimée")} {p.trashedAt ? relativeTime(p.trashedAt) : ""}</span>
                 </span>
                 <span className="row">
                   <button className="btn small" onClick={() => restore(p.id).then(() => openPage(p.id))}>
-                    Restaurer
+                    {t("Restaurer")}
                   </button>
                   <button
                     className="btn small ghost danger-text"
                     onClick={() => setConfirm({ kind: "purge", id: p.id, title: displayTitle(p) })}
                   >
-                    Supprimer
+                    {t("Supprimer")}
                   </button>
                 </span>
               </li>
@@ -110,10 +111,9 @@ export function TrashView() {
       )}
       {trash && trash.files.length > 0 && (
         <section>
-          <h3>Fichiers inutilisés</h3>
+          <h3>{t("Fichiers inutilisés")}</h3>
           <p className="muted small">
-            Ces fichiers ne sont plus utilisés par aucune page. Ils seront effacés du dossier du coffre quand tu
-            videras la corbeille. Annuler leur suppression dans une page (Ctrl+Z) les garde.
+            {t("Ces fichiers ne sont plus utilisés par aucune page. Ils seront effacés du dossier du coffre quand tu videras la corbeille. Annuler leur suppression dans une page (Ctrl+Z) les garde.")}
           </p>
           <ul className="list">
             {trash.files.map((f) => (
@@ -130,9 +130,9 @@ export function TrashView() {
       </div>
       {confirm && (
         <Confirm
-          title={confirm.kind === "empty" ? "Vider la corbeille ?" : `Supprimer « ${confirm.title} » ?`}
-          message="Cette action est définitive : les pages et les fichiers inutilisés seront effacés du disque."
-          confirmLabel="Supprimer définitivement"
+          title={confirm.kind === "empty" ? t("Vider la corbeille ?") : t("Supprimer « {0} » ?", confirm.title)}
+          message={t("Cette action est définitive : les pages et les fichiers inutilisés seront effacés du disque.")}
+          confirmLabel={t("Supprimer définitivement")}
           danger
           onConfirm={doConfirm}
           onCancel={() => setConfirm(null)}

@@ -40,7 +40,7 @@ async function svgToPng(svg: string): Promise<Blob> {
   try {
     await new Promise<void>((resolve, reject) => {
       img.onload = () => resolve();
-      img.onerror = () => reject(new Error("Rendu de l'image impossible"));
+      img.onerror = () => reject(new Error(tl("Rendu de l'image impossible")));
       img.src = url;
     });
     const scale = 2;
@@ -51,7 +51,7 @@ async function svgToPng(svg: string): Promise<Blob> {
     c.scale(scale, scale);
     c.drawImage(img, 0, 0);
     return await new Promise<Blob>((resolve, reject) =>
-      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Export PNG impossible"))), "image/png"),
+      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error(tl("Export PNG impossible")))), "image/png"),
     );
   } finally {
     URL.revokeObjectURL(url);
@@ -62,6 +62,7 @@ import { SaveIndicator } from "./SaveIndicator";
 import { FocusCount } from "../outline/FocusCount";
 import { useReadOnly } from "../../stores/readOnly";
 import { buildHtml, inlineImages } from "./exportHtml";
+import { t as tl } from "../../i18n";
 
 const IMAGE_EXTENSIONS = ["png", "jpg", "jpeg", "gif", "webp", "avif"];
 
@@ -196,7 +197,7 @@ export function PageView({ id }: { id: string }) {
     }
   }, [title, id, page?.kind]);
 
-  if (!page) return <div className="empty-state">Page introuvable.</div>;
+  if (!page) return <div className="empty-state">{tl("Page introuvable.")}</div>;
 
   const onTitle = (t: string) => {
     const clean = t.replace(/\n/g, " ");
@@ -211,7 +212,7 @@ export function PageView({ id }: { id: string }) {
   };
 
   const pickCover = async () => {
-    const f = await open({ title: "Image de couverture", filters: [{ name: "Images", extensions: IMAGE_EXTENSIONS }] });
+    const f = await open({ title: tl("Image de couverture"), filters: [{ name: "Images", extensions: IMAGE_EXTENSIONS }] });
     if (typeof f !== "string") return;
     try {
       await flush(id);
@@ -230,7 +231,7 @@ export function PageView({ id }: { id: string }) {
   const exportMarkdown = async () => {
     const doc = editorRef.current?.getJSON() ?? content?.data;
     const dest = await save({
-      title: "Exporter en Markdown",
+      title: tl("Exporter en Markdown"),
       defaultPath: `${safeFileName(displayTitle(page))}.md`,
       filters: [{ name: "Markdown", extensions: ["md"] }],
     });
@@ -238,7 +239,7 @@ export function PageView({ id }: { id: string }) {
     try {
       const md = `# ${displayTitle(page)}\n\n${docToMarkdown(doc)}\n`;
       const n = await api.markdownExport(md, dest);
-      toast(n ? `Exporté avec ${n} image(s) dans assets/` : "Page exportée en Markdown");
+      toast(n ? tl("Exporté avec {0} image(s) dans assets/", n) : tl("Page exportée en Markdown"));
     } catch (e) {
       fail(e);
     }
@@ -248,14 +249,14 @@ export function PageView({ id }: { id: string }) {
     const ed = editor && !editor.isDestroyed ? editor : editorRef.current;
     if (!ed || ed.isDestroyed) return;
     const dest = await save({
-      title: "Exporter en HTML",
+      title: tl("Exporter en HTML"),
       defaultPath: `${safeFileName(displayTitle(page))}.html`,
-      filters: [{ name: "Page web", extensions: ["html"] }],
+      filters: [{ name: tl("Page web"), extensions: ["html"] }],
     });
     if (!dest) return;
     try {
       await api.exportWrite(dest, buildHtml(displayTitle(page), await inlineImages(ed.getHTML())));
-      toast("Page exportée en HTML : elle s'ouvre dans n'importe quel navigateur");
+      toast(tl("Page exportée en HTML : elle s'ouvre dans n'importe quel navigateur"));
     } catch (e) {
       fail(e);
     }
@@ -266,7 +267,7 @@ export function PageView({ id }: { id: string }) {
     const doc = ed && !ed.isDestroyed ? ed.getJSON() : content?.data;
     try {
       await navigator.clipboard.writeText(`# ${displayTitle(page)}\n\n${docToMarkdown(doc)}\n`);
-      toast("Page copiée en Markdown");
+      toast(tl("Page copiée en Markdown"));
     } catch (e) {
       fail(e);
     }
@@ -276,7 +277,7 @@ export function PageView({ id }: { id: string }) {
   const copyLink = async () => {
     try {
       await navigator.clipboard.writeText(`[[${page.title || displayTitle(page)}]]`);
-      toast("Lien copié : colle-le dans une autre page");
+      toast(tl("Lien copié : colle-le dans une autre page"));
     } catch (e) {
       fail(e);
     }
@@ -284,7 +285,7 @@ export function PageView({ id }: { id: string }) {
 
   const exportImage = async (format: "png" | "svg") => {
     const dest = await save({
-      title: `Exporter en ${format.toUpperCase()}`,
+      title: tl("Exporter en {0}", format.toUpperCase()),
       defaultPath: `${safeFileName(displayTitle(page))}.${format}`,
       filters: [{ name: format.toUpperCase(), extensions: [format] }],
     });
@@ -304,7 +305,7 @@ export function PageView({ id }: { id: string }) {
         data = format === "png" ? await svgToPng(svg) : svg;
       }
       await api.exportWrite(dest, data);
-      toast("Image exportée");
+      toast(tl("Image exportée"));
     } catch (e) {
       fail(e);
     }
@@ -314,14 +315,14 @@ export function PageView({ id }: { id: string }) {
     const d = mindRef.current?.getDoc();
     if (!d) return;
     const dest = await save({
-      title: "Exporter en Markdown",
+      title: tl("Exporter en Markdown"),
       defaultPath: `${safeFileName(displayTitle(page))}.md`,
       filters: [{ name: "Markdown", extensions: ["md"] }],
     });
     if (!dest) return;
     try {
       await api.markdownExport(`# ${d.root.text || displayTitle(page)}\n\n${toMarkdownList(d.root)}\n`, dest);
-      toast("Carte exportée en liste Markdown");
+      toast(tl("Carte exportée en liste Markdown"));
     } catch (e) {
       fail(e);
     }
@@ -342,7 +343,7 @@ export function PageView({ id }: { id: string }) {
         const doc = editorRef.current?.getJSON() ?? content?.data;
         const d = fromTiptapDoc(doc as never, page.title);
         if (!d.root.children.length) {
-          toast("Rien à convertir : ajoute des titres ou des listes à puces.");
+          toast(tl("Rien à convertir : ajoute des titres ou des listes à puces."));
           return;
         }
         const p = await api.pageCreate(page.parentId, page.title ? `${page.title} (carte)` : "", "mindmap");
@@ -360,22 +361,22 @@ export function PageView({ id }: { id: string }) {
   const isDoc = page.kind === "document" && !locked;
   const items: MenuItem[] = folder
     ? [
-        { label: "Nouvelle page dans le dossier", onClick: () => createPage(id) },
-        { label: "Nouveau sous-dossier", onClick: () => createPage(id, "folder") },
+        { label: tl("Nouvelle page dans le dossier"), onClick: () => createPage(id) },
+        { label: tl("Nouveau sous-dossier"), onClick: () => createPage(id, "folder") },
       ]
     : locked
     ? [
-        { label: "Retirer le verrou…", onClick: () => setLockDialog("disable") },
+        { label: tl("Retirer le verrou…"), onClick: () => setLockDialog("disable") },
       ]
     : [
     ...(!page.isLocked && page.kind !== "database"
       ? [
-          { label: "Historique des versions…", onClick: () => setHistoryOpen(true) },
-          { label: "Déplacer vers…", onClick: () => askMove(id) },
-          { label: "Copier le lien vers la page", onClick: () => void copyLink() },
-          { label: "Voir dans le graphe", onClick: () => flush(id).then(() => useApp.getState().setView({ kind: "graph", focus: id })) },
+          { label: tl("Historique des versions…"), onClick: () => setHistoryOpen(true) },
+          { label: tl("Déplacer vers…"), onClick: () => askMove(id) },
+          { label: tl("Copier le lien vers la page"), onClick: () => void copyLink() },
+          { label: tl("Voir dans le graphe"), onClick: () => flush(id).then(() => useApp.getState().setView({ kind: "graph", focus: id })) },
           {
-            label: "Dupliquer",
+            label: tl("Dupliquer"),
             onClick: () =>
               flush(id)
                 .then(() => api.pageDuplicate(id))
@@ -383,7 +384,7 @@ export function PageView({ id }: { id: string }) {
                   upsertPage(p);
                   useApp.getState().refreshPages();
                   openPage(p.id);
-                  toast("Page dupliquée");
+                  toast(tl("Page dupliquée"));
                 })
                 .catch(fail),
           },
@@ -392,56 +393,56 @@ export function PageView({ id }: { id: string }) {
     ...(page.kind === "document"
       ? [
           {
-            label: readOnly ? "Autoriser les modifications (Ctrl Maj L)" : "Lecture seule (Ctrl Maj L)",
+            label: readOnly ? tl("Autoriser les modifications (Ctrl Maj L)") : tl("Lecture seule (Ctrl Maj L)"),
             onClick: () => {
               toggleReadOnly(id);
-              toast(readOnly ? "Modifications autorisées" : "Page en lecture seule");
+              toast(readOnly ? tl("Modifications autorisées") : tl("Page en lecture seule"));
             },
           },
-          { label: "Copier en Markdown", onClick: () => void copyMarkdown() },
-          { label: "Exporter en Markdown…", onClick: exportMarkdown },
-          { label: "Exporter en HTML…", onClick: () => void exportHtml() },
+          { label: tl("Copier en Markdown"), onClick: () => void copyMarkdown() },
+          { label: tl("Exporter en Markdown…"), onClick: exportMarkdown },
+          { label: tl("Exporter en HTML…"), onClick: () => void exportHtml() },
         ]
       : []),
-    ...(page.kind === "mindmap" ? [{ label: "Exporter en liste Markdown…", onClick: exportMindmapMarkdown }] : []),
+    ...(page.kind === "mindmap" ? [{ label: tl("Exporter en liste Markdown…"), onClick: exportMindmapMarkdown }] : []),
     ...(canvas
       ? [
-          { label: "Exporter en PNG…", onClick: () => exportImage("png") },
-          { label: "Exporter en SVG…", onClick: () => exportImage("svg") },
+          { label: tl("Exporter en PNG…"), onClick: () => exportImage("png") },
+          { label: tl("Exporter en SVG…"), onClick: () => exportImage("svg") },
         ]
-      : [{ label: "Exporter en PDF / imprimer…", onClick: () => window.print() }]),
-    ...(page.kind === "document" ? [{ label: "Créer une carte mentale depuis cette page", onClick: convert }] : []),
-    ...(page.kind === "mindmap" ? [{ label: "Créer une page liste depuis cette carte", onClick: convert }] : []),
+      : [{ label: tl("Exporter en PDF / imprimer…"), onClick: () => window.print() }]),
+    ...(page.kind === "document" ? [{ label: tl("Créer une carte mentale depuis cette page"), onClick: convert }] : []),
+    ...(page.kind === "mindmap" ? [{ label: tl("Créer une page liste depuis cette carte"), onClick: convert }] : []),
     ...(page.isLocked
       ? [
           {
-            label: "Reverrouiller maintenant",
+            label: tl("Reverrouiller maintenant"),
             onClick: async () => {
               await flush(id);
               await api.lockLock(id).catch(fail);
               setUnlocked(id, false);
             },
           },
-          { label: "Changer le mot de passe…", onClick: () => setLockDialog("change") },
-          { label: "Retirer le verrou…", onClick: () => setLockDialog("disable") },
+          { label: tl("Changer le mot de passe…"), onClick: () => setLockDialog("change") },
+          { label: tl("Retirer le verrou…"), onClick: () => setLockDialog("disable") },
         ]
       : page.kind !== "database" && !page.isTemplate
-        ? [{ label: "Verrouiller avec un mot de passe…", onClick: () => setLockDialog("enable") }]
+        ? [{ label: tl("Verrouiller avec un mot de passe…"), onClick: () => setLockDialog("enable") }]
         : []),
     ...(page.isLocked ? [] : [{
-      label: page.isTemplate ? "Ne plus utiliser comme modèle" : "Utiliser comme modèle",
+      label: page.isTemplate ? tl("Ne plus utiliser comme modèle") : tl("Utiliser comme modèle"),
       onClick: () =>
         api
           .pageSetTemplate(id, !page.isTemplate)
           .then((p) => {
             upsertPage(p);
-            toast(p.isTemplate ? "Page ajoutée aux modèles (menu « Nouvelle page »)" : "Page retirée des modèles");
+            toast(p.isTemplate ? tl("Page ajoutée aux modèles (menu « Nouvelle page »)") : tl("Page retirée des modèles"));
           })
           .catch(fail),
     }]),
     ...(canvas || page.isLocked
       ? []
-      : [{ label: page.coverFile ? "Changer la couverture…" : "Ajouter une couverture…", onClick: pickCover }]),
+      : [{ label: page.coverFile ? tl("Changer la couverture…") : tl("Ajouter une couverture…"), onClick: pickCover }]),
   ];
 
   const crumbs = ancestors(pages, id);
@@ -449,14 +450,14 @@ export function PageView({ id }: { id: string }) {
   const shiftDay = (n: number) => journalDay && void openJournal(new Date(journalDay.getFullYear(), journalDay.getMonth(), journalDay.getDate() + n));
 
   return (
-    <div className={`page${canvas ? " canvas-page" : ""}`}>
+    <div className={`page${canvas ? tl(" canvas-page") : ""}`}>
       <header className="page-topbar">
         <nav className="crumbs">
-          {page.isTemplate && <span className="badge">Modèle</span>}
+          {page.isTemplate && <span className="badge">{tl("Modèle")}</span>}
           {page.isLocked && (
-            <span className="badge locked" title={locked ? "Page verrouillée" : "Page chiffrée, déverrouillée pour cette session"}>
+            <span className="badge locked" title={locked ? tl("Page verrouillée") : tl("Page chiffrée, déverrouillée pour cette session")}>
               <Icon name="lock" size={12} />
-              {locked ? "Verrouillée" : "Chiffrée"}
+              {locked ? tl("Verrouillée") : tl("Chiffrée")}
             </span>
           )}
           {crumbs.map((c) => (
@@ -473,41 +474,41 @@ export function PageView({ id }: { id: string }) {
         <div className="row">
           {journalDay && (
             <div className="journal-nav">
-              <button className="icon-btn" title="Jour précédent" onClick={() => shiftDay(-1)}>
+              <button className="icon-btn" title={tl("Jour précédent")} onClick={() => shiftDay(-1)}>
                 <Icon name="chevronRight" size={15} className="flip" />
               </button>
               <button className="journal-today" onClick={() => void openJournal()} disabled={sameDay(journalDay, new Date())}>
-                Aujourd'hui
+                {tl("Aujourd'hui")}
               </button>
-              <button className="icon-btn" title="Jour suivant" onClick={() => shiftDay(1)}>
+              <button className="icon-btn" title={tl("Jour suivant")} onClick={() => shiftDay(1)}>
                 <Icon name="chevronRight" size={15} />
               </button>
             </div>
           )}
           <SaveIndicator />
           {isDoc && readOnly && (
-            <button className="readonly-chip" title="Cliquer pour autoriser les modifications" onClick={() => toggleReadOnly(id)}>
+            <button className="readonly-chip" title={tl("Cliquer pour autoriser les modifications")} onClick={() => toggleReadOnly(id)}>
               <Icon name="lock" size={13} />
-              Lecture seule
+              {tl("Lecture seule")}
             </button>
           )}
           {isDoc && (
             <button
               className={`icon-btn${outlineOpen ? " on" : ""}`}
-              title="Sommaire et statistiques (Ctrl Maj O)"
+              title={tl("Sommaire et statistiques (Ctrl Maj O)")}
               onClick={() => toggleOutline()}
             >
               <Icon name="outline" size={17} />
             </button>
           )}
           {!folder && (
-            <button className={`icon-btn${aiOpen ? " on" : ""}`} title="Assistant IA (Ctrl J)" onClick={() => setAiOpen((o) => !o)}>
+            <button className={`icon-btn${aiOpen ? " on" : ""}`} title={tl("Assistant IA (Ctrl J)")} onClick={() => setAiOpen((o) => !o)}>
               <Icon name="sparkle" size={17} />
             </button>
           )}
           <button
             className="icon-btn"
-            title="Options de la page"
+            title={tl("Options de la page")}
             onClick={(e) => {
               const r = e.currentTarget.getBoundingClientRect();
               setMenu({ x: r.right - 220, y: r.bottom + 4 });
@@ -522,10 +523,10 @@ export function PageView({ id }: { id: string }) {
           <img src={fileUrl(page.coverFile)} alt="" />
           <div className="cover-actions">
             <button className="btn small" onClick={pickCover}>
-              Changer
+              {tl("Changer")}
             </button>
             <button className="btn small" onClick={removeCover}>
-              Retirer
+              {tl("Retirer")}
             </button>
           </div>
         </div>
@@ -537,12 +538,12 @@ export function PageView({ id }: { id: string }) {
           <div className="page-head-actions">
             {!page.icon && (
               <button className="ghost-action" data-emoji-toggle onClick={() => setEmojiOpen((o) => !o)}>
-                Ajouter une icône
+                {tl("Ajouter une icône")}
               </button>
             )}
             {!page.coverFile && !canvas && !folder && !page.isLocked && (
               <button className="ghost-action" onClick={pickCover}>
-                Ajouter une couverture
+                {tl("Ajouter une couverture")}
               </button>
             )}
           </div>
@@ -558,7 +559,7 @@ export function PageView({ id }: { id: string }) {
             ref={titleRef}
             className="page-title"
             rows={1}
-            placeholder="Sans titre"
+            placeholder={tl("Sans titre")}
             value={title}
             readOnly={readOnly && isDoc}
             onChange={(e) => onTitle(e.target.value)}

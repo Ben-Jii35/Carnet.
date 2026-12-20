@@ -2,6 +2,7 @@ import type { Editor } from "@tiptap/core";
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "../common/Icon";
 import { findKey } from "./extensions/FindReplace";
+import { t } from "../../i18n";
 
 /** Recherche à rejouer à l'ouverture d'une page (résultat « Contenu » de la palette). */
 let pending: { pageId: string; query: string } | null = null;
@@ -66,8 +67,8 @@ export function FindBar({ editor, withReplace, onClose, initial }: { editor: Edi
           ref={input}
           autoFocus
           value={query}
-          placeholder="Rechercher dans la page"
-          aria-label="Rechercher dans la page"
+          placeholder={t("Rechercher dans la page")}
+          aria-label={t("Rechercher dans la page")}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter") {
@@ -77,19 +78,19 @@ export function FindBar({ editor, withReplace, onClose, initial }: { editor: Edi
           }}
         />
         <span className="find-count">{query ? (count ? `${(s?.current ?? 0) + 1}/${count}` : "0") : ""}</span>
-        <button className={`icon-btn tiny${caseSensitive ? " on" : ""}`} title="Respecter la casse" onClick={() => setCase((c) => !c)}>
-          <span className="find-aa">Aa</span>
+        <button className={`icon-btn tiny${caseSensitive ? " on" : ""}`} title={t("Respecter la casse")} onClick={() => setCase((c) => !c)}>
+          <span className="find-aa">{t("Aa")}</span>
         </button>
-        <button className="icon-btn tiny" title="Précédent (Maj Entrée)" disabled={!count} onClick={() => editor.commands.findStep(-1)}>
+        <button className="icon-btn tiny" title={t("Précédent (Maj Entrée)")} disabled={!count} onClick={() => editor.commands.findStep(-1)}>
           <Icon name="arrowUp" size={13} />
         </button>
-        <button className="icon-btn tiny" title="Suivant (Entrée)" disabled={!count} onClick={() => editor.commands.findStep(1)}>
+        <button className="icon-btn tiny" title={t("Suivant (Entrée)")} disabled={!count} onClick={() => editor.commands.findStep(1)}>
           <Icon name="arrowDown" size={13} />
         </button>
-        <button className={`icon-btn tiny${showReplace ? " on" : ""}`} title="Remplacer (Ctrl H)" onClick={() => setShowReplace((x) => !x)}>
+        <button className={`icon-btn tiny${showReplace ? " on" : ""}`} title={t("Remplacer (Ctrl H)")} onClick={() => setShowReplace((x) => !x)}>
           <Icon name="repeat" size={13} />
         </button>
-        <button className="icon-btn tiny" title="Fermer (Échap)" onClick={close}>
+        <button className="icon-btn tiny" title={t("Fermer (Échap)")} onClick={close}>
           <Icon name="close" size={13} />
         </button>
       </div>
@@ -98,8 +99,8 @@ export function FindBar({ editor, withReplace, onClose, initial }: { editor: Edi
           <Icon name="pen" size={14} className="muted" />
           <input
             value={replace}
-            placeholder="Remplacer par"
-            aria-label="Remplacer par"
+            placeholder={t("Remplacer par")}
+            aria-label={t("Remplacer par")}
             onChange={(e) => setReplace(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter") {
@@ -109,10 +110,10 @@ export function FindBar({ editor, withReplace, onClose, initial }: { editor: Edi
             }}
           />
           <button className="btn small" disabled={!count} onClick={() => editor.commands.replaceCurrent(replace)}>
-            Remplacer
+            {t("Remplacer")}
           </button>
           <button className="btn small" disabled={!count} onClick={() => editor.commands.replaceAll(replace)}>
-            Tout
+            {t("Tout")}
           </button>
         </div>
       )}

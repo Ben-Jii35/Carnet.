@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { EMOJI_GROUPS, isSingleEmoji, searchEmojis } from "./emojis";
+import { t as tl } from "../../i18n";
 
 /** Choix d'une icône : recherche en français, groupes, ou n'importe quel emoji collé. */
 export function EmojiPicker({ onPick, onRemove, onClose }: { onPick: (e: string) => void; onRemove?: () => void; onClose: () => void }) {
@@ -26,7 +27,7 @@ export function EmojiPicker({ onPick, onRemove, onClose }: { onPick: (e: string)
         <input
           className="input"
           autoFocus
-          placeholder="Chercher (livre, voyage…) ou coller"
+          placeholder={tl("Chercher (livre, voyage…) ou coller")}
           value={q}
           onChange={(e) => setQ(e.target.value)}
           onKeyDown={(e) => {
@@ -36,7 +37,7 @@ export function EmojiPicker({ onPick, onRemove, onClose }: { onPick: (e: string)
         />
         {onRemove && (
           <button className="link-btn" onClick={onRemove}>
-            Retirer
+            {tl("Retirer")}
           </button>
         )}
       </div>
@@ -45,7 +46,7 @@ export function EmojiPicker({ onPick, onRemove, onClose }: { onPick: (e: string)
           typed || found.length ? (
             <div className="emoji-grid-in">{[...(typed ? [typed] : []), ...found.filter((e) => e !== typed)].map(btn)}</div>
           ) : (
-            <p className="muted small">Aucun emoji pour « {q} ». Tu peux aussi en coller un.</p>
+            <p className="muted small">{tl("Aucun emoji pour «")} {q} {tl("». Tu peux aussi en coller un.")}</p>
           )
         ) : (
           EMOJI_GROUPS.map((g) => (

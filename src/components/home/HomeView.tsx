@@ -9,20 +9,21 @@ import { addDays, dayLabel, dueLabel, monthGrid, monthLabel, parseLocal, parseQu
 import { EventDialog, type EventTarget } from "../agenda/EventDialog";
 import { Icon, kindIcon, type IconName } from "../common/Icon";
 import { createDatabase } from "../sidebar/Sidebar";
-import { agendaDays, greeting, journalStreak, journalTitle, lookbackDays, previewLines, relativeTime } from "./format";
+import { agendaDays, greeting, findJournal, journalStreak, journalTitle, journalTitles, lookbackDays, previewLines, relativeTime } from "./format";
 import { appendToJournal, openJournal } from "../../stores/journal";
 import { openTemplatePicker } from "../common/TemplatePicker";
 import { markdownToDoc } from "../editor/markdown";
 import { openWeeklyReview } from "../../stores/review";
 import { ContextMenu } from "../common/ContextMenu";
 import { repeatLabel, taskMenuItems } from "../agenda/TasksView";
+import { t as tl } from "../../i18n";
 
 const QUICK: { kind: PageKind | "database"; label: string; icon: IconName }[] = [
-  { kind: "document", label: "Page", icon: "page" },
-  { kind: "database", label: "Base de données", icon: "table" },
-  { kind: "drawing", label: "Dessin", icon: "pen" },
-  { kind: "mindmap", label: "Carte mentale", icon: "mindmap" },
-  { kind: "folder", label: "Dossier", icon: "folder" },
+  { kind: "document", label: tl("Page"), icon: "page" },
+  { kind: "database", label: tl("Base de données"), icon: "table" },
+  { kind: "drawing", label: tl("Dessin"), icon: "pen" },
+  { kind: "mindmap", label: tl("Carte mentale"), icon: "mindmap" },
+  { kind: "folder", label: tl("Dossier"), icon: "folder" },
 ];
 
 const PRIORITY = ["", "basse", "moyenne", "haute"];
@@ -103,26 +104,26 @@ export function HomeView() {
           </h1>
           <div className="home-chips">
             <button className="chip" onClick={() => setView({ kind: "tasks" })}>
-              <Icon name="tasks" size={13} /> {dueToday} tâche{dueToday > 1 ? "s" : ""} aujourd'hui
+              <Icon name="tasks" size={13} /> {dueToday} {tl("tâche")}{dueToday > 1 ? "s" : ""} {tl("aujourd'hui")}
             </button>
             {today.overdue.length > 0 && (
               <button className="chip late" onClick={() => setView({ kind: "tasks" })}>
-                {today.overdue.length} en retard
+                {today.overdue.length} {tl("en retard")}
               </button>
             )}
             <button className="chip" onClick={() => setView({ kind: "calendar" })}>
-              <Icon name="calendar" size={13} /> {eventsToday} événement{eventsToday > 1 ? "s" : ""}
+              <Icon name="calendar" size={13} /> {eventsToday} {tl("événement")}{eventsToday > 1 ? "s" : ""}
             </button>
             <span className="chip ghost">
-              <Icon name="page" size={13} /> {live.length} page{live.length > 1 ? "s" : ""}
+              <Icon name="page" size={13} /> {live.length} {tl(live.length > 1 ? "pages" : "page")}
             </span>
           </div>
         </div>
         <div className="row">
-          <button className="btn small ghost" onClick={() => setSearchOpen(true)} title="Rechercher (Ctrl K)">
-            <Icon name="search" size={14} /> Rechercher
+          <button className="btn small ghost" onClick={() => setSearchOpen(true)} title={tl("Rechercher (Ctrl K)")}>
+            <Icon name="search" size={14} /> {tl("Rechercher")}
           </button>
-          <button className="btn small ghost" title="Personnaliser l'accueil" onClick={() => setView({ kind: "settings", tab: "home" })}>
+          <button className="btn small ghost" title={tl("Personnaliser l'accueil")} onClick={() => setView({ kind: "settings", tab: "home" })}>
             <Icon name="settings" size={14} />
           </button>
         </div>
@@ -133,7 +134,7 @@ export function HomeView() {
       {(show("quick") || (show("resume") && last)) && (
         <div className="home-strip">
           {show("resume") && last && (
-            <button className="home-resume" onClick={() => openPage(last.id)} title="Reprendre où j'en étais">
+            <button className="home-resume" onClick={() => openPage(last.id)} title={tl("Reprendre où j'en étais")}>
               <Icon name="clock" size={14} className="muted" />
               <span className="tree-icon">{last.icon ?? <Icon name={kindIcon(last.kind)} size={15} />}</span>
               <span className="ellipsis">{displayTitle(last)}</span>
@@ -141,22 +142,22 @@ export function HomeView() {
             </button>
           )}
           {show("quick") && (
-            <div className="home-quick" aria-label="Création rapide">
-              <span className="muted small">Nouveau</span>
+            <div className="home-quick" aria-label={tl("Création rapide")}>
+              <span className="muted small">{tl("Nouveau")}</span>
               {QUICK.map((q) => (
-                <button key={q.kind} className="quick-chip" onClick={() => quick(q.kind)} title={`Créer : ${q.label.toLowerCase()}`}>
+                <button key={q.kind} className="quick-chip" onClick={() => quick(q.kind)} title={tl("Créer : {0}", q.label.toLowerCase())}>
                   <Icon name={q.icon} size={14} /> {q.label}
                 </button>
               ))}
-              <button className="quick-chip" onClick={openTemplatePicker} title="Créer depuis un modèle">
-                <Icon name="template" size={14} /> Modèle
+              <button className="quick-chip" onClick={openTemplatePicker} title={tl("Créer depuis un modèle")}>
+                <Icon name="template" size={14} /> {tl("Modèle")}
               </button>
               <button className="quick-chip accent" onClick={() => void openJournal()} title={journalTitle(now)}>
-                <Icon name="pen" size={14} /> Note du jour
+                <Icon name="pen" size={14} /> {tl("Note du jour")}
               </button>
               {[0, 5, 6].includes(now.getDay()) && (
-                <button className="quick-chip" onClick={() => void openWeeklyReview()} title="Bilan des 7 derniers jours">
-                  <Icon name="calendar" size={14} /> Revue de la semaine
+                <button className="quick-chip" onClick={() => void openWeeklyReview()} title={tl("Bilan des 7 derniers jours")}>
+                  <Icon name="calendar" size={14} /> {tl("Revue de la semaine")}
                 </button>
               )}
             </div>
@@ -170,22 +171,22 @@ export function HomeView() {
             <section className="home-card">
               <div className="home-card-head">
                 <h3>
-                  <Icon name="calendar" size={15} /> {isToday ? "Cette semaine" : `À partir du ${dayLabel(from)}`}
+                  <Icon name="calendar" size={15} /> {isToday ? tl("Cette semaine") : tl("À partir du {0}", dayLabel(from))}
                 </h3>
                 <span className="row">
                   {!isToday && (
                     <button className="link-btn" onClick={() => setFrom(startOfDay(new Date()))}>
-                      Aujourd'hui
+                      {tl("Aujourd'hui")}
                     </button>
                   )}
                   <button className="link-btn" onClick={() => newEvent(from)}>
-                    + Événement
+                    {tl("+ Événement")}
                   </button>
                 </span>
               </div>
               {agenda.overdue.length > 0 && (
                 <div className="agenda-day">
-                  <div className="agenda-label late">En retard</div>
+                  <div className="agenda-label late">{tl("En retard")}</div>
                   {agenda.overdue.map((t) => (
                     <TaskLine
                       key={t.id}
@@ -200,7 +201,7 @@ export function HomeView() {
               {agenda.days.map((d, i) => (
                 <div key={d.date.getTime()} className="agenda-day">
                   <div className="agenda-label">{d.label}</div>
-                  {i === 0 && d.events.length === 0 && d.tasks.length === 0 && <p className="muted small pad-x">Rien de prévu.</p>}
+                  {i === 0 && d.events.length === 0 && d.tasks.length === 0 && <p className="muted small pad-x">{tl("Rien de prévu.")}</p>}
                   {d.events.map((o) => (
                     <button
                       key={o.eventId + o.start}
@@ -208,8 +209,8 @@ export function HomeView() {
                       style={{ ["--cal" as string]: o.color }}
                       onClick={() => setDialog({ mode: "edit", eventId: o.eventId, occurrence: o.start })}
                     >
-                      <span className="home-event-time">{o.allDay ? "Journée" : timeLabel(parseLocal(o.start))}</span>
-                      <span className="home-event-title ellipsis">{o.title || "Sans titre"}</span>
+                      <span className="home-event-time">{o.allDay ? tl("Journée") : timeLabel(parseLocal(o.start))}</span>
+                      <span className="home-event-title ellipsis">{o.title || tl("Sans titre")}</span>
                       {o.location && <span className="muted small ellipsis">{o.location}</span>}
                     </button>
                   ))}
@@ -227,7 +228,7 @@ export function HomeView() {
               {undated.length > 0 && (
                 <div className="agenda-day">
                   <button className="agenda-label agenda-toggle" onClick={() => setUndatedOpen((x) => !x)} aria-expanded={undatedOpen}>
-                    Sans date · {undated.length} <Icon name={undatedOpen ? "chevronDown" : "chevronRight"} size={11} />
+                    {tl("Sans date ·")} {undated.length} <Icon name={undatedOpen ? "chevronDown" : "chevronRight"} size={11} />
                   </button>
                   {undatedOpen &&
                     undated.map((t) => (
@@ -236,7 +237,7 @@ export function HomeView() {
                         t={t}
                         onToggle={(done) => updateTask(t.id, { done })}
                         onTomorrow={() => updateTask(t.id, { due: toDateStr(startOfDay(now)) })}
-                        tomorrowLabel="Aujourd'hui"
+                        tomorrowLabel={tl("Aujourd'hui")}
                         onDelete={() => deleteTask(t.id)}
                       />
                     ))}
@@ -248,10 +249,10 @@ export function HomeView() {
             <section className="home-card">
               <div className="home-card-head">
                 <h3>
-                  <Icon name="clock" size={15} /> Récentes
+                  <Icon name="clock" size={15} /> {tl("Récentes")}
                 </h3>
               </div>
-              {recent.length === 0 && <p className="muted small">Aucune page pour l'instant.</p>}
+              {recent.length === 0 && <p className="muted small">{tl("Aucune page pour l'instant.")}</p>}
               {recent.map((p) => (
                 <button key={p.id} className="home-page" onClick={() => openPage(p.id)}>
                   <span className="tree-icon">{p.icon ?? <Icon name={kindIcon(p.kind)} size={15} />}</span>
@@ -272,10 +273,10 @@ export function HomeView() {
               <div className="home-card-head">
                 <h3 className="mini-cal-title">{monthLabel(month.getFullYear(), month.getMonth())}</h3>
                 <span className="row">
-                  <button className="icon-btn tiny" title="Mois précédent" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}>
+                  <button className="icon-btn tiny" title={tl("Mois précédent")} onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}>
                     <Icon name="chevronRight" size={13} className="flip" />
                   </button>
-                  <button className="icon-btn tiny" title="Mois suivant" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}>
+                  <button className="icon-btn tiny" title={tl("Mois suivant")} onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}>
                     <Icon name="chevronRight" size={13} />
                   </button>
                 </span>
@@ -298,7 +299,7 @@ export function HomeView() {
                     .filter(Boolean)
                     .join(" ");
                   return (
-                    <button key={key} className={cls} onClick={() => setFrom(startOfDay(d))} onDoubleClick={() => newEvent(d)} title="Double-clic : nouvel événement">
+                    <button key={key} className={cls} onClick={() => setFrom(startOfDay(d))} onDoubleClick={() => newEvent(d)} title={tl("Double-clic : nouvel événement")}>
                       {d.getDate()}
                     </button>
                   );
@@ -313,10 +314,10 @@ export function HomeView() {
             <section className="home-card">
               <div className="home-card-head">
                 <h3>
-                  <Icon name="star" size={15} /> Favoris
+                  <Icon name="star" size={15} /> {tl("Favoris")}
                 </h3>
               </div>
-              {favorites.length === 0 && <p className="muted small">Clic droit sur une page dans la barre latérale → Ajouter aux favoris.</p>}
+              {favorites.length === 0 && <p className="muted small">{tl("Clic droit sur une page dans la barre latérale → Ajouter aux favoris.")}</p>}
               {favorites.map((p) => (
                 <button key={p.id} className="home-page" onClick={() => openPage(p.id)}>
                   <span className="tree-icon">{p.icon ?? <Icon name={kindIcon(p.kind)} size={15} />}</span>
@@ -328,7 +329,7 @@ export function HomeView() {
         </div>
       </div>
       {HOME_BLOCKS.every((b) => homeHidden.includes(b.id)) && (
-        <p className="muted small center">Tous les blocs sont masqués. Réactive-les dans Paramètres → Accueil.</p>
+        <p className="muted small center">{tl("Tous les blocs sont masqués. Réactive-les dans Paramètres → Accueil.")}</p>
       )}
       {dialog && calendars.length > 0 && <EventDialog target={dialog} onClose={() => setDialog(null)} />}
     </div>
@@ -340,7 +341,7 @@ function TaskLine({
   onToggle,
   onTomorrow,
   onDelete,
-  tomorrowLabel = "Demain",
+  tomorrowLabel = tl("Demain"),
 }: {
   t: Task;
   onToggle: (done: boolean) => void;
@@ -358,21 +359,21 @@ function TaskLine({
       }}
     >
       {menu && <ContextMenu {...menu} items={taskMenuItems(t)} onClose={() => setMenu(null)} />}
-      <input type="checkbox" checked={t.done} aria-label={`Terminer « ${t.title} »`} onChange={(e) => onToggle(e.target.checked)} />
+      <input type="checkbox" checked={t.done} aria-label={tl("Terminer « {0} »", t.title)} onChange={(e) => onToggle(e.target.checked)} />
       <span className="grow ellipsis">{t.title}</span>
       {t.priority > 0 && (
-        <span className={`prio prio-${t.priority}`} title={`Priorité ${PRIORITY[t.priority]}`}>
+        <span className={`prio prio-${t.priority}`} title={tl("Priorité {0}", PRIORITY[t.priority])}>
           {"!".repeat(t.priority)}
         </span>
       )}
       {t.due && <span className="muted small task-due">{dueLabel(t.due)}</span>}
       <span className="task-actions">
         {onTomorrow && (
-          <button className="link-btn" onClick={onTomorrow} title={`Reporter : ${tomorrowLabel.toLowerCase()}`}>
+          <button className="link-btn" onClick={onTomorrow} title={tl("Reporter : {0}", tomorrowLabel.toLowerCase())}>
             → {tomorrowLabel}
           </button>
         )}
-        <button className="icon-btn tiny" onClick={onDelete} title="Supprimer la tâche">
+        <button className="icon-btn tiny" onClick={onDelete} title={tl("Supprimer la tâche")}>
           <Icon name="trash" size={13} />
         </button>
       </span>
@@ -382,9 +383,9 @@ function TaskLine({
 
 type CaptureMode = "task" | "event" | "note";
 const CAPTURE: Record<CaptureMode, { label: string; icon: IconName; placeholder: string }> = {
-  task: { label: "Tâche", icon: "tasks", placeholder: "Appeler Léa demain 14h !!" },
-  event: { label: "Événement", icon: "calendar", placeholder: "Dîner chez Marie samedi 20h" },
-  note: { label: "Note", icon: "pen", placeholder: "Une idée à garder dans la note du jour" },
+  task: { label: tl("Tâche"), icon: "tasks", placeholder: tl("Appeler Léa demain 14h !!") },
+  event: { label: tl("Événement"), icon: "calendar", placeholder: tl("Dîner chez Marie samedi 20h") },
+  note: { label: tl("Note"), icon: "pen", placeholder: tl("Une idée à garder dans la note du jour") },
 };
 
 /** Capture rapide : tâche ou événement en langage naturel, ou ligne ajoutée à la note du jour. */
@@ -405,9 +406,9 @@ function Capture() {
       let ok = false;
       if (mode === "task" && parsed?.title) {
         ok = !!(await createTask({ title: parsed.title, notes: "", done: false, priority: parsed.priority, due: parsed.due, pageId: null, rrule: parsed.rrule ?? null }));
-        if (ok) toast(`Tâche ajoutée${parsed.due ? ` · ${dueLabel(parsed.due)}` : ""}`);
+        if (ok) toast(tl("Tâche ajoutée{0}", parsed.due ? ` · ${dueLabel(parsed.due)}` : ""));
       } else if (mode === "event" && parsed?.title) {
-        if (!calendar) throw new Error("Aucun calendrier modifiable. Crée-en un dans le calendrier.");
+        if (!calendar) throw new Error(tl("Aucun calendrier modifiable. Crée-en un dans le calendrier."));
         const due = parsed.due ?? toDateStr(new Date());
         const allDay = !due.includes("T");
         const start = parseLocal(due);
@@ -415,10 +416,10 @@ function Capture() {
         await api.eventCreate({ calendarId: calendar.id, title: parsed.title, description: "", location: "", start: due, end, allDay, rrule: parsed.rrule ?? null, pageId: null });
         bumpEvents();
         ok = true;
-        toast(`Événement ajouté · ${dueLabel(due)}`);
+        toast(tl("Événement ajouté · {0}", dueLabel(due)));
       } else if (mode === "note") {
         ok = await appendToJournal(text.trim());
-        if (ok) toast("Ajouté à la note du jour");
+        if (ok) toast(tl("Ajouté à la note du jour"));
       }
       if (ok) setText("");
     } catch (e) {
@@ -430,7 +431,7 @@ function Capture() {
   };
 
   return (
-    <section className="capture" aria-label="Capture rapide">
+    <section className="capture" aria-label={tl("Capture rapide")}>
       <div className="capture-modes" role="tablist">
         {(Object.keys(CAPTURE) as CaptureMode[]).map((m) => (
           <button
@@ -453,7 +454,7 @@ function Capture() {
           ref={ref}
           value={text}
           placeholder={`${CAPTURE[mode].placeholder}…`}
-          aria-label={`Ajouter : ${CAPTURE[mode].label.toLowerCase()}`}
+          aria-label={tl("Ajouter : {0}", CAPTURE[mode].label.toLowerCase())}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter") void submit();
@@ -467,13 +468,13 @@ function Capture() {
         {text.trim() && (
           <span className="quick-preview">
             {mode === "note"
-              ? "note du jour"
+              ? tl("note du jour")
               : parsed?.due
                 ? dueLabel(parsed.due)
                 : mode === "event"
-                  ? "aujourd'hui, journée"
-                  : "sans date"}
-            {parsed && parsed.priority > 0 && mode === "task" && ` · priorité ${PRIORITY[parsed.priority]}`}
+                  ? tl("aujourd'hui, journée")
+                  : tl("sans date")}
+            {parsed && parsed.priority > 0 && mode === "task" && tl(" · priorité {0}", PRIORITY[parsed.priority])}
             {parsed?.rrule && mode !== "note" && ` · ${repeatLabel(parsed.rrule).toLowerCase()}`}
             <kbd>⏎</kbd>
           </span>
@@ -486,8 +487,8 @@ function Capture() {
 /** Bloc-notes : brouillon gardé sur cet ordinateur, transformable en page. */
 function JournalPreview() {
   const page = useApp((s) => {
-    const title = journalTitle();
-    return s.pages.find((p) => p.trashedAt === null && p.kind === "document" && p.title === title && !p.isLocked);
+    const p = findJournal(s.pages);
+    return p && !p.isLocked ? p : undefined;
   });
   const pages = useApp((s) => s.pages);
   const streak = useMemo(() => {
@@ -511,21 +512,21 @@ function JournalPreview() {
     <section className="home-card journal-preview">
       <div className="home-card-head">
         <h3>
-          <Icon name="pen" size={15} /> Note du jour
+          <Icon name="pen" size={15} /> {tl("Note du jour")}
           {streak >= 2 && (
-            <span className="journal-streak" title="Jours d'affilée avec une note du jour">
-              {streak} jours d'affilée
+            <span className="journal-streak" title={tl("Jours d'affilée avec une note du jour")}>
+              {streak} {tl("jours d'affilée")}
             </span>
           )}
         </h3>
         <button className="link-btn" onClick={() => void openJournal()}>
-          {page ? "Ouvrir" : "Commencer"}
+          {page ? tl("Ouvrir") : tl("Commencer")}
         </button>
       </div>
       {lines.length === 0 ? (
-        <p className="muted small">{page ? "Rien d'écrit pour l'instant." : "Pas encore de note aujourd'hui. Le mode « Note » de la capture y écrit directement."}</p>
+        <p className="muted small">{page ? tl("Rien d'écrit pour l'instant.") : tl("Pas encore de note aujourd'hui. Le mode « Note » de la capture y écrit directement.")}</p>
       ) : (
-        <button className="journal-lines" onClick={() => void openJournal()} title="Ouvrir la note du jour">
+        <button className="journal-lines" onClick={() => void openJournal()} title={tl("Ouvrir la note du jour")}>
           {lines.map((l, i) => (
             <span key={i} className={`jl ${l.kind}`}>
               {l.kind === "todo" ? "☐ " : l.kind === "done" ? "☑ " : ""}
@@ -547,7 +548,7 @@ function Lookback() {
   const found = useMemo(() => {
     const byTitle = new Map(pages.filter((p) => p.trashedAt === null && p.kind === "document").map((p) => [p.title, p]));
     return lookbackDays().flatMap((x) => {
-      const p = byTitle.get(journalTitle(x.date));
+      const p = journalTitles(x.date).map((k) => byTitle.get(k)).find(Boolean);
       return p ? [{ ...x, page: p }] : [];
     });
   }, [pages, today]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -588,15 +589,15 @@ function Scratchpad({ vaultId }: { vaultId: string }) {
     <section className="home-card scratch">
       <div className="home-card-head">
         <h3>
-          <Icon name="file" size={15} /> Bloc-notes
+          <Icon name="file" size={15} /> {tl("Bloc-notes")}
         </h3>
         {text.trim() && (
           <span className="row">
             <button className="link-btn" onClick={() => setText("")}>
-              Effacer
+              {tl("Effacer")}
             </button>
             <button className="link-btn" onClick={toPage}>
-              Créer une page
+              {tl("Créer une page")}
             </button>
           </span>
         )}
@@ -604,8 +605,8 @@ function Scratchpad({ vaultId }: { vaultId: string }) {
       <textarea
         value={text}
         onChange={(e) => setText(e.target.value)}
-        placeholder="Une idée, un numéro, une liste… La première ligne devient le titre si tu en fais une page. Markdown accepté."
-        aria-label="Bloc-notes"
+        placeholder={tl("Une idée, un numéro, une liste… La première ligne devient le titre si tu en fais une page. Markdown accepté.")}
+        aria-label={tl("Bloc-notes")}
       />
     </section>
   );

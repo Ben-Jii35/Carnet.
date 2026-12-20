@@ -5,6 +5,7 @@ import { useApp } from "../../stores/app";
 import { displayTitle } from "../../stores/tree";
 import { Icon } from "../common/Icon";
 import { Modal } from "../common/Modal";
+import { t } from "../../i18n";
 
 const MIN = 8;
 
@@ -40,28 +41,28 @@ export function LockScreen({ page }: { page: PageMeta }) {
   return (
     <div className="lock-screen">
       <Icon name="lock" size={28} />
-      <p className="lock-title">Cette page est verrouillée</p>
+      <p className="lock-title">{t("Cette page est verrouillée")}</p>
       <form className="lock-form" onSubmit={submit}>
         <input
           type="password"
           autoFocus
-          placeholder="Mot de passe"
+          placeholder={t("Mot de passe")}
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           disabled={busy}
-          aria-label="Mot de passe"
+          aria-label={t("Mot de passe")}
         />
         <button className="btn primary" type="submit" disabled={busy || !password}>
-          {busy ? "Vérification…" : "Déverrouiller"}
+          {busy ? t("Vérification…") : t("Déverrouiller")}
         </button>
       </form>
       {error && <p className="lock-error">{error}</p>}
       {hint &&
         (showHint ? (
-          <p className="muted small">Indice : {hint}</p>
+          <p className="muted small">{t("Indice :")} {hint}</p>
         ) : (
           <button className="ghost-action" onClick={() => setShowHint(true)}>
-            Afficher l'indice
+            {t("Afficher l'indice")}
           </button>
         ))}
     </div>
@@ -69,17 +70,17 @@ export function LockScreen({ page }: { page: PageMeta }) {
 }
 
 function PasswordFields({
-  password, confirm, onPassword, onConfirm, label = "Mot de passe",
+  password, confirm, onPassword, onConfirm, label = t("Mot de passe"),
 }: { password: string; confirm: string; onPassword: (v: string) => void; onConfirm: (v: string) => void; label?: string }) {
   return (
     <>
       <label className="field">
         <span>{label}</span>
         <input type="password" autoFocus value={password} onChange={(e) => onPassword(e.target.value)} />
-        <small className="muted">Au moins {MIN} caractères. Une phrase de plusieurs mots est plus sûre et plus facile à retenir.</small>
+        <small className="muted">{t("Au moins")} {MIN} {t("caractères. Une phrase de plusieurs mots est plus sûre et plus facile à retenir.")}</small>
       </label>
       <label className="field">
-        <span>Confirmer</span>
+        <span>{t("Confirmer")}</span>
         <input type="password" value={confirm} onChange={(e) => onConfirm(e.target.value)} />
       </label>
     </>
@@ -87,8 +88,8 @@ function PasswordFields({
 }
 
 function check(password: string, confirm: string): string | null {
-  if ([...password].length < MIN) return `Le mot de passe doit faire au moins ${MIN} caractères.`;
-  if (password !== confirm) return "Les deux mots de passe ne correspondent pas.";
+  if ([...password].length < MIN) return t("Le mot de passe doit faire au moins {0} caractères.", MIN);
+  if (password !== confirm) return t("Les deux mots de passe ne correspondent pas.");
   return null;
 }
 
@@ -106,7 +107,7 @@ export function EnableLockDialog({ page, onClose }: { page: PageMeta; onClose: (
     e.preventDefault();
     const problem = check(password, confirm);
     if (problem) return setError(problem);
-    if (hint && password.toLowerCase().includes(hint.toLowerCase())) return setError("L'indice ne doit pas contenir le mot de passe.");
+    if (hint && password.toLowerCase().includes(hint.toLowerCase())) return setError(t("L'indice ne doit pas contenir le mot de passe."));
     setBusy(true);
     setError(null);
     try {
@@ -115,7 +116,7 @@ export function EnableLockDialog({ page, onClose }: { page: PageMeta; onClose: (
       const p = await api.lockEnable(page.id, password, hint.trim() || null);
       setUnlocked(page.id, true);
       upsertPage(p);
-      toast("Page verrouillée et chiffrée");
+      toast(t("Page verrouillée et chiffrée"));
       onClose();
     } catch (err) {
       setError(errorMessage(err));
@@ -125,33 +126,30 @@ export function EnableLockDialog({ page, onClose }: { page: PageMeta; onClose: (
   };
 
   return (
-    <Modal title="Verrouiller la page" onClose={onClose}>
+    <Modal title={t("Verrouiller la page")} onClose={onClose}>
       <form className="form" onSubmit={submit}>
         <div className="lock-warning">
-          <strong>Si tu oublies ce mot de passe, le contenu de cette page est perdu définitivement.</strong> Personne ne peut
-          le récupérer, pas même avec une sauvegarde : elle contient la page chiffrée.
+          <strong>{t("Si tu oublies ce mot de passe, le contenu de cette page est perdu définitivement.")}</strong> {t("Personne ne peut le récupérer, pas même avec une sauvegarde : elle contient la page chiffrée.")}
         </div>
         <PasswordFields password={password} confirm={confirm} onPassword={setPassword} onConfirm={setConfirm} />
         <label className="field">
-          <span>Indice (facultatif, visible sans mot de passe)</span>
+          <span>{t("Indice (facultatif, visible sans mot de passe)")}</span>
           <input value={hint} onChange={(e) => setHint(e.target.value)} />
         </label>
         <p className="muted small">
-          Le contenu, les images et les pièces jointes sont chiffrés (Argon2id + XChaCha20-Poly1305). Le titre et l'icône restent
-          visibles dans la barre latérale ; une éventuelle couverture est retirée. La page n'apparaît plus dans la recherche et
-          n'est jamais envoyée à l'IA. Les sauvegardes faites avant le verrouillage contiennent encore la version en clair.
+          {t("Le contenu, les images et les pièces jointes sont chiffrés (Argon2id + XChaCha20-Poly1305). Le titre et l'icône restent visibles dans la barre latérale ; une éventuelle couverture est retirée. La page n'apparaît plus dans la recherche et n'est jamais envoyée à l'IA. Les sauvegardes faites avant le verrouillage contiennent encore la version en clair.")}
         </p>
         <label className="check">
           <input type="checkbox" checked={understood} onChange={(e) => setUnderstood(e.target.checked)} />
-          J'ai compris : mot de passe oublié = contenu perdu.
+          {t("J'ai compris : mot de passe oublié = contenu perdu.")}
         </label>
         {error && <p className="lock-error">{error}</p>}
         <div className="row end">
           <button type="button" className="btn ghost" onClick={onClose}>
-            Annuler
+            {t("Annuler")}
           </button>
           <button type="submit" className="btn primary" disabled={!understood || busy}>
-            {busy ? "Chiffrement…" : "Verrouiller"}
+            {busy ? t("Chiffrement…") : t("Verrouiller")}
           </button>
         </div>
       </form>
@@ -176,7 +174,7 @@ export function ChangePasswordDialog({ page, onClose }: { page: PageMeta; onClos
     setError(null);
     try {
       await api.lockChangePassword(page.id, old, password, hint.trim() || null);
-      toast("Mot de passe modifié");
+      toast(t("Mot de passe modifié"));
       onClose();
     } catch (err) {
       setError(errorMessage(err));
@@ -186,24 +184,24 @@ export function ChangePasswordDialog({ page, onClose }: { page: PageMeta; onClos
   };
 
   return (
-    <Modal title="Changer le mot de passe" onClose={onClose}>
+    <Modal title={t("Changer le mot de passe")} onClose={onClose}>
       <form className="form" onSubmit={submit}>
         <label className="field">
-          <span>Mot de passe actuel</span>
+          <span>{t("Mot de passe actuel")}</span>
           <input type="password" autoFocus value={old} onChange={(e) => setOld(e.target.value)} />
         </label>
-        <PasswordFields password={password} confirm={confirm} onPassword={setPassword} onConfirm={setConfirm} label="Nouveau mot de passe" />
+        <PasswordFields password={password} confirm={confirm} onPassword={setPassword} onConfirm={setConfirm} label={t("Nouveau mot de passe")} />
         <label className="field">
-          <span>Nouvel indice (facultatif)</span>
+          <span>{t("Nouvel indice (facultatif)")}</span>
           <input value={hint} onChange={(e) => setHint(e.target.value)} />
         </label>
         {error && <p className="lock-error">{error}</p>}
         <div className="row end">
           <button type="button" className="btn ghost" onClick={onClose}>
-            Annuler
+            {t("Annuler")}
           </button>
           <button type="submit" className="btn primary" disabled={busy || !old}>
-            {busy ? "Modification…" : "Changer"}
+            {busy ? t("Modification…") : t("Changer")}
           </button>
         </div>
       </form>
@@ -227,7 +225,7 @@ export function DisableLockDialog({ page, onClose }: { page: PageMeta; onClose: 
       const p = await api.lockDisable(page.id, password);
       setUnlocked(page.id, false);
       upsertPage(p);
-      toast("Verrou retiré : la page est de nouveau en clair");
+      toast(t("Verrou retiré : la page est de nouveau en clair"));
       onClose();
     } catch (err) {
       setError(errorMessage(err));
@@ -237,22 +235,22 @@ export function DisableLockDialog({ page, onClose }: { page: PageMeta; onClose: 
   };
 
   return (
-    <Modal title="Retirer le verrou" onClose={onClose}>
+    <Modal title={t("Retirer le verrou")} onClose={onClose}>
       <form className="form" onSubmit={submit}>
         <p className="muted">
-          Le contenu et les fichiers de « {displayTitle(page)} » seront déchiffrés et enregistrés en clair dans le coffre.
+          {t("Le contenu et les fichiers de «")} {displayTitle(page)} {t("» seront déchiffrés et enregistrés en clair dans le coffre.")}
         </p>
         <label className="field">
-          <span>Mot de passe</span>
+          <span>{t("Mot de passe")}</span>
           <input type="password" autoFocus value={password} onChange={(e) => setPassword(e.target.value)} />
         </label>
         {error && <p className="lock-error">{error}</p>}
         <div className="row end">
           <button type="button" className="btn ghost" onClick={onClose}>
-            Annuler
+            {t("Annuler")}
           </button>
           <button type="submit" className="btn danger" disabled={busy || !password}>
-            {busy ? "Déchiffrement…" : "Retirer le verrou"}
+            {busy ? t("Déchiffrement…") : t("Retirer le verrou")}
           </button>
         </div>
       </form>

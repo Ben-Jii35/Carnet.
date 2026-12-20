@@ -7,6 +7,7 @@ import { displayTitle } from "../../stores/tree";
 import { sameDay } from "../agenda/dates";
 import { Icon } from "../common/Icon";
 import { taskTexts, uncheckedTasks, type JNode } from "./carryOverTasks";
+import { t } from "../../i18n";
 
 const seenKey = (id: string) => `carnet.carry.${id}`;
 
@@ -66,12 +67,12 @@ export function CarryOver({ pageId, day, editor }: { pageId: string; day: Date; 
     <div className="carry-over">
       <Icon name="tasks" size={15} />
       <span>
-        {n} case{n > 1 ? "s" : ""} non cochée{n > 1 ? "s" : ""} dans « {offer.from} »
+        {t(n > 1 ? "{0} cases non cochées dans « {1} »" : "{0} case non cochée dans « {1} »", n, offer.from)}
       </span>
       <button className="btn small" onClick={take}>
-        Reprendre ici
+        {t("Reprendre ici")}
       </button>
-      <button className="icon-btn" title="Ignorer" aria-label="Ignorer" onClick={close}>
+      <button className="icon-btn" title={t("Ignorer")} aria-label={t("Ignorer")} onClick={close}>
         <Icon name="close" size={14} />
       </button>
     </div>

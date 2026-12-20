@@ -1,4 +1,5 @@
 import type { PageMeta } from "../api/types";
+import { t } from "../i18n";
 
 export interface TreeNode {
   page: PageMeta;
@@ -48,5 +49,5 @@ export function isSelfOrDescendant(pages: PageMeta[], id: string, candidate: str
 }
 
 export function displayTitle(p: Pick<PageMeta, "title"> | undefined): string {
-  return p?.title.trim() || "Sans titre";
+  return p?.title.trim() || t("Sans titre");
 }

@@ -1,3 +1,4 @@
+import { t as tl } from "../../i18n";
 /**
  * Petit langage de formules, proche de Notion :
  *   prop("Prix") * prop("Quantité")
@@ -33,7 +34,7 @@ function tokenize(src: string): Tok[] {
       i++;
     } else if (/[0-9.]/.test(c)) {
       const m = src.slice(i).match(/^\d*\.?\d+(e[+-]?\d+)?/i);
-      if (!m) throw new FormulaError(`Nombre invalide à la position ${i + 1}`);
+      if (!m) throw new FormulaError(tl("Nombre invalide à la position {0}", i + 1));
       out.push({ t: "num", v: Number(m[0]) });
       i += m[0].length;
     } else if (c === '"' || c === "'") {
@@ -43,7 +44,7 @@ function tokenize(src: string): Tok[] {
         if (src[j] === "\\" && j + 1 < src.length) j++;
         s += src[j++];
       }
-      if (j >= src.length) throw new FormulaError("Guillemet non fermé");
+      if (j >= src.length) throw new FormulaError(tl("Guillemet non fermé"));
       out.push({ t: "str", v: s });
       i = j + 1;
     } else if (/[A-Za-z_À-ÿ]/.test(c)) {
@@ -61,7 +62,7 @@ function tokenize(src: string): Tok[] {
       } else if ("+-*/%<>!".includes(c)) {
         out.push({ t: "op", v: c });
         i++;
-      } else throw new FormulaError(`Caractère inattendu « ${c} »`);
+      } else throw new FormulaError(tl("Caractère inattendu « {0} »", c));
     }
   }
   return out;
@@ -75,11 +76,11 @@ export function parseFormula(src: string): Ast {
   const peek = () => toks[p];
   const expect = (t: string) => {
     const k = toks[p++];
-    if (!k || k.t !== t) throw new FormulaError(`« ${t} » attendu`);
+    if (!k || k.t !== t) throw new FormulaError(tl("« {0} » attendu", t));
   };
   const primary = (): Ast => {
     const k = toks[p++];
-    if (!k) throw new FormulaError("Formule incomplète");
+    if (!k) throw new FormulaError(tl("Formule incomplète"));
     if (k.t === "num") return { k: "lit", v: k.v };
     if (k.t === "str") return { k: "lit", v: k.v };
     if (k.t === "(") {
@@ -103,7 +104,7 @@ export function parseFormula(src: string): Ast {
       expect(")");
       return { k: "call", name: k.v, args };
     }
-    throw new FormulaError("Expression invalide");
+    throw new FormulaError(tl("Expression invalide"));
   };
   const expr = (min: number): Ast => {
     let left = primary();
@@ -117,7 +118,7 @@ export function parseFormula(src: string): Ast {
     return left;
   };
   const ast = expr(0);
-  if (p < toks.length) throw new FormulaError("Éléments en trop à la fin de la formule");
+  if (p < toks.length) throw new FormulaError(tl("Éléments en trop à la fin de la formule"));
   return ast;
 }
 
@@ -157,7 +158,7 @@ export function evalFormula(ast: Ast, prop: (name: string) => FValue): FValue {
           case "<=": return typeof a === "string" && typeof b === "string" ? a <= b : num(a) <= num(b);
           case ">=": return typeof a === "string" && typeof b === "string" ? a >= b : num(a) >= num(b);
         }
-        throw new FormulaError(`Opérateur inconnu ${n.op}`);
+        throw new FormulaError(tl("Opérateur inconnu {0}", n.op));
       }
       case "call": {
         const name = n.name.toLowerCase();
@@ -210,7 +211,7 @@ export function evalFormula(ast: Ast, prop: (name: string) => FValue): FValue {
             return Number.isNaN(t) ? null : new Date(t).getMonth() + 1;
           }
         }
-        throw new FormulaError(`Fonction inconnue : ${n.name}`);
+        throw new FormulaError(tl("Fonction inconnue : {0}", n.name));
       }
     }
   };

@@ -2,6 +2,7 @@ import { Extension } from "@tiptap/core";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey, type EditorState } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
+import { t } from "../../../i18n";
 
 /**
  * Replier une section : un clic sur la flèche d'un titre (de premier niveau dans la page)
@@ -37,7 +38,7 @@ function decorations(state: EditorState, folded: Set<number>): DecorationSet {
           b.className = `fold-toggle${closed ? " closed" : ""}`;
           b.contentEditable = "false";
           b.dataset.foldPos = String(offset);
-          b.title = closed ? "Déplier la section" : "Replier la section";
+          b.title = closed ? t("Déplier la section") : t("Replier la section");
           b.setAttribute("aria-label", b.title);
           return b;
         },

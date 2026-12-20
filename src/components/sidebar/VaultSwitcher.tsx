@@ -4,6 +4,7 @@ import { api } from "../../api";
 import { useApp } from "../../stores/app";
 import { ContextMenu, type MenuItem } from "../common/ContextMenu";
 import { Icon } from "../common/Icon";
+import { t } from "../../i18n";
 
 /** Nom du coffre courant + bascule vers un autre coffre. */
 export function VaultSwitcher() {
@@ -18,13 +19,13 @@ export function VaultSwitcher() {
       .filter((v) => v.path !== vault.path)
       .map((v) => ({ label: `↪ ${v.name}`, onClick: () => switchTo(v.path) })),
     {
-      label: "Ouvrir un autre coffre…",
+      label: t("Ouvrir un autre coffre…"),
       onClick: async () => {
-        const dir = await open({ directory: true, title: "Ouvrir un coffre Carnet" });
+        const dir = await open({ directory: true, title: t("Ouvrir un coffre Carnet") });
         if (typeof dir === "string") switchTo(dir);
       },
     },
-    { label: "Créer un nouveau coffre…", onClick: () => api.vaultClose().then(() => setVault(null)).catch(fail) },
+    { label: t("Créer un nouveau coffre…"), onClick: () => api.vaultClose().then(() => setVault(null)).catch(fail) },
   ];
 
   return (
@@ -43,7 +44,7 @@ export function VaultSwitcher() {
       </button>
       <button
         className="pin-btn"
-        title={sidebarPinned ? "Replier la barre latérale (Ctrl \\)" : "Épingler la barre latérale (Ctrl \\)"}
+        title={sidebarPinned ? t("Replier la barre latérale (Ctrl \\)") : t("Épingler la barre latérale (Ctrl \\)")}
         onClick={toggleSidebar}
       >
         <Icon name="panelLeft" size={16} />

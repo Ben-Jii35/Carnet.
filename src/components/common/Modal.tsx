@@ -1,4 +1,5 @@
 import { useEffect, useRef, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import { t } from "../../i18n";
 
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -56,7 +57,7 @@ export function Confirm(props: {
       <div className="modal-body">{props.message}</div>
       <div className="row end">
         <button className="btn ghost" onClick={props.onCancel}>
-          Annuler
+          {t("Annuler")}
         </button>
         <button className={`btn ${props.danger ? "danger" : "primary"}`} onClick={props.onConfirm} autoFocus>
           {props.confirmLabel}

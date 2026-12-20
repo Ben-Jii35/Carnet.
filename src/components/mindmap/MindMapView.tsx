@@ -22,6 +22,7 @@ import {
   type MindDoc,
   type Placed,
 } from "./model";
+import { t as tl } from "../../i18n";
 
 export type MindMapHandle = { getDoc: () => MindDoc; getLayout: () => Layout };
 
@@ -42,7 +43,7 @@ function measure(text: string, depth: number): number {
     document.body.appendChild(probe);
   }
   probe.className = `mm-node d${d}`;
-  probe.textContent = text || "Sans titre";
+  probe.textContent = text || tl("Sans titre");
   const w = probe.getBoundingClientRect().width + 4;
   const out = Math.ceil(Math.min(d === 0 ? 360 : 300, Math.max(d === 0 ? 120 : 56, w)));
   if (widthCache.size > 2000) widthCache.clear();
@@ -79,7 +80,7 @@ export function MindMapView({
   docRef.current = doc;
 
   const lay = useMemo(
-    () => computeLayout(doc.root, (t, depth) => measure(t || (depth === 0 ? placeholder || "Idée centrale" : "Idée"), depth)),
+    () => computeLayout(doc.root, (t, depth) => measure(t || (depth === 0 ? placeholder || tl("Idée centrale") : tl("Idée")), depth)),
     [doc, placeholder],
   );
   const layRef = useRef(lay);
@@ -398,7 +399,7 @@ export function MindMapView({
             key={p.id}
             p={p}
             color={p.depth === 0 ? undefined : colorOf(doc.root, p.id)}
-            placeholder={p.depth === 0 ? placeholder || "Idée centrale" : "Idée"}
+            placeholder={p.depth === 0 ? placeholder || tl("Idée centrale") : tl("Idée")}
             selected={selected === p.id}
             editing={editing === p.id}
             dragging={drag?.active && drag.id === p.id ? { dx: drag.dx / view.k, dy: drag.dy / view.k } : null}
@@ -423,52 +424,52 @@ export function MindMapView({
       </div>
 
       <div className="mm-toolbar" onPointerDown={(e) => e.stopPropagation()}>
-        <button className="btn small" title="Ajouter une idée enfant (Tab)" onClick={() => {
+        <button className="btn small" title={tl("Ajouter une idée enfant (Tab)")} onClick={() => {
           const r = addChild(doc, selected);
           commit(r.doc);
           startEdit(r.id);
         }}>
-          + Enfant
+          {tl("+ Enfant")}
         </button>
-        <button className="btn small" title="Ajouter une idée sœur (Entrée)" disabled={selected === "root"} onClick={() => {
+        <button className="btn small" title={tl("Ajouter une idée sœur (Entrée)")} disabled={selected === "root"} onClick={() => {
           const r = addSibling(doc, selected);
           commit(r.doc);
           startEdit(r.id);
         }}>
-          + Sœur
+          {tl("+ Sœur")}
         </button>
         <span className="mm-sep" />
         {selected !== "root" && (
-          <div className="mm-colors" aria-label="Couleur de la branche">
+          <div className="mm-colors" aria-label={tl("Couleur de la branche")}>
             {BRANCH_COLORS.map((c) => (
               <button
                 key={c}
                 className={`mm-swatch${sel?.color === c ? " on" : ""}`}
                 style={{ background: c }}
-                title="Couleur de la branche"
+                title={tl("Couleur de la branche")}
                 onClick={() => setColor(c)}
               />
             ))}
-            <button className="mm-swatch auto" title="Couleur automatique" onClick={() => setColor(undefined)} />
+            <button className="mm-swatch auto" title={tl("Couleur automatique")} onClick={() => setColor(undefined)} />
             <span className="mm-sep" />
           </div>
         )}
-        <button className="btn small" title="Annuler (Ctrl+Z)" disabled={!past.current.length} onClick={undo}>
-          Annuler
+        <button className="btn small" title={tl("Annuler (Ctrl+Z)")} disabled={!past.current.length} onClick={undo}>
+          {tl("Annuler")}
         </button>
-        <button className="btn small" title="Ajuster à l'écran" onClick={fit}>
-          Ajuster
+        <button className="btn small" title={tl("Ajuster à l'écran")} onClick={fit}>
+          {tl("Ajuster")}
         </button>
-        <button className="btn small" onClick={() => zoomBy(1 / 1.2)} title="Dézoomer">
+        <button className="btn small" onClick={() => zoomBy(1 / 1.2)} title={tl("Dézoomer")}>
           −
         </button>
         <span className="mm-zoom">{Math.round(view.k * 100)} %</span>
-        <button className="btn small" onClick={() => zoomBy(1.2)} title="Zoomer">
+        <button className="btn small" onClick={() => zoomBy(1.2)} title={tl("Zoomer")}>
           +
         </button>
       </div>
       <div className="mm-hint">
-        Tab : enfant · Entrée : sœur · F2 : renommer · Espace : replier · Suppr : effacer · glisser pour déplacer
+        {tl("Tab : enfant · Entrée : sœur · F2 : renommer · Espace : replier · Suppr : effacer · glisser pour déplacer")}
       </div>
     </div>
   );
@@ -568,7 +569,7 @@ function NodeBox({
       {p.node.children.length > 0 && p.depth > 0 && (
         <button
           className={`mm-fold ${p.side}`}
-          title={p.node.collapsed ? "Déplier" : "Replier"}
+          title={p.node.collapsed ? tl("Déplier") : tl("Replier")}
           onPointerDown={(e) => e.stopPropagation()}
           onClick={onToggle}
         >

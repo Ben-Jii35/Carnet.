@@ -6,6 +6,7 @@ import { useApp } from "../../stores/app";
 import { displayTitle } from "../../stores/tree";
 import { Popover, usePopover } from "../common/Popover";
 import { COLORS, formatScalar, scalar } from "./logic";
+import { t } from "../../i18n";
 
 export function Tag({ choice }: { choice?: Choice }) {
   if (!choice) return null;
@@ -117,7 +118,7 @@ export function Cell(props: CellProps) {
           {raw.replace(/^https?:\/\//, "")}
         </a>
       ) : (
-        text || <span className="placeholder">{props.compact ? "" : "Vide"}</span>
+        text || <span className="placeholder">{props.compact ? "" : t("Vide")}</span>
       )}
     </span>
   );
@@ -126,7 +127,7 @@ export function Cell(props: CellProps) {
 function CellChips({ prop, row, titles }: CellProps) {
   const raw = row.values[prop.id];
   const ids = Array.isArray(raw) ? raw : raw ? [raw] : [];
-  if (!ids.length) return <span className="placeholder">Vide</span>;
+  if (!ids.length) return <span className="placeholder">{t("Vide")}</span>;
   if (prop.type === "relation")
     return (
       <span className="chips">
@@ -172,7 +173,7 @@ function ChoicePicker({ prop, row, onChange, onPropertyChange }: CellProps) {
       <input
         autoFocus
         className="picker-input"
-        placeholder="Chercher ou créer une option…"
+        placeholder={t("Chercher ou créer une option…")}
         value={q}
         onChange={(e) => setQ(e.target.value)}
         onKeyDown={(e) => {
@@ -190,7 +191,7 @@ function ChoicePicker({ prop, row, onChange, onPropertyChange }: CellProps) {
       ))}
       {q.trim() && !choices.some((c) => c.name.toLowerCase() === q.trim().toLowerCase()) && (
         <button className="picker-row" onClick={create}>
-          Créer <Tag choice={{ id: "", name: q.trim(), color: COLORS[choices.length % COLORS.length] }} />
+          {t("Créer")} <Tag choice={{ id: "", name: q.trim(), color: COLORS[choices.length % COLORS.length] }} />
         </button>
       )}
     </div>
@@ -202,7 +203,7 @@ function RelationPicker({ prop, row, onChange }: CellProps) {
   const [q, setQ] = useState("");
   const raw = row.values[prop.id];
   const selected = new Set(Array.isArray(raw) ? raw.map(String) : []);
-  if (!prop.options.databaseId) return <p className="muted small pad">Choisis la base liée dans les réglages de la propriété.</p>;
+  if (!prop.options.databaseId) return <p className="muted small pad">{t("Choisis la base liée dans les réglages de la propriété.")}</p>;
   const candidates = pages
     .filter((p) => p.parentId === prop.options.databaseId && p.trashedAt === null)
     .filter((p) => displayTitle(p).toLowerCase().includes(q.toLowerCase()));
@@ -212,8 +213,8 @@ function RelationPicker({ prop, row, onChange }: CellProps) {
   };
   return (
     <div className="picker">
-      <input autoFocus className="picker-input" placeholder="Chercher une page…" value={q} onChange={(e) => setQ(e.target.value)} />
-      {candidates.length === 0 && <p className="muted small pad">Aucune ligne dans la base liée.</p>}
+      <input autoFocus className="picker-input" placeholder={t("Chercher une page…")} value={q} onChange={(e) => setQ(e.target.value)} />
+      {candidates.length === 0 && <p className="muted small pad">{t("Aucune ligne dans la base liée.")}</p>}
       {candidates.map((p) => (
         <button key={p.id} className={`picker-row${selected.has(p.id) ? " on" : ""}`} onClick={() => toggle(p.id)}>
           <span>{displayTitle(p)}</span>

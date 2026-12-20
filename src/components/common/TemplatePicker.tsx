@@ -4,6 +4,7 @@ import { BUILTIN_TEMPLATES, createFromTemplate } from "../../stores/templates";
 import { displayTitle } from "../../stores/tree";
 import { Icon, kindIcon } from "./Icon";
 import { Modal } from "./Modal";
+import { t as tl } from "../../i18n";
 
 const usePicker = create<{ open: boolean }>(() => ({ open: false }));
 
@@ -17,7 +18,7 @@ export function TemplatePickerHost() {
   const close = () => usePicker.setState({ open: false });
   const mine = pages.filter((p) => p.isTemplate && p.trashedAt === null);
   return (
-    <Modal title="Nouvelle page depuis un modèle" onClose={close}>
+    <Modal title={tl("Nouvelle page depuis un modèle")} onClose={close}>
       <div className="tpl-grid">
         {BUILTIN_TEMPLATES.map((t) => (
           <button
@@ -33,9 +34,9 @@ export function TemplatePickerHost() {
           </button>
         ))}
       </div>
-      <h4 className="tpl-head">Mes modèles</h4>
+      <h4 className="tpl-head">{tl("Mes modèles")}</h4>
       {mine.length === 0 ? (
-        <p className="muted small">Menu d'une page → « Utiliser comme modèle » pour en ajouter ici.</p>
+        <p className="muted small">{tl("Menu d'une page → « Utiliser comme modèle » pour en ajouter ici.")}</p>
       ) : (
         <div className="tpl-grid">
           {mine.map((t) => (
@@ -54,7 +55,7 @@ export function TemplatePickerHost() {
         </div>
       )}
       <p className="muted small tpl-vars">
-        Dans tes modèles, <code>{"{{date}}"}</code>, <code>{"{{jour}}"}</code>, <code>{"{{heure}}"}</code> et <code>{"{{semaine}}"}</code> sont remplacés à la création.
+        {tl("Dans tes modèles,")} <code>{tl("{{date}}")}</code>, <code>{tl("{{jour}}")}</code>, <code>{tl("{{heure}}")}</code> et <code>{tl("{{semaine}}")}</code> {tl("sont remplacés à la création.")}
       </p>
     </Modal>
   );

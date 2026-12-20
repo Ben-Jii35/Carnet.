@@ -1,30 +1,44 @@
 import type { Occurrence, Task } from "../../api/types";
 import { addDays, dayLabel, parseLocal, sameDay, startOfDay, taskGroup } from "../agenda/dates";
+import { lang, locale, t as tl, type Lang } from "../../i18n";
 
 /** « il y a 5 min », « hier », « 12 déc. »… */
 export function relativeTime(ms: number, now = Date.now()): string {
   const s = Math.round((now - ms) / 1000);
-  if (s < 60) return "à l'instant";
+  if (s < 60) return tl("à l'instant");
   const m = Math.round(s / 60);
-  if (m < 60) return `il y a ${m} min`;
+  if (m < 60) return tl("il y a {0} min", m);
   const h = Math.round(m / 60);
   const d0 = startOfDay(new Date(now)).getTime();
-  if (ms >= d0) return `il y a ${h} h`;
-  if (ms >= d0 - 86_400_000) return "hier";
+  if (ms >= d0) return tl("il y a {0} h", h);
+  if (ms >= d0 - 86_400_000) return tl("hier");
   const d = new Date(ms);
-  return d.toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: d.getFullYear() === new Date(now).getFullYear() ? undefined : "numeric" });
+  return d.toLocaleDateString(locale(), { day: "numeric", month: "short", year: d.getFullYear() === new Date(now).getFullYear() ? undefined : "numeric" });
 }
 
 export function greeting(d = new Date()): string {
   const h = d.getHours();
-  return h >= 5 && h < 18 ? "Bonjour" : "Bonsoir";
+  return h >= 5 && h < 18 ? tl("Bonjour") : tl("Bonsoir");
 }
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-/** Titre de la note du jour : « Samedi 19 décembre 2026 ». */
-export function journalTitle(d = new Date()): string {
-  return capitalize(`${dayLabel(d)} ${d.getFullYear()}`);
+/** Titre de la note du jour : « Samedi 19 décembre 2026 » (« Saturday 19 December 2026 » en anglais). */
+export function journalTitle(d = new Date(), l: Lang = lang()): string {
+  return capitalize(`${dayLabel(d, l)} ${d.getFullYear()}`);
+}
+
+/** Les titres possibles d'une note du jour : celui de la langue choisie, puis l'autre (coffre écrit dans l'autre langue). */
+export function journalTitles(d = new Date()): string[] {
+  const l = lang();
+  return [journalTitle(d, l), journalTitle(d, l === "fr" ? "en" : "fr")];
+}
+
+/** La note du jour d'une date parmi `pages` (titre dans l'une ou l'autre langue). */
+export function findJournal<P extends { title: string; trashedAt: number | null; kind: string }>(pages: P[], d = new Date()): P | undefined {
+  const [a, b] = journalTitles(d);
+  const live = (p: P) => p.trashedAt === null && p.kind === "document";
+  return pages.find((p) => live(p) && p.title === a) ?? pages.find((p) => live(p) && p.title === b);
 }
 
 /** Date d'une note du jour d'après son titre (cherchée sur deux ans autour d'aujourd'hui). */
@@ -42,7 +56,7 @@ function findJournalDate(title: string, now: Date): Date | null {
   for (let i = 0; i <= 730; i++) {
     for (const sign of i === 0 ? [1] : [-1, 1]) {
       const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + sign * i);
-      if (journalTitle(d) === title) return d;
+      if (journalTitles(d).includes(title)) return d;
     }
   }
   return null;
@@ -54,9 +68,9 @@ export function lookbackDays(now = new Date()): { label: string; date: Date }[] 
   const m = now.getMonth();
   const d = now.getDate();
   const out = [
-    { label: "Il y a une semaine", date: new Date(y, m, d - 7) },
-    { label: "Il y a un mois", date: new Date(y, m - 1, d) },
-    { label: "Il y a un an", date: new Date(y - 1, m, d) },
+    { label: tl("Il y a une semaine"), date: new Date(y, m, d - 7) },
+    { label: tl("Il y a un mois"), date: new Date(y, m - 1, d) },
+    { label: tl("Il y a un an"), date: new Date(y - 1, m, d) },
   ];
   // 31 mars → « il y a un mois » n'existe pas : on l'omet plutôt que de tomber le 3 mars.
   return out.filter((x, i) => i === 0 || x.date.getDate() === d);
@@ -64,10 +78,11 @@ export function lookbackDays(now = new Date()): { label: string; date: Date }[] 
 
 /** Jours d'affilée avec une note du jour, jusqu'à aujourd'hui (ou hier si aujourd'hui est encore vide). */
 export function journalStreak(has: (title: string) => boolean, now = new Date()): number {
-  const day = (n: number) => journalTitle(new Date(now.getFullYear(), now.getMonth(), now.getDate() - n));
-  let i = has(day(0)) ? 0 : 1;
+  const day = (n: number) => journalTitles(new Date(now.getFullYear(), now.getMonth(), now.getDate() - n));
+  const hasDay = (n: number) => day(n).some(has);
+  let i = hasDay(0) ? 0 : 1;
   let n = 0;
-  while (n < 3650 && has(day(i))) {
+  while (n < 3650 && hasDay(i)) {
     n++;
     i++;
   }
@@ -111,7 +126,7 @@ export function agendaDays(
       .sort((a, b) => a.due!.localeCompare(b.due!) || b.priority - a.priority);
     if (i === 0 || ev.length || tk.length) {
       const diff = Math.round((day.getTime() - startOfDay(now).getTime()) / 86_400_000);
-      const label = diff === 0 ? "Aujourd'hui" : diff === 1 ? "Demain" : diff === -1 ? "Hier" : capitalize(dayLabel(day));
+      const label = diff === 0 ? tl("Aujourd'hui") : diff === 1 ? tl("Demain") : diff === -1 ? tl("Hier") : capitalize(dayLabel(day));
       out.push({ date: day, label, events: ev, tasks: tk });
     }
   }

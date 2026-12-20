@@ -5,6 +5,7 @@ import { useApp } from "../../stores/app";
 import { displayTitle } from "../../stores/tree";
 import { Icon } from "../common/Icon";
 import { Snippet } from "../search/SearchPalette";
+import { t as tl } from "../../i18n";
 
 /** Rétroliens de la page et mentions de son titre qui ne sont pas encore des liens. */
 export function Backlinks({ pageId, title }: { pageId: string; title: string }) {
@@ -37,7 +38,7 @@ export function Backlinks({ pageId, title }: { pageId: string; title: string }) 
   const link = async (source: string) => {
     try {
       const done = await api.pageLinkMention(source, pageId);
-      toast(done ? "Mention transformée en lien" : "Mention introuvable (déjà modifiée ?)");
+      toast(done ? tl("Mention transformée en lien") : tl("Mention introuvable (déjà modifiée ?)"));
       load();
     } catch (e) {
       fail(e);
@@ -49,7 +50,7 @@ export function Backlinks({ pageId, title }: { pageId: string; title: string }) 
     let n = 0;
     try {
       for (const m of mentions) if (await api.pageLinkMention(m.pageId, pageId)) n++;
-      toast(n ? `${n} mention${n > 1 ? "s" : ""} transformée${n > 1 ? "s" : ""} en lien` : "Aucune mention à lier");
+      toast(n ? tl("{0} mention{1} transformée{2} en lien", n, n > 1 ? "s" : "", n > 1 ? "s" : "") : tl("Aucune mention à lier"));
     } catch (e) {
       fail(e);
     }
@@ -61,7 +62,7 @@ export function Backlinks({ pageId, title }: { pageId: string; title: string }) 
     <section className="backlinks">
       {links.length > 0 && (
         <>
-          <h4>Pages qui mentionnent celle-ci · {links.length}</h4>
+          <h4>{tl("Pages qui mentionnent celle-ci ·")} {links.length}</h4>
           {links.map((b) => (
             <button key={b.id} className="backlink" onClick={() => openPage(b.id)}>
               <Icon name="link" size={14} />
@@ -75,11 +76,11 @@ export function Backlinks({ pageId, title }: { pageId: string; title: string }) 
         <>
           <button className="backlinks-toggle" onClick={() => setShowMentions((v) => !v)}>
             <Icon name={showMentions ? "chevronDown" : "chevronRight"} size={14} />
-            Mentions non liées · {mentions.length}
+            {tl("Mentions non liées ·")} {mentions.length}
           </button>
           {showMentions && mentions.length > 1 && (
-            <button className="link-btn mention-all" onClick={() => void linkAll()} title="Une mention par page devient un lien">
-              Tout lier ({mentions.length} pages)
+            <button className="link-btn mention-all" onClick={() => void linkAll()} title={tl("Une mention par page devient un lien")}>
+              {tl("Tout lier (")}{mentions.length} {tl("pages)")}
             </button>
           )}
           {showMentions &&
@@ -88,12 +89,12 @@ export function Backlinks({ pageId, title }: { pageId: string; title: string }) 
                 <button className="backlink" onClick={() => openPage(m.pageId)}>
                   <span className="mention-title">
                     {m.icon ? `${m.icon} ` : ""}
-                    {m.title.trim() || "Sans titre"}
+                    {m.title.trim() || tl("Sans titre")}
                   </span>
                   <Snippet text={m.snippet} />
                 </button>
-                <button className="btn small" onClick={() => void link(m.pageId)} title="Remplacer la première mention par un lien vers cette page">
-                  Lier
+                <button className="btn small" onClick={() => void link(m.pageId)} title={tl("Remplacer la première mention par un lien vers cette page")}>
+                  {tl("Lier")}
                 </button>
               </div>
             ))}

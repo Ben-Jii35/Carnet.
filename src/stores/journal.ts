@@ -1,10 +1,11 @@
 import { api } from "../api";
 import type { PageMeta } from "../api/types";
-import { journalTitle } from "../components/home/format";
+import { findJournal, journalTitle } from "../components/home/format";
 export { journalDateOf } from "../components/home/format";
 import { flushAll } from "../components/editor/autosave";
 import { useApp } from "./app";
 import { BUILTIN_TEMPLATES, fillDoc, templateVars } from "./templates";
+import { t as tl } from "../i18n";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
@@ -46,7 +47,7 @@ async function journalDoc(date = new Date()): Promise<{ doc: unknown; icon: stri
 export async function ensureJournal(date = new Date()): Promise<PageMeta> {
   const { pages, upsertPage } = useApp.getState();
   const title = journalTitle(date);
-  const existing = pages.find((p) => p.trashedAt === null && p.kind === "document" && p.title === title);
+  const existing = findJournal(pages, date);
   if (existing) return existing;
   let folder = pages.find((p) => p.trashedAt === null && p.kind === "folder" && p.parentId === null && p.title === "Journal");
   if (!folder) {
@@ -78,7 +79,7 @@ export async function appendToJournal(text: string): Promise<boolean> {
   try {
     await flushAll();
     const page = await ensureJournal();
-    if (page.isLocked) throw new Error("La note du jour est verrouillée.");
+    if (page.isLocked) throw new Error(tl("La note du jour est verrouillée."));
     const content = await api.pageGetContent(page.id);
     const doc = (content.data && typeof content.data === "object" ? content.data : { type: "doc", content: [] }) as {
       type: string;

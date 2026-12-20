@@ -1,4 +1,5 @@
 /** Export d'une page en un seul fichier HTML lisible partout (images incluses). */
+import { lang, locale, t as tl } from "../../i18n";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
@@ -28,7 +29,7 @@ footer { margin-top: 48px; color: #9a978f; font-size: 12px; }
 export function buildHtml(title: string, body: string, date = new Date()): string {
   const t = esc(title);
   return `<!DOCTYPE html>
-<html lang="fr">
+<html lang="${lang()}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -39,7 +40,7 @@ export function buildHtml(title: string, body: string, date = new Date()): strin
 <main>
 <h1 class="title">${t}</h1>
 ${body}
-<footer>Exporté de Carnet le ${esc(date.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }))}</footer>
+<footer>${esc(tl("Exporté de Carnet le {0}", date.toLocaleDateString(locale(), { day: "numeric", month: "long", year: "numeric" })))}</footer>
 </main>
 </body>
 </html>

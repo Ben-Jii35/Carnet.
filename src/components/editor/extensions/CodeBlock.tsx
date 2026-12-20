@@ -1,6 +1,7 @@
 import { CodeBlockLowlight } from "@tiptap/extension-code-block-lowlight";
 import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type ReactNodeViewProps } from "@tiptap/react";
 import { useState } from "react";
+import { t } from "../../../i18n";
 
 /** Langages proposés (sous-ensemble lisible de ceux que lowlight colore). */
 export const CODE_LANGUAGES: [string, string][] = [
@@ -48,7 +49,7 @@ function CodeView({ node, updateAttributes, editor }: ReactNodeViewProps) {
           value={lang}
           disabled={!editor.isEditable}
           onChange={(e) => updateAttributes({ language: e.target.value || null })}
-          aria-label="Langage du code"
+          aria-label={t("Langage du code")}
         >
           {!known && <option value={lang}>{lang}</option>}
           {CODE_LANGUAGES.map(([v, l]) => (
@@ -58,7 +59,7 @@ function CodeView({ node, updateAttributes, editor }: ReactNodeViewProps) {
           ))}
         </select>
         <button type="button" onClick={() => void copy()}>
-          {copied ? "Copié" : "Copier"}
+          {copied ? t("Copié") : t("Copier")}
         </button>
       </div>
       <pre>

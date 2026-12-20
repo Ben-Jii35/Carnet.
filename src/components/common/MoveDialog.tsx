@@ -6,6 +6,7 @@ import { ancestors, displayTitle, isSelfOrDescendant } from "../../stores/tree";
 import { fold } from "../search/match";
 import { Icon, kindIcon } from "./Icon";
 import { Modal } from "./Modal";
+import { t as tl } from "../../i18n";
 
 const useMoveStore = create<{ pageId: string | null }>(() => ({ pageId: null }));
 
@@ -46,7 +47,7 @@ function MoveDialog({ pageId, onClose }: { pageId: string; onClose: () => void }
       await api.pageMove(pageId, target, siblings);
       await refreshPages();
       const t = target ? pages.find((p) => p.id === target) : null;
-      toast(`Déplacée vers ${t ? `« ${displayTitle(t)} »` : "la racine"}`);
+      toast(tl("Déplacée vers {0}", t ? `« ${displayTitle(t)} »` : "la racine"));
     } catch (e) {
       fail(e);
     }
@@ -54,11 +55,11 @@ function MoveDialog({ pageId, onClose }: { pageId: string; onClose: () => void }
 
   if (!page) return null;
   return (
-    <Modal title={`Déplacer « ${displayTitle(page)} »`} onClose={onClose}>
+    <Modal title={tl("Déplacer « {0} »", displayTitle(page))} onClose={onClose}>
       <input
         className="input"
         autoFocus
-        placeholder="Chercher un dossier ou une page…"
+        placeholder={tl("Chercher un dossier ou une page…")}
         value={q}
         onChange={(e) => {
           setQ(e.target.value);
@@ -73,12 +74,12 @@ function MoveDialog({ pageId, onClose }: { pageId: string; onClose: () => void }
         }}
       />
       <div className="move-list">
-        {targets.length === 0 && <p className="muted small">Aucun emplacement trouvé.</p>}
+        {targets.length === 0 && <p className="muted small">{tl("Aucun emplacement trouvé.")}</p>}
         {targets.map((t, i) =>
           t === null ? (
             <button key="root" className={`move-item${i === sel ? " sel" : ""}`} onMouseEnter={() => setSel(i)} onClick={() => void move(null)}>
               <Icon name="home" size={15} />
-              <span>Racine du coffre</span>
+              <span>{tl("Racine du coffre")}</span>
             </button>
           ) : (
             <button key={t.p.id} className={`move-item${i === sel ? " sel" : ""}`} onMouseEnter={() => setSel(i)} onClick={() => void move(t.p.id)}>

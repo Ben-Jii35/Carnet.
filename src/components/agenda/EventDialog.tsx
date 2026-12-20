@@ -7,14 +7,15 @@ import { displayTitle } from "../../stores/tree";
 import { Modal } from "../common/Modal";
 import { CategoryPicker } from "../categories/CategoryPicker";
 import { addDays, parseLocal, toDateStr } from "./dates";
+import { t } from "../../i18n";
 
 const REPEATS: { label: string; rule: string | null }[] = [
-  { label: "Ne se répète pas", rule: null },
-  { label: "Chaque jour", rule: "FREQ=DAILY" },
-  { label: "Chaque semaine", rule: "FREQ=WEEKLY" },
-  { label: "Chaque mois", rule: "FREQ=MONTHLY" },
-  { label: "Chaque année", rule: "FREQ=YEARLY" },
-  { label: "Du lundi au vendredi", rule: "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR" },
+  { label: t("Ne se répète pas"), rule: null },
+  { label: t("Chaque jour"), rule: "FREQ=DAILY" },
+  { label: t("Chaque semaine"), rule: "FREQ=WEEKLY" },
+  { label: t("Chaque mois"), rule: "FREQ=MONTHLY" },
+  { label: t("Chaque année"), rule: "FREQ=YEARLY" },
+  { label: t("Du lundi au vendredi"), rule: "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR" },
 ];
 
 export type EventTarget =
@@ -131,7 +132,7 @@ export function EventDialog({ target, onClose }: { target: EventTarget; onClose:
 
   const createNote = async () => {
     try {
-      const p = await api.pageCreate(null, form.title.trim() || "Note d'événement");
+      const p = await api.pageCreate(null, form.title.trim() || t("Note d'événement"));
       upsertPage(p);
       const next = { ...form, pageId: p.id };
       setForm(next);
@@ -146,7 +147,7 @@ export function EventDialog({ target, onClose }: { target: EventTarget; onClose:
   };
 
   return (
-    <Modal title={event ? (readOnly ? "Événement" : "Modifier l'événement") : "Nouvel événement"} onClose={onClose}>
+    <Modal title={event ? (readOnly ? t("Événement") : t("Modifier l'événement")) : t("Nouvel événement")} onClose={onClose}>
       <form
         className="event-form"
         onSubmit={(e) => {
@@ -156,15 +157,15 @@ export function EventDialog({ target, onClose }: { target: EventTarget; onClose:
       >
         <input
           className="input big"
-          placeholder="Titre"
+          placeholder={t("Titre")}
           value={form.title}
           autoFocus={!readOnly}
           disabled={readOnly}
           onChange={(e) => set({ title: e.target.value })}
         />
-        {readOnly && <p className="muted small">Abonnement « {cal?.name} » : lecture seule. Les changements viennent de la source.</p>}
+        {readOnly && <p className="muted small">{t("Abonnement «")} {cal?.name} {t("» : lecture seule. Les changements viennent de la source.")}</p>}
         <div className="form-grid">
-          <label htmlFor="ev-cal">Calendrier</label>
+          <label htmlFor="ev-cal">{t("Calendrier")}</label>
           <select id="ev-cal" className="input" value={form.calendarId} disabled={readOnly} onChange={(e) => set({ calendarId: e.target.value })}>
             {(readOnly ? calendars.filter((c) => c.id === form.calendarId) : writable).map((c) => (
               <option key={c.id} value={c.id}>
@@ -175,9 +176,9 @@ export function EventDialog({ target, onClose }: { target: EventTarget; onClose:
           <span />
           <label className="check">
             <input type="checkbox" checked={form.allDay} disabled={readOnly} onChange={(e) => set({ allDay: e.target.checked })} />
-            Journée entière
+            {t("Journée entière")}
           </label>
-          <label htmlFor="ev-start">Début</label>
+          <label htmlFor="ev-start">{t("Début")}</label>
           <div className="row">
             <input
               id="ev-start"
@@ -194,17 +195,17 @@ export function EventDialog({ target, onClose }: { target: EventTarget; onClose:
               }}
             />
             {!form.allDay && (
-              <input type="time" className="input" aria-label="Heure de début" value={form.startTime} disabled={readOnly} onChange={(e) => set({ startTime: e.target.value })} />
+              <input type="time" className="input" aria-label={t("Heure de début")} value={form.startTime} disabled={readOnly} onChange={(e) => set({ startTime: e.target.value })} />
             )}
           </div>
-          <label htmlFor="ev-end">Fin</label>
+          <label htmlFor="ev-end">{t("Fin")}</label>
           <div className="row">
             <input id="ev-end" type="date" className="input" value={form.endDate} min={form.startDate} disabled={readOnly} onChange={(e) => set({ endDate: e.target.value })} />
             {!form.allDay && (
-              <input type="time" className="input" aria-label="Heure de fin" value={form.endTime} disabled={readOnly} onChange={(e) => set({ endTime: e.target.value })} />
+              <input type="time" className="input" aria-label={t("Heure de fin")} value={form.endTime} disabled={readOnly} onChange={(e) => set({ endTime: e.target.value })} />
             )}
           </div>
-          <label htmlFor="ev-repeat">Répétition</label>
+          <label htmlFor="ev-repeat">{t("Répétition")}</label>
           <select
             id="ev-repeat"
             className="input"
@@ -217,26 +218,26 @@ export function EventDialog({ target, onClose }: { target: EventTarget; onClose:
                 {r.label}
               </option>
             ))}
-            {!knownRepeat && <option value="custom">Personnalisée ({form.rrule})</option>}
+            {!knownRepeat && <option value="custom">{t("Personnalisée (")}{form.rrule})</option>}
           </select>
           {event && (
             <>
-              <label>Catégories</label>
-              <CategoryPicker itemType="event" itemId={event.id} label="Ajouter" />
+              <label>{t("Catégories")}</label>
+              <CategoryPicker itemType="event" itemId={event.id} label={t("Ajouter")} />
             </>
           )}
-          <label htmlFor="ev-loc">Lieu</label>
+          <label htmlFor="ev-loc">{t("Lieu")}</label>
           <input id="ev-loc" className="input" value={form.location} disabled={readOnly} onChange={(e) => set({ location: e.target.value })} />
-          <label htmlFor="ev-page">Note liée</label>
+          <label htmlFor="ev-page">{t("Note liée")}</label>
           <div className="row">
             {page ? (
               <button type="button" className="btn small" onClick={() => { onClose(); openPage(page.id); }}>
-                Ouvrir « {displayTitle(page)} »
+                {t("Ouvrir «")} {displayTitle(page)} »
               </button>
             ) : (
               !readOnly && (
                 <button type="button" className="btn small" onClick={async () => { const id = await createNote(); if (id && event) { onClose(); openPage(id); } }}>
-                  Créer une note pour cet événement
+                  {t("Créer une note pour cet événement")}
                 </button>
               )
             )}
@@ -244,7 +245,7 @@ export function EventDialog({ target, onClose }: { target: EventTarget; onClose:
         </div>
         <textarea
           className="input notes"
-          placeholder="Description"
+          placeholder={t("Description")}
           rows={3}
           value={form.description}
           disabled={readOnly}
@@ -254,27 +255,27 @@ export function EventDialog({ target, onClose }: { target: EventTarget; onClose:
           <div className="row">
             {event && !readOnly && recurring && (
               <button type="button" className="btn ghost danger-text" onClick={() => remove(true)}>
-                Supprimer cette occurrence
+                {t("Supprimer cette occurrence")}
               </button>
             )}
             {event && !readOnly && (
               <button type="button" className="btn ghost danger-text" onClick={() => remove(false)}>
-                {recurring ? "Supprimer la série" : "Supprimer"}
+                {recurring ? t("Supprimer la série") : t("Supprimer")}
               </button>
             )}
           </div>
           <div className="row">
             <button type="button" className="btn ghost" onClick={onClose}>
-              {readOnly ? "Fermer" : "Annuler"}
+              {readOnly ? t("Fermer") : t("Annuler")}
             </button>
             {!readOnly && (
               <button type="submit" className="btn primary" disabled={!form.title.trim() || !form.calendarId}>
-                Enregistrer
+                {t("Enregistrer")}
               </button>
             )}
           </div>
         </div>
-        {recurring && !readOnly && <p className="muted small">Les modifications s'appliquent à toute la série.</p>}
+        {recurring && !readOnly && <p className="muted small">{t("Les modifications s'appliquent à toute la série.")}</p>}
       </form>
     </Modal>
   );

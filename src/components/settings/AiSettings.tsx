@@ -2,14 +2,15 @@ import { useEffect, useState } from "react";
 import { api, errorMessage } from "../../api";
 import type { AiProvider, AiProviderKind, AiProviders, AiProviderView } from "../../api/types";
 import { useApp } from "../../stores/app";
+import { t } from "../../i18n";
 
 const KINDS: { kind: AiProviderKind; label: string; baseUrl: string; model: string }[] = [
-  { kind: "anthropic", label: "Anthropic (Claude)", baseUrl: "https://api.anthropic.com", model: "claude-opus-5-5" },
-  { kind: "openai", label: "OpenAI", baseUrl: "https://api.openai.com/v1", model: "" },
-  { kind: "mistral", label: "Mistral", baseUrl: "https://api.mistral.ai/v1", model: "mistral-large-latest" },
-  { kind: "ollama", label: "Ollama (local)", baseUrl: "http://localhost:11434/v1", model: "" },
-  { kind: "lmstudio", label: "LM Studio (local)", baseUrl: "http://localhost:1234/v1", model: "" },
-  { kind: "custom", label: "Compatible OpenAI (autre)", baseUrl: "http://localhost:8080/v1", model: "" },
+  { kind: "anthropic", label: t("Anthropic (Claude)"), baseUrl: "https://api.anthropic.com", model: "claude-opus-5-5" },
+  { kind: "openai", label: t("OpenAI"), baseUrl: "https://api.openai.com/v1", model: "" },
+  { kind: "mistral", label: t("Mistral"), baseUrl: "https://api.mistral.ai/v1", model: "mistral-large-latest" },
+  { kind: "ollama", label: t("Ollama (local)"), baseUrl: "http://localhost:11434/v1", model: "" },
+  { kind: "lmstudio", label: t("LM Studio (local)"), baseUrl: "http://localhost:1234/v1", model: "" },
+  { kind: "custom", label: t("Compatible OpenAI (autre)"), baseUrl: "http://localhost:8080/v1", model: "" },
 ];
 
 const kindInfo = (k: AiProviderKind) => KINDS.find((x) => x.kind === k)!;
@@ -26,10 +27,9 @@ export function AiSettings() {
   if (!data) return null;
   return (
     <section className="card">
-      <h3>Assistant IA</h3>
+      <h3>{t("Assistant IA")}</h3>
       <p className="muted small">
-        Par API ou avec un modèle local. Les clés API sont rangées dans le trousseau du système, jamais en clair dans un fichier.
-        Les pages verrouillées ne sont jamais envoyées à l'IA.
+        {t("Par API ou avec un modèle local. Les clés API sont rangées dans le trousseau du système, jamais en clair dans un fichier. Les pages verrouillées ne sont jamais envoyées à l'IA.")}
       </p>
       {data.providers.map((p) => (
         <ProviderRow
@@ -57,7 +57,7 @@ export function AiSettings() {
             className="btn"
             onClick={() => setEditing({ id: "", kind: "ollama", name: "Ollama", baseUrl: kindInfo("ollama").baseUrl, model: "" })}
           >
-            Ajouter un fournisseur
+            {t("Ajouter un fournisseur")}
           </button>
         </div>
       )}
@@ -75,19 +75,19 @@ function ProviderRow({
           <input type="radio" checked={active} onChange={onActivate} />
           <strong>{p.name}</strong>
           <span className="muted small">
-            {kindInfo(p.kind).label} · {p.model || "aucun modèle"}
+            {kindInfo(p.kind).label} · {p.model || t("aucun modèle")}
           </span>
         </label>
         <span className="row">
           <button className="btn small ghost" onClick={onEdit}>
-            Modifier
+            {t("Modifier")}
           </button>
           <button className="btn small ghost" onClick={onDelete}>
-            Supprimer
+            {t("Supprimer")}
           </button>
         </span>
       </div>
-      {p.needsKey && !p.hasKey && <span className="lock-error">Clé API manquante.</span>}
+      {p.needsKey && !p.hasKey && <span className="lock-error">{t("Clé API manquante.")}</span>}
     </div>
   );
 }
@@ -143,7 +143,7 @@ function ProviderForm({
     try {
       const list = await api.aiModels(id);
       setModels(list);
-      setMsg(list.length ? `${list.length} modèle(s) trouvé(s).` : "Aucun modèle trouvé sur ce serveur.");
+      setMsg(list.length ? t("{0} modèle(s) trouvé(s).", list.length) : t("Aucun modèle trouvé sur ce serveur."));
       if (!p.model && list[0]) setP((x) => ({ ...x, id, model: list[0] }));
       else setP((x) => ({ ...x, id }));
     } catch (e) {
@@ -156,7 +156,7 @@ function ProviderForm({
   return (
     <div className="provider">
       <div className="provider-grid">
-        <span>Type</span>
+        <span>{t("Type")}</span>
         <select value={p.kind} onChange={(e) => changeKind(e.target.value as AiProviderKind)}>
           {KINDS.map((k) => (
             <option key={k.kind} value={k.kind}>
@@ -164,30 +164,30 @@ function ProviderForm({
             </option>
           ))}
         </select>
-        <span>Nom</span>
+        <span>{t("Nom")}</span>
         <input value={p.name} onChange={(e) => setP({ ...p, name: e.target.value })} />
-        <span>Adresse</span>
+        <span>{t("Adresse")}</span>
         <input value={p.baseUrl} onChange={(e) => setP({ ...p, baseUrl: e.target.value })} />
-        <span>Modèle</span>
+        <span>{t("Modèle")}</span>
         <span className="row">
-          <input list="ai-models" value={p.model} placeholder="nom du modèle" onChange={(e) => setP({ ...p, model: e.target.value })} />
+          <input list="ai-models" value={p.model} placeholder={t("nom du modèle")} onChange={(e) => setP({ ...p, model: e.target.value })} />
           <datalist id="ai-models">
             {models.map((m) => (
               <option key={m} value={m} />
             ))}
           </datalist>
           <button className="btn small" disabled={busy} onClick={loadModels}>
-            Lister
+            {t("Lister")}
           </button>
         </span>
         {needsKey && (
           <>
-            <span>Clé API{p.kind === "custom" ? " (facultative)" : ""}</span>
+            <span>{t("Clé API")}{p.kind === "custom" ? t(" (facultative)") : ""}</span>
             <input
               type="password"
               value={key}
               autoComplete="off"
-              placeholder={existing?.hasKey ? "Enregistrée dans le trousseau (laisser vide pour la garder)" : "Colle ta clé ici"}
+              placeholder={existing?.hasKey ? t("Enregistrée dans le trousseau (laisser vide pour la garder)") : t("Colle ta clé ici")}
               onChange={(e) => setKey(e.target.value)}
             />
           </>
@@ -197,11 +197,11 @@ function ProviderForm({
       <div className="row end">
         {existing?.hasKey && needsKey && (
           <button className="btn small ghost" disabled={busy} onClick={() => api.aiProviderSave(p, "").then(onSaved)}>
-            Oublier la clé
+            {t("Oublier la clé")}
           </button>
         )}
         <button className="btn small ghost" onClick={onCancel}>
-          Annuler
+          {t("Annuler")}
         </button>
         <button
           className="btn small primary"
@@ -211,7 +211,7 @@ function ProviderForm({
             if (d) onSaved(d);
           }}
         >
-          Enregistrer
+          {t("Enregistrer")}
         </button>
       </div>
     </div>

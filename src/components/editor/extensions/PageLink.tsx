@@ -9,10 +9,11 @@ import { useApp } from "../../../stores/app";
 import { displayTitle } from "../../../stores/tree";
 import { Icon } from "../../common/Icon";
 import { ContextMenu, type MenuItem } from "../../common/ContextMenu";
-import { journalDateOf, journalTitle, previewLines, relativeTime } from "../../home/format";
+import { findJournal, journalDateOf, journalTitle, previewLines, relativeTime } from "../../home/format";
 import { ensureJournal } from "../../../stores/journal";
 import { scrollToHeading, setPendingAnchor } from "../anchor";
 import { dateSuggestions, relativeName } from "../dateQuery";
+import { t } from "../../../i18n";
 
 interface Item {
   id: string | null; // null = créer une page (ou la note du jour si `date`)
@@ -33,8 +34,8 @@ export function pageLinkItems(query: string): Item[] {
     .slice(0, 8)
     .map((p): Item => ({ id: p.id, title: displayTitle(p) }));
   const dates = dateSuggestions(query).map((d): Item => {
-    const title = journalTitle(d);
-    const existing = pages.find((p) => p.kind === "document" && p.title === title);
+    const existing = findJournal(pages, d);
+    const title = existing?.title ?? journalTitle(d);
     return { id: existing?.id ?? null, title, date: d, hint: relativeName(d) ?? undefined };
   });
   const dateIds = new Set(dates.map((d) => d.id).filter(Boolean));
@@ -62,7 +63,7 @@ const LinkMenu = forwardRef<Handle, SuggestionProps<Item>>(function LinkMenu(pro
       return false;
     },
   }));
-  if (!props.items.length) return <div className="slash-menu empty">Tape le titre d'une page</div>;
+  if (!props.items.length) return <div className="slash-menu empty">{t("Tape le titre d'une page")}</div>;
   return (
     <div className="slash-menu">
       {props.items.map((it, k) => (
@@ -76,7 +77,7 @@ const LinkMenu = forwardRef<Handle, SuggestionProps<Item>>(function LinkMenu(pro
           }}
         >
           <Icon name={it.date ? "calendar" : it.id ? "page" : "plus"} size={15} />
-          <span className="slash-title">{it.id || it.date ? it.title : `Créer « ${it.title} »`}</span>
+          <span className="slash-title">{it.id || it.date ? it.title : t("Créer « {0} »", it.title)}</span>
           {it.hint && <span className="slash-hint">{it.hint}</span>}
         </button>
       ))}
@@ -168,11 +169,11 @@ function LinkPreview({ pageId, at }: { pageId: string; at: DOMRect }) {
         {displayTitle(page)}
       </div>
       {page.isLocked ? (
-        <p className="muted small">Page verrouillée</p>
+        <p className="muted small">{t("Page verrouillée")}</p>
       ) : page.kind !== "document" ? (
-        <p className="muted small">Ouvrir pour voir le contenu</p>
+        <p className="muted small">{t("Ouvrir pour voir le contenu")}</p>
       ) : lines === null ? null : lines.length === 0 ? (
-        <p className="muted small">Page vide</p>
+        <p className="muted small">{t("Page vide")}</p>
       ) : (
         <div className="journal-lines static">
           {lines.map((l, i) => (
@@ -183,7 +184,7 @@ function LinkPreview({ pageId, at }: { pageId: string; at: DOMRect }) {
           ))}
         </div>
       )}
-      <div className="lp-foot muted">Modifiée {relativeTime(page.updatedAt)}</div>
+      <div className="lp-foot muted">{t("Modifiée")} {relativeTime(page.updatedAt)}</div>
     </div>,
     document.body,
   );
@@ -198,7 +199,7 @@ function PageLinkView({ node, editor, getPos }: ReactNodeViewProps) {
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
-  const shown = page ? displayTitle(page) : (node.attrs.label as string) || "Page";
+  const shown = page ? displayTitle(page) : (node.attrs.label as string) || t("Page");
   /** Remplace le lien par son texte (le titre affiché). */
   const unlink = () => {
     const pos = typeof getPos === "function" ? getPos() : undefined;
@@ -207,25 +208,25 @@ function PageLinkView({ node, editor, getPos }: ReactNodeViewProps) {
     editor.chain().focus().insertContentAt({ from: pos, to: pos + node.nodeSize }, text).run();
   };
   const menuItems: MenuItem[] = [
-    ...(gone ? [] : [{ label: "Ouvrir la page", onClick: () => openPage(pageId) }]),
+    ...(gone ? [] : [{ label: t("Ouvrir la page"), onClick: () => openPage(pageId) }]),
     ...(page && !gone
       ? [
           {
-            label: "Copier le lien [[…]]",
+            label: t("Copier le lien [[…]]"),
             onClick: () =>
               void navigator.clipboard
                 .writeText(`[[${page.title}${node.attrs.anchor ? `#${node.attrs.anchor as string}` : ""}]]`)
-                .then(() => useApp.getState().toast("Lien copié"), useApp.getState().fail),
+                .then(() => useApp.getState().toast(t("Lien copié")), useApp.getState().fail),
           },
         ]
       : []),
-    ...(editor.isEditable ? [{ label: "Retirer le lien (garder le texte)", onClick: unlink }] : []),
+    ...(editor.isEditable ? [{ label: t("Retirer le lien (garder le texte)"), onClick: unlink }] : []),
   ];
   return (
     <NodeViewWrapper as="span" className={`page-link${gone ? " gone" : ""}`} contentEditable={false}>
       <button
         type="button"
-        title={gone ? "Page supprimée" : undefined}
+        title={gone ? t("Page supprimée") : undefined}
         onClick={() => {
           window.clearTimeout(timer.current);
           setHover(null);

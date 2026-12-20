@@ -20,12 +20,13 @@ import { buildExtensions, type EditorHooks } from "./extensions";
 import { isPdf } from "./extensions/PdfBlock";
 import { insertImageFiles, insertImageNode, isImageFile } from "./extensions/VaultImage";
 import { usePrefs } from "../../stores/prefs";
+import { t as tl } from "../../i18n";
 
 const IMAGE_EXTENSIONS = ["png", "jpg", "jpeg", "gif", "webp", "svg", "bmp", "avif"];
 
 async function pickImage(editor: CoreEditor) {
   const { fail } = useApp.getState();
-  const picked = await open({ multiple: true, title: "Insérer une image", filters: [{ name: "Images", extensions: IMAGE_EXTENSIONS }] });
+  const picked = await open({ multiple: true, title: tl("Insérer une image"), filters: [{ name: "Images", extensions: IMAGE_EXTENSIONS }] });
   for (const p of Array.isArray(picked) ? picked : picked ? [picked] : []) {
     try {
       const info = await importPath(p);
@@ -38,7 +39,7 @@ async function pickImage(editor: CoreEditor) {
 
 async function pickFile(editor: CoreEditor) {
   const { fail } = useApp.getState();
-  const picked = await open({ multiple: true, title: "Joindre un fichier" });
+  const picked = await open({ multiple: true, title: tl("Joindre un fichier") });
   for (const p of Array.isArray(picked) ? picked : picked ? [picked] : []) {
     try {
       const info = await importPath(p);
@@ -60,18 +61,18 @@ async function extractImageText(editor: CoreEditor) {
   const url = fileId ? fileUrl(fileId) : src;
   if (!url) return;
   const after = sel.to;
-  toast("Reconnaissance du texte…");
+  toast(tl("Reconnaissance du texte…"));
   try {
     const blob = await (await fetch(url)).blob();
     const { recognize } = await import("../pdf/ocr");
     const text = await recognize(blob);
-    if (!text) return toast("Aucun texte reconnu dans cette image", "error");
+    if (!text) return toast(tl("Aucun texte reconnu dans cette image"), "error");
     const paragraphs = text.split(/\n{2,}/).map((p) => ({
       type: "paragraph",
       content: p.split("\n").flatMap((line, i) => [...(i ? [{ type: "hardBreak" }] : []), ...(line ? [{ type: "text", text: line }] : [])]),
     }));
     editor.chain().focus().insertContentAt(Math.min(after, editor.state.doc.content.size), paragraphs).run();
-    toast("Texte ajouté sous l'image");
+    toast(tl("Texte ajouté sous l'image"));
   } catch (e) {
     fail(e);
   }
@@ -87,14 +88,14 @@ export function Editor({ pageId, initial, onReady }: { pageId: string; initial: 
       pickFile,
       newSubpage: async (ed) => {
         const { fail, toast, upsertPage, refreshPages } = useApp.getState();
-        const title = await askText({ title: "Nouvelle sous-page", label: "Titre", placeholder: "Sans titre", confirmLabel: "Créer" });
+        const title = await askText({ title: tl("Nouvelle sous-page"), label: tl("Titre"), placeholder: tl("Sans titre"), confirmLabel: tl("Créer") });
         if (title === null) return;
         try {
           const p = await api.pageCreate(pageId, title.trim());
           upsertPage(p);
           void refreshPages();
           ed.chain().focus().insertContent([{ type: "pageLink", attrs: { pageId: p.id, label: p.title } }, { type: "text", text: " " }]).run();
-          toast("Sous-page créée");
+          toast(tl("Sous-page créée"));
         } catch (e) {
           fail(e);
         }
@@ -102,7 +103,7 @@ export function Editor({ pageId, initial, onReady }: { pageId: string; initial: 
       editMath: async (kind, latex, pos) => {
         const ed = editorRef.current;
         if (!ed) return;
-        const next = await askText({ title: "Modifier l'équation", label: "LaTeX (vide = supprimer)", initial: latex, multiline: kind === "block" });
+        const next = await askText({ title: tl("Modifier l'équation"), label: tl("LaTeX (vide = supprimer)"), initial: latex, multiline: kind === "block" });
         if (next === null) return;
         const c = ed.chain().setNodeSelection(pos);
         if (!next.trim()) (kind === "block" ? c.deleteBlockMath({ pos }) : c.deleteInlineMath({ pos })).run();
@@ -118,7 +119,7 @@ export function Editor({ pageId, initial, onReady }: { pageId: string; initial: 
       content: initial as object,
       autofocus: false,
       editorProps: {
-        attributes: () => ({ class: "prose", spellcheck: usePrefs.getState().spellcheck ? "true" : "false", role: "textbox", "aria-multiline": "true", "aria-label": "Contenu de la page" }),
+        attributes: () => ({ class: "prose", spellcheck: usePrefs.getState().spellcheck ? "true" : "false", role: "textbox", "aria-multiline": "true", "aria-label": tl("Contenu de la page") }),
         // Ctrl / Cmd + clic sur un lien : ouvrir dans le navigateur (un clic simple place le curseur).
         handleClick: (_view, _pos, event) => {
           if (!(event.ctrlKey || event.metaKey)) return false;
@@ -229,7 +230,7 @@ export function Editor({ pageId, initial, onReady }: { pageId: string; initial: 
   return (
     <>
       <DragHandle editor={editor}>
-        <div className="drag-grip" title="Glisser pour déplacer le bloc">
+        <div className="drag-grip" title={tl("Glisser pour déplacer le bloc")}>
           <Icon name="grip" size={16} />
         </div>
       </DragHandle>
@@ -240,13 +241,13 @@ export function Editor({ pageId, initial, onReady }: { pageId: string; initial: 
         options={{ placement: "top-start" }}
         className="table-menu"
       >
-        <button onClick={() => editor.chain().focus().addRowAfter().run()}>+ Ligne</button>
-        <button onClick={() => editor.chain().focus().addColumnAfter().run()}>+ Colonne</button>
-        <button onClick={() => editor.chain().focus().deleteRow().run()}>− Ligne</button>
-        <button onClick={() => editor.chain().focus().deleteColumn().run()}>− Colonne</button>
-        <button onClick={() => editor.chain().focus().toggleHeaderRow().run()}>En-tête</button>
+        <button onClick={() => editor.chain().focus().addRowAfter().run()}>{tl("+ Ligne")}</button>
+        <button onClick={() => editor.chain().focus().addColumnAfter().run()}>{tl("+ Colonne")}</button>
+        <button onClick={() => editor.chain().focus().deleteRow().run()}>{tl("− Ligne")}</button>
+        <button onClick={() => editor.chain().focus().deleteColumn().run()}>{tl("− Colonne")}</button>
+        <button onClick={() => editor.chain().focus().toggleHeaderRow().run()}>{tl("En-tête")}</button>
         <button className="danger-text" onClick={() => editor.chain().focus().deleteTable().run()}>
-          Supprimer
+          {tl("Supprimer")}
         </button>
       </BubbleMenu>
       <BubbleMenu
@@ -256,8 +257,8 @@ export function Editor({ pageId, initial, onReady }: { pageId: string; initial: 
         options={{ placement: "top" }}
         className="table-menu"
       >
-        <button onClick={() => void extractImageText(editor)} title="Reconnaît le texte de l'image (hors ligne) et l'ajoute dessous">
-          Extraire le texte
+        <button onClick={() => void extractImageText(editor)} title={tl("Reconnaît le texte de l'image (hors ligne) et l'ajoute dessous")}>
+          {tl("Extraire le texte")}
         </button>
         <button
           onClick={() => {
@@ -266,7 +267,7 @@ export function Editor({ pageId, initial, onReady }: { pageId: string; initial: 
             if (src) openLightbox(src, String((editor.state.selection as NodeSelection).node.attrs.alt ?? ""));
           }}
         >
-          Agrandir
+          {tl("Agrandir")}
         </button>
       </BubbleMenu>
       <FormatMenu editor={editor} pageId={pageId} />

@@ -1,6 +1,7 @@
 import type { Editor, JSONContent } from "@tiptap/core";
 import { api } from "../../api";
 import { useApp } from "../../stores/app";
+import { t as tl } from "../../i18n";
 
 /** Titre de la nouvelle page : la première ligne non vide, coupée proprement vers 60 caractères. */
 export function extractTitle(text: string, max = 60): string {
@@ -26,7 +27,7 @@ export async function extractSelectionToPage(editor: Editor, pageId: string) {
   const { state } = editor;
   const { from, to, empty } = state.selection;
   if (empty) return;
-  const title = extractTitle(state.doc.textBetween(from, to, "\n")) || "Sans titre";
+  const title = extractTitle(state.doc.textBetween(from, to, "\n")) || tl("Sans titre");
   const content = dropTitleBlock(state.selection.content().content.toJSON() as JSONContent[], title);
   const app = useApp.getState();
   try {
@@ -39,7 +40,7 @@ export async function extractSelectionToPage(editor: Editor, pageId: string) {
       .deleteSelection()
       .insertContent([{ type: "pageLink", attrs: { pageId: page.id, label: page.title } }, { type: "text", text: " " }])
       .run();
-    app.toast(`Sélection déplacée dans « ${page.title} »`, "info", { label: "Ouvrir", run: () => useApp.getState().openPage(page.id) });
+    app.toast(tl("Sélection déplacée dans « {0} »", page.title), "info", { label: tl("Ouvrir"), run: () => useApp.getState().openPage(page.id) });
   } catch (e) {
     app.fail(e);
   }
@@ -50,7 +51,7 @@ export function splitClipboard(text: string): { title: string; body: string } {
   const lines = text.split(/\n/);
   const first = lines.find((l) => l.trim()) ?? "";
   const heading = /^#{1,3}\s+(.+)/.exec(first.trim());
-  const title = extractTitle(heading ? heading[1] : first.replace(/^[-*>#\s]+|^\[[ xX]\]\s*/g, "")) || "Sans titre";
+  const title = extractTitle(heading ? heading[1] : first.replace(/^[-*>#\s]+|^\[[ xX]\]\s*/g, "")) || tl("Sans titre");
   return { title, body: heading ? lines.slice(lines.indexOf(first) + 1).join("\n") : text };
 }
 
@@ -59,7 +60,7 @@ export async function pageFromClipboard() {
   const app = useApp.getState();
   try {
     const text = (await navigator.clipboard.readText()).trim();
-    if (!text) return app.toast("Le presse-papiers est vide");
+    if (!text) return app.toast(tl("Le presse-papiers est vide"));
     const { markdownToDoc } = await import("./markdown");
     const { title, body } = splitClipboard(text);
     const page = await api.pageCreate(null, title);

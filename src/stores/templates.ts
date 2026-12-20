@@ -2,6 +2,7 @@ import type { JSONContent } from "@tiptap/core";
 import { api } from "../api";
 import type { PageMeta } from "../api/types";
 import { useApp } from "./app";
+import { locale, t as tl } from "../i18n";
 
 const p = (text?: string): JSONContent => (text ? { type: "paragraph", content: [{ type: "text", text }] } : { type: "paragraph" });
 const h = (level: number, text: string): JSONContent => ({ type: "heading", attrs: { level }, content: [{ type: "text", text }] });
@@ -25,25 +26,25 @@ export interface BuiltinTemplate {
 export const BUILTIN_TEMPLATES: BuiltinTemplate[] = [
   {
     key: "journal",
-    title: "Journal du jour",
+    title: tl("Journal du jour"),
     icon: "📅",
     doc: () => ({
       type: "doc",
-      content: [h(2, "Priorités"), tasks("", "", ""), h(2, "Notes"), p(), h(2, "Gratitude"), bullets("")],
+      content: [h(2, tl("Priorités")), tasks("", "", ""), h(2, "Notes"), p(), h(2, "Gratitude"), bullets("")],
     }),
   },
   {
     key: "reunion",
-    title: "Compte rendu de réunion",
+    title: tl("Compte rendu de réunion"),
     icon: "🗣",
     doc: () => ({
       type: "doc",
       content: [
-        { type: "paragraph", content: [{ type: "text", marks: [{ type: "bold" }], text: "Date : " }, { type: "text", text: new Date().toLocaleDateString("fr-FR") }] },
-        { type: "paragraph", content: [{ type: "text", marks: [{ type: "bold" }], text: "Participants : " }] },
-        h(2, "Ordre du jour"),
+        { type: "paragraph", content: [{ type: "text", marks: [{ type: "bold" }], text: tl("Date : ") }, { type: "text", text: new Date().toLocaleDateString(locale()) }] },
+        { type: "paragraph", content: [{ type: "text", marks: [{ type: "bold" }], text: tl("Participants : ") }] },
+        h(2, tl("Ordre du jour")),
         bullets(""),
-        h(2, "Décisions"),
+        h(2, tl("Décisions")),
         bullets(""),
         h(2, "Actions"),
         tasks(""),
@@ -52,95 +53,95 @@ export const BUILTIN_TEMPLATES: BuiltinTemplate[] = [
   },
   {
     key: "projet",
-    title: "Projet",
+    title: tl("Projet"),
     icon: "🎯",
     doc: () => ({
       type: "doc",
       content: [
-        { type: "callout", attrs: { variant: "note" }, content: [p("Objectif du projet en une phrase.")] },
-        h(2, "Contexte"),
+        { type: "callout", attrs: { variant: "note" }, content: [p(tl("Objectif du projet en une phrase."))] },
+        h(2, tl("Contexte")),
         p(),
-        h(2, "Étapes"),
+        h(2, tl("Étapes")),
         tasks("", ""),
-        h(2, "Ressources"),
+        h(2, tl("Ressources")),
         bullets(""),
       ],
     }),
   },
   {
     key: "semaine",
-    title: "Revue de la semaine",
+    title: tl("Revue de la semaine"),
     icon: "🗓",
     doc: () => ({
       type: "doc",
       content: [
-        h(2, "Ce qui s'est bien passé"),
+        h(2, tl("Ce qui s'est bien passé")),
         bullets(""),
-        h(2, "Ce qui a coincé"),
+        h(2, tl("Ce qui a coincé")),
         bullets(""),
-        h(2, "Appris cette semaine"),
+        h(2, tl("Appris cette semaine")),
         p(),
-        h(2, "Trois priorités pour la semaine prochaine"),
+        h(2, tl("Trois priorités pour la semaine prochaine")),
         tasks("", "", ""),
       ],
     }),
   },
   {
     key: "lecture",
-    title: "Fiche de lecture",
+    title: tl("Fiche de lecture"),
     icon: "📖",
     doc: () => ({
       type: "doc",
       content: [
-        { type: "paragraph", content: [{ type: "text", marks: [{ type: "bold" }], text: "Auteur : " }] },
-        { type: "paragraph", content: [{ type: "text", marks: [{ type: "bold" }], text: "Note : " }, { type: "text", text: "☆☆☆☆☆" }] },
-        h(2, "En une phrase"),
+        { type: "paragraph", content: [{ type: "text", marks: [{ type: "bold" }], text: tl("Auteur : ") }] },
+        { type: "paragraph", content: [{ type: "text", marks: [{ type: "bold" }], text: tl("Note : ") }, { type: "text", text: "☆☆☆☆☆" }] },
+        h(2, tl("En une phrase")),
         p(),
-        h(2, "Idées clés"),
+        h(2, tl("Idées clés")),
         bullets("", ""),
-        h(2, "Citations"),
+        h(2, tl("Citations")),
         { type: "blockquote", content: [p()] },
-        h(2, "Ce que j'en retiens"),
+        h(2, tl("Ce que j'en retiens")),
         p(),
       ],
     }),
   },
   {
     key: "recette",
-    title: "Recette",
+    title: tl("Recette"),
     icon: "🍲",
     doc: () => ({
       type: "doc",
       content: [
-        { type: "paragraph", content: [{ type: "text", marks: [{ type: "bold" }], text: "Pour : " }, { type: "text", text: "4 personnes · " }, { type: "text", marks: [{ type: "bold" }], text: "Temps : " }] },
-        h(2, "Ingrédients"),
+        { type: "paragraph", content: [{ type: "text", marks: [{ type: "bold" }], text: tl("Pour : ") }, { type: "text", text: tl("4 personnes · ") }, { type: "text", marks: [{ type: "bold" }], text: tl("Temps : ") }] },
+        h(2, tl("Ingrédients")),
         tasks("", "", ""),
-        h(2, "Préparation"),
+        h(2, tl("Préparation")),
         { type: "orderedList", content: ["", ""].map((t) => ({ type: "listItem", content: [p(t)] })) },
-        h(2, "Astuces"),
+        h(2, tl("Astuces")),
         p(),
       ],
     }),
   },
   {
     key: "voyage",
-    title: "Voyage",
+    title: tl("Voyage"),
     icon: "✈️",
     doc: () => ({
       type: "doc",
       content: [
-        { type: "paragraph", content: [{ type: "text", marks: [{ type: "bold" }], text: "Dates : " }] },
-        h(2, "À réserver"),
-        tasks("Transport", "Logement", "Assurance"),
-        h(2, "Valise"),
-        tasks("Papiers d'identité", "Chargeurs", ""),
+        { type: "paragraph", content: [{ type: "text", marks: [{ type: "bold" }], text: tl("Dates : ") }] },
+        h(2, tl("À réserver")),
+        tasks("Transport", tl("Logement"), tl("Assurance")),
+        h(2, tl("Valise")),
+        tasks(tl("Papiers d'identité"), tl("Chargeurs"), ""),
         h(2, "Programme"),
         bullets(""),
         h(2, "Budget"),
         {
           type: "table",
           content: [
-            { type: "tableRow", content: ["Poste", "Prévu", "Réel"].map((t) => ({ type: "tableHeader", content: [p(t)] })) },
+            { type: "tableRow", content: [tl("Poste"), tl("Prévu"), tl("Réel")].map((t) => ({ type: "tableHeader", content: [p(t)] })) },
             ...[0, 1].map(() => ({ type: "tableRow", content: [0, 1, 2].map(() => ({ type: "tableCell", content: [p()] })) })),
           ],
         },
@@ -149,7 +150,7 @@ export const BUILTIN_TEMPLATES: BuiltinTemplate[] = [
   },
 ];
 
-const today = () => new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+const today = () => new Date().toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
 /** Crée une page à partir d'un modèle (fourni ou page modèle de l'utilisateur). */
 const DAYS_FR = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];

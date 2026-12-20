@@ -3,6 +3,7 @@ import { api } from "../../api";
 import type { PageMeta } from "../../api/types";
 import { useApp } from "../../stores/app";
 import { cellValue, columnType, parseCsv } from "./csv";
+import { t } from "../../i18n";
 
 /** Base créée depuis un tableau : la page de la base, ses lignes par nom, ses colonnes. */
 export interface CsvDatabase {
@@ -17,7 +18,7 @@ export async function databaseFromRows(parentId: string | null, name: string, ro
   const db = await api.dbCreate(parentId, name);
   // La base arrive avec « Statut » et « Date » : on les retire, le fichier dicte les colonnes.
   for (const p of db.properties) await api.dbDeleteProperty(p.id);
-  const cols = head.slice(1).map((h, i) => ({ name: h.trim() || `Colonne ${i + 2}`, type: columnType(body.map((r) => r[i + 1] ?? "")) }));
+  const cols = head.slice(1).map((h, i) => ({ name: h.trim() || t("Colonne {0}", i + 2), type: columnType(body.map((r) => r[i + 1] ?? "")) }));
   const props = [];
   for (const c of cols) props.push(await api.dbAddProperty(db.page.id, c.name, c.type));
   const created = new Map<string, string>();
@@ -37,17 +38,17 @@ export async function databaseFromRows(parentId: string | null, name: string, ro
 /** Choisit un fichier CSV et en fait une base de données. */
 export async function importCsv(parentId: string | null = null) {
   const app = useApp.getState();
-  const path = await open({ title: "Importer un CSV", multiple: false, directory: false, filters: [{ name: "CSV", extensions: ["csv", "tsv", "txt"] }] });
+  const path = await open({ title: t("Importer un CSV"), multiple: false, directory: false, filters: [{ name: "CSV", extensions: ["csv", "tsv", "txt"] }] });
   if (typeof path !== "string") return;
   try {
     const rows = parseCsv(await api.textFileRead(path));
-    if (rows.length < 2) return app.toast("Ce fichier ne contient pas de lignes à importer", "error");
-    const name = path.split(/[\\/]/).pop()!.replace(/\.(csv|tsv|txt)$/i, "") || "Import CSV";
+    if (rows.length < 2) return app.toast(t("Ce fichier ne contient pas de lignes à importer"), "error");
+    const name = path.split(/[\\/]/).pop()!.replace(/\.(csv|tsv|txt)$/i, "") || t("Import CSV");
     const db = await databaseFromRows(parentId, name, rows);
     await app.refreshPages();
     app.openPage(db.page.id);
     const n = rows.length - 1;
-    app.toast(`${n} ligne${n > 1 ? "s" : ""} importée${n > 1 ? "s" : ""}`);
+    app.toast(t("{0} ligne{1} importée{2}", n, n > 1 ? "s" : "", n > 1 ? "s" : ""));
   } catch (e) {
     app.fail(e);
   }

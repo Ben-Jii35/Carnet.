@@ -8,19 +8,20 @@ import { Icon } from "../common/Icon";
 import { flush } from "../editor/autosave";
 import { markdownToDoc } from "../editor/markdown";
 import { outlineToMindmap } from "../mindmap/model";
+import { t } from "../../i18n";
 
 const LANGUAGES = ["anglais", "espagnol", "allemand", "italien", "portugais", "français"];
 
 type Action = "summarize" | "rephrase" | "translate" | "continue" | "ask" | "askVault" | "mindmap";
 
 const LABELS: Record<Action, string> = {
-  summarize: "Résumer",
-  rephrase: "Reformuler",
-  translate: "Traduire",
-  continue: "Continuer",
-  ask: "Question sur la page",
-  askVault: "Question sur le coffre",
-  mindmap: "Carte mentale",
+  summarize: t("Résumer"),
+  rephrase: t("Reformuler"),
+  translate: t("Traduire"),
+  continue: t("Continuer"),
+  ask: t("Question sur la page"),
+  askVault: t("Question sur le coffre"),
+  mindmap: t("Carte mentale"),
 };
 
 let seq = 0;
@@ -109,7 +110,7 @@ export function AiPanel({
       setOutput(full);
     } catch (e) {
       const m = errorMessage(e);
-      if (m !== "Annulé") setError(m);
+      if (m !== t("Annulé")) setError(m);
     } finally {
       setRunning(null);
     }
@@ -124,7 +125,7 @@ export function AiPanel({
       const at = usedSelection ? usedSelection.to : editor.state.doc.content.size;
       editor.chain().focus().insertContentAt(at, content).run();
     }
-    toast(replace ? "Sélection remplacée" : "Texte inséré dans la page");
+    toast(replace ? t("Sélection remplacée") : t("Texte inséré dans la page"));
   };
 
   const createMindmap = async () => {
@@ -142,29 +143,29 @@ export function AiPanel({
   const canInsert = !!editor && page.kind === "document" && !locked;
 
   return (
-    <aside className="ai-panel" aria-label="Assistant IA">
+    <aside className="ai-panel" aria-label={t("Assistant IA")}>
       <header className="ai-head">
         <span className="row">
-          <Icon name="sparkle" size={15} /> Assistant IA
+          <Icon name="sparkle" size={15} /> {t("Assistant IA")}
         </span>
-        <button className="icon-btn" title="Fermer" onClick={onClose}>
+        <button className="icon-btn" title={t("Fermer")} onClick={onClose}>
           ×
         </button>
       </header>
 
       {providers && providers.providers.length === 0 ? (
         <div className="ai-empty">
-          <p>Aucun fournisseur configuré.</p>
-          <p className="muted small">Utilise une API (Anthropic, OpenAI, Mistral) ou un modèle local (Ollama, LM Studio).</p>
+          <p>{t("Aucun fournisseur configuré.")}</p>
+          <p className="muted small">{t("Utilise une API (Anthropic, OpenAI, Mistral) ou un modèle local (Ollama, LM Studio).")}</p>
           <button className="btn primary" onClick={() => setView({ kind: "settings", tab: "ai" })}>
-            Configurer l'IA
+            {t("Configurer l'IA")}
           </button>
         </div>
       ) : (
         <>
           {locked && (
             <p className="ai-locked">
-              <Icon name="lock" size={13} /> Cette page est verrouillée : son contenu n'est jamais envoyé à l'IA.
+              <Icon name="lock" size={13} /> {t("Cette page est verrouillée : son contenu n'est jamais envoyé à l'IA.")}
             </p>
           )}
           <div className="ai-actions">
@@ -192,7 +193,7 @@ export function AiPanel({
             <textarea
               className="textarea"
               rows={3}
-              placeholder={action === "ask" ? "Que veux-tu savoir sur cette page ?" : "Pose une question à tes notes…"}
+              placeholder={action === "ask" ? t("Que veux-tu savoir sur cette page ?") : t("Pose une question à tes notes…")}
               value={question}
               onChange={(e) => setQuestion(e.target.value)}
               onKeyDown={(e) => {
@@ -202,21 +203,21 @@ export function AiPanel({
           )}
           <p className="muted small">
             {action === "askVault"
-              ? "Les pages les plus proches de la question sont envoyées (jamais les pages verrouillées)."
+              ? t("Les pages les plus proches de la question sont envoyées (jamais les pages verrouillées).")
               : editor && !editor.state.selection.empty && action !== "mindmap"
-                ? "Porte sur la sélection."
-                : "Porte sur toute la page."}{" "}
+                ? t("Porte sur la sélection.")
+                : t("Porte sur toute la page.")}{" "}
             {active && (
               <>
-                Modèle : {active.name} · {active.model || "?"}
-                {active.local ? " (local)" : ""}
+                {t("Modèle :")} {active.name} · {active.model || "?"}
+                {active.local ? t(" (local)") : ""}
               </>
             )}
           </p>
           <div className="row">
             {running ? (
               <button className="btn" onClick={() => api.aiCancel(running)}>
-                Arrêter
+                {t("Arrêter")}
               </button>
             ) : (
               <button className="btn primary" disabled={!active} onClick={() => void run()}>
@@ -234,24 +235,24 @@ export function AiPanel({
             <div className="row wrap">
               {lastAction === "mindmap" ? (
                 <button className="btn small" onClick={createMindmap}>
-                  Créer la carte mentale
+                  {t("Créer la carte mentale")}
                 </button>
               ) : (
                 <>
                   {canInsert && (lastAction === "rephrase" || lastAction === "translate") && usedSelection && (
                     <button className="btn small" onClick={() => insert(true)}>
-                      Remplacer la sélection
+                      {t("Remplacer la sélection")}
                     </button>
                   )}
                   {canInsert && (
                     <button className="btn small" onClick={() => insert(false)}>
-                      Insérer dans la page
+                      {t("Insérer dans la page")}
                     </button>
                   )}
                 </>
               )}
-              <button className="btn small ghost" onClick={() => navigator.clipboard.writeText(output).then(() => toast("Copié"))}>
-                Copier
+              <button className="btn small ghost" onClick={() => navigator.clipboard.writeText(output).then(() => toast(t("Copié")))}>
+                {t("Copier")}
               </button>
             </div>
           )}

@@ -2,6 +2,7 @@
 // Gardées dans le localStorage : elles ne voyagent pas avec le coffre.
 import { create } from "zustand";
 import type { IconName } from "../components/common/Icon";
+import { t } from "../i18n";
 
 export type SidebarZone = "top" | "middle" | "bottom";
 export type SidebarModuleId =
@@ -28,24 +29,24 @@ export interface SidebarModuleDef {
 
 /** Ordre par défaut, zone par zone. « Paramètres » reste toujours visible en bas. */
 export const SIDEBAR_MODULES: SidebarModuleDef[] = [
-  { id: "search", label: "Rechercher", icon: "search", zone: "top", hint: "Palette de recherche (Ctrl K)" },
-  { id: "new", label: "Nouvelle page", icon: "plus", zone: "top", hint: "Création rapide, modèles et import" },
-  { id: "home", label: "Accueil", icon: "home", zone: "top", hint: "Tableau de bord du coffre" },
-  { id: "journal", label: "Note du jour", icon: "pen", zone: "top", hint: "Ouvre la note d'aujourd'hui (Ctrl Maj J)" },
-  { id: "tasks", label: "Tâches", icon: "tasks", zone: "top", hint: "Liste des tâches et compteur du jour" },
-  { id: "calendar", label: "Calendrier", icon: "calendar", zone: "top", hint: "Agenda mois, semaine et jour" },
-  { id: "graph", label: "Graphe", icon: "graph", zone: "top", hint: "Carte des liens entre les pages" },
-  { id: "favorites", label: "Favoris", icon: "star", zone: "middle", hint: "Pages marquées d'une étoile" },
-  { id: "recent", label: "Récents", icon: "clock", zone: "middle", hint: "Les 5 dernières pages modifiées" },
-  { id: "categories", label: "Catégories", icon: "tag", zone: "middle", hint: "Étiquettes de couleur" },
-  { id: "pages", label: "Pages", icon: "page", zone: "middle", hint: "Arborescence complète du coffre" },
-  { id: "trash", label: "Corbeille", icon: "trash", zone: "bottom", hint: "Pages supprimées" },
+  { id: "search", label: t("Rechercher"), icon: "search", zone: "top", hint: t("Palette de recherche (Ctrl K)") },
+  { id: "new", label: t("Nouvelle page"), icon: "plus", zone: "top", hint: t("Création rapide, modèles et import") },
+  { id: "home", label: t("Accueil"), icon: "home", zone: "top", hint: t("Tableau de bord du coffre") },
+  { id: "journal", label: t("Note du jour"), icon: "pen", zone: "top", hint: t("Ouvre la note d'aujourd'hui (Ctrl Maj J)") },
+  { id: "tasks", label: t("Tâches"), icon: "tasks", zone: "top", hint: t("Liste des tâches et compteur du jour") },
+  { id: "calendar", label: t("Calendrier"), icon: "calendar", zone: "top", hint: t("Agenda mois, semaine et jour") },
+  { id: "graph", label: t("Graphe"), icon: "graph", zone: "top", hint: t("Carte des liens entre les pages") },
+  { id: "favorites", label: t("Favoris"), icon: "star", zone: "middle", hint: t("Pages marquées d'une étoile") },
+  { id: "recent", label: t("Récents"), icon: "clock", zone: "middle", hint: t("Les 5 dernières pages modifiées") },
+  { id: "categories", label: t("Catégories"), icon: "tag", zone: "middle", hint: t("Étiquettes de couleur") },
+  { id: "pages", label: t("Pages"), icon: "page", zone: "middle", hint: t("Arborescence complète du coffre") },
+  { id: "trash", label: t("Corbeille"), icon: "trash", zone: "bottom", hint: t("Pages supprimées") },
 ];
 
 export const ZONE_LABELS: Record<SidebarZone, string> = {
-  top: "En haut",
-  middle: "Au milieu (défilant)",
-  bottom: "En bas",
+  top: t("En haut"),
+  middle: t("Au milieu (défilant)"),
+  bottom: t("En bas"),
 };
 
 export interface SidebarLayout {
@@ -59,26 +60,26 @@ export interface SidebarLayout {
 
 export type HomeBlockId = "capture" | "resume" | "quick" | "today" | "journal" | "recent" | "favorites" | "scratch";
 export const HOME_BLOCKS: { id: HomeBlockId; label: string }[] = [
-  { id: "capture", label: "Capture rapide (tâche, événement, note)" },
-  { id: "resume", label: "Reprendre la dernière page" },
-  { id: "quick", label: "Création rapide et note du jour" },
-  { id: "today", label: "Agenda de la semaine et mini-calendrier" },
-  { id: "journal", label: "Aperçu de la note du jour" },
-  { id: "recent", label: "Pages récentes" },
-  { id: "favorites", label: "Favoris" },
-  { id: "scratch", label: "Bloc-notes" },
+  { id: "capture", label: t("Capture rapide (tâche, événement, note)") },
+  { id: "resume", label: t("Reprendre la dernière page") },
+  { id: "quick", label: t("Création rapide et note du jour") },
+  { id: "today", label: t("Agenda de la semaine et mini-calendrier") },
+  { id: "journal", label: t("Aperçu de la note du jour") },
+  { id: "recent", label: t("Pages récentes") },
+  { id: "favorites", label: t("Favoris") },
+  { id: "scratch", label: t("Bloc-notes") },
 ];
 
 export type StartView = "home" | "last" | "journal";
 
 export const ACCENTS = [
-  { id: "orange", label: "Orange", color: "#e86f3d" },
-  { id: "blue", label: "Bleu", color: "#3b7dd8" },
-  { id: "green", label: "Vert", color: "#3f8f5f" },
-  { id: "violet", label: "Violet", color: "#8b5cd6" },
-  { id: "pink", label: "Rose", color: "#d6457f" },
-  { id: "teal", label: "Turquoise", color: "#1f9a9a" },
-  { id: "graphite", label: "Graphite", color: "#5b5f66" },
+  { id: "orange", label: t("Orange"), color: "#e86f3d" },
+  { id: "blue", label: t("Bleu"), color: "#3b7dd8" },
+  { id: "green", label: t("Vert"), color: "#3f8f5f" },
+  { id: "violet", label: t("Violet"), color: "#8b5cd6" },
+  { id: "pink", label: t("Rose"), color: "#d6457f" },
+  { id: "teal", label: t("Turquoise"), color: "#1f9a9a" },
+  { id: "graphite", label: t("Graphite"), color: "#5b5f66" },
 ] as const;
 export type AccentId = (typeof ACCENTS)[number]["id"];
 export type TextSize = "small" | "normal" | "large";

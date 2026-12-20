@@ -4,6 +4,7 @@ import Suggestion, { type SuggestionKeyDownProps, type SuggestionProps } from "@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import type { EditorHooks } from "./index";
 import { filterSlashItems, slashItems, type SlashItem } from "./slashItems";
+import { t } from "../../../i18n";
 
 interface MenuHandle {
   onKeyDown: (p: SuggestionKeyDownProps) => boolean;
@@ -42,7 +43,7 @@ const SlashMenu = forwardRef<MenuHandle, SuggestionProps<SlashItem>>(function Sl
     },
   }));
 
-  if (!props.items.length) return <div className="slash-menu empty">Aucun bloc trouvé</div>;
+  if (!props.items.length) return <div className="slash-menu empty">{t("Aucun bloc trouvé")}</div>;
   return (
     <div className="slash-menu" ref={listRef} role="listbox">
       {props.items.map((it, i) => (

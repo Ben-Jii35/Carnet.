@@ -1,3 +1,4 @@
+import { lang, t, type Lang } from "../../i18n";
 // Dates locales « flottantes » partagées avec le cœur Rust :
 // "AAAA-MM-JJ" (journée entière) ou "AAAA-MM-JJTHH:MM:SS".
 
@@ -45,20 +46,33 @@ export function monthGrid(year: number, month: number): Date[] {
   return Array.from({ length: 42 }, (_, i) => addDays(first, i));
 }
 
-export const WEEKDAYS_SHORT = ["lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."];
-const MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
-const DAYS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
+const NAMES: Record<Lang, { weekdaysShort: string[]; months: string[]; days: string[]; monthsShort: string[] }> = {
+  fr: {
+    weekdaysShort: ["lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."],
+    months: ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"],
+    days: ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"],
+    monthsShort: ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."],
+  },
+  en: {
+    weekdaysShort: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+    months: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
+    days: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
+    monthsShort: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+  },
+};
+const N = (l: Lang = lang()) => NAMES[l];
+export const WEEKDAYS_SHORT = N().weekdaysShort;
 
-export const monthLabel = (y: number, m: number) => `${MONTHS[m]} ${y}`;
+export const monthLabel = (y: number, m: number, l: Lang = lang()) => `${N(l).months[m]} ${y}`;
 export const timeLabel = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
-export const dayLabel = (d: Date) => `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
-const MONTHS_SHORT = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
-export const shortDate = (d: Date) => `${d.getDate()} ${MONTHS_SHORT[d.getMonth()]}`;
+/** « samedi 20 décembre » / « Saturday 20 December ». */
+export const dayLabel = (d: Date, l: Lang = lang()) => `${N(l).days[d.getDay()]} ${d.getDate()} ${N(l).months[d.getMonth()]}`;
+export const shortDate = (d: Date, l: Lang = lang()) => `${d.getDate()} ${N(l).monthsShort[d.getMonth()]}`;
 
 export function weekLabel(monday: Date): string {
   const sunday = addDays(monday, 6);
   if (monday.getMonth() === sunday.getMonth()) return `${monday.getDate()} – ${sunday.getDate()} ${monthLabel(sunday.getFullYear(), sunday.getMonth())}`;
-  return `${monday.getDate()} ${MONTHS[monday.getMonth()]} – ${sunday.getDate()} ${monthLabel(sunday.getFullYear(), sunday.getMonth())}`;
+  return `${monday.getDate()} ${N().months[monday.getMonth()]} – ${sunday.getDate()} ${monthLabel(sunday.getFullYear(), sunday.getMonth())}`;
 }
 
 /** Libellé court d'une échéance relative à aujourd'hui : « aujourd'hui 14:00 », « demain », « lun. 22 déc. ». */
@@ -67,22 +81,22 @@ export function dueLabel(due: string, today = new Date()): string {
   const t0 = startOfDay(today);
   const diff = Math.round((startOfDay(d).getTime() - t0.getTime()) / 86_400_000);
   let day: string;
-  if (diff === 0) day = "aujourd'hui";
-  else if (diff === 1) day = "demain";
-  else if (diff === -1) day = "hier";
-  else if (diff > 1 && diff < 7) day = DAYS[d.getDay()];
+  if (diff === 0) day = t("aujourd'hui");
+  else if (diff === 1) day = t("demain");
+  else if (diff === -1) day = t("hier");
+  else if (diff > 1 && diff < 7) day = N().days[d.getDay()];
   else day = `${WEEKDAYS_SHORT[(d.getDay() + 6) % 7]} ${shortDate(d)}${d.getFullYear() !== today.getFullYear() ? ` ${d.getFullYear()}` : ""}`;
   return hasTime(due) ? `${day} ${timeLabel(d)}` : day;
 }
 
 export type TaskGroup = "overdue" | "today" | "tomorrow" | "week" | "later" | "none";
 export const GROUP_LABELS: Record<TaskGroup, string> = {
-  overdue: "En retard",
-  today: "Aujourd'hui",
-  tomorrow: "Demain",
-  week: "7 prochains jours",
-  later: "Plus tard",
-  none: "Sans date",
+  overdue: t("En retard"),
+  today: t("Aujourd'hui"),
+  tomorrow: t("Demain"),
+  week: t("7 prochains jours"),
+  later: t("Plus tard"),
+  none: t("Sans date"),
 };
 
 export function taskGroup(due: string | null, now = new Date()): TaskGroup {
@@ -97,11 +111,16 @@ export function taskGroup(due: string | null, now = new Date()): TaskGroup {
   return "later";
 }
 
-const WEEKDAY_WORDS: Record<string, number> = { dimanche: 0, lundi: 1, mardi: 2, mercredi: 3, jeudi: 4, vendredi: 5, samedi: 6 };
+const WEEKDAY_WORDS: Record<string, number> = {
+  dimanche: 0, lundi: 1, mardi: 2, mercredi: 3, jeudi: 4, vendredi: 5, samedi: 6,
+  sunday: 0, monday: 1, tuesday: 2, wednesday: 3, thursday: 4, friday: 5, saturday: 6,
+};
+const EN_DAYS = "monday|tuesday|wednesday|thursday|friday|saturday|sunday";
 
 /**
  * Saisie rapide : « Appeler Léa demain 14h !! » → titre, échéance, priorité.
  * Reconnaît aujourd'hui, demain, après-demain, un jour de la semaine, « 14h », « 14h30 », « 9:15 », et ! / !! / !!!.
+ * L'anglais est compris aussi : « Call Lea tomorrow 2pm », « every monday », « in 3 days », « next week ».
  */
 export function parseQuickTask(text: string, now = new Date()): { title: string; due: string | null; priority: number; rrule?: string } {
   let rest = ` ${text} `;
@@ -133,6 +152,27 @@ export function parseQuickTask(text: string, now = new Date()): { title: string;
       day = addDays(startOfDay(now), (target - now.getDay() + 7) % 7);
     }
   });
+  take(new RegExp(`\\severy\\s(days?|weeks?|months?|years?|(?:${EN_DAYS})s?)(?=\\s)`, "i"), (m) => {
+    const w = m[1].toLowerCase().replace(/s$/, "");
+    if (w === "day") rrule = "FREQ=DAILY";
+    else if (w === "week") rrule = "FREQ=WEEKLY";
+    else if (w === "month") rrule = "FREQ=MONTHLY";
+    else if (w === "year") rrule = "FREQ=YEARLY";
+    else if (w in WEEKDAY_WORDS) {
+      rrule = "FREQ=WEEKLY";
+      day = addDays(startOfDay(now), (WEEKDAY_WORDS[w] - now.getDay() + 7) % 7);
+    }
+  });
+  take(/\s(?:the\s)?day\safter\stomorrow(?=\s)/i, () => (day = addDays(startOfDay(now), 2)));
+  take(/\s(today|tonight)(?=\s)/i, () => (day = startOfDay(now)));
+  take(/\s(tomorrow)(?=\s)/i, () => (day = addDays(startOfDay(now), 1)));
+  if (!day) take(/\sin\s(\d{1,3})\s(days?|weeks?)(?=\s)/i, (m) => (day = addDays(startOfDay(now), Number(m[1]) * (/^w/i.test(m[2]) ? 7 : 1))));
+  if (!day) take(/\snext\sweek(?=\s)/i, () => (day = nextMonday(now)));
+  if (!day)
+    take(new RegExp(`\\s(?:on\\s|next\\s)?(${EN_DAYS})(?=\\s)`, "i"), (m) => {
+      const delta = (WEEKDAY_WORDS[m[1].toLowerCase()] - now.getDay() + 7) % 7 || 7;
+      day = addDays(startOfDay(now), delta);
+    });
   take(/\s(après-demain|apres-demain)(?=\s)/i, () => (day = addDays(startOfDay(now), 2)));
   take(/\s(aujourd'hui|aujourd’hui)(?=\s)/i, () => (day = startOfDay(now)));
   take(/\s(demain)(?=\s)/i, () => (day = addDays(startOfDay(now), 1)));
@@ -153,7 +193,12 @@ export function parseQuickTask(text: string, now = new Date()): { title: string;
       day = addDays(startOfDay(now), delta);
     });
   let time = null as [number, number] | null;
-  take(/\s(?:à\s)?([01]?\d|2[0-3])(?:h|:)([0-5]\d)?(?=\s)/i, (m) => (time = [Number(m[1]), Number(m[2] ?? 0)]));
+  take(/\s(?:at\s)?(1[0-2]|0?[1-9])(?::([0-5]\d))?\s?(am|pm)(?=\s)/i, (m) => {
+    const h = (Number(m[1]) % 12) + (m[3].toLowerCase() === "pm" ? 12 : 0);
+    time = [h, Number(m[2] ?? 0)];
+  });
+  if (!time) take(/\sat\s([01]?\d|2[0-3]):([0-5]\d)(?=\s)/i, (m) => (time = [Number(m[1]), Number(m[2])]));
+  if (!time) take(/\s(?:à\s)?([01]?\d|2[0-3])(?:h|:)([0-5]\d)?(?=\s)/i, (m) => (time = [Number(m[1]), Number(m[2] ?? 0)]));
   if ((time || rrule) && !day) day = startOfDay(now);
   const title = rest.replace(/\s+/g, " ").trim();
   const extra = rrule ? { rrule } : {};

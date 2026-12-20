@@ -2,6 +2,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { useState } from "react";
 import { api } from "../../api";
 import { useApp } from "../../stores/app";
+import { t } from "../../i18n";
 
 type Step = "welcome" | "create";
 
@@ -10,11 +11,11 @@ export function Onboarding() {
   const { config, setVault, fail, toast } = useApp();
   const [step, setStep] = useState<Step>("welcome");
   const [parent, setParent] = useState("");
-  const [name, setName] = useState("Mon coffre");
+  const [name, setName] = useState(t("Mon coffre"));
   const [busy, setBusy] = useState(false);
 
   const pickParent = async () => {
-    const dir = await open({ directory: true, title: "Où créer le coffre ?" });
+    const dir = await open({ directory: true, title: t("Où créer le coffre ?") });
     if (typeof dir === "string") setParent(dir);
   };
 
@@ -22,7 +23,7 @@ export function Onboarding() {
     setBusy(true);
     try {
       const v = await api.vaultCreate(parent, name);
-      toast(`Coffre « ${v.name} » créé`);
+      toast(t("Coffre « {0} » créé", v.name));
       await setVault(v);
     } catch (e) {
       fail(e);
@@ -32,7 +33,7 @@ export function Onboarding() {
   };
 
   const openExisting = async (path?: string) => {
-    const dir = path ?? (await open({ directory: true, title: "Ouvrir un coffre Carnet" }));
+    const dir = path ?? (await open({ directory: true, title: t("Ouvrir un coffre Carnet") }));
     if (typeof dir !== "string") return;
     setBusy(true);
     try {
@@ -51,25 +52,24 @@ export function Onboarding() {
     <div className="onboarding">
       <div className="onboarding-card">
         <div className="brand">
-          Carnet<span className="brand-dot">.</span>
+          {t("Carnet")}<span className="brand-dot">.</span>
         </div>
         {step === "welcome" && (
           <>
             <p className="muted">
-              Tes notes restent sur ton ordinateur, dans un <strong>coffre</strong> : un dossier qui contient la
-              base de données, tes images et tes sauvegardes.
+              {t("Tes notes restent sur ton ordinateur, dans un")} <strong>{t("coffre")}</strong> {t(": un dossier qui contient la base de données, tes images et tes sauvegardes.")}
             </p>
             <div className="onboarding-actions">
               <button className="btn primary" onClick={() => setStep("create")}>
-                Créer un nouveau coffre
+                {t("Créer un nouveau coffre")}
               </button>
               <button className="btn" onClick={() => openExisting()} disabled={busy}>
-                Ouvrir un coffre existant
+                {t("Ouvrir un coffre existant")}
               </button>
             </div>
             {config.vaults.length > 0 && (
               <div className="recent-vaults">
-                <h3>Coffres récents</h3>
+                <h3>{t("Coffres récents")}</h3>
                 {config.vaults.map((v) => (
                   <button key={v.path} className="recent-vault" onClick={() => openExisting(v.path)} disabled={busy}>
                     <span className="recent-name">{v.name}</span>
@@ -89,30 +89,30 @@ export function Onboarding() {
             }}
           >
             <label className="field">
-              <span>1. Emplacement</span>
+              <span>{t("1. Emplacement")}</span>
               <div className="row">
-                <input value={parent} readOnly placeholder="Choisis un dossier…" onClick={pickParent} />
+                <input value={parent} readOnly placeholder={t("Choisis un dossier…")} onClick={pickParent} />
                 <button type="button" className="btn" onClick={pickParent}>
-                  Parcourir…
+                  {t("Parcourir…")}
                 </button>
               </div>
             </label>
             <label className="field">
-              <span>2. Nom du coffre</span>
+              <span>{t("2. Nom du coffre")}</span>
               <input value={name} onChange={(e) => setName(e.target.value)} autoFocus maxLength={80} />
             </label>
             {target && (
               <p className="muted small">
-                Le dossier <code>{target}</code> sera créé avec <code>vault.db</code>, <code>vault.json</code>,{" "}
+                {t("Le dossier")} <code>{target}</code> {t("sera créé avec")} <code>vault.db</code>, <code>vault.json</code>,{" "}
                 <code>files/</code> et <code>backups/</code>.
               </p>
             )}
             <div className="row end">
               <button type="button" className="btn ghost" onClick={() => setStep("welcome")}>
-                Retour
+                {t("Retour")}
               </button>
               <button type="submit" className="btn primary" disabled={!parent || !name.trim() || busy}>
-                Créer le coffre
+                {t("Créer le coffre")}
               </button>
             </div>
           </form>

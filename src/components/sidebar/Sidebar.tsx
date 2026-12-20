@@ -17,7 +17,8 @@ import { openImportDialog } from "../common/ImportDialog";
 import { askText } from "../common/prompt";
 import { clipUrl } from "../../stores/webClip";
 import { openJournal } from "../../stores/journal";
-import { journalTitle } from "../home/format";
+import { findJournal } from "../home/format";
+import { t as tl } from "../../i18n";
 
 export async function createDatabase(parentId: string | null) {
   const { upsertPage, openPage, fail } = useApp.getState();
@@ -31,7 +32,7 @@ export async function createDatabase(parentId: string | null) {
 }
 
 async function askClipUrl() {
-  const url = await askText({ title: "Enregistrer une page web", label: "Adresse", placeholder: "https://…", confirmLabel: "Enregistrer" });
+  const url = await askText({ title: tl("Enregistrer une page web"), label: tl("Adresse"), placeholder: "https://…", confirmLabel: tl("Enregistrer") });
   if (url?.trim()) void clipUrl(url);
 }
 
@@ -64,15 +65,15 @@ export function Sidebar() {
   const [renaming, setRenaming] = useState<string | null>(null);
   const [newMenu, setNewMenu] = useState<{ x: number; y: number } | null>(null);
   const newItems: MenuItem[] = [
-    { label: "Page vide", onClick: () => createPage(null) },
-    { label: "Dossier", onClick: () => createPage(null, "folder") },
-    { label: "Base de données", onClick: () => createDatabase(null) },
-    { label: "Dessin", onClick: () => createPage(null, "drawing") },
-    { label: "Carte mentale", onClick: () => createPage(null, "mindmap") },
-    { label: "Depuis un modèle…", onClick: openTemplatePicker },
-    { label: "Revue de la semaine", onClick: () => void openWeeklyReview() },
-    { label: "Page web (adresse)…", onClick: () => void askClipUrl() },
-    { label: "Importer (Notion, Obsidian, Markdown, CSV)…", onClick: openImportDialog },
+    { label: tl("Page vide"), onClick: () => createPage(null) },
+    { label: tl("Dossier"), onClick: () => createPage(null, "folder") },
+    { label: tl("Base de données"), onClick: () => createDatabase(null) },
+    { label: tl("Dessin"), onClick: () => createPage(null, "drawing") },
+    { label: tl("Carte mentale"), onClick: () => createPage(null, "mindmap") },
+    { label: tl("Depuis un modèle…"), onClick: openTemplatePicker },
+    { label: tl("Revue de la semaine"), onClick: () => void openWeeklyReview() },
+    { label: tl("Page web (adresse)…"), onClick: () => void askClipUrl() },
+    { label: tl("Importer (Notion, Obsidian, Markdown, CSV)…"), onClick: openImportDialog },
   ];
 
   const toggle = (id: string, force?: boolean) =>
@@ -109,11 +110,11 @@ export function Sidebar() {
         return (
           <div key={id} className="side-split" onContextMenu={ctx(id)}>
             <button className="side-btn grow" onClick={() => createPage(null)}>
-              <Icon name="plus" className="ico" /> Nouvelle page
+              <Icon name="plus" className="ico" /> {tl("Nouvelle page")}
             </button>
             <button
               className="side-btn narrow-btn"
-              title="Modèles et import"
+              title={tl("Modèles et import")}
               onClick={(e) => {
                 const r = e.currentTarget.getBoundingClientRect();
                 setNewMenu({ x: r.left - 180, y: r.bottom + 4 });
@@ -126,14 +127,14 @@ export function Sidebar() {
       case "home":
         return navBtn(id, view.kind === "home", () => setView({ kind: "home" }));
       case "journal":
-        return navBtn(id, !!activeId && pages.some((p) => p.id === activeId && p.title === journalTitle()), () => void openJournal());
+        return navBtn(id, !!activeId && findJournal(pages)?.id === activeId, () => void openJournal());
       case "tasks":
         return navBtn(
           id,
           view.kind === "tasks",
           () => setView({ kind: "tasks" }),
           layout.taskBadge && dueNow > 0 && (
-            <span className="side-count" title="En retard ou pour aujourd'hui">
+            <span className="side-count" title={tl("En retard ou pour aujourd'hui")}>
               {dueNow}
             </span>
           ),
@@ -149,7 +150,7 @@ export function Sidebar() {
           favorites.length > 0 && (
             <section key={id}>
               <h4 className="side-heading" onContextMenu={ctx(id)}>
-                Favoris
+                {tl("Favoris")}
               </h4>
               {favorites.map((p) => (
                 <button
@@ -170,7 +171,7 @@ export function Sidebar() {
           recent.length > 0 && (
             <section key={id}>
               <h4 className="side-heading" onContextMenu={ctx(id)}>
-                Récents
+                {tl("Récents")}
               </h4>
               {recent.map((p) => (
                 <button
@@ -199,7 +200,7 @@ export function Sidebar() {
                   setCatsOpen(!catsOpen);
                 }}
               >
-                Catégories <Icon name={catsOpen ? "chevronDown" : "chevronRight"} size={11} />
+                {tl("Catégories")} <Icon name={catsOpen ? "chevronDown" : "chevronRight"} size={11} />
               </button>
               {catsOpen &&
                 categories.map((c) => (
@@ -223,11 +224,11 @@ export function Sidebar() {
         return (
           <section key={id}>
             <h4 className="side-heading" onContextMenu={ctx(id)}>
-              Pages
+              {tl("Pages")}
             </h4>
             <RootDropZone />
-            {tree.length === 0 && <p className="muted small pad">Aucune page. Crée la première !</p>}
-            <div role="tree" aria-label="Pages">
+            {tree.length === 0 && <p className="muted small pad">{tl("Aucune page. Crée la première !")}</p>}
+            <div role="tree" aria-label={tl("Pages")}>
             {tree.map((n) => (
               <TreeItem
                 key={n.page.id}
@@ -250,16 +251,16 @@ export function Sidebar() {
   const top = visible("top");
   const modItems: MenuItem[] = modMenu
     ? [
-        { label: `Masquer « ${moduleDef(modMenu.id).label} »`, onClick: () => setSidebar(toggleModule(layout, modMenu.id, false)) },
-        { label: "Monter", onClick: () => setSidebar(moveModule(layout, modMenu.id, -1)) },
-        { label: "Descendre", onClick: () => setSidebar(moveModule(layout, modMenu.id, 1)) },
+        { label: tl("Masquer « {0} »", moduleDef(modMenu.id).label), onClick: () => setSidebar(toggleModule(layout, modMenu.id, false)) },
+        { label: tl("Monter"), onClick: () => setSidebar(moveModule(layout, modMenu.id, -1)) },
+        { label: tl("Descendre"), onClick: () => setSidebar(moveModule(layout, modMenu.id, 1)) },
         ...(modMenu.id === "pages"
           ? [
-              { label: "Trier les pages de A à Z", onClick: () => void sortChildren(null) },
-              ...(expanded.size ? [{ label: "Tout replier", onClick: () => setExpanded(new Set()) }] : []),
+              { label: tl("Trier les pages de A à Z"), onClick: () => void sortChildren(null) },
+              ...(expanded.size ? [{ label: tl("Tout replier"), onClick: () => setExpanded(new Set()) }] : []),
             ]
           : []),
-        { label: "Personnaliser la barre latérale…", onClick: () => setView({ kind: "settings", tab: "sidebar" }) },
+        { label: tl("Personnaliser la barre latérale…"), onClick: () => setView({ kind: "settings", tab: "sidebar" }) },
       ]
     : [];
 
@@ -280,7 +281,7 @@ export function Sidebar() {
             setView({ kind: "settings", tab: "sidebar" });
           }}
         >
-          <Icon name="settings" className="ico" /> Paramètres
+          <Icon name="settings" className="ico" /> {tl("Paramètres")}
         </button>
       </nav>
 
@@ -307,20 +308,20 @@ function PageMenu({
     ...(page.kind !== "document" && page.kind !== "folder"
       ? []
       : [
-          { label: page.kind === "folder" ? "Nouvelle page dans le dossier" : "Nouvelle sous-page", onClick: () => createPage(page.id).then(onChildCreated) },
-          { label: "Nouveau dossier ici", onClick: () => createPage(page.id, "folder").then(onChildCreated) },
-          { label: "Nouvelle base de données ici", onClick: () => createDatabase(page.id).then(onChildCreated) },
-          { label: "Nouveau dessin ici", onClick: () => createPage(page.id, "drawing").then(onChildCreated) },
-          { label: "Nouvelle carte mentale ici", onClick: () => createPage(page.id, "mindmap").then(onChildCreated) },
+          { label: page.kind === "folder" ? tl("Nouvelle page dans le dossier") : tl("Nouvelle sous-page"), onClick: () => createPage(page.id).then(onChildCreated) },
+          { label: tl("Nouveau dossier ici"), onClick: () => createPage(page.id, "folder").then(onChildCreated) },
+          { label: tl("Nouvelle base de données ici"), onClick: () => createDatabase(page.id).then(onChildCreated) },
+          { label: tl("Nouveau dessin ici"), onClick: () => createPage(page.id, "drawing").then(onChildCreated) },
+          { label: tl("Nouvelle carte mentale ici"), onClick: () => createPage(page.id, "mindmap").then(onChildCreated) },
         ]),
-    { label: "Renommer", onClick: onRename },
-    { label: "Déplacer vers…", onClick: () => askMove(page.id) },
-    ...(childCount > 1 ? [{ label: "Trier les sous-pages de A à Z", onClick: () => void sortChildren(page.id) }] : []),
+    { label: tl("Renommer"), onClick: onRename },
+    { label: tl("Déplacer vers…"), onClick: () => askMove(page.id) },
+    ...(childCount > 1 ? [{ label: tl("Trier les sous-pages de A à Z"), onClick: () => void sortChildren(page.id) }] : []),
     {
-      label: page.isFavorite ? "Retirer des favoris" : "Ajouter aux favoris",
+      label: page.isFavorite ? tl("Retirer des favoris") : tl("Ajouter aux favoris"),
       onClick: () => api.pageSetFavorite(page.id, !page.isFavorite).then(upsertPage).catch(fail),
     },
-    { label: "Mettre à la corbeille", danger: true, onClick: () => trashPage(page.id) },
+    { label: tl("Mettre à la corbeille"), danger: true, onClick: () => trashPage(page.id) },
   ];
   return <ContextMenu x={x} y={y} items={items} onClose={onClose} />;
 }
@@ -338,7 +339,7 @@ async function sortChildren(parentId: string | null) {
   try {
     await api.pageReorder(parentId, kids.map((p) => p.id));
     await refreshPages();
-    toast("Pages triées de A à Z");
+    toast(tl("Pages triées de A à Z"));
   } catch (e) {
     fail(e);
   }
@@ -478,7 +479,7 @@ function TreeItem(props: {
         <button
           tabIndex={-1}
           className={`twisty${node.children.length ? "" : " empty"}`}
-          aria-label={isOpen ? "Replier" : "Déplier"}
+          aria-label={isOpen ? tl("Replier") : tl("Déplier")}
           onClick={(e) => {
             e.stopPropagation();
             toggle(p.id);
@@ -506,7 +507,7 @@ function TreeItem(props: {
         {p.isLocked && <Icon name="lock" size={12} className="tree-lock" />}
         <span className="tree-actions">
           <button
-            title="Options"
+            title={tl("Options")}
             onClick={(e) => {
               e.stopPropagation();
               onMenu(e, p);
@@ -515,7 +516,7 @@ function TreeItem(props: {
             <Icon name="more" size={15} />
           </button>
           <button
-            title="Nouvelle sous-page"
+            title={tl("Nouvelle sous-page")}
             onClick={(e) => {
               e.stopPropagation();
               createPage(p.id).then(() => toggle(p.id, true));

@@ -7,7 +7,7 @@ import { SearchPalette } from "./components/search/SearchPalette";
 import { Sidebar } from "./components/sidebar/Sidebar";
 import { TasksView } from "./components/agenda/TasksView";
 import { openJournal } from "./stores/journal";
-import { journalTitle } from "./components/home/format";
+import { findJournal } from "./components/home/format";
 import { CategoryView } from "./components/categories/CategoryView";
 import { Icon } from "./components/common/Icon";
 import { PromptHost } from "./components/common/prompt";
@@ -32,6 +32,7 @@ import { startGlobalShortcut } from "./stores/globalShortcut";
 import { startClipper } from "./stores/clipper";
 import { useReadOnly } from "./stores/readOnly";
 import { getTrashAuto, runTrashAuto } from "./stores/trashAuto";
+import { t as tl } from "./i18n";
 import { startSync, useSyncRun } from "./experimental/sync/runtime";
 import { isMobile } from "./experimental/mobile/mobile";
 import { MobileOnboarding } from "./experimental/mobile/MobileOnboarding";
@@ -71,7 +72,7 @@ export default function App() {
     if (!vault) return;
     void runTrashAuto(vault.id).then((n) => {
       if (n) {
-        useApp.getState().toast(`Corbeille : ${n} page(s) de plus de ${getTrashAuto(vault.id)} jours effacée(s)`);
+        useApp.getState().toast(tl("Corbeille : {0} page(s) de plus de {1} jours effacée(s)", n, getTrashAuto(vault.id)));
         void useApp.getState().refreshPages();
       }
     });
@@ -83,8 +84,7 @@ export default function App() {
       options: () => usePrefs.getState().reminders,
       toast: (t) => useApp.getState().toast(t),
       journalWritten: () => {
-        const title = journalTitle(new Date());
-        return useApp.getState().pages.some((p) => p.trashedAt === null && p.kind === "document" && p.title === title);
+        return !!findJournal(useApp.getState().pages);
       },
     });
   }, [vault?.id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -129,7 +129,7 @@ export default function App() {
         e.preventDefault();
         const id = (useApp.getState().view as { id: string }).id;
         useReadOnly.getState().toggle(id);
-        useApp.getState().toast(useReadOnly.getState().ids.includes(id) ? "Page en lecture seule" : "Modifications autorisées");
+        useApp.getState().toast(useReadOnly.getState().ids.includes(id) ? tl("Page en lecture seule") : tl("Modifications autorisées"));
       }
       if (mod && e.key === "/" && useApp.getState().vault) {
         e.preventDefault();
@@ -181,14 +181,14 @@ export default function App() {
       ) : (
         <div className={`layout${sidebarPinned && !focusMode ? "" : " collapsed"}${sidebarPeek && !focusMode ? " peek" : ""}${focusMode ? " focus" : ""}`}>
           {focusMode && (
-            <button className="focus-exit" onClick={() => useApp.getState().setFocusMode(false)} title="Quitter le mode focus (Échap)">
-              Mode focus · Échap pour quitter
+            <button className="focus-exit" onClick={() => useApp.getState().setFocusMode(false)} title={tl("Quitter le mode focus (Échap)")}>
+              {tl("Mode focus · Échap pour quitter")}
             </button>
           )}
           {!sidebarPinned && !focusMode && (
             <>
               <div className="sidebar-hotzone" onMouseEnter={() => setSidebarPeek(true)} />
-              <button className="sidebar-open" title="Afficher la barre latérale (Ctrl \\)" onClick={toggleSidebar}>
+              <button className="sidebar-open" title={tl("Afficher la barre latérale (Ctrl \\\\)")} onClick={toggleSidebar}>
                 <Icon name="panelLeft" size={16} />
               </button>
             </>
