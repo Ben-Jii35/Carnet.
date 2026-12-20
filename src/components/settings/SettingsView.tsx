@@ -230,7 +230,7 @@ const SECTIONS: Section[] = [
 ];
 
 function Writing() {
-  const { typography, setTypography, globalShortcut, setGlobalShortcut } = usePrefs();
+  const { typography, setTypography, globalShortcut, setGlobalShortcut, spellcheck, setSpellcheck } = usePrefs();
   return (
     <>
     <section className="card">
@@ -242,6 +242,10 @@ function Writing() {
       <p className="muted small">
         Guillemets « » à la place de "", tiret long avec --, … avec trois points et espace insécable avant ? ! ; :. Retour arrière juste après annule.
       </p>
+      <label className="check">
+        <input type="checkbox" checked={spellcheck} onChange={(e) => setSpellcheck(e.target.checked)} />
+        Souligner les fautes d'orthographe
+      </label>
     </section>
     <section className="card">
       <h3>Capture rapide</h3>

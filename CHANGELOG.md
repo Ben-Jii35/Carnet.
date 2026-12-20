@@ -6,6 +6,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ### Ajouté
 
+- Réglage « Souligner les fautes d’orthographe » (Paramètres → Général → Écriture).
 - **Sections repliables** : la petite flèche au bout d’un titre replie tout ce qui suit jusqu’au titre suivant de même niveau (le document n’est pas modifié, l’impression montre tout). « Replier / Déplier toutes les sections » dans `Ctrl K`.
 - Saisie rapide des tâches : comprend aussi « dans 3 jours », « dans 2 semaines », « la semaine prochaine » et les dates « 24/12 ».
 - **Ce coffre en chiffres** (Paramètres → À propos) : pages, dossiers, bases, tâches terminées, favoris.

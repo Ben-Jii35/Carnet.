@@ -118,6 +118,8 @@ export interface Prefs {
   typography: boolean;
   /** Raccourci système (Ctrl Alt N) qui fait apparaître Carnet pour noter, même depuis une autre application. */
   globalShortcut: boolean;
+  /** Soulignement des fautes par le correcteur du système. */
+  spellcheck: boolean;
 }
 
 export const DEFAULT_PREFS: Prefs = {
@@ -133,6 +135,7 @@ export const DEFAULT_PREFS: Prefs = {
   reminders: { tasks: true, eventsBefore: 10 },
   typography: true,
   globalShortcut: false,
+  spellcheck: true,
 };
 
 /** Applique l'apparence au document : couleur d'accent, taille du texte, largeur et police des pages. */
@@ -162,6 +165,7 @@ export function normalizePrefs(raw: unknown): Prefs {
     reminders?: { tasks?: unknown; eventsBefore?: unknown };
     typography?: unknown;
     globalShortcut?: unknown;
+    spellcheck?: unknown;
   };
   const r = (raw && typeof raw === "object" ? raw : {}) as Loose;
   const sb = r.sidebar ?? {};
@@ -198,6 +202,7 @@ export function normalizePrefs(raw: unknown): Prefs {
     },
     typography: r.typography !== false,
     globalShortcut: r.globalShortcut === true,
+    spellcheck: r.spellcheck !== false,
   };
 }
 
@@ -245,14 +250,15 @@ interface PrefsStore extends Prefs {
   setReminders: (patch: Partial<Reminders>) => void;
   setTypography: (on: boolean) => void;
   setGlobalShortcut: (on: boolean) => void;
+  setSpellcheck: (on: boolean) => void;
 }
 
 export const usePrefs = create<PrefsStore>((set, get) => {
   const save = (patch: Partial<Prefs>) => {
     set(patch);
-    const { sidebar, homeHidden, startView, appearance, reminders, typography, globalShortcut } = get();
+    const { sidebar, homeHidden, startView, appearance, reminders, typography, globalShortcut, spellcheck } = get();
     try {
-      localStorage.setItem(KEY, JSON.stringify({ sidebar, homeHidden, startView, appearance, reminders, typography, globalShortcut }));
+      localStorage.setItem(KEY, JSON.stringify({ sidebar, homeHidden, startView, appearance, reminders, typography, globalShortcut, spellcheck }));
     } catch {
       /* stockage plein ou indisponible : la préférence reste pour la session */
     }
@@ -276,6 +282,7 @@ export const usePrefs = create<PrefsStore>((set, get) => {
     setReminders: (patch) => save({ reminders: { ...get().reminders, ...patch } }),
     setTypography: (typography) => save({ typography }),
     setGlobalShortcut: (globalShortcut) => save({ globalShortcut }),
+    setSpellcheck: (spellcheck) => save({ spellcheck }),
   };
 });
 

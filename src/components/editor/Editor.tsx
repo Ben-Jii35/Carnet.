@@ -17,6 +17,7 @@ import { FormatMenu } from "./FormatMenu";
 import { looksLikeMarkdown, markdownToDoc } from "./markdown";
 import { buildExtensions, type EditorHooks } from "./extensions";
 import { insertImageFiles, insertImageNode, isImageFile } from "./extensions/VaultImage";
+import { usePrefs } from "../../stores/prefs";
 
 const IMAGE_EXTENSIONS = ["png", "jpg", "jpeg", "gif", "webp", "svg", "bmp", "avif"];
 
@@ -88,7 +89,7 @@ export function Editor({ pageId, initial, onReady }: { pageId: string; initial: 
       content: initial as object,
       autofocus: false,
       editorProps: {
-        attributes: { class: "prose", spellcheck: "true" },
+        attributes: () => ({ class: "prose", spellcheck: usePrefs.getState().spellcheck ? "true" : "false" }),
         // Ctrl / Cmd + clic sur un lien : ouvrir dans le navigateur (un clic simple place le curseur).
         handleClick: (_view, _pos, event) => {
           if (!(event.ctrlKey || event.metaKey)) return false;
@@ -172,6 +173,15 @@ export function Editor({ pageId, initial, onReady }: { pageId: string; initial: 
       onReady?.(editor);
     }
   }, [editor]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Correcteur activé ou coupé dans les paramètres : on rafraîchit les attributs de la vue.
+  useEffect(
+    () =>
+      usePrefs.subscribe((st, prev) => {
+        if (st.spellcheck !== prev.spellcheck && editor && !editor.isDestroyed) editor.view.dom.setAttribute("spellcheck", String(st.spellcheck));
+      }),
+    [editor],
+  );
 
   // Quitter la page = enregistrer tout de suite ce qui est en attente.
   useEffect(() => () => void flush(pageId), [pageId]);
