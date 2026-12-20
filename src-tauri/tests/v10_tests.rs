@@ -77,3 +77,18 @@ fn rejects_plain_files() {
     fs::write(&f, "x").unwrap();
     assert!(markdown::import_dir(&v, &f).is_err());
 }
+
+#[test]
+fn pdf_text_and_notes_are_searchable() {
+    use carnet_lib::{pages, search};
+    let (_dir, mut v) = new_vault();
+    let p = pages::create(&v.conn, None, "Lecture", "document").unwrap();
+    let doc = serde_json::json!({ "type": "doc", "content": [
+        { "type": "paragraph", "content": [{ "type": "text", "text": "Avant" }] },
+        { "type": "pdfBlock", "attrs": { "fileId": null, "name": "a.pdf", "text": "photosynthèse chlorophylle",
+          "annotations": [{ "page": 1, "rects": [[0, 0, 1, 0.1]], "note": "relire le chapitre" }] } }
+    ]});
+    assert!(pages::extract_text(&doc).contains("relire le chapitre\nphotosynthèse"));
+    pages::save_content(&mut v.conn, &p.id, &doc).unwrap();
+    assert_eq!(search::search(&v.conn, "chlorophylle", 10).unwrap().len(), 1);
+}
