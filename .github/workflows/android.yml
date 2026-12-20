@@ -44,6 +44,13 @@ jobs:
         run: |
           npx tauri android init --ci
           npx tauri icon src-tauri/icons/icon.png
+          # Icône adaptative (fond, carnet, monochrome Android 13+) et activité adaptée au téléphone.
+          RES=src-tauri/gen/android/app/src/main/res
+          cp -r packaging/android/res/. "$RES/"
+          ACT=$(find src-tauri/gen/android/app/src/main/java -name MainActivity.kt | head -1)
+          PKG=$(sed -n 's/^package //p' "$ACT")
+          sed "s/PACKAGE_NAME/$PKG/" packaging/android/MainActivity.kt > "$ACT"
+          echo "Activité : $ACT ($PKG)"; ls "$RES"/mipmap-anydpi-v26
       - name: Build
         run: npx tauri android build --apk --target aarch64 --ci
       - name: Signature
