@@ -13,22 +13,28 @@ Application de prise de notes **100 % locale**, open source (MIT) : éditeur par
 
 ## Fonctionnalités
 
+- **Accueil « poste de pilotage »** : capture rapide (tâche, événement ou note du jour en langage naturel), agenda de la semaine, mini-calendrier, aperçu de la note du jour, pages récentes, favoris, bloc-notes. Chaque bloc se masque.
+- **Note du jour** (`Ctrl Maj J`) : une page par jour dans le dossier Journal, flèches veille / lendemain, modèle au choix.
+- **Palette de commandes** (`Ctrl K`) : pages, recherche dans le contenu et toutes les actions (`>` pour les actions seules).
 - **Coffres** : un coffre = un dossier autonome (`vault.db`, `vault.json`, `files/`, `backups/`). Création, ouverture, bascule entre plusieurs coffres.
-- **Pages imbriquées** dans la barre latérale : créer, renommer (double-clic), déplacer par glisser-déposer, favoris, icônes, corbeille avec restauration.
+- **Pages imbriquées** dans la barre latérale : créer, renommer (double-clic), déplacer par glisser-déposer ou « Déplacer vers… », dupliquer, favoris, icônes (recherche d'emojis), corbeille avec restauration. Barre latérale personnalisable (modules masquables et réordonnables).
+- **Historique des versions** : une version par séance d'écriture, aperçu et restauration réversible.
 - **Éditeur par blocs** : texte, titres, listes à puces / numérotées, cases à cocher, citations, code avec coloration, séparateurs, images.
   - Menu **`/`** pour insérer un bloc.
   - Raccourcis Markdown : `#`, `##`, `###`, `-`, `1.`, `[ ]`, `>`, ` ``` `, `---`, `**gras**`, `*italique*`, `` `code` ``.
-- **Blocs avancés** : encadrés, blocs dépliables, tableaux, équations LaTeX, pièces jointes, intégrations (vidéos, cartes, pages web), glisser-déposer des blocs avec la poignée à gauche.
-- **Liens entre pages** : tape `@` ou `[[` pour lier une page (ou en créer une). Chaque page affiche ses rétroliens.
-- **Couvertures, icônes et modèles** : modèles fournis (journal, réunion, projet) et pages personnelles réutilisables comme modèles (menu « Nouvelle page »).
-- **Import / export Markdown** (avec les images) et **export PDF** (menu ⋯ de la page → Exporter en PDF / imprimer).
+  - **Barre de mise en forme** sur la sélection : gras, italique, souligné, barré, code, lien, couleur et surlignage, type de bloc.
+  - **Rechercher / remplacer** dans la page (`Ctrl F`, `Ctrl H`), **sommaire** et statistiques (`Ctrl Maj O`), **mode focus** (`Ctrl Maj F`).
+- **Blocs avancés** : table des matières, sous-pages, encadrés, blocs dépliables, tableaux, équations LaTeX, pièces jointes, intégrations (vidéos, cartes, pages web), glisser-déposer des blocs avec la poignée à gauche.
+- **Liens entre pages** : tape `@` ou `[[` pour lier une page (ou en créer une). Chaque page affiche ses rétroliens et ses **mentions non liées** (bouton « Lier »). **Vue graphe** (`Ctrl Maj G`) de toutes les pages et de leurs liens.
+- **Couvertures, icônes et modèles** : modèles fournis (journal, réunion, projet, revue de la semaine, fiche de lecture, recette, voyage) et pages personnelles réutilisables comme modèles (« Nouvelle page → Depuis un modèle… »).
+- **Import / export Markdown** (avec les images), **export de tout le coffre** en dossier Markdown, **import d'un dossier** (Obsidian, export Notion, Logseq) et **export PDF** (menu ⋯ de la page → Exporter en PDF / imprimer).
 - **Bases de données** : propriétés typées (texte, nombre, date, sélection, multi-sélection, case, URL, relation, formule), vues tableau, kanban, liste, galerie et calendrier, filtres, tris et groupes. Chaque ligne est une page.
 - **Dessins** : pages tableau blanc Excalidraw (formes, flèches, texte, main levée, images), export PNG / SVG.
 - **Cartes mentales** : ajout au clavier (`Tab` enfant, `Entrée` sœur, `F2`, flèches, `Espace` pour replier), couleurs par branche, glisser-déposer pour réorganiser, mise en page automatique, collage d'un plan, export PNG / SVG / Markdown, conversion liste à puces ↔ carte.
 - **Pages verrouillées** : menu ⋯ → « Verrouiller avec un mot de passe ». Contenu, images et pièces jointes chiffrés (Argon2id + XChaCha20-Poly1305), reverrouillage automatique après inactivité. ⚠️ Un mot de passe oublié rend la page **irrécupérable**.
 - **Assistant IA** (`Ctrl J`) : résumer, reformuler, traduire, continuer, questions sur la page ou le coffre, carte mentale générée. Anthropic, OpenAI, Mistral ou modèle local (Ollama, LM Studio, serveur compatible OpenAI), à régler dans Paramètres → Assistant IA. Les clés API vont dans le trousseau du système. Les pages verrouillées ne sont **jamais** envoyées à l'IA.
 - **Dossiers** pour ranger les pages (menu « Nouvelle page » → Dossier).
-- **Tâches et calendrier** en haut de la barre latérale : saisie rapide (« demain 14h ! »), vues mois et semaine, répétitions, glisser-déposer. Import, abonnement (`webcal://`) et export **.ics** compatibles Google Agenda, Apple Calendrier, Outlook et Thunderbird.
+- **Tâches et calendrier** en haut de la barre latérale : saisie rapide (« demain 14h ! »), sous-tâches, tâches répétées, cases à cocher des pages réunies dans Tâches, vues mois et semaine, répétitions, glisser-déposer. Import, abonnement (`webcal://`) et export **.ics** compatibles Google Agenda, Apple Calendrier, Outlook et Thunderbird.
 - **Catégories et propriétés** : étiquettes de couleur sur pages, tâches et événements, champs libres (texte, nombre, date, case, lien, choix) sur n'importe quelle page, gérés dans Paramètres.
 - **Enregistrement automatique** en continu (pas de bouton « Enregistrer »).
 - **Images** : collage, glisser-déposer ou `/image`. Copiées dans `files/images/<sha256>.<ext>`. Une image retirée de toutes les pages part dans la corbeille ; elle est effacée du disque quand on vide la corbeille. Un fichier utilisé par plusieurs pages n'est supprimé qu'au retrait de la dernière référence.
@@ -43,6 +49,13 @@ Application de prise de notes **100 % locale**, open source (MIT) : éditeur par
 |---|---|
 | `Ctrl K` | Rechercher |
 | `Ctrl N` | Nouvelle page |
+| `Ctrl ,` | Paramètres |
+| `Ctrl Maj J` | Note du jour |
+| `Ctrl Maj G` | Graphe des pages |
+| `Ctrl [` / `Ctrl ]` | Page précédente / suivante |
+| `Ctrl F` / `Ctrl H` | Rechercher / remplacer dans la page |
+| `Ctrl Maj O` | Sommaire de la page |
+| `Ctrl Maj F` | Mode focus |
 | `Ctrl \` | Replier / épingler la barre latérale |
 | `/` | Insérer un bloc |
 | `@` ou `[[` | Lien vers une page |
