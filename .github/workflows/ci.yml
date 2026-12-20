@@ -71,6 +71,7 @@ jobs:
           - name: Linux (.deb, AppImage, .rpm)
             os: ubuntu-22.04
             bundles: deb,appimage,rpm
+            root: .
             artifact: carnet-linux
             paths: |
               src-tauri/target/release/bundle/deb/*.deb
@@ -80,22 +81,26 @@ jobs:
             os: macos-latest
             bundles: app,dmg
             target: universal-apple-darwin
+            root: .
             artifact: carnet-macos
             paths: |
               src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
           - name: Windows (.exe, .msi)
             os: windows-latest
             bundles: nsis,msi
+            root: C:/carnet
             artifact: carnet-windows
             paths: |
-              src-tauri/target/release/bundle/nsis/*.exe
-              src-tauri/target/release/bundle/msi/*.msi
+              C:/carnet/src-tauri/target/release/bundle/nsis/*.exe
+              C:/carnet/src-tauri/target/release/bundle/msi/*.msi
     runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: ${{ matrix.root }}
     steps:
       # Le dépôt s'appelle « Carnet. » : sous Windows, le dossier de travail
-      # « …\Carnet.\Carnet. » devient « …\Carnet\Carnet » pour cargo et npm,
-      # mais actions/checkout (Node) cherche le nom exact et échoue. On crée le
-      # dossier et on récupère le code avec git directement.
+      # « …\Carnet.\Carnet. » est inutilisable (point final). On travaille
+      # donc dans C:\carnet (matrix.root), code récupéré avec git.
       - uses: actions/checkout@v4
         if: runner.os != 'Windows'
       - name: Récupération du code (Windows)
@@ -103,13 +108,11 @@ jobs:
         working-directory: C:\
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force -Path "${{ github.workspace }}" | Out-Null
-          Set-Location "${{ github.workspace }}"
-          git init -q .
-          git remote add origin "https://github.com/${{ github.repository }}"
-          git fetch -q --depth 1 origin "${{ github.sha }}"
-          git checkout -q FETCH_HEAD
-          git log --oneline -1
+          git init -q C:\carnet
+          git -C C:\carnet remote add origin "https://github.com/${{ github.repository }}"
+          git -C C:\carnet fetch -q --depth 1 origin "${{ github.sha }}"
+          git -C C:\carnet checkout -q FETCH_HEAD
+          git -C C:\carnet log --oneline -1
       - name: Dépendances système (Linux)
         if: runner.os == 'Linux'
         run: |
@@ -120,7 +123,7 @@ jobs:
           targets: ${{ runner.os == 'macOS' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: src-tauri
+          workspaces: ${{ matrix.root }}/src-tauri
       - uses: actions/setup-node@v4
         with:
           node-version: 22
