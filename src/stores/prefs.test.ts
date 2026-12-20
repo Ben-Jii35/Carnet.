@@ -12,7 +12,7 @@ describe("préférences de la barre latérale", () => {
     expect(p.sidebar.order.slice(0, 2)).toEqual(["pages", "tasks"]);
     expect(p.sidebar.order).toHaveLength(SIDEBAR_MODULES.length);
     expect(new Set(p.sidebar.order).size).toBe(SIDEBAR_MODULES.length);
-    expect(p.sidebar.hidden).toEqual(["trash"]);
+    expect(p.sidebar.hidden).toEqual(["trash", "recent"]);
     expect(p.startView).toBe("home");
   });
 
@@ -25,14 +25,16 @@ describe("préférences de la barre latérale", () => {
     expect(moveModule(l, "favorites", -1)).toBe(l);
     expect(moveModule(l, "trash", 1)).toBe(l);
     const down = moveModule(l, "favorites", 1);
-    expect(zoneModules(down, "middle")).toEqual(["categories", "favorites", "pages"]);
+    expect(zoneModules(down, "middle")).toEqual(["recent", "favorites", "categories", "pages"]);
   });
 
   it("masque et réaffiche un module", () => {
     const h = toggleModule(DEFAULT_PREFS.sidebar, "calendar", false);
-    expect(h.hidden).toEqual(["calendar"]);
-    expect(toggleModule(h, "calendar", true).hidden).toEqual([]);
-    expect(toggleModule(h, "calendar", false).hidden).toEqual(["calendar"]);
+    expect(h.hidden).toEqual(["recent", "calendar"]);
+    expect(toggleModule(h, "calendar", true).hidden).toEqual(["recent"]);
+    expect(toggleModule(h, "calendar", false).hidden).toEqual(["recent", "calendar"]);
+    // Un module masqué par défaut reste visible si l'utilisateur l'a déjà activé.
+    expect(normalizePrefs({ sidebar: { order: SIDEBAR_MODULES.map((m) => m.id), hidden: [] } }).sidebar.hidden).toEqual([]);
   });
 });
 
