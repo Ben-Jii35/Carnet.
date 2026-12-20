@@ -15,7 +15,7 @@ import { openTemplatePicker } from "../common/TemplatePicker";
 import { markdownToDoc } from "../editor/markdown";
 import { openWeeklyReview } from "../../stores/review";
 import { ContextMenu } from "../common/ContextMenu";
-import { taskMenuItems } from "../agenda/TasksView";
+import { repeatLabel, taskMenuItems } from "../agenda/TasksView";
 
 const QUICK: { kind: PageKind | "database"; label: string; icon: IconName }[] = [
   { kind: "document", label: "Page", icon: "page" },
@@ -474,6 +474,7 @@ function Capture() {
                   ? "aujourd'hui, journée"
                   : "sans date"}
             {parsed && parsed.priority > 0 && mode === "task" && ` · priorité ${PRIORITY[parsed.priority]}`}
+            {parsed?.rrule && mode !== "note" && ` · ${repeatLabel(parsed.rrule).toLowerCase()}`}
             <kbd>⏎</kbd>
           </span>
         )}
