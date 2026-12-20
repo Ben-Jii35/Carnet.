@@ -633,8 +633,8 @@ function Appearance() {
           value={a.editorFont}
           onChange={(editorFont) => setAppearance({ editorFont })}
           options={[
-            ["sans", "Sans empattement"],
-            ["serif", "Avec empattement"],
+            ["sans", "Sans serif"],
+            ["serif", "Serif"],
             ["mono", "Machine à écrire"],
           ]}
         />

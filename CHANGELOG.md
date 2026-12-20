@@ -6,6 +6,8 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ### Ajouté
 
+- **Import CSV** (Excel, Notion, LibreOffice…) : le fichier devient une base de données, avec le type des colonnes deviné (nombre, date, case à cocher, lien). Menu « Nouvelle page » ou Ctrl K.
+- Bases de données : **export CSV** d'une vue (clic droit sur l'onglet de la vue), lignes filtrées et triées, prêt pour Excel ou LibreOffice ; champ de **recherche rapide** dans la barre d'outils (nom et valeurs, sans souci d'accents, Ctrl F).
 - Tâches au clavier : ↑ ↓ pour parcourir, Espace pour cocher, Suppr pour supprimer (avec « Annuler »), Échap pour fermer le détail.
 - Calendrier au clavier : ← → pour changer de période, A pour aujourd'hui, M / S pour le mois ou la semaine.
 - Ctrl K « Nouvelle page depuis le presse-papiers » : le Markdown copié (ChatGPT, GitHub…) devient une page mise en forme, `[[liens]]` reliés.
@@ -103,6 +105,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 - **Apparence** : couleur d'accent (7 teintes), taille du texte, largeur et police des pages.
 
 ### Corrigé
+- Paramètres : espacements resserrés (aide collée à sa case à cocher), choix de police sur une seule ligne.
 - La fenêtre « Quoi de neuf » défile au lieu de déborder de l’écran.
 - L'assistant IA et le sommaire utilisent toujours l'instance d'éditeur réellement affichée.
 

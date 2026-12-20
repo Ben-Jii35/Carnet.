@@ -66,6 +66,7 @@ export const api = {
   filesScan: () => invoke<T.CleanupReport>("files_scan"),
   filesCleanup: () => invoke<T.CleanupReport>("files_cleanup"),
 
+  textFileRead: (path: string) => invoke<string>("text_file_read", { path }),
   dbCreate: (parentId: string | null, title = "") => invoke<T.Database>("db_create", { parentId, title }),
   dbGet: (id: string) => invoke<T.Database>("db_get", { id }),
   dbAddProperty: (databaseId: string, name: string, kind: T.PropertyType, options: T.PropertyOptions = {}) =>

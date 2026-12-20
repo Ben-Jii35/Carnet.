@@ -318,6 +318,18 @@ pub fn export_write(request: tauri::ipc::Request) -> Result<()> {
     Ok(())
 }
 
+/// Lit un fichier texte choisi par l'utilisateur (import CSV), 20 Mo au plus.
+#[tauri::command]
+pub fn text_file_read(path: String) -> Result<String> {
+    let meta = std::fs::metadata(&path)?;
+    if meta.len() > 20 * 1024 * 1024 {
+        return Err(AppError::Invalid("Fichier trop volumineux (20 Mo au plus)".into()));
+    }
+    let bytes = std::fs::read(&path)?;
+    let text = String::from_utf8_lossy(&bytes);
+    Ok(text.strip_prefix('\u{feff}').unwrap_or(&text).to_string())
+}
+
 #[tauri::command]
 pub fn file_info(state: St, id: String) -> Result<FileInfo> {
     if locked::is_locked_file_id(&id) {

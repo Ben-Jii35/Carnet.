@@ -287,3 +287,12 @@ fn reorder_children_keeps_updated_at() {
     // Une page qui n'est pas un enfant du dossier n'est pas touchée.
     assert_eq!(get(&outsider.id).position, outsider.position);
 }
+
+#[test]
+fn text_file_read_strips_bom() {
+    let dir = TempDir::new().unwrap();
+    let p = dir.path().join("a.csv");
+    std::fs::write(&p, "\u{feff}Nom;Prix\nPain;1,2\n").unwrap();
+    let s = carnet_lib::commands::text_file_read(p.to_string_lossy().into_owned()).unwrap();
+    assert_eq!(s, "Nom;Prix\nPain;1,2\n");
+}
