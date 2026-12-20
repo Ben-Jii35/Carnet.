@@ -21,6 +21,7 @@ import { useReadOnly } from "../../stores/readOnly";
 import { openWeeklyReview } from "../../stores/review";
 import type { Editor } from "@tiptap/core";
 import { scrollToHeading } from "../editor/anchor";
+import { flush } from "../editor/autosave";
 import { extractSelectionToPage, pageFromClipboard } from "../editor/extractPage";
 import { docToMarkdown } from "../editor/markdown";
 import { listAt, sortListTr, type ListSort } from "../editor/listSort";
@@ -83,6 +84,26 @@ function actions(): Action[] {
               if (pg) void navigator.clipboard.writeText(`[[${pg.title}]]`).then(() => s.toast("Lien copié : colle-le dans une autre page"), s.fail);
             },
           },
+          ...(() => {
+            const pg = s.pages.find((p) => p.id === (s.view as { id: string }).id);
+            return pg && !pg.isLocked && pg.kind !== "database" && pg.kind !== "folder"
+              ? [
+                  {
+                    label: "Dupliquer la page",
+                    icon: "page" as IconName,
+                    run: () =>
+                      void flush(pg.id)
+                        .then(() => api.pageDuplicate(pg.id))
+                        .then(async (p) => {
+                          await s.refreshPages();
+                          s.openPage(p.id);
+                          s.toast("Page dupliquée");
+                        })
+                        .catch(s.fail),
+                  },
+                ]
+              : [];
+          })(),
           { label: "Voir la page dans le graphe", icon: "graph" as IconName, run: () => s.setView({ kind: "graph", focus: (s.view as { id: string }).id }) },
           ...(() => {
             const ed = (document.querySelector(".editor .ProseMirror") as (HTMLElement & { editor?: Editor }) | null)?.editor;

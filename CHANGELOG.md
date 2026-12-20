@@ -6,6 +6,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ### Ajouté
 
+- Ctrl K « Dupliquer la page ».
 - Mentions non liées : bouton « Tout lier » quand plusieurs pages citent la page.
 - **Import CSV** (Excel, Notion, LibreOffice…) : le fichier devient une base de données, avec le type des colonnes deviné (nombre, date, case à cocher, lien). Menu « Nouvelle page » ou Ctrl K.
 - Bases de données : **export CSV** d'une vue (clic droit sur l'onglet de la vue), lignes filtrées et triées, prêt pour Excel ou LibreOffice ; champ de **recherche rapide** dans la barre d'outils (nom et valeurs, sans souci d'accents, Ctrl F).
