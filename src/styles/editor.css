@@ -146,3 +146,10 @@
 .editor [data-resize-handle="bottom-left"], .editor [data-resize-handle="bottom-right"] { width: 12px; height: 12px; border-radius: 50%; background: var(--accent); border: 2px solid var(--bg); }
 .editor [data-resize-handle="bottom-left"] { cursor: nesw-resize; left: -5px !important; bottom: -5px !important; }
 .editor [data-resize-handle="bottom-right"] { cursor: nwse-resize; right: -5px !important; bottom: -5px !important; }
+
+/* Blocs de code */
+.code-block { position: relative; }
+.code-tools { position: absolute; top: 6px; right: 8px; display: flex; gap: 4px; opacity: 0; transition: opacity 0.12s; z-index: 1; }
+.code-block:hover .code-tools, .code-tools:focus-within { opacity: 1; }
+.code-tools select, .code-tools button { font: inherit; font-size: 11.5px; color: var(--fg-muted); background: var(--bg-elev); border: 1px solid var(--border); border-radius: 5px; padding: 2px 6px; }
+.code-tools button:hover, .code-tools select:hover { color: var(--fg); }
