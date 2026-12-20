@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Database, PageMeta, Property, Row } from "../../api/types";
 import { runFormula } from "./formula";
-import { applyView, groupRows, scalar } from "./logic";
+import { applyView, groupRows, scalar, toCsv } from "./logic";
 
 const page = (id: string, title: string, position: number): PageMeta => ({
   id, title, position, parentId: "db", kind: "document", icon: null, isFavorite: false, isLocked: false,
@@ -65,5 +65,13 @@ describe("vues", () => {
     expect(g.map((x) => [x.label, x.rows.length])).toEqual([["Sans statut", 1], ["À faire", 1], ["Fait", 1]]);
     const m = groupRows(db, db.rows, "tg");
     expect(m.find((x) => x.key === "x")!.rows).toHaveLength(2);
+  });
+});
+
+describe("toCsv", () => {
+  it("exporte les colonnes visibles, séparateur ; et virgule décimale", () => {
+    const csv = toCsv(db, [db.rows[2], { ...db.rows[1], page: { ...db.rows[1].page, title: 'Été "chaud"; sec' } }], [status, prix, total, tags]);
+    expect(csv.startsWith("\uFEFF")).toBe(true);
+    expect(csv.slice(1).split("\r\n")).toEqual(["Nom;Statut;Prix;Total;Tags", "abricots;;1,5;6;urgent, perso", '"Été ""chaud""; sec";Fait;10;10;', ""]);
   });
 });

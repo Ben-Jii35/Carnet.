@@ -1,3 +1,4 @@
+import { save } from "@tauri-apps/plugin-dialog";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "../../api";
 import type { Database, DbView, Property, Row, ViewConfig, ViewType } from "../../api/types";
@@ -6,8 +7,10 @@ import { displayTitle } from "../../stores/tree";
 import { ContextMenu, type MenuItem } from "../common/ContextMenu";
 import { askText } from "../common/prompt";
 import { saveValue } from "./Cells";
-import { applyView, groupable } from "./logic";
+import { applyView, groupable, toCsv } from "./logic";
 import { Toolbar } from "./Toolbar";
+
+const safeFileName = (s: string) => s.replace(/[<>:"/\\|?*\u0000-\u001f]/g, "_").trim() || "base";
 import { BoardView, CalendarView, GalleryView, ListView, TableView, type ViewProps } from "./Views";
 
 const VIEW_LABELS: Record<ViewType, string> = {
@@ -114,6 +117,24 @@ export function DatabaseView({ pageId }: { pageId: string }) {
     }
   };
 
+  /** Lignes et colonnes de la vue telles qu'affichées, en CSV pour un tableur. */
+  const exportCsv = async (v: DbView) => {
+    const dest = await save({
+      title: "Exporter en CSV",
+      defaultPath: `${safeFileName(`${displayTitle(liveDb.page)} - ${v.name}`)}.csv`,
+      filters: [{ name: "CSV (tableur)", extensions: ["csv"] }],
+    });
+    if (!dest) return;
+    try {
+      const visible = liveDb.properties.filter((p) => !(v.config.hidden ?? []).includes(p.id));
+      const rows = applyView(liveDb, v.config, titles);
+      await api.exportWrite(dest, toCsv(liveDb, rows, visible, titles));
+      useApp.getState().toast(`${rows.length} ligne${rows.length > 1 ? "s" : ""} exportée${rows.length > 1 ? "s" : ""} en CSV`);
+    } catch (e) {
+      fail(e);
+    }
+  };
+
   const menuItems = (v?: DbView): MenuItem[] =>
     v
       ? [
@@ -126,6 +147,7 @@ export function DatabaseView({ pageId }: { pageId: string }) {
               api.dbUpdateView(v.id, name, v.type, v.config).catch(fail);
             },
           },
+          { label: "Exporter la vue en CSV…", onClick: () => void exportCsv(v) },
           {
             label: "Supprimer la vue",
             danger: true,

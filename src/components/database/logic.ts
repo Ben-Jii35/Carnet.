@@ -223,3 +223,25 @@ export function groupRows(db: Database, rows: Row[], propertyId: string | null |
 
 /** Les propriétés qui peuvent servir à grouper (kanban). */
 export const groupable = (db: Database) => db.properties.filter((p) => ["select", "multi_select", "checkbox"].includes(p.type));
+
+/** Cellule CSV : entre guillemets si elle contient le séparateur, un guillemet ou un retour à la ligne. */
+const csvCell = (s: string) => (/[;"\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
+
+/**
+ * CSV d'une vue (lignes filtrées et triées, colonnes visibles), lisible par Excel et LibreOffice en français :
+ * séparateur « ; », virgule décimale, dates ISO, BOM UTF-8 pour les accents.
+ */
+export function toCsv(db: Database, rows: Row[], props: Property[], titles?: Map<string, string>): string {
+  const head = ["Nom", ...props.map((p) => p.name)];
+  const lines = rows.map((row) => [
+    displayTitle(row.page),
+    ...props.map((p) => {
+      const v = scalar(db, row, p, titles);
+      if (v === null) return "";
+      if (typeof v === "number") return String(v).replace(".", ",");
+      if (typeof v === "boolean") return v ? "Oui" : "Non";
+      return String(v);
+    }),
+  ]);
+  return "\uFEFF" + [head, ...lines].map((l) => l.map(csvCell).join(";")).join("\r\n") + "\r\n";
+}
