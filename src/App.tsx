@@ -18,6 +18,10 @@ import { MoveHost } from "./components/common/MoveDialog";
 import { TemplatePickerHost } from "./components/common/TemplatePicker";
 import { useApp } from "./stores/app";
 import { HomeView } from "./components/home/HomeView";
+import { api } from "./api";
+import { useAgenda } from "./stores/agenda";
+import { usePrefs } from "./stores/prefs";
+import { startReminders } from "./stores/reminders";
 
 function Toasts() {
   const toasts = useApp((s) => s.toasts);
@@ -35,6 +39,19 @@ function Toasts() {
 export default function App() {
   const { ready, vault, view, searchOpen, init, setSearchOpen, createPage, sidebarPinned, sidebarPeek, toggleSidebar, setSidebarPeek, focusMode } =
     useApp();
+
+  // Rappels (tâches à leur heure, événements quelques minutes avant), tant qu'un coffre est ouvert.
+  useEffect(() => {
+    if (!vault) return;
+    const agenda = useAgenda.getState();
+    if (!agenda.tasks.length) void agenda.loadTasks();
+    return startReminders({
+      tasks: () => useAgenda.getState().tasks,
+      events: api.agendaRange,
+      options: () => usePrefs.getState().reminders,
+      toast: (t) => useApp.getState().toast(t),
+    });
+  }, [vault?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     init();

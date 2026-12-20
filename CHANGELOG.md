@@ -5,6 +5,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 ## [Non publié]
 
 ### Ajouté
+- **Rappels** : notification du système quand une tâche arrive à son heure et quelques minutes avant un événement (Paramètres → Rappels, avec notification d'essai).
 - **Tâche depuis une sélection** : bouton de la barre de mise en forme ; « demain 14h » et « ! » dans le texte règlent l'échéance et la priorité, la tâche est liée à la page.
 - **Agenda dans la note du jour** : en haut de chaque note du jour, les événements et les tâches de ce jour-là (cochables).
 - **Souvenirs** : le bloc « Note du jour » de l'accueil propose la note d'il y a une semaine, un mois ou un an quand elle existe.
