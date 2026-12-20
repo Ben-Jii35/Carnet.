@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dueLabel, layoutDay, monthGrid, parseLocal, parseQuickTask, startOfWeek, taskGroup, toDateStr, toDateTimeStr } from "./dates";
+import { dueLabel, layoutDay, nextMonday, rescheduleDue, monthGrid, parseLocal, parseQuickTask, startOfWeek, taskGroup, toDateStr, toDateTimeStr } from "./dates";
 
 // Samedi 19 décembre 2026, 10 h.
 const NOW = new Date(2026, 11, 19, 10, 0);
@@ -49,5 +49,14 @@ describe("dates", () => {
     const h = (a: number, b: number) => ({ start: new Date(2026, 0, 1, a), end: new Date(2026, 0, 1, b) });
     const out = layoutDay([h(9, 11), h(10, 12), h(13, 14)]);
     expect(out.map((o) => [o.col, o.cols])).toEqual([[0, 2], [1, 2], [0, 1]]);
+  });
+});
+
+describe("report d'une tâche", () => {
+  it("garde l'heure et trouve le lundi suivant", () => {
+    expect(rescheduleDue("2026-12-01T18:00", new Date(2026, 11, 21))).toBe("2026-12-21T18:00");
+    expect(rescheduleDue(null, new Date(2026, 11, 21))).toBe("2026-12-21");
+    expect(nextMonday(new Date(2026, 11, 20)).getDate()).toBe(21); // dimanche → lundi
+    expect(nextMonday(new Date(2026, 11, 21)).getDate()).toBe(28); // lundi → lundi suivant
   });
 });

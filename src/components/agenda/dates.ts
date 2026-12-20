@@ -165,3 +165,15 @@ export function layoutDay<T extends { start: Date; end: Date }>(items: T[]): (T 
   if (cluster.length) flush();
   return out;
 }
+
+/** Nouvelle échéance au jour `d`, en gardant l'heure de l'ancienne s'il y en avait une. */
+export function rescheduleDue(due: string | null, d: Date): string {
+  const time = due && due.includes("T") ? due.slice(due.indexOf("T")) : "";
+  return toDateStr(d) + time;
+}
+
+/** Prochain lundi (jamais aujourd'hui). */
+export function nextMonday(now = new Date()): Date {
+  const n = (8 - now.getDay()) % 7 || 7;
+  return addDays(new Date(now.getFullYear(), now.getMonth(), now.getDate()), n);
+}
