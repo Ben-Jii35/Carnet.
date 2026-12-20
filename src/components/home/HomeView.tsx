@@ -11,6 +11,7 @@ import { Icon, kindIcon, type IconName } from "../common/Icon";
 import { createDatabase } from "../sidebar/Sidebar";
 import { agendaDays, greeting, journalTitle, previewLines, relativeTime } from "./format";
 import { appendToJournal, openJournal } from "../../stores/journal";
+import { openTemplatePicker } from "../common/TemplatePicker";
 import { markdownToDoc } from "../editor/markdown";
 
 const QUICK: { kind: PageKind | "database"; label: string; icon: IconName }[] = [
@@ -144,6 +145,9 @@ export function HomeView() {
                   <Icon name={q.icon} size={14} /> {q.label}
                 </button>
               ))}
+              <button className="quick-chip" onClick={openTemplatePicker} title="Créer depuis un modèle">
+                <Icon name="template" size={14} /> Modèle
+              </button>
               <button className="quick-chip accent" onClick={() => void openJournal()} title={journalTitle(now)}>
                 <Icon name="pen" size={14} /> Note du jour
               </button>

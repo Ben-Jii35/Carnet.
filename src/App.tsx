@@ -15,6 +15,7 @@ import { CategoryView } from "./components/categories/CategoryView";
 import { Icon } from "./components/common/Icon";
 import { PromptHost } from "./components/common/prompt";
 import { MoveHost } from "./components/common/MoveDialog";
+import { TemplatePickerHost } from "./components/common/TemplatePicker";
 import { useApp } from "./stores/app";
 import { HomeView } from "./components/home/HomeView";
 
@@ -141,6 +142,7 @@ export default function App() {
       )}
       <PromptHost />
       <MoveHost />
+      <TemplatePickerHost />
       <Toasts />
     </>
   );
