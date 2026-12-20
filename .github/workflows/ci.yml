@@ -92,14 +92,24 @@ jobs:
               src-tauri/target/release/bundle/msi/*.msi
     runs-on: ${{ matrix.os }}
     steps:
-      # Windows retire le point final des noms de dossier : « D:\a\Carnet.\Carnet. »
-      # désigne en fait « D:\a\Carnet\Carnet », qu'il faut créer avant le checkout.
-      - name: Dossier de travail (Windows)
+      # Le dépôt s'appelle « Carnet. » : sous Windows, le dossier de travail
+      # « …\Carnet.\Carnet. » devient « …\Carnet\Carnet » pour cargo et npm,
+      # mais actions/checkout (Node) cherche le nom exact et échoue. On crée le
+      # dossier et on récupère le code avec git directement.
+      - uses: actions/checkout@v4
+        if: runner.os != 'Windows'
+      - name: Récupération du code (Windows)
         if: runner.os == 'Windows'
         working-directory: C:\
         shell: pwsh
-        run: New-Item -ItemType Directory -Force -Path "${{ github.workspace }}" | Out-Null
-      - uses: actions/checkout@v4
+        run: |
+          New-Item -ItemType Directory -Force -Path "${{ github.workspace }}" | Out-Null
+          Set-Location "${{ github.workspace }}"
+          git init -q .
+          git remote add origin "https://github.com/${{ github.repository }}"
+          git fetch -q --depth 1 origin "${{ github.sha }}"
+          git checkout -q FETCH_HEAD
+          git log --oneline -1
       - name: Dépendances système (Linux)
         if: runner.os == 'Linux'
         run: |
@@ -114,7 +124,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
+          cache: ${{ runner.os != 'Windows' && 'npm' || '' }}
       - run: npm ci
       - name: Build des paquets
         shell: bash
