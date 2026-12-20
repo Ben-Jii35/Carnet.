@@ -8,7 +8,7 @@ import { PageCheckboxes } from "./PageCheckboxes";
 import { Icon } from "../common/Icon";
 import { useCategories } from "../../stores/categories";
 import { CategoryChips, CategoryPicker } from "../categories/CategoryPicker";
-import { dueLabel, GROUP_LABELS, hasTime, parseQuickTask, taskGroup, type TaskGroup } from "./dates";
+import { dueLabel, GROUP_LABELS, hasTime, parseQuickTask, taskGroup, toDateStr, type TaskGroup } from "./dates";
 
 const GROUP_ORDER: TaskGroup[] = ["overdue", "today", "tomorrow", "week", "later", "none"];
 export const PRIORITY_LABELS = ["Aucune", "Basse", "Moyenne", "Haute"];
@@ -283,6 +283,14 @@ export function TasksView() {
   const [, tick] = useState(0);
   const ref = useRef<HTMLDivElement>(null);
 
+  /** Tâches en retard → aujourd'hui, en gardant leur heure s'il y en a une. */
+  const postponeAll = async (items: Task[]) => {
+    const today = toDateStr(new Date());
+    const { updateTask } = useAgenda.getState();
+    for (const t of items) if (t.due) await updateTask(t.id, { due: hasTime(t.due) ? `${today}T${t.due.split("T")[1]}` : today });
+    useApp.getState().toast(`${items.length} tâches reportées à aujourd'hui`);
+  };
+
   useEffect(() => {
     loadTasks();
     // Les groupes (« en retard », « aujourd'hui ») changent avec l'heure.
@@ -342,6 +350,11 @@ export function TasksView() {
               <section key={g} className="task-group">
                 <h4 className={`side-heading${g === "overdue" ? " late" : ""}`}>
                   {GROUP_LABELS[g]} <span className="count">{items.length}</span>
+                  {g === "overdue" && items.length > 1 && (
+                    <button className="link-btn group-action" onClick={() => void postponeAll(items)} title="Garder l'heure, changer le jour">
+                      Tout reporter à aujourd'hui
+                    </button>
+                  )}
                 </h4>
                 {items.map((t) => (
                   <div key={t.id}>

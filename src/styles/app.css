@@ -939,3 +939,5 @@ button.chip:hover { color: var(--fg); border-color: var(--accent); }
   .appearance-grid { grid-template-columns: 1fr; gap: 6px; }
   .appearance-grid > span:not(:first-child) { margin-top: 8px; }
 }
+.task-group .side-heading .group-action { margin-left: auto; font-size: 12px; text-transform: none; letter-spacing: 0; font-weight: 500; }
+.task-group .side-heading { display: flex; align-items: center; gap: 6px; }
