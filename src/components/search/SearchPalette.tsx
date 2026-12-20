@@ -20,6 +20,7 @@ import { openWeeklyReview } from "../../stores/review";
 import type { Editor } from "@tiptap/core";
 import { scrollToHeading } from "../editor/anchor";
 import { extractSelectionToPage } from "../editor/extractPage";
+import { docToMarkdown } from "../editor/markdown";
 import { listAt, sortListTr, type ListSort } from "../editor/listSort";
 import { foldKey, hiddenRanges } from "../editor/extensions/HeadingFold";
 
@@ -94,6 +95,18 @@ function actions(): Action[] {
               ...(ed.state.selection.empty || !ed.isEditable
                 ? []
                 : [{ label: "Déplacer la sélection dans une sous-page", icon: "page" as IconName, run: () => void extractSelectionToPage(ed, (s.view as { id: string }).id) }]),
+              ...(ed.state.selection.empty
+                ? []
+                : [
+                    {
+                      label: "Copier la sélection en Markdown",
+                      icon: "download" as IconName,
+                      run: () => {
+                        const md = docToMarkdown({ type: "doc", content: ed.state.selection.content().content.toJSON() });
+                        void navigator.clipboard.writeText(md.trim() + "\n").then(() => s.toast("Sélection copiée en Markdown"), s.fail);
+                      },
+                    },
+                  ]),
               ...(() => {
                 const list = ed.isEditable ? listAt(ed.state) : null;
                 if (!list) return [];

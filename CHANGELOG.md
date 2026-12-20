@@ -8,6 +8,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 - **Déplacer la sélection dans une sous-page** (bouton de la barre de mise en forme) : le texte part dans une nouvelle page, remplacé par un lien.
 - Palette : « Aller au titre : … » pour sauter à un titre de la page ouverte.
+- Palette : « Copier la sélection en Markdown ».
 - Palette : **trier la liste** sous le curseur (A à Z, ou cases cochées en bas).
 - Sommaire : nombre de mots de la sélection, et **objectif de mots** par page (clic sur le compteur) avec barre de progression ; compteur discret en mode focus.
 - **Défilement machine à écrire** en mode focus (Paramètres → Écriture) : la ligne en cours reste au milieu de l’écran.
