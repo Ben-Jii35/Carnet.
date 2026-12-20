@@ -10,6 +10,7 @@ import { buildTree, displayTitle, isSelfOrDescendant, type TreeNode } from "../.
 import { askMove } from "../common/MoveDialog";
 import { ContextMenu, type MenuItem } from "../common/ContextMenu";
 import { Icon, kindIcon } from "../common/Icon";
+import { openWeeklyReview } from "../../stores/review";
 import { open } from "@tauri-apps/plugin-dialog";
 import { markdownToDoc } from "../editor/markdown";
 import { linkWikiRefs, stripFrontmatter } from "../../stores/importLinks";
@@ -88,6 +89,7 @@ export function Sidebar() {
     { label: "Dessin", onClick: () => createPage(null, "drawing") },
     { label: "Carte mentale", onClick: () => createPage(null, "mindmap") },
     { label: "Depuis un modèle…", onClick: openTemplatePicker },
+    { label: "Revue de la semaine", onClick: () => void openWeeklyReview() },
     { label: "Importer du Markdown…", onClick: importMarkdown },
     { label: "Importer un dossier (Obsidian, Notion…)…", onClick: () => void importFolder() },
   ];
