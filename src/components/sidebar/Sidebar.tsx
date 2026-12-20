@@ -12,6 +12,7 @@ import { ContextMenu, type MenuItem } from "../common/ContextMenu";
 import { Icon, kindIcon } from "../common/Icon";
 import { open } from "@tauri-apps/plugin-dialog";
 import { markdownToDoc } from "../editor/markdown";
+import { linkWikiRefs, stripFrontmatter } from "../../stores/importLinks";
 import { openTemplatePicker } from "../common/TemplatePicker";
 import { VaultSwitcher } from "./VaultSwitcher";
 import { importFolder } from "../../stores/vaultExport";
@@ -38,7 +39,8 @@ async function importMarkdown() {
     try {
       const imp = await api.markdownImport(path);
       const page = await api.pageCreate(null, imp.title);
-      await api.pageSaveContent(page.id, markdownToDoc(imp.markdown));
+      const byTitle = new Map(useApp.getState().pages.filter((p) => p.trashedAt === null && p.kind !== "folder").map((p) => [p.title.toLowerCase(), { id: p.id, title: p.title }]));
+      await api.pageSaveContent(page.id, linkWikiRefs(markdownToDoc(stripFrontmatter(imp.markdown)), (t) => byTitle.get(t.toLowerCase()) ?? null));
       upsertPage(page);
       last = page.id;
     } catch (e) {

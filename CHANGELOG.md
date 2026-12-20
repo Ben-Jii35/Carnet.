@@ -5,6 +5,14 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 ## [Non publié]
 
 ### Ajouté
+- **Rechercher dans la page sans accents** : `cafe` trouve « café » (sauf avec « Respecter la casse »).
+- **Recherche jusqu'au mot** : ouvrir un résultat « Contenu » de `Ctrl K` ouvre la page avec le terme surligné et amené à l'écran.
+- **Import Obsidian amélioré** : l'en-tête YAML est retiré et les `[[liens]]` (avec alias ou section) deviennent de vrais liens entre pages, rétroliens et graphe compris.
+- **Graphe en couleurs** : chaque page prend la couleur de sa catégorie.
+- **Ouvrir les liens web** : `Ctrl` + clic (ou `Cmd` + clic) sur un lien, ou bouton dans la barre de mise en forme.
+- **Variables dans les modèles personnels** : `{{date}}`, `{{jour}}`, `{{heure}}`, `{{semaine}}`, `{{iso}}`… remplacées à la création (et dans la note du jour).
+- **Encadrés Obsidian / GitHub à l'import** : `> [!NOTE]`, `> [!TIP]`, `> [!WARNING]`… deviennent des encadrés Carnet (import, collage Markdown).
+- **Filet de sécurité** : si une vue plante, un message remplace l'écran blanc (Réessayer, Retour à l'accueil) et la barre latérale reste utilisable.
 - **Tout reporter à aujourd'hui** : les tâches en retard passent à aujourd'hui en un clic (l'heure est gardée).
 - **Quoi de neuf** : une fenêtre résume les nouveautés à la première ouverture après une mise à jour (et via `Ctrl K` → « Quoi de neuf »).
 - **Aperçu au survol** d'un lien vers une page : titre, premières lignes et date de modification.

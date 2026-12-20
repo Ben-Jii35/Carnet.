@@ -2,6 +2,7 @@
 import { open } from "@tauri-apps/plugin-dialog";
 import { api } from "../api";
 import { docToMarkdown, markdownToDoc } from "../components/editor/markdown";
+import { linkWikiRefs, stripFrontmatter } from "./importLinks";
 import { flushAll } from "../components/editor/autosave";
 import { normalize, toMarkdownList } from "../components/mindmap/model";
 import { useApp } from "./app";
@@ -79,10 +80,19 @@ export async function importFolder(): Promise<number> {
       }
       return parent;
     };
+    // 1) Créer toutes les pages, 2) écrire leur contenu : un [[lien]] peut viser une page importée plus loin.
+    const created: { id: string; markdown: string }[] = [];
+    const byTitle = new Map<string, { id: string; title: string }>();
+    for (const p of useApp.getState().pages) if (p.trashedAt === null && p.kind !== "folder") byTitle.set(p.title.toLowerCase(), { id: p.id, title: p.title });
     for (const f of files) {
       const parent = await folderFor(f.folders);
       const page = await api.pageCreate(parent, f.title);
-      if (f.markdown.trim()) await api.pageSaveContent(page.id, markdownToDoc(f.markdown));
+      byTitle.set(f.title.toLowerCase(), { id: page.id, title: page.title });
+      created.push({ id: page.id, markdown: stripFrontmatter(f.markdown) });
+    }
+    const resolve = (t: string) => byTitle.get(t.toLowerCase()) ?? byTitle.get(t.split("/").pop()!.toLowerCase()) ?? null;
+    for (const c of created) {
+      if (c.markdown.trim()) await api.pageSaveContent(c.id, linkWikiRefs(markdownToDoc(c.markdown), resolve));
     }
     await refreshPages();
     openPage(root.id);

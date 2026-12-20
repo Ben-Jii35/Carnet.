@@ -39,7 +39,7 @@ export interface EditorHooks {
  */
 export function buildExtensions(hooks?: EditorHooks) {
   const base = [
-    StarterKit.configure({ codeBlock: false, link: { openOnClick: false } }),
+    StarterKit.configure({ codeBlock: false, link: { openOnClick: false, HTMLAttributes: { title: "Ctrl + clic pour ouvrir" } } }),
     CodeBlock.configure({ lowlight, defaultLanguage: null }),
     TaskList,
     TaskItem.configure({ nested: true }),

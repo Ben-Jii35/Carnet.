@@ -4,7 +4,7 @@ import { journalTitle } from "../components/home/format";
 export { journalDateOf } from "../components/home/format";
 import { flushAll } from "../components/editor/autosave";
 import { useApp } from "./app";
-import { BUILTIN_TEMPLATES } from "./templates";
+import { BUILTIN_TEMPLATES, fillDoc, templateVars } from "./templates";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
@@ -28,12 +28,12 @@ export function setJournalTemplate(id: string | null) {
   }
 }
 
-async function journalDoc(): Promise<{ doc: unknown; icon: string | null }> {
+async function journalDoc(date = new Date()): Promise<{ doc: unknown; icon: string | null }> {
   const id = getJournalTemplate();
   const tpl = id ? useApp.getState().pages.find((p) => p.id === id && p.isTemplate && p.trashedAt === null) : undefined;
   if (tpl && tpl.kind === "document" && !tpl.isLocked) {
     try {
-      return { doc: (await api.pageGetContent(tpl.id)).data, icon: tpl.icon };
+      return { doc: fillDoc((await api.pageGetContent(tpl.id)).data, templateVars(date)), icon: tpl.icon };
     } catch {
       /* modèle illisible : on retombe sur le modèle intégré */
     }
@@ -53,7 +53,7 @@ export async function ensureJournal(date = new Date()): Promise<PageMeta> {
     folder = await api.pageCreate(null, "Journal", "folder");
     upsertPage(folder);
   }
-  const tpl = await journalDoc();
+  const tpl = await journalDoc(date);
   let page = await api.pageCreate(folder.id, title, "document");
   await api.pageSaveContent(page.id, tpl.doc);
   if (tpl.icon) page = await api.pageSetIcon(page.id, tpl.icon);

@@ -3,9 +3,19 @@ import { useEffect, useRef, useState } from "react";
 import { Icon } from "../common/Icon";
 import { findKey } from "./extensions/FindReplace";
 
+/** Recherche à rejouer à l'ouverture d'une page (résultat « Contenu » de la palette). */
+let pending: { pageId: string; query: string } | null = null;
+export const setPendingFind = (pageId: string, query: string) => void (pending = { pageId, query });
+export function takePendingFind(pageId: string): string | null {
+  const p = pending?.pageId === pageId ? pending.query : null;
+  if (p) pending = null;
+  return p;
+}
+
 /** Barre « Rechercher / remplacer » de la page (Ctrl F, Ctrl H). */
-export function FindBar({ editor, withReplace, onClose }: { editor: Editor; withReplace: boolean; onClose: () => void }) {
+export function FindBar({ editor, withReplace, onClose, initial }: { editor: Editor; withReplace: boolean; onClose: () => void; initial?: string }) {
   const [query, setQuery] = useState(() => {
+    if (initial) return initial;
     const { from, to } = editor.state.selection;
     const sel = editor.state.doc.textBetween(from, to);
     return sel && sel.length < 80 && !sel.includes("\n") ? sel : "";
@@ -19,6 +29,17 @@ export function FindBar({ editor, withReplace, onClose }: { editor: Editor; with
   useEffect(() => {
     editor.commands.setFind(query, caseSensitive);
   }, [editor, query, caseSensitive]);
+  // Ouverte depuis la palette : on amène la première occurrence à l'écran.
+  useEffect(() => {
+    if (!initial) return;
+    const id = requestAnimationFrame(() => {
+      const m = findKey.getState(editor.state)?.matches[0];
+      if (!m || editor.isDestroyed) return;
+      const dom = editor.view.domAtPos(m.from).node;
+      (dom instanceof Element ? dom : dom.parentElement)?.scrollIntoView({ block: "center" });
+    });
+    return () => cancelAnimationFrame(id);
+  }, [editor]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const r = () => tick((x) => x + 1);
     editor.on("transaction", r);

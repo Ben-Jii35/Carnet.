@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../../api";
 import { useApp } from "../../stores/app";
+import { useCategories } from "../../stores/categories";
 import { displayTitle } from "../../stores/tree";
 import { fold } from "../search/match";
 import { Icon } from "../common/Icon";
@@ -31,6 +32,12 @@ interface Cam {
 /** Vue graphe : les pages et leurs liens, disposés par forces. Clic = ouvrir, glisser = déplacer. */
 export function GraphView({ focus }: { focus?: string }) {
   const allPages = useApp((s) => s.pages);
+  const catAssign = useCategories((s) => s.byType.page);
+  const categories = useCategories((s) => s.categories);
+  const catColor = useMemo(() => new Map(categories.map((c) => [c.id, c.color])), [categories]);
+  useEffect(() => {
+    if (!useCategories.getState().categories.length) void useCategories.getState().load();
+  }, []);
   const openPage = useApp((s) => s.openPage);
   const fail = useApp((s) => s.fail);
   const [links, setLinks] = useState<[string, string][] | null>(null);
@@ -166,6 +173,10 @@ export function GraphView({ focus }: { focus?: string }) {
   const vb = `${cam.x - w / 2 / cam.k} ${cam.y - h / 2 / cam.k} ${w / cam.k} ${h / cam.k}`;
   const nodes = graph.ids.map((id) => nodesRef.current.get(id)).filter((n): n is GNode => !!n);
   const dim = (id: string) => (near ? !near.has(id) : matches ? !matches.has(id) : false);
+  const colorOf = (id: string) => {
+    const c = catAssign[id]?.[0];
+    return c ? catColor.get(c) : undefined;
+  };
   const forced = (n: GNode) => n.id === active || (matches?.has(n.id) ?? false) || (near?.has(n.id) ?? false);
   const labelText = (n: GNode) => {
     const p = byId.get(n.id);
@@ -261,7 +272,7 @@ export function GraphView({ focus }: { focus?: string }) {
                   onPointerLeave={() => setHover((x) => (x === n.id ? null : x))}
                 >
                   <title>{displayTitle(byId.get(n.id))}</title>
-                  <circle r={r} />
+                  <circle r={r} style={colorOf(n.id) && n.id !== active && n.id !== focus ? { fill: colorOf(n.id) } : undefined} />
                   {showLabel(n) && (
                     <text y={r + 13 / cam.k} fontSize={12 / cam.k}>
                       {labelText(n)}

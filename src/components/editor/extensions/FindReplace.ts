@@ -14,10 +14,18 @@ export const findKey = new PluginKey<FindState>("findReplace");
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+/** Sans accents, caractère par caractère (même longueur : les positions restent justes). */
+const foldChars = (s: string) =>
+  Array.from(s, (c) => {
+    const f = c.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    return f.length === c.length ? f : c;
+  }).join("");
+
 /** Positions des occurrences de `query` dans le texte du document (par bloc de texte). */
 export function findMatches(doc: PMNode, query: string, caseSensitive = false): { from: number; to: number }[] {
   if (!query) return [];
-  const re = new RegExp(escape(query), caseSensitive ? "g" : "gi");
+  // Sans « Respecter la casse », les accents sont ignorés aussi (cafe trouve café).
+  const re = new RegExp(escape(caseSensitive ? query : foldChars(query)), caseSensitive ? "g" : "gi");
   const out: { from: number; to: number }[] = [];
   doc.descendants((node, pos) => {
     if (!node.isTextblock) return true;
@@ -33,6 +41,7 @@ export function findMatches(doc: PMNode, query: string, caseSensitive = false): 
         text += "\ufffc";
       }
     });
+    if (!caseSensitive) text = foldChars(text);
     for (const m of text.matchAll(re)) {
       const a = map[m.index!];
       const b = map[m.index! + m[0].length - 1];

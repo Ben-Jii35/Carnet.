@@ -24,7 +24,7 @@ import { askMove } from "../common/MoveDialog";
 import { journalDateOf, openJournal } from "../../stores/journal";
 import { DayAgenda } from "./DayAgenda";
 import { sameDay } from "../agenda/dates";
-import { FindBar } from "./FindBar";
+import { FindBar, takePendingFind } from "./FindBar";
 import { HistoryDialog } from "../history/HistoryDialog";
 import { fromTiptapDoc, toMarkdownList, toSvg, toTiptapDoc } from "../mindmap/model";
 
@@ -72,6 +72,16 @@ export function PageView({ id }: { id: string }) {
   const mounted = (document.querySelector(".editor .ProseMirror") as (HTMLElement & { editor?: CoreEditor }) | null)?.editor;
   const editor = mounted && !mounted.isDestroyed ? mounted : editorState;
   const [find, setFind] = useState<null | "find" | "replace">(null);
+  const [findInit, setFindInit] = useState<string | undefined>();
+  // Arrivée depuis un résultat « Contenu » de la palette : la recherche s'ouvre sur le terme.
+  useEffect(() => {
+    if (!editorState) return;
+    const q = takePendingFind(id);
+    if (q) {
+      setFindInit(q);
+      setFind("find");
+    }
+  }, [editorState, id]);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [reload, setReload] = useState(0);
   const [outlineOpen, setOutlineOpen] = useState(() => localStorage.getItem("carnet.outline") === "1");
@@ -534,7 +544,18 @@ export function PageView({ id }: { id: string }) {
         {!canvas && <Backlinks key={`bl-${id}-${reload}`} pageId={id} title={page.title} />}
       </div>
       {menu && <ContextMenu {...menu} items={items} onClose={() => setMenu(null)} />}
-      {find && isDoc && editor && <FindBar key={`fb-${id}`} editor={editor} withReplace={find === "replace"} onClose={() => setFind(null)} />}
+      {find && isDoc && editor && (
+        <FindBar
+          key={`fb-${id}`}
+          editor={editor}
+          withReplace={find === "replace"}
+          initial={findInit}
+          onClose={() => {
+            setFind(null);
+            setFindInit(undefined);
+          }}
+        />
+      )}
       {outlineOpen && isDoc && !aiOpen && <Outline key={`ol-${id}`} editor={editor} onClose={() => toggleOutline(false)} />}
       {aiOpen && !folder && <AiPanel key={id} page={page} editor={editor ?? editorRef.current} onClose={() => setAiOpen(false)} />}
       {historyOpen && <HistoryDialog page={page} onClose={() => setHistoryOpen(false)} onRestored={() => setReload((r) => r + 1)} />}
