@@ -901,3 +901,13 @@ button.chip:hover { color: var(--fg); border-color: var(--accent); }
 .tpl-card:hover { border-color: var(--accent); background: var(--bg-hover); }
 .tpl-icon { font-size: 22px; line-height: 1; color: var(--fg-muted); }
 .tpl-head { font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--fg-muted); margin: 16px 0 8px; }
+
+/* Choix d'icône */
+.emoji-picker { position: absolute; z-index: 10; top: 100%; width: 340px; background: var(--bg-elev); border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--shadow); padding: 8px; }
+.emoji-top { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.emoji-top .input { flex: 1; font-size: 13px; }
+.emoji-scroll { max-height: 280px; overflow: auto; }
+.emoji-group { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--fg-muted); margin: 6px 2px 2px; }
+.emoji-grid-in { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; }
+.emoji-grid-in button { font-size: 21px; height: 36px; border-radius: 6px; }
+.emoji-grid-in button:hover { background: var(--bg-hover); }
