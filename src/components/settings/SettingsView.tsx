@@ -125,7 +125,7 @@ const SECTIONS: Section[] = [
     icon: "settings",
     group: "Application",
     description: "Thème, couleur, taille du texte, police, écriture et démarrage.",
-    keywords: "typographie guillemets ecriture apparence theme clair sombre systeme couleur accent taille texte police largeur demarrage ouverture derniere page raccourci global capture rapide orthographe correcteur fautes",
+    keywords: "typographie guillemets ecriture apparence theme clair sombre systeme couleur accent taille texte police largeur demarrage ouverture derniere page raccourci global capture rapide orthographe correcteur fautes machine a ecrire focus defilement",
     Component: () => (
       <>
         <Appearance />
