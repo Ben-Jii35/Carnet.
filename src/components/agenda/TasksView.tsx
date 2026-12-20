@@ -43,16 +43,11 @@ export const REPEAT_OPTIONS: [string, string][] = [
 ];
 export const repeatLabel = (r: string | null) => REPEAT_OPTIONS.find(([v]) => v === r)?.[1] ?? (r ? "Répétition personnalisée" : "");
 
-function TaskRow({ task, selected, onSelect, sub }: { task: Task; selected: boolean; onSelect: () => void; sub?: boolean }) {
-  const { pages, openPage } = useApp();
-  const allTasks = useAgenda((s) => s.tasks);
-  const children = allTasks.filter((t) => t.parentId === task.id);
-  const page = task.pageId ? pages.find((p) => p.id === task.pageId) : undefined;
-  const group = taskGroup(task.due);
-  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+/** Actions rapides d'une tâche (clic droit) : reporter, prioriser, supprimer. */
+export function taskMenuItems(task: Task): MenuItem[] {
   const { updateTask, deleteTask } = useAgenda.getState();
   const today = new Date();
-  const items: MenuItem[] = [
+  return [
     { label: "Aujourd'hui", onClick: () => void updateTask(task.id, { due: rescheduleDue(task.due, today) }) },
     { label: "Demain", onClick: () => void updateTask(task.id, { due: rescheduleDue(task.due, addDays(today, 1)) }) },
     { label: "Lundi prochain", onClick: () => void updateTask(task.id, { due: rescheduleDue(task.due, nextMonday(today)) }) },
@@ -62,6 +57,16 @@ function TaskRow({ task, selected, onSelect, sub }: { task: Task; selected: bool
       : { label: "Priorité haute", onClick: () => void updateTask(task.id, { priority: 3 }) },
     { label: "Supprimer", danger: true, onClick: () => void deleteTask(task.id) },
   ];
+}
+
+function TaskRow({ task, selected, onSelect, sub }: { task: Task; selected: boolean; onSelect: () => void; sub?: boolean }) {
+  const { pages, openPage } = useApp();
+  const allTasks = useAgenda((s) => s.tasks);
+  const children = allTasks.filter((t) => t.parentId === task.id);
+  const page = task.pageId ? pages.find((p) => p.id === task.pageId) : undefined;
+  const group = taskGroup(task.due);
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const items = taskMenuItems(task);
   return (
     <div
       className={`task-row${selected ? " selected" : ""}${task.done ? " is-done" : ""}${sub ? " sub" : ""}`}

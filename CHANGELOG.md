@@ -15,7 +15,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 - Saisie rapide des tâches : comprend aussi « dans 3 jours », « dans 2 semaines », « la semaine prochaine » et les dates « 24/12 ».
 - **Ce coffre en chiffres** (Paramètres → À propos) : pages, dossiers, bases, tâches terminées, favoris.
 - **Double-clic sur une image** : affichage en grand (clic ou Échap pour fermer).
-- **Clic droit sur une tâche** : reporter à aujourd’hui, demain ou lundi prochain (l’heure est gardée), retirer l’échéance, priorité haute, supprimer.
+- **Clic droit sur une tâche** (vue Tâches et note du jour) : reporter à aujourd’hui, demain ou lundi prochain (l’heure est gardée), retirer l’échéance, priorité haute, supprimer.
 - **Export HTML** (menu de la page) : un seul fichier, images incluses, lisible dans n’importe quel navigateur (thème clair ou sombre).
 - **Capture rapide depuis n’importe où** : raccourci global `Ctrl Alt N` (`Cmd Option N` sur Mac), à activer dans Paramètres → Général. Il fait apparaître Carnet avec la palette ouverte pour noter une idée, une tâche ou une page.
 - **Revue de la semaine** (`Ctrl K` ou « Nouvelle page ») : une page qui réunit les notes du jour, les pages travaillées, les tâches faites et en retard des 7 derniers jours, avec un bilan à remplir.
