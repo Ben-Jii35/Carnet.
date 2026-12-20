@@ -231,3 +231,24 @@ fn unlinked_mentions_and_link_first_mention() {
     assert!(search::unlinked_mentions(&v.conn, &target.id, 10).unwrap().is_empty());
     assert_eq!(pages::backlinks(&v.conn, &target.id).unwrap().len(), 1);
 }
+
+#[test]
+fn checkboxes_from_pages_and_toggle() {
+    use carnet_lib::checklist;
+    let (_dir, mut v) = new_vault();
+    let a = pages::create(&v.conn, None, "Courses", "document").unwrap();
+    let item = |t: &str, c: bool| json!({"type":"taskItem","attrs":{"checked":c},"content":[{"type":"paragraph","content":[{"type":"text","text":t}]}]});
+    let mut nested = item("Fruits", false);
+    nested["content"].as_array_mut().unwrap().push(json!({"type":"taskList","content":[item("Pommes", true), item("Poires", false)]}));
+    let d = json!({"type":"doc","content":[{"type":"taskList","content":[item("Pain", true), nested]}]});
+    pages::save_content(&mut v.conn, &a.id, &d).unwrap();
+    let open = checklist::list(&v.conn, false, 100).unwrap();
+    assert_eq!(open.iter().map(|c| (c.index, c.text.as_str())).collect::<Vec<_>>(), vec![(1, "Fruits"), (3, "Poires")]);
+    assert_eq!(checklist::list(&v.conn, true, 100).unwrap().len(), 4);
+    // Mauvais texte attendu = la page a changé : refus.
+    assert!(checklist::set(&mut v.conn, &a.id, 3, "Pommes", true).is_err());
+    checklist::set(&mut v.conn, &a.id, 3, "Poires", true).unwrap();
+    let open = checklist::list(&v.conn, false, 100).unwrap();
+    assert_eq!(open.len(), 1);
+    assert_eq!(open[0].text, "Fruits");
+}

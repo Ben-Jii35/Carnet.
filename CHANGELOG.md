@@ -25,6 +25,8 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 - **Note du jour** : flèches veille / lendemain et « Aujourd'hui » en haut de chaque note du jour, et choix de son modèle (Paramètres → Accueil) parmi tes modèles.
 - **Déplacer vers…** (clic droit dans la barre latérale, menu de la page ou palette) : recherche d'un dossier ou d'une page cible au clavier, ou retour à la racine.
 - **Accueil** : bloc « Note du jour » qui montre les dernières lignes de la note d'aujourd'hui (titres, cases cochées ou non) et se met à jour après chaque capture.
+- **Tâches → « Dans tes pages »** : toutes les cases à cocher non cochées écrites dans tes pages, groupées par page, cochables sans ouvrir la page (protégé si la page a changé entre-temps).
+- Raccourcis `Ctrl Maj J` (note du jour) et `Ctrl Maj G` (graphe).
 - **Mode focus** (`Ctrl Maj F`, Échap pour quitter) : barre latérale masquée, barre du haut qui n'apparaît qu'au survol.
 - **Apparence** : couleur d'accent (7 teintes), taille du texte, largeur et police des pages.
 

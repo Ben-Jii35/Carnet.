@@ -25,6 +25,9 @@ export const api = {
   pageBacklinks: (id: string) => invoke<T.PageMeta[]>("page_backlinks", { id }),
   pageUnlinkedMentions: (id: string) => invoke<T.SearchHit[]>("page_unlinked_mentions", { id }),
   pageLinkMention: (source: string, target: string) => invoke<boolean>("page_link_mention", { source, target }),
+  pageCheckboxes: (includeChecked = false) => invoke<T.PageCheckbox[]>("page_checkboxes", { includeChecked }),
+  pageCheckboxSet: (pageId: string, index: number, text: string, checked: boolean) =>
+    invoke<void>("page_checkbox_set", { pageId, index, text, checked }),
   pageLinksAll: () => invoke<[string, string][]>("page_links_all"),
   pageMove: (id: string, parentId: string | null, index: number) =>
     invoke<T.PageMeta>("page_move", { id, parentId, index }),

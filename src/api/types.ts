@@ -358,3 +358,13 @@ export interface ImportedFile {
   title: string;
   markdown: string;
 }
+
+export interface PageCheckbox {
+  pageId: string;
+  title: string;
+  icon: string | null;
+  index: number;
+  text: string;
+  checked: boolean;
+  pageUpdatedAt: number;
+}

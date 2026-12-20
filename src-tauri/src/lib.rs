@@ -5,6 +5,7 @@ pub mod ai;
 pub mod app_config;
 pub mod backup;
 pub mod categories;
+pub mod checklist;
 pub mod commands;
 pub mod crypto;
 pub mod databases;
@@ -111,6 +112,8 @@ pub fn run() {
             commands::page_set_cover,
             commands::page_backlinks,
             commands::page_links_all,
+            commands::page_checkboxes,
+            commands::page_checkbox_set,
             commands::page_unlinked_mentions,
             commands::page_link_mention,
             commands::file_info,

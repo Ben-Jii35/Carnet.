@@ -10,6 +10,7 @@ import { TrashView } from "./components/trash/TrashView";
 import { TasksView } from "./components/agenda/TasksView";
 import { CalendarView } from "./components/agenda/CalendarView";
 import { GraphView } from "./components/graph/GraphView";
+import { openJournal } from "./stores/journal";
 import { CategoryView } from "./components/categories/CategoryView";
 import { Icon } from "./components/common/Icon";
 import { PromptHost } from "./components/common/prompt";
@@ -67,6 +68,14 @@ export default function App() {
       if (mod && e.key === "\\") {
         e.preventDefault();
         useApp.getState().toggleSidebar();
+      }
+      if (mod && e.shiftKey && e.key.toLowerCase() === "j" && useApp.getState().vault) {
+        e.preventDefault();
+        void openJournal();
+      }
+      if (mod && e.shiftKey && e.key.toLowerCase() === "g" && useApp.getState().vault) {
+        e.preventDefault();
+        useApp.getState().setView({ kind: "graph" });
       }
       if (mod && e.key.toLowerCase() === "n" && useApp.getState().vault) {
         e.preventDefault();
