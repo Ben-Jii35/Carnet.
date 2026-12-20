@@ -6,6 +6,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ### Ajouté
 
+- Clic droit sur une tâche : « Dupliquer » et « Ouvrir la page liée ».
 - **Déplacer la sélection dans une sous-page** (bouton de la barre de mise en forme) : le texte part dans une nouvelle page, remplacé par un lien.
 - Palette : « Aller au titre : … » pour sauter à un titre de la page ouverte.
 - Palette : « Copier la sélection en Markdown ».

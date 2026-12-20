@@ -55,6 +55,17 @@ export function taskMenuItems(task: Task): MenuItem[] {
     task.priority === 3
       ? { label: "Retirer la priorité", onClick: () => void updateTask(task.id, { priority: 0 }) }
       : { label: "Priorité haute", onClick: () => void updateTask(task.id, { priority: 3 }) },
+    {
+      label: "Dupliquer",
+      onClick: () =>
+        void useAgenda
+          .getState()
+          .createTask({ title: task.title, notes: task.notes, done: false, priority: task.priority, due: task.due, pageId: task.pageId, parentId: task.parentId, rrule: task.rrule ?? null })
+          .then((t) => t && useApp.getState().toast("Tâche dupliquée")),
+    },
+    ...(task.pageId && useApp.getState().pages.some((p) => p.id === task.pageId && p.trashedAt === null)
+      ? [{ label: "Ouvrir la page liée", onClick: () => useApp.getState().openPage(task.pageId!) }]
+      : []),
     { label: "Supprimer", danger: true, onClick: () => void deleteTask(task.id) },
   ];
 }
