@@ -963,3 +963,4 @@ button.chip:hover { color: var(--fg); border-color: var(--accent); }
 /* Lecture seule */
 .readonly-chip { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--fg-muted); background: var(--bg-hover); border: 1px solid var(--border); border-radius: 999px; padding: 3px 10px; cursor: pointer; }
 .readonly-chip:hover { color: var(--fg); }
+body:has(.editor .ProseMirror[contenteditable="false"]) .drag-grip { display: none !important; }
