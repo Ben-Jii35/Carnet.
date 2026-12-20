@@ -279,6 +279,21 @@ export function SearchPalette() {
       ...(exact
         ? []
         : [{ key: "c:page", section: "Créer" as const, label: `Page « ${text} »`, icon: <Icon name="plus" size={15} />, run: close(() => void useApp.getState().createPage(null, "document", text)) }]),
+      ...(() => {
+        const v = useApp.getState().view;
+        const parent = v.kind === "page" ? live.find((p) => p.id === v.id && p.kind !== "database") : undefined;
+        return parent
+          ? [
+              {
+                key: "c:subpage",
+                section: "Créer" as const,
+                label: `Sous-page « ${text} » dans ${displayTitle(parent)}`,
+                icon: <Icon name="page" size={15} />,
+                run: close(() => void useApp.getState().createPage(parent.id, "document", text)),
+              },
+            ]
+          : [];
+      })(),
       {
         key: "c:task",
         section: "Créer",
