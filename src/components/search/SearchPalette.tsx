@@ -19,6 +19,7 @@ import { useReadOnly } from "../../stores/readOnly";
 import { openWeeklyReview } from "../../stores/review";
 import type { Editor } from "@tiptap/core";
 import { scrollToHeading } from "../editor/anchor";
+import { extractSelectionToPage } from "../editor/extractPage";
 import { foldKey, hiddenRanges } from "../editor/extensions/HeadingFold";
 
 /** Affiche l'extrait FTS5 en surlignant les termes trouvés (`[[…]]`). */
@@ -89,6 +90,9 @@ function actions(): Action[] {
               return n.type.name !== "heading";
             });
             return [
+              ...(ed.state.selection.empty || !ed.isEditable
+                ? []
+                : [{ label: "Déplacer la sélection dans une sous-page", icon: "page" as IconName, run: () => void extractSelectionToPage(ed, (s.view as { id: string }).id) }]),
               { label: "Replier toutes les sections", icon: "outline" as IconName, run: () => ed.commands.foldAll() },
               { label: "Déplier toutes les sections", icon: "outline" as IconName, run: () => ed.commands.unfoldAll() },
               ...[...headings].map(([h, isHidden]) => ({
