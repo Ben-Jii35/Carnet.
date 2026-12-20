@@ -433,6 +433,7 @@ const SHORTCUTS: [string, string][] = [
   ["/", "Menu des blocs dans l'éditeur"],
   ["@", "Lier une autre page ou une date (@demain, @25 déc)"],
   [":cafe", "Insérer un emoji"],
+  ["↑ ↓ → ← / F2", "Parcourir l'arborescence des pages, renommer"],
   ["Ctrl + clic", "Ouvrir un lien web dans le navigateur"],
   ["Alt ↑ / Alt ↓", "Monter / descendre le bloc ou l'élément de liste"],
   ["Ctrl Maj D", "Dupliquer le bloc"],

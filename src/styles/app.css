@@ -947,3 +947,5 @@ button.chip:hover { color: var(--fg); border-color: var(--accent); }
 .crash h2 { margin: 0; }
 .crash-detail { white-space: pre-wrap; font-family: var(--mono); font-size: 12.5px; background: var(--bg-elev); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; color: var(--fg-muted); max-height: 160px; overflow: auto; }
 .tpl-vars { margin-top: 14px; }
+.tree-row[role=treeitem]:focus { outline: none; }
+.tree-row[role=treeitem]:focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 60%, transparent); outline-offset: -2px; }
