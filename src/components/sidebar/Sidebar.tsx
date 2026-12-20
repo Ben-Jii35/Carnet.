@@ -12,7 +12,7 @@ import { ContextMenu, type MenuItem } from "../common/ContextMenu";
 import { Icon, kindIcon } from "../common/Icon";
 import { open } from "@tauri-apps/plugin-dialog";
 import { markdownToDoc } from "../editor/markdown";
-import { BUILTIN_TEMPLATES, createFromTemplate } from "../../stores/templates";
+import { openTemplatePicker } from "../common/TemplatePicker";
 import { VaultSwitcher } from "./VaultSwitcher";
 import { importFolder } from "../../stores/vaultExport";
 
@@ -69,15 +69,13 @@ export function Sidebar() {
   const [menu, setMenu] = useState<{ x: number; y: number; page: PageMeta } | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [newMenu, setNewMenu] = useState<{ x: number; y: number } | null>(null);
-  const userTemplates = pages.filter((p) => p.isTemplate && p.trashedAt === null);
   const newItems: MenuItem[] = [
     { label: "Page vide", onClick: () => createPage(null) },
     { label: "Dossier", onClick: () => createPage(null, "folder") },
     { label: "Base de données", onClick: () => createDatabase(null) },
     { label: "Dessin", onClick: () => createPage(null, "drawing") },
     { label: "Carte mentale", onClick: () => createPage(null, "mindmap") },
-    ...BUILTIN_TEMPLATES.map((t) => ({ label: `Modèle : ${t.title}`, onClick: () => createFromTemplate(t) })),
-    ...userTemplates.map((t) => ({ label: `Modèle : ${displayTitle(t)}`, onClick: () => createFromTemplate(t) })),
+    { label: "Depuis un modèle…", onClick: openTemplatePicker },
     { label: "Importer du Markdown…", onClick: importMarkdown },
     { label: "Importer un dossier (Obsidian, Notion…)…", onClick: () => void importFolder() },
   ];

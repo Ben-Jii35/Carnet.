@@ -67,6 +67,86 @@ export const BUILTIN_TEMPLATES: BuiltinTemplate[] = [
       ],
     }),
   },
+  {
+    key: "semaine",
+    title: "Revue de la semaine",
+    icon: "🗓",
+    doc: () => ({
+      type: "doc",
+      content: [
+        h(2, "Ce qui s'est bien passé"),
+        bullets(""),
+        h(2, "Ce qui a coincé"),
+        bullets(""),
+        h(2, "Appris cette semaine"),
+        p(),
+        h(2, "Trois priorités pour la semaine prochaine"),
+        tasks("", "", ""),
+      ],
+    }),
+  },
+  {
+    key: "lecture",
+    title: "Fiche de lecture",
+    icon: "📖",
+    doc: () => ({
+      type: "doc",
+      content: [
+        { type: "paragraph", content: [{ type: "text", marks: [{ type: "bold" }], text: "Auteur : " }] },
+        { type: "paragraph", content: [{ type: "text", marks: [{ type: "bold" }], text: "Note : " }, { type: "text", text: "☆☆☆☆☆" }] },
+        h(2, "En une phrase"),
+        p(),
+        h(2, "Idées clés"),
+        bullets("", ""),
+        h(2, "Citations"),
+        { type: "blockquote", content: [p()] },
+        h(2, "Ce que j'en retiens"),
+        p(),
+      ],
+    }),
+  },
+  {
+    key: "recette",
+    title: "Recette",
+    icon: "🍲",
+    doc: () => ({
+      type: "doc",
+      content: [
+        { type: "paragraph", content: [{ type: "text", marks: [{ type: "bold" }], text: "Pour : " }, { type: "text", text: "4 personnes · " }, { type: "text", marks: [{ type: "bold" }], text: "Temps : " }] },
+        h(2, "Ingrédients"),
+        tasks("", "", ""),
+        h(2, "Préparation"),
+        { type: "orderedList", content: ["", ""].map((t) => ({ type: "listItem", content: [p(t)] })) },
+        h(2, "Astuces"),
+        p(),
+      ],
+    }),
+  },
+  {
+    key: "voyage",
+    title: "Voyage",
+    icon: "✈️",
+    doc: () => ({
+      type: "doc",
+      content: [
+        { type: "paragraph", content: [{ type: "text", marks: [{ type: "bold" }], text: "Dates : " }] },
+        h(2, "À réserver"),
+        tasks("Transport", "Logement", "Assurance"),
+        h(2, "Valise"),
+        tasks("Papiers d'identité", "Chargeurs", ""),
+        h(2, "Programme"),
+        bullets(""),
+        h(2, "Budget"),
+        {
+          type: "table",
+          content: [
+            { type: "tableRow", content: ["Poste", "Prévu", "Réel"].map((t) => ({ type: "tableHeader", content: [p(t)] })) },
+            ...[0, 1].map(() => ({ type: "tableRow", content: [0, 1, 2].map(() => ({ type: "tableCell", content: [p()] })) })),
+          ],
+        },
+      ],
+    }),
+  },
 ];
 
 const today = () => new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });

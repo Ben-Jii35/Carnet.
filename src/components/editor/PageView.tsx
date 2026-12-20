@@ -19,6 +19,7 @@ import { FolderView } from "../folder/FolderView";
 import { PageProps } from "../categories/PageProps";
 import { Outline } from "../outline/Outline";
 import { Backlinks } from "./Backlinks";
+import { EmojiPicker } from "../common/EmojiPicker";
 import { askMove } from "../common/MoveDialog";
 import { journalDateOf, openJournal } from "../../stores/journal";
 import { sameDay } from "../agenda/dates";
@@ -55,7 +56,6 @@ async function svgToPng(svg: string): Promise<Blob> {
 import { docToMarkdown } from "./markdown";
 import { SaveIndicator } from "./SaveIndicator";
 
-const EMOJIS = "📄 📝 📒 📚 💡 ✅ 📌 🎯 🚀 🧠 🗂 📅 💼 🏠 ✈️ 🍳 🎵 🎨 🔬 💻 🌱 ⭐ ❤️ 🔥".split(" ");
 const IMAGE_EXTENSIONS = ["png", "jpg", "jpeg", "gif", "webp", "avif"];
 
 const safeFileName = (s: string) => s.replace(/[<>:"/\\|?*\u0000-\u001f]/g, "_").trim() || "page";
@@ -445,7 +445,7 @@ export function PageView({ id }: { id: string }) {
         <div className="page-head">
           <div className="page-head-actions">
             {!page.icon && (
-              <button className="ghost-action" onClick={() => setEmojiOpen((o) => !o)}>
+              <button className="ghost-action" data-emoji-toggle onClick={() => setEmojiOpen((o) => !o)}>
                 Ajouter une icône
               </button>
             )}
@@ -457,24 +457,11 @@ export function PageView({ id }: { id: string }) {
           </div>
           <div className="icon-slot">
             {page.icon && (
-              <button className="page-icon" onClick={() => setEmojiOpen((o) => !o)}>
+              <button className="page-icon" data-emoji-toggle onClick={() => setEmojiOpen((o) => !o)}>
                 {page.icon}
               </button>
             )}
-            {emojiOpen && (
-              <div className="emoji-grid">
-                {EMOJIS.map((e) => (
-                  <button key={e} onClick={() => setIcon(e)}>
-                    {e}
-                  </button>
-                ))}
-                {page.icon && (
-                  <button className="emoji-remove" onClick={() => setIcon(null)}>
-                    Retirer
-                  </button>
-                )}
-              </div>
-            )}
+            {emojiOpen && <EmojiPicker onPick={setIcon} onRemove={page.icon ? () => setIcon(null) : undefined} onClose={() => setEmojiOpen(false)} />}
           </div>
           <textarea
             ref={titleRef}

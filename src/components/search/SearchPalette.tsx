@@ -9,6 +9,7 @@ import { Icon, kindIcon, type IconName } from "../common/Icon";
 import { createDatabase } from "../sidebar/Sidebar";
 import { matchScore } from "./match";
 import { askMove } from "../common/MoveDialog";
+import { BUILTIN_TEMPLATES, createFromTemplate } from "../../stores/templates";
 
 /** Affiche l'extrait FTS5 en surlignant les termes trouvés (`[[…]]`). */
 export function Snippet({ text }: { text: string }) {
@@ -52,6 +53,7 @@ function actions(): Action[] {
     { label: "Nouveau dessin", icon: "pen", run: create("drawing") },
     { label: "Nouvelle carte mentale", icon: "mindmap", run: create("mindmap") },
     { label: "Nouveau dossier", icon: "folder", run: create("folder") },
+    ...BUILTIN_TEMPLATES.filter((t) => t.key !== "journal").map((t) => ({ label: `Nouvelle page : ${t.title}`, icon: "template" as IconName, run: () => void createFromTemplate(t) })),
     { label: "Note du jour", icon: "calendar", hint: "Ctrl Maj J", run: () => void openJournal() },
     ...(s.view.kind === "page"
       ? [
