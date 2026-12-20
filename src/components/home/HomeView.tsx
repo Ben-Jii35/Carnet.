@@ -236,6 +236,25 @@ export function HomeView() {
               )}
             </section>
           )}
+          {show("recent") && (
+            <section className="home-card">
+              <div className="home-card-head">
+                <h3>
+                  <Icon name="clock" size={15} /> Récentes
+                </h3>
+              </div>
+              {recent.length === 0 && <p className="muted small">Aucune page pour l'instant.</p>}
+              {recent.map((p) => (
+                <button key={p.id} className="home-page" onClick={() => openPage(p.id)}>
+                  <span className="tree-icon">{p.icon ?? <Icon name={kindIcon(p.kind)} size={15} />}</span>
+                  <span className="grow ellipsis">{displayTitle(p)}</span>
+                  {p.isLocked && <Icon name="lock" size={12} className="muted" />}
+                  <span className="muted small">{relativeTime(p.updatedAt)}</span>
+                </button>
+              ))}
+            </section>
+          )}
+
           {show("scratch") && vault && <Scratchpad vaultId={vault.id} />}
         </div>
 
@@ -281,25 +300,6 @@ export function HomeView() {
           )}
 
           {show("journal") && <JournalPreview />}
-
-          {show("recent") && (
-            <section className="home-card">
-              <div className="home-card-head">
-                <h3>
-                  <Icon name="clock" size={15} /> Récentes
-                </h3>
-              </div>
-              {recent.length === 0 && <p className="muted small">Aucune page pour l'instant.</p>}
-              {recent.map((p) => (
-                <button key={p.id} className="home-page" onClick={() => openPage(p.id)}>
-                  <span className="tree-icon">{p.icon ?? <Icon name={kindIcon(p.kind)} size={15} />}</span>
-                  <span className="grow ellipsis">{displayTitle(p)}</span>
-                  {p.isLocked && <Icon name="lock" size={12} className="muted" />}
-                  <span className="muted small">{relativeTime(p.updatedAt)}</span>
-                </button>
-              ))}
-            </section>
-          )}
 
           {show("favorites") && (
             <section className="home-card">

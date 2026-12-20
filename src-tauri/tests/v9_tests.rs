@@ -1,7 +1,7 @@
 //! Tests V9 : historique des versions et duplication de pages.
 
 use carnet_lib::crypto::KdfParams;
-use carnet_lib::{db, locked, pages, vault::Vault, versions};
+use carnet_lib::{db, locked, pages, trash, vault::Vault, versions};
 use serde_json::json;
 use tempfile::TempDir;
 
@@ -251,4 +251,23 @@ fn checkboxes_from_pages_and_toggle() {
     let open = checklist::list(&v.conn, false, 100).unwrap();
     assert_eq!(open.len(), 1);
     assert_eq!(open[0].text, "Fruits");
+}
+
+#[test]
+fn trash_auto_purge_keeps_recent_pages() {
+    let (_dir, mut v) = new_vault();
+    let old = pages::create(&v.conn, None, "Ancienne", "document").unwrap();
+    let recent = pages::create(&v.conn, None, "Récente", "document").unwrap();
+    pages::trash(&v.conn, &old.id).unwrap();
+    pages::trash(&v.conn, &recent.id).unwrap();
+    // L'ancienne a été jetée il y a 40 jours.
+    v.conn.execute("UPDATE pages SET trashed_at = trashed_at - ?2 WHERE id = ?1", rusqlite::params![old.id, 40_i64 * 86_400_000]).unwrap();
+    let cutoff = carnet_lib::util::now_ms() - 30 * 86_400_000;
+    let r = trash::purge_before(&mut v, cutoff).unwrap();
+    assert_eq!(r.pages_deleted, 1);
+    let left = trash::list(&v.conn).unwrap().pages;
+    assert_eq!(left.len(), 1);
+    assert_eq!(left[0].id, recent.id);
+    // Rien d'assez vieux : rien ne bouge.
+    assert_eq!(trash::purge_before(&mut v, cutoff).unwrap().pages_deleted, 0);
 }

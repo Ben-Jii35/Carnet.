@@ -136,6 +136,7 @@ pub fn run() {
             commands::page_duplicate,
             commands::trash_list,
             commands::trash_empty,
+            commands::trash_purge_older,
             commands::file_import_path,
             commands::file_import_bytes,
             commands::files_scan,

@@ -404,8 +404,36 @@ function TreeItem(props: {
           onMenu(e, p);
         }}
         onDoubleClick={() => setRenaming(p.id)}
+        tabIndex={renaming === p.id ? -1 : 0}
+        role="treeitem"
+        aria-expanded={node.children.length ? isOpen : undefined}
+        data-page-id={p.id}
+        onKeyDown={(e) => {
+          if (e.target !== e.currentTarget) return;
+          const rows = () => [...document.querySelectorAll<HTMLElement>(".sidebar .tree-row[role=treeitem]")];
+          const focusRow = (el?: HTMLElement | null) => el && (e.preventDefault(), el.focus(), el.scrollIntoView({ block: "nearest" }));
+          if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+            const list = rows();
+            focusRow(list[list.indexOf(e.currentTarget) + (e.key === "ArrowDown" ? 1 : -1)]);
+          } else if (e.key === "ArrowRight" && node.children.length) {
+            e.preventDefault();
+            if (!isOpen) toggle(p.id, true);
+            else focusRow(rows()[rows().indexOf(e.currentTarget) + 1]);
+          } else if (e.key === "ArrowLeft") {
+            e.preventDefault();
+            if (isOpen && node.children.length) toggle(p.id, false);
+            else if (p.parentId) focusRow(document.querySelector<HTMLElement>(`.sidebar .tree-row[data-page-id="${p.parentId}"]`));
+          } else if (e.key === "Enter") {
+            e.preventDefault();
+            openPage(p.id);
+          } else if (e.key === "F2") {
+            e.preventDefault();
+            setRenaming(p.id);
+          }
+        }}
       >
         <button
+          tabIndex={-1}
           className={`twisty${node.children.length ? "" : " empty"}`}
           aria-label={isOpen ? "Replier" : "Déplier"}
           onClick={(e) => {

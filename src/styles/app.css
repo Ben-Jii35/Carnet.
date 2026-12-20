@@ -947,3 +947,11 @@ button.chip:hover { color: var(--fg); border-color: var(--accent); }
 .crash h2 { margin: 0; }
 .crash-detail { white-space: pre-wrap; font-family: var(--mono); font-size: 12.5px; background: var(--bg-elev); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; color: var(--fg-muted); max-height: 160px; overflow: auto; }
 .tpl-vars { margin-top: 14px; }
+.tree-row[role=treeitem]:focus { outline: none; }
+.tree-row[role=treeitem]:focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 60%, transparent); outline-offset: -2px; }
+.page-tasks h4 { display: flex; align-items: center; gap: 8px; }
+.page-tasks h4 .link-btn { margin-left: auto; text-transform: none; letter-spacing: 0; font-weight: 500; }
+.page-tasks + .backlinks { margin-top: 20px; }
+.cal-cell { position: relative; }
+.cal-journal { position: absolute; top: 5px; right: 5px; width: 20px; height: 20px; border-radius: 5px; display: grid; place-items: center; color: var(--accent); opacity: 0.75; }
+.cal-journal:hover { opacity: 1; background: var(--bg-hover); }

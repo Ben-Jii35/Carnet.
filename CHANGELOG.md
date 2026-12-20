@@ -5,6 +5,10 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 ## [Non publié]
 
 ### Ajouté
+- **Notes du jour dans le calendrier** : une icône dans la case du mois ouvre la note de ce jour.
+- **Vidage automatique de la corbeille** (désactivé par défaut) : après 7, 30 ou 90 jours, réglé par coffre dans Paramètres → Coffre et sauvegardes.
+- **Tâches liées en bas de page** : les tâches rattachées à une page s'y affichent, cochables.
+- **Barre latérale au clavier** : `↑ ↓` pour parcourir les pages, `→ ←` pour déplier ou replier, `Entrée` pour ouvrir, `F2` pour renommer.
 - **Rechercher dans la page sans accents** : `cafe` trouve « café » (sauf avec « Respecter la casse »).
 - **Recherche jusqu'au mot** : ouvrir un résultat « Contenu » de `Ctrl K` ouvre la page avec le terme surligné et amené à l'écran.
 - **Import Obsidian amélioré** : l'en-tête YAML est retiré et les `[[liens]]` (avec alias ou section) deviennent de vrais liens entre pages, rétroliens et graphe compris.
