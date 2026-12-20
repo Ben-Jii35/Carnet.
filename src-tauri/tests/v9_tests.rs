@@ -271,3 +271,19 @@ fn trash_auto_purge_keeps_recent_pages() {
     // Rien d'assez vieux : rien ne bouge.
     assert_eq!(trash::purge_before(&mut v, cutoff).unwrap().pages_deleted, 0);
 }
+
+#[test]
+fn reorder_children_keeps_updated_at() {
+    let (_dir, mut v) = new_vault();
+    let parent = pages::create(&v.conn, None, "Dossier", "folder").unwrap();
+    let b = pages::create(&v.conn, Some(&parent.id), "B", "document").unwrap();
+    let a = pages::create(&v.conn, Some(&parent.id), "A", "document").unwrap();
+    let outsider = pages::create(&v.conn, None, "Ailleurs", "document").unwrap();
+    pages::reorder(&mut v.conn, Some(&parent.id), &[a.id.clone(), b.id.clone(), outsider.id.clone()]).unwrap();
+    let all = pages::list(&v.conn).unwrap();
+    let get = |id: &str| all.iter().find(|p| p.id == id).unwrap().clone();
+    assert!(get(&a.id).position < get(&b.id).position);
+    assert_eq!(get(&a.id).updated_at, a.updated_at);
+    // Une page qui n'est pas un enfant du dossier n'est pas touchée.
+    assert_eq!(get(&outsider.id).position, outsider.position);
+}

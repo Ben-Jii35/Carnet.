@@ -195,6 +195,11 @@ pub fn page_move(state: St, id: String, parent_id: Option<String>, index: usize)
 }
 
 #[tauri::command]
+pub fn page_reorder(state: St, parent_id: Option<String>, ids: Vec<String>) -> Result<()> {
+    state.with_vault(|v| pages::reorder(&mut v.conn, parent_id.as_deref(), &ids))
+}
+
+#[tauri::command]
 pub fn page_trash(state: St, id: String) -> Result<()> {
     state.with_vault(|v| pages::trash(&v.conn, &id))
 }
