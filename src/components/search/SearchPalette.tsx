@@ -29,6 +29,7 @@ import { extractSelectionToPage, pageFromClipboard } from "../editor/extractPage
 import { docToMarkdown } from "../editor/markdown";
 import { listAt, sortListTr, type ListSort } from "../editor/listSort";
 import { foldKey, hiddenRanges } from "../editor/extensions/HeadingFold";
+import { t as tl } from "../../i18n";
 
 /** Affiche l'extrait FTS5 en surlignant les termes trouvés (`[[…]]`). */
 export function Snippet({ text }: { text: string }) {
@@ -61,30 +62,30 @@ function actions(): Action[] {
   const s = useApp.getState();
   const create = (kind: PageKind) => () => s.createPage(null, kind);
   const settings = (tab: SettingsTab, label: string, icon: IconName): Action => ({
-    label: `Paramètres : ${label}`,
+    label: tl("Paramètres : {0}", label),
     icon,
     run: () => s.setView({ kind: "settings", tab }),
   });
   const dark = document.documentElement.dataset.theme === "dark";
   return [
-    { label: "Nouvelle page", icon: "plus", hint: "Ctrl N", run: create("document") },
-    { label: "Nouvelle base de données", icon: "table", run: () => void createDatabase(null) },
-    { label: "Nouveau dessin", icon: "pen", run: create("drawing") },
-    { label: "Nouvelle carte mentale", icon: "mindmap", run: create("mindmap") },
-    { label: "Nouveau dossier", icon: "folder", run: create("folder") },
-    ...BUILTIN_TEMPLATES.filter((t) => t.key !== "journal").map((t) => ({ label: `Nouvelle page : ${t.title}`, icon: "template" as IconName, run: () => void createFromTemplate(t) })),
-    { label: "Nouvelle page depuis le presse-papiers", icon: "page", run: () => void pageFromClipboard() },
-    { label: "Note du jour", icon: "calendar", hint: "Ctrl Maj J", run: () => void openJournal() },
-    { label: "Revue de la semaine", icon: "calendar", run: () => void openWeeklyReview() },
+    { label: tl("Nouvelle page"), icon: "plus", hint: tl("Ctrl N"), run: create("document") },
+    { label: tl("Nouvelle base de données"), icon: "table", run: () => void createDatabase(null) },
+    { label: tl("Nouveau dessin"), icon: "pen", run: create("drawing") },
+    { label: tl("Nouvelle carte mentale"), icon: "mindmap", run: create("mindmap") },
+    { label: tl("Nouveau dossier"), icon: "folder", run: create("folder") },
+    ...BUILTIN_TEMPLATES.filter((t) => t.key !== "journal").map((t) => ({ label: tl("Nouvelle page : {0}", t.title), icon: "template" as IconName, run: () => void createFromTemplate(t) })),
+    { label: tl("Nouvelle page depuis le presse-papiers"), icon: "page", run: () => void pageFromClipboard() },
+    { label: tl("Note du jour"), icon: "calendar", hint: tl("Ctrl Maj J"), run: () => void openJournal() },
+    { label: tl("Revue de la semaine"), icon: "calendar", run: () => void openWeeklyReview() },
     ...(s.view.kind === "page"
       ? [
-          { label: "Déplacer la page vers…", icon: "folder" as IconName, run: () => askMove((s.view as { id: string }).id) },
+          { label: tl("Déplacer la page vers…"), icon: "folder" as IconName, run: () => askMove((s.view as { id: string }).id) },
           {
-            label: "Copier le lien vers la page",
+            label: tl("Copier le lien vers la page"),
             icon: "link" as IconName,
             run: () => {
               const pg = s.pages.find((p) => p.id === (s.view as { id: string }).id);
-              if (pg) void navigator.clipboard.writeText(`[[${pg.title}]]`).then(() => s.toast("Lien copié : colle-le dans une autre page"), s.fail);
+              if (pg) void navigator.clipboard.writeText(`[[${pg.title}]]`).then(() => s.toast(tl("Lien copié : colle-le dans une autre page")), s.fail);
             },
           },
           ...(() => {
@@ -92,7 +93,7 @@ function actions(): Action[] {
             return pg && !pg.isLocked && pg.kind !== "database" && pg.kind !== "folder"
               ? [
                   {
-                    label: "Dupliquer la page",
+                    label: tl("Dupliquer la page"),
                     icon: "page" as IconName,
                     run: () =>
                       void flush(pg.id)
@@ -100,14 +101,14 @@ function actions(): Action[] {
                         .then(async (p) => {
                           await s.refreshPages();
                           s.openPage(p.id);
-                          s.toast("Page dupliquée");
+                          s.toast(tl("Page dupliquée"));
                         })
                         .catch(s.fail),
                   },
                 ]
               : [];
           })(),
-          { label: "Voir la page dans le graphe", icon: "graph" as IconName, run: () => s.setView({ kind: "graph", focus: (s.view as { id: string }).id }) },
+          { label: tl("Voir la page dans le graphe"), icon: "graph" as IconName, run: () => s.setView({ kind: "graph", focus: (s.view as { id: string }).id }) },
           ...(() => {
             const ed = (document.querySelector(".editor .ProseMirror") as (HTMLElement & { editor?: Editor }) | null)?.editor;
             if (!ed || ed.isDestroyed) return [];
@@ -121,16 +122,16 @@ function actions(): Action[] {
             return [
               ...(ed.state.selection.empty || !ed.isEditable
                 ? []
-                : [{ label: "Déplacer la sélection dans une sous-page", icon: "page" as IconName, run: () => void extractSelectionToPage(ed, (s.view as { id: string }).id) }]),
+                : [{ label: tl("Déplacer la sélection dans une sous-page"), icon: "page" as IconName, run: () => void extractSelectionToPage(ed, (s.view as { id: string }).id) }]),
               ...(ed.state.selection.empty
                 ? []
                 : [
                     {
-                      label: "Copier la sélection en Markdown",
+                      label: tl("Copier la sélection en Markdown"),
                       icon: "download" as IconName,
                       run: () => {
                         const md = docToMarkdown({ type: "doc", content: ed.state.selection.content().content.toJSON() });
-                        void navigator.clipboard.writeText(md.trim() + "\n").then(() => s.toast("Sélection copiée en Markdown"), s.fail);
+                        void navigator.clipboard.writeText(md.trim() + "\n").then(() => s.toast(tl("Sélection copiée en Markdown")), s.fail);
                       },
                     },
                   ]),
@@ -143,14 +144,14 @@ function actions(): Action[] {
                   ed.commands.focus();
                 };
                 return [
-                  { label: "Trier la liste de A à Z", icon: "arrowDown" as IconName, run: sort("alpha") },
-                  ...(list.node.type.name === "taskList" ? [{ label: "Trier la liste : cases cochées en bas", icon: "arrowDown" as IconName, run: sort("checkedLast") }] : []),
+                  { label: tl("Trier la liste de A à Z"), icon: "arrowDown" as IconName, run: sort("alpha") },
+                  ...(list.node.type.name === "taskList" ? [{ label: tl("Trier la liste : cases cochées en bas"), icon: "arrowDown" as IconName, run: sort("checkedLast") }] : []),
                 ];
               })(),
-              { label: "Replier toutes les sections", icon: "outline" as IconName, run: () => ed.commands.foldAll() },
-              { label: "Déplier toutes les sections", icon: "outline" as IconName, run: () => ed.commands.unfoldAll() },
+              { label: tl("Replier toutes les sections"), icon: "outline" as IconName, run: () => ed.commands.foldAll() },
+              { label: tl("Déplier toutes les sections"), icon: "outline" as IconName, run: () => ed.commands.unfoldAll() },
               ...[...headings].map(([h, isHidden]) => ({
-                label: `Aller au titre : ${h}`,
+                label: tl("Aller au titre : {0}", h),
                 icon: "outline" as IconName,
                 run: () => {
                   if (isHidden) ed.commands.unfoldAll();
@@ -165,54 +166,54 @@ function actions(): Action[] {
           (() => {
             const id = (s.view as { id: string }).id;
             const ro = useReadOnly.getState().ids.includes(id);
-            return { label: ro ? "Autoriser les modifications de la page" : "Passer la page en lecture seule", icon: "lock" as IconName, run: () => useReadOnly.getState().toggle(id) };
+            return { label: ro ? tl("Autoriser les modifications de la page") : tl("Passer la page en lecture seule"), icon: "lock" as IconName, run: () => useReadOnly.getState().toggle(id) };
           })(),
         ]
       : []),
     {
-      label: "Ouvrir une page au hasard",
+      label: tl("Ouvrir une page au hasard"),
       icon: "sparkle",
       run: () => {
         const pool = s.pages.filter((p) => p.trashedAt === null && p.kind !== "folder" && !p.isTemplate && !p.isLocked);
         const pick = pool[Math.floor(Math.random() * pool.length)];
         if (pick) s.openPage(pick.id);
-        else s.toast("Aucune page à ouvrir");
+        else s.toast(tl("Aucune page à ouvrir"));
       },
     },
-    { label: "Exporter tout le coffre en Markdown", icon: "download", run: () => void exportVault() },
+    { label: tl("Exporter tout le coffre en Markdown"), icon: "download", run: () => void exportVault() },
     {
-      label: "Enregistrer une page web…",
+      label: tl("Enregistrer une page web…"),
       icon: "link",
       run: async () => {
-        const url = await askText({ title: "Enregistrer une page web", label: "Adresse", placeholder: "https://…", confirmLabel: "Enregistrer" });
+        const url = await askText({ title: tl("Enregistrer une page web"), label: tl("Adresse"), placeholder: "https://…", confirmLabel: tl("Enregistrer") });
         if (url?.trim()) void clipUrl(url);
       },
     },
-    { label: "Importer depuis Notion, Obsidian ou Markdown…", icon: "upload", run: openImportDialog },
-    { label: "Importer un export Notion (.zip)", icon: "archive", run: () => void importFolder("notion") },
-    { label: "Importer un CSV en base de données (Excel, Notion…)", icon: "table", run: () => void importCsv() },
-    ...(s.back.length ? [{ label: "Revenir en arrière", icon: "chevronRight" as IconName, hint: "Ctrl [", run: s.goBack }] : []),
-    { label: "Aller à l'accueil", icon: "home", run: () => s.setView({ kind: "home" }) },
-    { label: "Aller aux tâches", icon: "tasks", run: () => s.setView({ kind: "tasks" }) },
-    { label: "Aller au calendrier", icon: "calendar", run: () => s.setView({ kind: "calendar" }) },
-    { label: "Ouvrir le graphe des pages", icon: "graph", hint: "Ctrl Maj G", run: () => s.setView({ kind: "graph" }) },
-    { label: "Ouvrir la corbeille", icon: "trash", run: () => s.setView({ kind: "trash" }) },
-    { label: dark ? "Passer au thème clair" : "Passer au thème sombre", icon: "palette", run: () => s.setTheme(dark ? "light" : "dark") },
-    { label: s.sidebarPinned ? "Replier la barre latérale" : "Afficher la barre latérale", icon: "panelLeft", hint: "Ctrl \\", run: s.toggleSidebar },
-    { label: "Quoi de neuf dans Carnet", icon: "sparkle", run: openWhatsNew },
-    { label: s.focusMode ? "Quitter le mode focus" : "Mode focus (écriture sans distraction)", icon: "eye", hint: "Ctrl Maj F", run: () => s.setFocusMode(!s.focusMode) },
+    { label: tl("Importer depuis Notion, Obsidian ou Markdown…"), icon: "upload", run: openImportDialog },
+    { label: tl("Importer un export Notion (.zip)"), icon: "archive", run: () => void importFolder("notion") },
+    { label: tl("Importer un CSV en base de données (Excel, Notion…)"), icon: "table", run: () => void importCsv() },
+    ...(s.back.length ? [{ label: tl("Revenir en arrière"), icon: "chevronRight" as IconName, hint: tl("Ctrl ["), run: s.goBack }] : []),
+    { label: tl("Aller à l'accueil"), icon: "home", run: () => s.setView({ kind: "home" }) },
+    { label: tl("Aller aux tâches"), icon: "tasks", run: () => s.setView({ kind: "tasks" }) },
+    { label: tl("Aller au calendrier"), icon: "calendar", run: () => s.setView({ kind: "calendar" }) },
+    { label: tl("Ouvrir le graphe des pages"), icon: "graph", hint: tl("Ctrl Maj G"), run: () => s.setView({ kind: "graph" }) },
+    { label: tl("Ouvrir la corbeille"), icon: "trash", run: () => s.setView({ kind: "trash" }) },
+    { label: dark ? tl("Passer au thème clair") : tl("Passer au thème sombre"), icon: "palette", run: () => s.setTheme(dark ? "light" : "dark") },
+    { label: s.sidebarPinned ? tl("Replier la barre latérale") : tl("Afficher la barre latérale"), icon: "panelLeft", hint: tl("Ctrl \\"), run: s.toggleSidebar },
+    { label: tl("Quoi de neuf dans Carnet"), icon: "sparkle", run: openWhatsNew },
+    { label: s.focusMode ? tl("Quitter le mode focus") : tl("Mode focus (écriture sans distraction)"), icon: "eye", hint: tl("Ctrl Maj F"), run: () => s.setFocusMode(!s.focusMode) },
     ...(s.unlocked.size > 0
-      ? [{ label: "Reverrouiller toutes les pages", icon: "lock" as IconName, run: () => void s.relockAll().catch(s.fail) }]
+      ? [{ label: tl("Reverrouiller toutes les pages"), icon: "lock" as IconName, run: () => void s.relockAll().catch(s.fail) }]
       : []),
-    { label: "Paramètres", icon: "settings", hint: "Ctrl ,", run: () => s.setView({ kind: "settings" }) },
-    settings("general", "Apparence et démarrage", "settings"),
-    settings("sidebar", "Barre latérale", "panelLeft"),
+    { label: tl("Paramètres"), icon: "settings", hint: tl("Ctrl ,"), run: () => s.setView({ kind: "settings" }) },
+    settings("general", tl("Apparence et démarrage"), "settings"),
+    settings("sidebar", tl("Barre latérale"), "panelLeft"),
     settings("home", "Accueil", "home"),
-    settings("vault", "Coffre et sauvegardes", "folder"),
-    settings("organisation", "Catégories et propriétés", "tag"),
-    settings("security", "Pages verrouillées", "lock"),
-    settings("ai", "Assistant IA", "sparkle"),
-    settings("shortcuts", "Raccourcis clavier", "keyboard"),
+    settings("vault", tl("Coffre et sauvegardes"), "folder"),
+    settings("organisation", tl("Catégories et propriétés"), "tag"),
+    settings("security", tl("Pages verrouillées"), "lock"),
+    settings("ai", tl("Assistant IA"), "sparkle"),
+    settings("shortcuts", tl("Raccourcis clavier"), "keyboard"),
   ];
 }
 
@@ -315,11 +316,11 @@ export function SearchPalette() {
     const isUrl = /^(https?:\/\/)?[\w-]+(\.[\w-]+)+(\/\S*)?$/i.test(text) && !/\s/.test(text);
     const create: Item[] = [
       ...(isUrl
-        ? [{ key: "c:clip", section: "Créer" as const, label: `Enregistrer la page web ${text}`, icon: <Icon name="link" size={15} />, run: close(() => void clipUrl(text)) }]
+        ? [{ key: "c:clip", section: "Créer" as const, label: tl("Enregistrer la page web {0}", text), icon: <Icon name="link" size={15} />, run: close(() => void clipUrl(text)) }]
         : []),
       ...(exact
         ? []
-        : [{ key: "c:page", section: "Créer" as const, label: `Page « ${text} »`, icon: <Icon name="plus" size={15} />, run: close(() => void useApp.getState().createPage(null, "document", text)) }]),
+        : [{ key: "c:page", section: "Créer" as const, label: tl("Page « {0} »", text), icon: <Icon name="plus" size={15} />, run: close(() => void useApp.getState().createPage(null, "document", text)) }]),
       ...(() => {
         const v = useApp.getState().view;
         const parent = v.kind === "page" ? live.find((p) => p.id === v.id && p.kind !== "database") : undefined;
@@ -328,7 +329,7 @@ export function SearchPalette() {
               {
                 key: "c:subpage",
                 section: "Créer" as const,
-                label: `Sous-page « ${text} » dans ${displayTitle(parent)}`,
+                label: tl("Sous-page « {0} » dans {1}", text, displayTitle(parent)),
                 icon: <Icon name="page" size={15} />,
                 run: close(() => void useApp.getState().createPage(parent.id, "document", text)),
               },
@@ -338,21 +339,21 @@ export function SearchPalette() {
       {
         key: "c:task",
         section: "Créer",
-        label: `Tâche « ${quick.title || text} »`,
+        label: tl("Tâche « {0} »", quick.title || text),
         icon: <Icon name="tasks" size={15} />,
         hint: [quick.due ? dueLabel(quick.due) : "", quick.rrule ? repeatLabel(quick.rrule).toLowerCase() : ""].filter(Boolean).join(" · ") || undefined,
         run: close(async () => {
           const t = await useAgenda.getState().createTask({ title: quick.title || text, notes: "", done: false, priority: quick.priority, due: quick.due, pageId: null, rrule: quick.rrule ?? null });
-          if (t) useApp.getState().toast(t.due ? `Tâche créée, pour ${dueLabel(t.due)}` : "Tâche créée");
+          if (t) useApp.getState().toast(t.due ? tl("Tâche créée, pour {0}", dueLabel(t.due)) : tl("Tâche créée"));
         }),
       },
       {
         key: "c:journal",
         section: "Créer",
-        label: `Ajouter à la note du jour : « ${text} »`,
+        label: tl("Ajouter à la note du jour : « {0} »", text),
         icon: <Icon name="pen" size={15} />,
         run: close(async () => {
-          if (await appendToJournal(text)) useApp.getState().toast("Ajouté à la note du jour");
+          if (await appendToJournal(text)) useApp.getState().toast(tl("Ajouté à la note du jour"));
         }),
       },
     ];
@@ -372,8 +373,8 @@ export function SearchPalette() {
           <input
             autoFocus
             className="palette-input"
-            placeholder="Rechercher une page, un texte, une action (>) ou une catégorie (#)…"
-            aria-label="Rechercher"
+            placeholder={tl("Rechercher une page, un texte, une action (>) ou une catégorie (#)…")}
+            aria-label={tl("Rechercher")}
             value={q}
             onChange={(e) => setQ(e.target.value)}
             onKeyDown={(e) => {
@@ -391,10 +392,10 @@ export function SearchPalette() {
           />
         </div>
         <div className="palette-results" ref={listRef}>
-          {query.trim() && items.length === 0 && <p className="muted pad">Aucun résultat.</p>}
+          {query.trim() && items.length === 0 && <p className="muted pad">{tl("Aucun résultat.")}</p>}
           {items.map((it, i) => (
             <div key={it.key}>
-              {(i === 0 || items[i - 1].section !== it.section) && <div className="palette-section">{it.section}</div>}
+              {(i === 0 || items[i - 1].section !== it.section) && <div className="palette-section">{tl(it.section)}</div>}
               <button className={`hit${i === sel ? " selected" : ""}`} onMouseEnter={() => setSel(i)} onClick={it.run}>
                 <span className="hit-row">
                   <span className="hit-icon">{it.icon}</span>
@@ -409,19 +410,19 @@ export function SearchPalette() {
         <div className="palette-foot muted small">
           <span>
             <kbd>↑</kbd>
-            <kbd>↓</kbd> naviguer
+            <kbd>↓</kbd> {tl("naviguer")}
           </span>
           <span>
-            <kbd>⏎</kbd> ouvrir
+            <kbd>⏎</kbd> {tl("ouvrir")}
           </span>
           <span>
             <kbd>&gt;</kbd> actions
           </span>
           <span>
-            <kbd>#</kbd> catégories
+            <kbd>#</kbd> {tl("catégories")}
           </span>
           <span>
-            <kbd>Échap</kbd> fermer
+            <kbd>{tl("Échap")}</kbd> {tl("fermer")}
           </span>
         </div>
       </div>

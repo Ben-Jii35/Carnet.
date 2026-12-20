@@ -27,7 +27,8 @@ import {
 } from "./dates";
 import { EventDialog, type EventTarget } from "./EventDialog";
 import { TaskCheck, TaskDetail } from "./TasksView";
-import { journalTitle } from "../home/format";
+import { journalTitles } from "../home/format";
+import { t as tl } from "../../i18n";
 
 const COLORS = ["#d9730d", "#2f7fc1", "#448361", "#9065b0", "#c14c8a", "#787774", "#c94335", "#c29a0c"];
 const HOUR_PX = 44;
@@ -170,8 +171,8 @@ function MonthView(props: {
             <button className="cal-daynum" title={dayLabel(d)} onClick={() => onShowWeek(d)}>
               {d.getDate()}
             </button>
-            {journals.has(journalTitle(d)) && (
-              <button className="cal-journal" title="Ouvrir la note du jour" onClick={() => openPage(journals.get(journalTitle(d))!)}>
+            {journalTitles(d).some((x) => journals.has(x)) && (
+              <button className="cal-journal" title={tl("Ouvrir la note du jour")} onClick={() => openPage(journalTitles(d).map((x) => journals.get(x)).find(Boolean)!)}>
                 <Icon name="pen" size={12} />
               </button>
             )}
@@ -181,7 +182,7 @@ function MonthView(props: {
               ))}
               {extra > 0 && (
                 <button className="cal-more" onClick={() => onShowWeek(d)}>
-                  {extra + 1} de plus
+                  {extra + 1} {tl("de plus")}
                 </button>
               )}
             </div>
@@ -228,7 +229,7 @@ function WeekView(props: {
         ))}
       </div>
       <div className="cal-week-allday">
-        <div className="cal-gutter small muted">journée</div>
+        <div className="cal-gutter small muted">{tl("journée")}</div>
         {days.map((d) => (
           <div
             key={d.toISOString()}
@@ -334,24 +335,24 @@ function CalendarsPanel({ showTasks, setShowTasks }: { showTasks: boolean; setSh
   };
 
   const exportIcs = async (ids: string[], includeTasks: boolean, name: string) => {
-    const dest = await save({ title: "Exporter en iCalendar", defaultPath: `${name}.ics`, filters: [{ name: "iCalendar", extensions: ["ics"] }] });
+    const dest = await save({ title: tl("Exporter en iCalendar"), defaultPath: `${name}.ics`, filters: [{ name: "iCalendar", extensions: ["ics"] }] });
     if (!dest) return;
     try {
       await api.icsExport(dest, ids, includeTasks);
-      toast("Calendrier exporté");
+      toast(tl("Calendrier exporté"));
     } catch (e) {
       fail(e);
     }
   };
 
   const importIcs = async () => {
-    const picked = await open({ multiple: false, title: "Importer un calendrier", filters: [{ name: "iCalendar", extensions: ["ics", "ical", "ifb", "icalendar"] }] });
+    const picked = await open({ multiple: false, title: tl("Importer un calendrier"), filters: [{ name: "iCalendar", extensions: ["ics", "ical", "ifb", "icalendar"] }] });
     if (typeof picked !== "string") return;
     try {
       const r = await api.icsImport(picked);
       await Promise.all([loadCalendars(), loadTasks()]);
       bumpEvents();
-      toast(`${r.events} événement(s) et ${r.tasks} tâche(s) importés`);
+      toast(tl("{0} événement(s) et {1} tâche(s) importés", r.events, r.tasks));
     } catch (e) {
       fail(e);
     }
@@ -359,10 +360,10 @@ function CalendarsPanel({ showTasks, setShowTasks }: { showTasks: boolean; setSh
 
   const subscribe = async () => {
     const url = await askText({
-      title: "S'abonner à un calendrier",
-      label: "Adresse du calendrier (.ics ou webcal://)",
+      title: tl("S'abonner à un calendrier"),
+      label: tl("Adresse du calendrier (.ics ou webcal://)"),
       placeholder: "https://… ou webcal://…",
-      confirmLabel: "S'abonner",
+      confirmLabel: tl("S'abonner"),
     });
     if (!url?.trim()) return;
     setBusy("subscribe");
@@ -370,7 +371,7 @@ function CalendarsPanel({ showTasks, setShowTasks }: { showTasks: boolean; setSh
       const c = await api.icsSubscribe(url.trim(), null);
       await loadCalendars();
       bumpEvents();
-      toast(`Abonné à « ${c.name} » (${c.eventCount} événement(s))`);
+      toast(tl("Abonné à « {0} » ({1} événement(s))", c.name, c.eventCount));
     } catch (e) {
       fail(e);
     } finally {
@@ -393,25 +394,25 @@ function CalendarsPanel({ showTasks, setShowTasks }: { showTasks: boolean; setSh
 
   const menuItems = (c: Calendar): MenuItem[] => [
     {
-      label: "Renommer…",
+      label: tl("Renommer…"),
       onClick: async () => {
-        const n = await askText({ title: "Renommer le calendrier", initial: c.name, confirmLabel: "Renommer" });
+        const n = await askText({ title: tl("Renommer le calendrier"), initial: c.name, confirmLabel: tl("Renommer") });
         if (n?.trim()) update(c, { name: n.trim() });
       },
     },
-    { label: "Couleur…", onClick: () => setColorFor(c.id) },
-    ...(c.source === "subscription" ? [{ label: "Actualiser maintenant", onClick: () => refresh(c) }] : []),
-    { label: "Exporter en .ics…", onClick: () => exportIcs([c.id], false, c.name) },
-    { label: "Supprimer…", danger: true, onClick: () => setDeleting(c) },
+    { label: tl("Couleur…"), onClick: () => setColorFor(c.id) },
+    ...(c.source === "subscription" ? [{ label: tl("Actualiser maintenant"), onClick: () => refresh(c) }] : []),
+    { label: tl("Exporter en .ics…"), onClick: () => exportIcs([c.id], false, c.name) },
+    { label: tl("Supprimer…"), danger: true, onClick: () => setDeleting(c) },
   ];
 
   return (
     <aside className="cal-side">
-      <h4 className="side-heading">Calendriers</h4>
+      <h4 className="side-heading">{tl("Calendriers")}</h4>
       {calendars.map((c) => (
         <div key={c.id}>
           <div className="cal-row">
-            <label className="cal-toggle" title={c.visible ? "Masquer" : "Afficher"}>
+            <label className="cal-toggle" title={c.visible ? tl("Masquer") : tl("Afficher")}>
               <input type="checkbox" checked={c.visible} onChange={(e) => update(c, { visible: e.target.checked })} />
               <span className="cal-swatch" style={{ ["--cal" as string]: c.color }}>
                 {c.visible && <Icon name="check" size={11} />}
@@ -419,11 +420,11 @@ function CalendarsPanel({ showTasks, setShowTasks }: { showTasks: boolean; setSh
               <span className="cal-name">{c.name}</span>
             </label>
             {c.source === "subscription" && (
-              <button className={`icon-btn tiny${busy === c.id ? " spin" : ""}`} title="Actualiser l'abonnement" onClick={() => refresh(c)}>
+              <button className={`icon-btn tiny${busy === c.id ? " spin" : ""}`} title={tl("Actualiser l'abonnement")} onClick={() => refresh(c)}>
                 <Icon name="refresh" size={13} />
               </button>
             )}
-            <button className="icon-btn tiny" title="Options" onClick={(e) => setMenu({ x: e.clientX - 160, y: e.clientY + 6, cal: c })}>
+            <button className="icon-btn tiny" title={tl("Options")} onClick={(e) => setMenu({ x: e.clientX - 160, y: e.clientY + 6, cal: c })}>
               <Icon name="more" size={14} />
             </button>
           </div>
@@ -434,7 +435,7 @@ function CalendarsPanel({ showTasks, setShowTasks }: { showTasks: boolean; setSh
                   key={col}
                   className={`cal-swatch big${col === c.color ? " on" : ""}`}
                   style={{ ["--cal" as string]: col }}
-                  aria-label={`Couleur ${col}`}
+                  aria-label={tl("Couleur {0}", col)}
                   onClick={() => {
                     setColorFor(null);
                     update(c, { color: col });
@@ -447,40 +448,40 @@ function CalendarsPanel({ showTasks, setShowTasks }: { showTasks: boolean; setSh
         </div>
       ))}
       <label className="check cal-tasks-toggle">
-        <input type="checkbox" checked={showTasks} onChange={(e) => setShowTasks(e.target.checked)} /> Afficher les tâches
+        <input type="checkbox" checked={showTasks} onChange={(e) => setShowTasks(e.target.checked)} /> {tl("Afficher les tâches")}
       </label>
       <div className="cal-side-actions">
         <button
           className="side-btn"
           onClick={async () => {
-            const n = await askText({ title: "Nouveau calendrier", label: "Nom", confirmLabel: "Créer" });
+            const n = await askText({ title: tl("Nouveau calendrier"), label: tl("Nom"), confirmLabel: tl("Créer") });
             if (!n?.trim()) return;
             await api.calendarCreate(n.trim()).catch(fail);
             loadCalendars();
           }}
         >
-          <Icon name="plus" className="ico" /> Nouveau calendrier
+          <Icon name="plus" className="ico" /> {tl("Nouveau calendrier")}
         </button>
         <button className="side-btn" onClick={importIcs}>
-          <Icon name="upload" className="ico" /> Importer un fichier .ics…
+          <Icon name="upload" className="ico" /> {tl("Importer un fichier .ics…")}
         </button>
         <button className="side-btn" onClick={subscribe} disabled={busy === "subscribe"}>
-          <Icon name="link" className="ico" /> {busy === "subscribe" ? "Abonnement…" : "S'abonner par adresse…"}
+          <Icon name="link" className="ico" /> {busy === "subscribe" ? tl("Abonnement…") : tl("S'abonner par adresse…")}
         </button>
         <button className="side-btn" onClick={() => exportIcs([], true, "Carnet")}>
-          <Icon name="download" className="ico" /> Tout exporter en .ics…
+          <Icon name="download" className="ico" /> {tl("Tout exporter en .ics…")}
         </button>
       </div>
       {menu && <ContextMenu x={menu.x} y={menu.y} items={menuItems(menu.cal)} onClose={() => setMenu(null)} />}
       {deleting && (
         <Confirm
-          title="Supprimer le calendrier"
+          title={tl("Supprimer le calendrier")}
           message={
             <p>
-              « {deleting.name} » et ses {deleting.eventCount} événement(s) seront supprimés. Les tâches ne sont pas touchées.
+              {tl("« {0} » et ses {1} événement(s) seront supprimés. Les tâches ne sont pas touchées.", deleting.name, deleting.eventCount)}
             </p>
           }
-          confirmLabel="Supprimer"
+          confirmLabel={tl("Supprimer")}
           danger
           onCancel={() => setDeleting(null)}
           onConfirm={async () => {
@@ -653,31 +654,31 @@ export function CalendarView() {
     <div className="agenda-page calendar-page">
       <header className="page-topbar">
         <nav className="crumbs">
-          <span className="crumb current">Calendrier</span>
+          <span className="crumb current">{tl("Calendrier")}</span>
         </nav>
       </header>
       <div className="cal-layout">
         <div className="cal-main">
           <div className="cal-toolbar">
             <div className="row">
-              <button className="btn small" title="Aujourd'hui (A)" onClick={() => setAnchor(startOfDay(new Date()))}>
-                Aujourd'hui
+              <button className="btn small" title={tl("Aujourd'hui (A)")} onClick={() => setAnchor(startOfDay(new Date()))}>
+                {tl("Aujourd'hui")}
               </button>
-              <button className="icon-btn" title="Précédent (←)" onClick={() => move(-1)}>
+              <button className="icon-btn" title={tl("Précédent (←)")} onClick={() => move(-1)}>
                 <Icon name="chevronRight" size={16} className="flip" />
               </button>
-              <button className="icon-btn" title="Suivant (→)" onClick={() => move(1)}>
+              <button className="icon-btn" title={tl("Suivant (→)")} onClick={() => move(1)}>
                 <Icon name="chevronRight" size={16} />
               </button>
               <h2 className="cal-title">{mode === "week" ? weekLabel(startOfWeek(anchor)) : monthLabel(anchor.getFullYear(), anchor.getMonth())}</h2>
             </div>
             <div className="row">
               <div className="segmented">
-                <button className={mode === "month" ? "on" : ""} title="Mois (M)" onClick={() => setMode("month")}>
-                  Mois
+                <button className={mode === "month" ? "on" : ""} title={tl("Mois (M)")} onClick={() => setMode("month")}>
+                  {tl("Mois")}
                 </button>
-                <button className={mode === "week" ? "on" : ""} title="Semaine (S)" onClick={() => setMode("week")}>
-                  Semaine
+                <button className={mode === "week" ? "on" : ""} title={tl("Semaine (S)")} onClick={() => setMode("week")}>
+                  {tl("Semaine")}
                 </button>
               </div>
               <button
@@ -689,7 +690,7 @@ export function CalendarView() {
                   newAt(sameDay(anchor, new Date()) || mode === "month" ? d : new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate(), 9), false);
                 }}
               >
-                <Icon name="plus" size={14} /> Événement
+                <Icon name="plus" size={14} /> {tl("Événement")}
               </button>
             </div>
           </div>

@@ -10,9 +10,10 @@ import { useCategories } from "../../stores/categories";
 import { CategoryChips, CategoryPicker } from "../categories/CategoryPicker";
 import { addDays, dueLabel, GROUP_LABELS, hasTime, nextMonday, parseQuickTask, rescheduleDue, taskGroup, toDateStr, type TaskGroup } from "./dates";
 import { ContextMenu, type MenuItem } from "../common/ContextMenu";
+import { t as tl } from "../../i18n";
 
 const GROUP_ORDER: TaskGroup[] = ["overdue", "today", "tomorrow", "week", "later", "none"];
-export const PRIORITY_LABELS = ["Aucune", "Basse", "Moyenne", "Haute"];
+export const PRIORITY_LABELS = [tl("Aucune"), tl("Basse"), tl("Moyenne"), tl("Haute")];
 
 export function TaskCheck({ task }: { task: Task }) {
   const updateTask = useAgenda((s) => s.updateTask);
@@ -21,7 +22,7 @@ export function TaskCheck({ task }: { task: Task }) {
       className={`task-check${task.done ? " done" : ""}`}
       role="checkbox"
       aria-checked={task.done}
-      title={task.done ? "Marquer comme à faire" : "Marquer comme terminée"}
+      title={task.done ? tl("Marquer comme à faire") : tl("Marquer comme terminée")}
       onClick={(e) => {
         e.stopPropagation();
         updateTask(task.id, { done: !task.done });
@@ -33,40 +34,40 @@ export function TaskCheck({ task }: { task: Task }) {
 }
 
 export const REPEAT_OPTIONS: [string, string][] = [
-  ["", "Ne se répète pas"],
-  ["FREQ=DAILY", "Chaque jour"],
-  ["FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR", "Chaque jour ouvré"],
-  ["FREQ=WEEKLY", "Chaque semaine"],
-  ["FREQ=WEEKLY;INTERVAL=2", "Toutes les deux semaines"],
-  ["FREQ=MONTHLY", "Chaque mois"],
-  ["FREQ=YEARLY", "Chaque année"],
+  ["", tl("Ne se répète pas")],
+  ["FREQ=DAILY", tl("Chaque jour")],
+  ["FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR", tl("Chaque jour ouvré")],
+  ["FREQ=WEEKLY", tl("Chaque semaine")],
+  ["FREQ=WEEKLY;INTERVAL=2", tl("Toutes les deux semaines")],
+  ["FREQ=MONTHLY", tl("Chaque mois")],
+  ["FREQ=YEARLY", tl("Chaque année")],
 ];
-export const repeatLabel = (r: string | null) => REPEAT_OPTIONS.find(([v]) => v === r)?.[1] ?? (r ? "Répétition personnalisée" : "");
+export const repeatLabel = (r: string | null) => REPEAT_OPTIONS.find(([v]) => v === r)?.[1] ?? (r ? tl("Répétition personnalisée") : "");
 
 /** Actions rapides d'une tâche (clic droit) : reporter, prioriser, supprimer. */
 export function taskMenuItems(task: Task): MenuItem[] {
   const { updateTask, deleteTask } = useAgenda.getState();
   const today = new Date();
   return [
-    { label: "Aujourd'hui", onClick: () => void updateTask(task.id, { due: rescheduleDue(task.due, today) }) },
-    { label: "Demain", onClick: () => void updateTask(task.id, { due: rescheduleDue(task.due, addDays(today, 1)) }) },
-    { label: "Lundi prochain", onClick: () => void updateTask(task.id, { due: rescheduleDue(task.due, nextMonday(today)) }) },
-    ...(task.due ? [{ label: "Retirer l'échéance", onClick: () => void updateTask(task.id, { due: null }) }] : []),
+    { label: tl("Aujourd'hui"), onClick: () => void updateTask(task.id, { due: rescheduleDue(task.due, today) }) },
+    { label: tl("Demain"), onClick: () => void updateTask(task.id, { due: rescheduleDue(task.due, addDays(today, 1)) }) },
+    { label: tl("Lundi prochain"), onClick: () => void updateTask(task.id, { due: rescheduleDue(task.due, nextMonday(today)) }) },
+    ...(task.due ? [{ label: tl("Retirer l'échéance"), onClick: () => void updateTask(task.id, { due: null }) }] : []),
     task.priority === 3
-      ? { label: "Retirer la priorité", onClick: () => void updateTask(task.id, { priority: 0 }) }
-      : { label: "Priorité haute", onClick: () => void updateTask(task.id, { priority: 3 }) },
+      ? { label: tl("Retirer la priorité"), onClick: () => void updateTask(task.id, { priority: 0 }) }
+      : { label: tl("Priorité haute"), onClick: () => void updateTask(task.id, { priority: 3 }) },
     {
-      label: "Dupliquer",
+      label: tl("Dupliquer"),
       onClick: () =>
         void useAgenda
           .getState()
           .createTask({ title: task.title, notes: task.notes, done: false, priority: task.priority, due: task.due, pageId: task.pageId, parentId: task.parentId, rrule: task.rrule ?? null })
-          .then((t) => t && useApp.getState().toast("Tâche dupliquée")),
+          .then((t) => t && useApp.getState().toast(tl("Tâche dupliquée"))),
     },
     ...(task.pageId && useApp.getState().pages.some((p) => p.id === task.pageId && p.trashedAt === null)
-      ? [{ label: "Ouvrir la page liée", onClick: () => useApp.getState().openPage(task.pageId!) }]
+      ? [{ label: tl("Ouvrir la page liée"), onClick: () => useApp.getState().openPage(task.pageId!) }]
       : []),
-    { label: "Supprimer", danger: true, onClick: () => void deleteTask(task.id) },
+    { label: tl("Supprimer"), danger: true, onClick: () => void deleteTask(task.id) },
   ];
 }
 
@@ -96,7 +97,7 @@ function TaskRow({ task, selected, onSelect, sub }: { task: Task; selected: bool
       <span className="task-title">{task.title}</span>
       <span className="task-meta">
         {children.length > 0 && (
-          <span className="task-subcount" title="Sous-tâches terminées">
+          <span className="task-subcount" title={tl("Sous-tâches terminées")}>
             <Icon name="tasks" size={12} /> {children.filter((c) => c.done).length}/{children.length}
           </span>
         )}
@@ -107,14 +108,14 @@ function TaskRow({ task, selected, onSelect, sub }: { task: Task; selected: bool
         )}
         <CategoryChips itemType="task" itemId={task.id} max={2} />
         {task.priority > 0 && (
-          <span className={`prio p${task.priority}`} title={`Priorité ${PRIORITY_LABELS[task.priority].toLowerCase()}`}>
+          <span className={`prio p${task.priority}`} title={tl("Priorité {0}", PRIORITY_LABELS[task.priority].toLowerCase())}>
             {"!".repeat(task.priority)}
           </span>
         )}
         {page && (
           <button
             className="task-page"
-            title="Ouvrir la page liée"
+            title={tl("Ouvrir la page liée")}
             onClick={(e) => {
               e.stopPropagation();
               openPage(page.id);
@@ -151,27 +152,27 @@ export function TaskDetail({ task, onClose }: { task: Task; onClose: () => void 
     <aside className="side-panel task-detail">
       <div className="ai-head">
         <span className="row">
-          <TaskCheck task={task} /> Tâche
+          <TaskCheck task={task} /> {tl("Tâche")}
         </span>
-        <button className="icon-btn" title="Fermer" onClick={onClose}>
+        <button className="icon-btn" title={tl("Fermer")} onClick={onClose}>
           <Icon name="close" size={15} />
         </button>
       </div>
       <input
         className="input big"
         value={title}
-        aria-label="Titre"
+        aria-label={tl("Titre")}
         onChange={(e) => setTitle(e.target.value)}
         onBlur={() => title.trim() && title !== task.title && updateTask(task.id, { title })}
         onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
       />
       <div className="form-grid">
-        <label htmlFor="task-date">Échéance</label>
+        <label htmlFor="task-date">{tl("Échéance")}</label>
         <div className="row">
           <input id="task-date" type="date" className="input" value={date} onChange={(e) => setDue(e.target.value, time)} />
-          <input type="time" className="input" value={time} disabled={!date} aria-label="Heure" onChange={(e) => setDue(date, e.target.value)} />
+          <input type="time" className="input" value={time} disabled={!date} aria-label={tl("Heure")} onChange={(e) => setDue(date, e.target.value)} />
         </div>
-        <label htmlFor="task-prio">Priorité</label>
+        <label htmlFor="task-prio">{tl("Priorité")}</label>
         <select id="task-prio" className="input" value={task.priority} onChange={(e) => updateTask(task.id, { priority: Number(e.target.value) })}>
           {PRIORITY_LABELS.map((l, i) => (
             <option key={l} value={i}>
@@ -179,13 +180,13 @@ export function TaskDetail({ task, onClose }: { task: Task; onClose: () => void 
             </option>
           ))}
         </select>
-        <label htmlFor="task-repeat">Répéter</label>
+        <label htmlFor="task-repeat">{tl("Répéter")}</label>
         <select
           id="task-repeat"
           className="input"
           value={task.rrule ?? ""}
           disabled={!task.due}
-          title={task.due ? undefined : "Choisis d'abord une échéance"}
+          title={task.due ? undefined : tl("Choisis d'abord une échéance")}
           onChange={(e) => updateTask(task.id, { rrule: e.target.value || null })}
         >
           {REPEAT_OPTIONS.map(([v, l]) => (
@@ -193,14 +194,14 @@ export function TaskDetail({ task, onClose }: { task: Task; onClose: () => void 
               {l}
             </option>
           ))}
-          {task.rrule && !REPEAT_OPTIONS.some(([v]) => v === task.rrule) && <option value={task.rrule}>Personnalisée</option>}
+          {task.rrule && !REPEAT_OPTIONS.some(([v]) => v === task.rrule) && <option value={task.rrule}>{tl("Personnalisée")}</option>}
         </select>
-        <label>Catégories</label>
-        <CategoryPicker itemType="task" itemId={task.id} label="Ajouter" />
-        <label htmlFor="task-page">Page liée</label>
+        <label>{tl("Catégories")}</label>
+        <CategoryPicker itemType="task" itemId={task.id} label={tl("Ajouter")} />
+        <label htmlFor="task-page">{tl("Page liée")}</label>
         <div className="row">
           <select id="task-page" className="input grow" value={task.pageId ?? ""} onChange={(e) => updateTask(task.id, { pageId: e.target.value || null })}>
-            <option value="">Aucune</option>
+            <option value="">{tl("Aucune")}</option>
             {choices.map((p) => (
               <option key={p.id} value={p.id}>
                 {displayTitle(p)}
@@ -208,7 +209,7 @@ export function TaskDetail({ task, onClose }: { task: Task; onClose: () => void 
             ))}
           </select>
           {task.pageId && (
-            <button className="icon-btn" title="Ouvrir la page" onClick={() => openPage(task.pageId!)}>
+            <button className="icon-btn" title={tl("Ouvrir la page")} onClick={() => openPage(task.pageId!)}>
               <Icon name="link" size={14} />
             </button>
           )}
@@ -217,7 +218,7 @@ export function TaskDetail({ task, onClose }: { task: Task; onClose: () => void 
       {!task.parentId && <Subtasks parent={task} />}
       <textarea
         className="input notes"
-        placeholder="Notes"
+        placeholder={tl("Notes")}
         value={notes}
         rows={6}
         onChange={(e) => setNotes(e.target.value)}
@@ -231,7 +232,7 @@ export function TaskDetail({ task, onClose }: { task: Task; onClose: () => void 
             onClose();
           }}
         >
-          Supprimer la tâche
+          {tl("Supprimer la tâche")}
         </button>
       </div>
     </aside>
@@ -251,7 +252,7 @@ function Subtasks({ parent }: { parent: Task }) {
   return (
     <div className="subtasks">
       <div className="field-label">
-        Sous-tâches {kids.length > 0 && `· ${kids.filter((k) => k.done).length}/${kids.length}`}
+        {tl("Sous-tâches")} {kids.length > 0 && `· ${kids.filter((k) => k.done).length}/${kids.length}`}
       </div>
       {kids.map((k) => (
         <div key={k.id} className={`subtask${k.done ? " is-done" : ""}`}>
@@ -259,11 +260,11 @@ function Subtasks({ parent }: { parent: Task }) {
           <input
             className="subtask-title"
             defaultValue={k.title}
-            aria-label="Sous-tâche"
+            aria-label={tl("Sous-tâche")}
             onBlur={(e) => e.target.value.trim() && e.target.value !== k.title && updateTask(k.id, { title: e.target.value })}
             onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
           />
-          <button className="icon-btn tiny" title="Supprimer" onClick={() => deleteTask(k.id)}>
+          <button className="icon-btn tiny" title={tl("Supprimer")} onClick={() => deleteTask(k.id)}>
             <Icon name="close" size={12} />
           </button>
         </div>
@@ -273,7 +274,7 @@ function Subtasks({ parent }: { parent: Task }) {
         <input
           className="subtask-title"
           value={text}
-          placeholder="Ajouter une sous-tâche"
+          placeholder={tl("Ajouter une sous-tâche")}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && add()}
         />
@@ -309,7 +310,7 @@ export function QuickAdd({ due, pageId, autoFocus, categoryId }: { due?: string;
         className="quick-input"
         value={text}
         autoFocus={autoFocus}
-        placeholder="Ajouter une tâche… ex. « Appeler Léa demain 14h ! »"
+        placeholder={tl("Ajouter une tâche… ex. « Appeler Léa demain 14h ! »")}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => e.key === "Enter" && submit()}
         onPaste={(e) => {
@@ -324,14 +325,14 @@ export function QuickAdd({ due, pageId, autoFocus, categoryId }: { due?: string;
               const t = await createTask({ title: p.title, notes: "", done: false, priority: p.priority, due: p.due ?? due ?? null, pageId: pageId ?? null, rrule: p.rrule ?? null });
               if (t && categoryId) await setItem("task", t.id, [categoryId]);
             }
-            useApp.getState().toast(`${lines.length} tâches ajoutées`);
+            useApp.getState().toast(tl("{0} tâches ajoutées", lines.length));
           })();
         }}
       />
       {text && (parsed.due || parsed.priority > 0 || parsed.rrule) && (
         <span className="quick-hint">
           {parsed.due && dueLabel(parsed.due)}
-          {parsed.priority > 0 && ` · priorité ${PRIORITY_LABELS[parsed.priority].toLowerCase()}`}
+          {parsed.priority > 0 && tl(" · priorité {0}", PRIORITY_LABELS[parsed.priority].toLowerCase())}
           {parsed.rrule && ` · ${repeatLabel(parsed.rrule).toLowerCase()}`}
         </span>
       )}
@@ -354,7 +355,7 @@ export function TasksView() {
     const today = toDateStr(new Date());
     const { updateTask } = useAgenda.getState();
     for (const t of items) if (t.due) await updateTask(t.id, { due: hasTime(t.due) ? `${today}T${t.due.split("T")[1]}` : today });
-    useApp.getState().toast(`${items.length} tâches reportées à aujourd'hui`);
+    useApp.getState().toast(tl("{0} tâches reportées à aujourd'hui", items.length));
   };
 
   useEffect(() => {
@@ -410,7 +411,7 @@ export function TasksView() {
 
   const clearDone = async () => {
     const n = await api.taskClearDone().catch(useApp.getState().fail);
-    if (typeof n === "number") useApp.getState().toast(`${n} tâche(s) supprimée(s)`);
+    if (typeof n === "number") useApp.getState().toast(tl("{0} tâche(s) supprimée(s)", n));
     await loadTasks();
   };
 
@@ -418,25 +419,25 @@ export function TasksView() {
     <div className={`agenda-page${sel ? " with-panel" : ""}`}>
       <header className="page-topbar">
         <nav className="crumbs">
-          <span className="crumb current">Tâches</span>
+          <span className="crumb current">{tl("Tâches")}</span>
         </nav>
       </header>
       <div className="agenda-body" ref={ref}>
         <div className="agenda-head">
-          <h1>Tâches</h1>
+          <h1>{tl("Tâches")}</h1>
           <div className="segmented">
             <button className={tab === "todo" ? "on" : ""} onClick={() => setTab("todo")}>
-              À faire <span className="count">{todo.length}</span>
+              {tl("À faire")} <span className="count">{todo.length}</span>
             </button>
             <button className={tab === "done" ? "on" : ""} onClick={() => setTab("done")}>
-              Terminées <span className="count">{done.length}</span>
+              {tl("Terminées")} <span className="count">{done.length}</span>
             </button>
           </div>
         </div>
         {categories.length > 0 && (
           <div className="cat-filter">
             <button className={`chip${filter === null ? " on" : ""}`} onClick={() => setFilter(null)}>
-              Toutes
+              {tl("Toutes")}
             </button>
             {categories.filter((c) => c.tasks > 0 || c.id === filter).map((c) => (
               <button key={c.id} className={`chip${filter === c.id ? " on" : ""}`} onClick={() => setFilter(filter === c.id ? null : c.id)}>
@@ -448,14 +449,14 @@ export function TasksView() {
         {tab === "todo" ? (
           <>
             <QuickAdd autoFocus categoryId={filter ?? undefined} />
-            {groups.length === 0 && <p className="muted pad">Rien à faire pour l'instant.</p>}
+            {groups.length === 0 && <p className="muted pad">{tl("Rien à faire pour l'instant.")}</p>}
             {groups.map(({ g, items }) => (
               <section key={g} className="task-group">
                 <h4 className={`side-heading${g === "overdue" ? " late" : ""}`}>
                   {GROUP_LABELS[g]} <span className="count">{items.length}</span>
                   {g === "overdue" && items.length > 1 && (
-                    <button className="link-btn group-action" onClick={() => void postponeAll(items)} title="Garder l'heure, changer le jour">
-                      Tout reporter à aujourd'hui
+                    <button className="link-btn group-action" onClick={() => void postponeAll(items)} title={tl("Garder l'heure, changer le jour")}>
+                      {tl("Tout reporter à aujourd'hui")}
                     </button>
                   )}
                 </h4>
@@ -474,11 +475,11 @@ export function TasksView() {
         ) : (
           <>
             {done.length === 0 ? (
-              <p className="muted pad">Aucune tâche terminée.</p>
+              <p className="muted pad">{tl("Aucune tâche terminée.")}</p>
             ) : (
               <div className="row end">
                 <button className="btn ghost small" onClick={clearDone}>
-                  Supprimer les tâches terminées
+                  {tl("Supprimer les tâches terminées")}
                 </button>
               </div>
             )}

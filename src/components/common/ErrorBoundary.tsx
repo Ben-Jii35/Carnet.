@@ -1,4 +1,5 @@
 import { Component, type ReactNode } from "react";
+import { t } from "../../i18n";
 
 interface Props {
   children: ReactNode;
@@ -20,7 +21,7 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   componentDidCatch(error: Error) {
-    console.error("Carnet : erreur d'affichage", error);
+    console.error(t("Carnet : erreur d'affichage"), error);
   }
 
   render() {
@@ -28,12 +29,12 @@ export class ErrorBoundary extends Component<Props, State> {
     if (!error) return this.props.children;
     return (
       <div className="crash">
-        <h2>Cette vue n'a pas pu s'afficher</h2>
-        <p className="muted">Tes notes ne sont pas touchées : tout est déjà enregistré dans le coffre.</p>
+        <h2>{t("Cette vue n'a pas pu s'afficher")}</h2>
+        <p className="muted">{t("Tes notes ne sont pas touchées : tout est déjà enregistré dans le coffre.")}</p>
         <pre className="crash-detail">{error.message}</pre>
         <div className="row">
           <button className="btn primary" onClick={() => this.setState({ error: null })}>
-            Réessayer
+            {t("Réessayer")}
           </button>
           <button
             className="btn"
@@ -42,7 +43,7 @@ export class ErrorBoundary extends Component<Props, State> {
               this.props.onHome();
             }}
           >
-            Retour à l'accueil
+            {t("Retour à l'accueil")}
           </button>
         </div>
       </div>

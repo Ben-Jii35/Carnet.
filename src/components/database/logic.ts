@@ -1,19 +1,20 @@
 import type { Database, Filter, Property, Row, Sort, ViewConfig } from "../../api/types";
 import { displayTitle } from "../../stores/tree";
 import { runFormula, type FValue } from "./formula";
+import { locale, t } from "../../i18n";
 
 export const TITLE = "title";
 
 export const TYPE_LABELS: Record<Property["type"], string> = {
-  text: "Texte",
-  number: "Nombre",
+  text: t("Texte"),
+  number: t("Nombre"),
   date: "Date",
-  select: "Sélection",
-  multi_select: "Multi-sélection",
-  checkbox: "Case à cocher",
+  select: t("Sélection"),
+  multi_select: t("Multi-sélection"),
+  checkbox: t("Case à cocher"),
   url: "URL",
   relation: "Relation",
-  formula: "Formule",
+  formula: t("Formule"),
 };
 
 export const COLORS = ["gray", "brown", "orange", "yellow", "green", "blue", "purple", "pink", "red"] as const;
@@ -52,24 +53,24 @@ export function scalar(db: Database, row: Row, prop: Property | undefined, title
 export function formatScalar(prop: Property | undefined, v: FValue): string {
   if (v === null) return "";
   if (prop?.type === "number" && typeof v === "number") {
-    if (prop.options.format === "percent") return `${(v * 100).toLocaleString("fr-FR", { maximumFractionDigits: 2 })} %`;
-    if (prop.options.format === "euro") return v.toLocaleString("fr-FR", { style: "currency", currency: "EUR" });
-    return v.toLocaleString("fr-FR", { maximumFractionDigits: 6 });
+    if (prop.options.format === "percent") return `${(v * 100).toLocaleString(locale(), { maximumFractionDigits: 2 })} %`;
+    if (prop.options.format === "euro") return v.toLocaleString(locale(), { style: "currency", currency: "EUR" });
+    return v.toLocaleString(locale(), { maximumFractionDigits: 6 });
   }
   if (prop?.type === "date" && typeof v === "string") {
     const d = new Date(`${v}T00:00:00`);
-    return Number.isNaN(d.getTime()) ? v : d.toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
+    return Number.isNaN(d.getTime()) ? v : d.toLocaleDateString(locale(), { day: "numeric", month: "short", year: "numeric" });
   }
-  if (typeof v === "boolean") return v ? "Oui" : "Non";
-  if (typeof v === "number") return v.toLocaleString("fr-FR", { maximumFractionDigits: 6 });
+  if (typeof v === "boolean") return v ? t("Oui") : t("Non");
+  if (typeof v === "number") return v.toLocaleString(locale(), { maximumFractionDigits: 6 });
   return String(v);
 }
 
 /** Opérateurs de filtre proposés pour chaque type. */
 export function filterOps(prop: Property | undefined): { op: string; label: string; needsValue: boolean }[] {
   const empty = [
-    { op: "empty", label: "est vide", needsValue: false },
-    { op: "not_empty", label: "n'est pas vide", needsValue: false },
+    { op: "empty", label: t("est vide"), needsValue: false },
+    { op: "not_empty", label: t("n'est pas vide"), needsValue: false },
   ];
   switch (prop?.type) {
     case "number":
@@ -84,24 +85,24 @@ export function filterOps(prop: Property | undefined): { op: string; label: stri
       ];
     case "date":
       return [
-        { op: "eq", label: "est le", needsValue: true },
-        { op: "before", label: "avant le", needsValue: true },
-        { op: "after", label: "après le", needsValue: true },
+        { op: "eq", label: t("est le"), needsValue: true },
+        { op: "before", label: t("avant le"), needsValue: true },
+        { op: "after", label: t("après le"), needsValue: true },
         ...empty,
       ];
     case "checkbox":
       return [
-        { op: "checked", label: "est cochée", needsValue: false },
-        { op: "unchecked", label: "n'est pas cochée", needsValue: false },
+        { op: "checked", label: t("est cochée"), needsValue: false },
+        { op: "unchecked", label: t("n'est pas cochée"), needsValue: false },
       ];
     case "select":
-      return [{ op: "is", label: "est", needsValue: true }, { op: "is_not", label: "n'est pas", needsValue: true }, ...empty];
+      return [{ op: "is", label: "est", needsValue: true }, { op: "is_not", label: t("n'est pas"), needsValue: true }, ...empty];
     case "multi_select":
-      return [{ op: "has", label: "contient", needsValue: true }, { op: "has_not", label: "ne contient pas", needsValue: true }, ...empty];
+      return [{ op: "has", label: "contient", needsValue: true }, { op: "has_not", label: t("ne contient pas"), needsValue: true }, ...empty];
     default:
       return [
         { op: "contains", label: "contient", needsValue: true },
-        { op: "not_contains", label: "ne contient pas", needsValue: true },
+        { op: "not_contains", label: t("ne contient pas"), needsValue: true },
         { op: "eq", label: "est", needsValue: true },
         ...empty,
       ];
@@ -202,13 +203,13 @@ export function groupRows(db: Database, rows: Row[], propertyId: string | null |
   if (!prop) return [{ key: "*", label: "", rows }];
   if (prop.type === "checkbox") {
     return [
-      { key: "true", label: "Coché", rows: rows.filter((r) => r.values[prop.id] === true) },
-      { key: "false", label: "Non coché", rows: rows.filter((r) => r.values[prop.id] !== true) },
+      { key: "true", label: t("Coché"), rows: rows.filter((r) => r.values[prop.id] === true) },
+      { key: "false", label: t("Non coché"), rows: rows.filter((r) => r.values[prop.id] !== true) },
     ];
   }
   const choices = prop.options.choices ?? [];
   const groups: Group[] = [
-    { key: "", label: `Sans ${prop.name.toLowerCase()}`, rows: [] },
+    { key: "", label: t("Sans {0}", prop.name.toLowerCase()), rows: [] },
     ...choices.map((c) => ({ key: c.id, label: c.name, color: c.color, rows: [] as Row[] })),
   ];
   const byKey = new Map(groups.map((g) => [g.key, g]));
@@ -232,14 +233,14 @@ const csvCell = (s: string) => (/[;"\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"
  * séparateur « ; », virgule décimale, dates ISO, BOM UTF-8 pour les accents.
  */
 export function toCsv(db: Database, rows: Row[], props: Property[], titles?: Map<string, string>): string {
-  const head = ["Nom", ...props.map((p) => p.name)];
+  const head = [t("Nom"), ...props.map((p) => p.name)];
   const lines = rows.map((row) => [
     displayTitle(row.page),
     ...props.map((p) => {
       const v = scalar(db, row, p, titles);
       if (v === null) return "";
       if (typeof v === "number") return String(v).replace(".", ",");
-      if (typeof v === "boolean") return v ? "Oui" : "Non";
+      if (typeof v === "boolean") return v ? t("Oui") : t("Non");
       return String(v);
     }),
   ]);

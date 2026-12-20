@@ -1,7 +1,8 @@
+import { t as tl } from "../../i18n";
 /** Emojis proposés pour les icônes de pages, par groupe, avec mots-clés français pour la recherche. */
 export const EMOJI_GROUPS: { name: string; items: [string, string][] }[] = [
   {
-    name: "Travail",
+    name: tl("Travail"),
     items: [
       ["📄", "page document"], ["📝", "note memo ecrire"], ["📒", "carnet cahier"], ["📓", "journal cahier"], ["📚", "livres lecture"],
       ["📖", "livre lecture"], ["💡", "idee ampoule"], ["✅", "fait valide tache"], ["📌", "epingle important"], ["🎯", "objectif cible"],
@@ -14,7 +15,7 @@ export const EMOJI_GROUPS: { name: string; items: [string, string][] }[] = [
     ],
   },
   {
-    name: "Vie",
+    name: tl("Vie"),
     items: [
       ["🏠", "maison"], ["🛒", "courses"], ["🍳", "cuisine"], ["🍲", "recette plat"], ["🥗", "salade sante"], ["☕", "cafe"],
       ["🍷", "vin"], ["🎂", "anniversaire gateau"], ["🎁", "cadeau"], ["🎉", "fete"], ["👶", "bebe enfant"], ["👨‍👩‍👧", "famille"],
@@ -24,7 +25,7 @@ export const EMOJI_GROUPS: { name: string; items: [string, string][] }[] = [
     ],
   },
   {
-    name: "Loisirs",
+    name: tl("Loisirs"),
     items: [
       ["✈️", "voyage avion"], ["🗺", "carte voyage"], ["🏖", "plage vacances"], ["⛰", "montagne"], ["🏕", "camping"], ["🗾", "japon"],
       ["🎵", "musique"], ["🎸", "guitare"], ["🎧", "ecouter podcast"], ["🎬", "film cinema"], ["📺", "serie tele"], ["🎮", "jeu video"],
@@ -33,7 +34,7 @@ export const EMOJI_GROUPS: { name: string; items: [string, string][] }[] = [
     ],
   },
   {
-    name: "Symboles",
+    name: tl("Symboles"),
     items: [
       ["⭐", "etoile favori"], ["🔥", "feu urgent"], ["⚡", "eclair rapide"], ["❗", "important"], ["❓", "question"], ["⚠️", "attention"],
       ["✨", "magie nouveau"], ["🌈", "arc en ciel"], ["☀️", "soleil"], ["🌙", "lune nuit"], ["❄️", "hiver neige"], ["🍂", "automne"],

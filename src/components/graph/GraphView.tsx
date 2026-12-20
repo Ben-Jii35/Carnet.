@@ -6,6 +6,7 @@ import { displayTitle } from "../../stores/tree";
 import { fold } from "../search/match";
 import { Icon } from "../common/Icon";
 import { buildGraph, initNodes, neighbors, nodeRadius, step, type GNode } from "./layout";
+import { t as tl } from "../../i18n";
 
 const OPTS_KEY = "carnet.graph";
 
@@ -214,23 +215,23 @@ export function GraphView({ focus }: { focus?: string }) {
     <div className="graph-page">
       <header className="page-topbar">
         <nav className="crumbs">
-          <span className="crumb current">Graphe</span>
+          <span className="crumb current">{tl("Graphe")}</span>
         </nav>
         <div className="graph-tools">
           <label className="graph-search">
             <Icon name="search" size={14} />
-            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Filtrer…" />
+            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tl("Filtrer…")} />
           </label>
-          <button className={`chip${opts.hierarchy ? " on" : ""}`} onClick={() => toggle("hierarchy")} title="Relier chaque page à sa page parente">
-            Hiérarchie
+          <button className={`chip${opts.hierarchy ? " on" : ""}`} onClick={() => toggle("hierarchy")} title={tl("Relier chaque page à sa page parente")}>
+            {tl("Hiérarchie")}
           </button>
-          <button className={`chip${opts.orphans ? " on" : ""}`} onClick={() => toggle("orphans")} title="Afficher les pages sans aucun lien">
-            Pages isolées
+          <button className={`chip${opts.orphans ? " on" : ""}`} onClick={() => toggle("orphans")} title={tl("Afficher les pages sans aucun lien")}>
+            {tl("Pages isolées")}
           </button>
           <button className={`chip${opts.labels ? " on" : ""}`} onClick={() => toggle("labels")}>
-            Titres
+            {tl("Titres")}
           </button>
-          <button className="icon-btn" onClick={fit} title="Tout afficher">
+          <button className="icon-btn" onClick={fit} title={tl("Tout afficher")}>
             <Icon name="eye" />
           </button>
         </div>
@@ -238,7 +239,7 @@ export function GraphView({ focus }: { focus?: string }) {
       <div className="graph-canvas" ref={wrap} onWheel={onWheel} onPointerDown={(e) => onDown(e, null)} onPointerMove={onMove} onPointerUp={onUp}>
         {links && nodes.length === 0 && (
           <div className="graph-empty muted">
-            Aucun lien pour l'instant. Tapez <kbd>@</kbd> ou <kbd>[[</kbd> dans une page pour en relier une autre.
+            {tl("Aucun lien pour l'instant. Tapez")} <kbd>@</kbd> ou <kbd>[[</kbd> {tl("dans une page pour en relier une autre.")}
           </div>
         )}
         <svg width="100%" height="100%" viewBox={vb}>
@@ -286,7 +287,7 @@ export function GraphView({ focus }: { focus?: string }) {
           </g>
         </svg>
         <div className="graph-legend muted">
-          {nodes.length} page{nodes.length > 1 ? "s" : ""} · {graph.edges.length} lien{graph.edges.length > 1 ? "s" : ""}
+          {nodes.length} {tl(nodes.length > 1 ? "pages" : "page")} · {graph.edges.length} {tl(graph.edges.length > 1 ? "liens" : "lien")}
         </div>
       </div>
     </div>

@@ -7,9 +7,10 @@ import { Icon } from "../common/Icon";
 import { buildExtensions } from "../editor/extensions";
 import { flush } from "../editor/autosave";
 import { relativeTime } from "../home/format";
+import { locale, t } from "../../i18n";
 
 const fmt = (ms: number) =>
-  new Date(ms).toLocaleString("fr-FR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  new Date(ms).toLocaleString(locale(), { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 /** Historique des versions d'une page : liste, aperçu, restauration (réversible). */
 export function HistoryDialog({ page, onClose, onRestored }: { page: PageMeta; onClose: () => void; onRestored: () => void }) {
@@ -61,7 +62,7 @@ export function HistoryDialog({ page, onClose, onRestored }: { page: PageMeta; o
     try {
       await flush(page.id);
       await api.versionRestore(sel);
-      toast("Version restaurée. L'état précédent reste dans l'historique.");
+      toast(t("Version restaurée. L'état précédent reste dans l'historique."));
       onRestored();
       onClose();
     } catch (e) {
@@ -73,12 +74,12 @@ export function HistoryDialog({ page, onClose, onRestored }: { page: PageMeta; o
 
   return (
     <div className="modal-backdrop" onMouseDown={onClose}>
-      <div className="modal history" role="dialog" aria-label="Historique des versions" onMouseDown={(e) => e.stopPropagation()}>
+      <div className="modal history" role="dialog" aria-label={t("Historique des versions")} onMouseDown={(e) => e.stopPropagation()}>
         <header className="history-head">
           <h2>
-            <Icon name="clock" size={18} /> Historique des versions
+            <Icon name="clock" size={18} /> {t("Historique des versions")}
           </h2>
-          <button className="icon-btn" title="Fermer" onClick={onClose}>
+          <button className="icon-btn" title={t("Fermer")} onClick={onClose}>
             <Icon name="close" size={16} />
           </button>
         </header>
@@ -86,15 +87,15 @@ export function HistoryDialog({ page, onClose, onRestored }: { page: PageMeta; o
           <nav className="history-list">
             {list && list.length === 0 && (
               <p className="muted small pad">
-                Pas encore de version. Carnet garde l'état de la page au début de chaque séance d'écriture (au plus 50 versions).
+                {t("Pas encore de version. Carnet garde l'état de la page au début de chaque séance d'écriture (au plus 50 versions).")}
               </p>
             )}
             {list?.map((v) => (
               <button key={v.id} className={`history-item${sel === v.id ? " active" : ""}`} onClick={() => setSel(v.id)}>
                 <span className="history-date">{fmt(v.createdAt)}</span>
                 <span className="muted small">
-                  {relativeTime(v.createdAt)} · {v.words} mot{v.words > 1 ? "s" : ""}
-                  {v.title !== page.title && ` · « ${v.title || "Sans titre"} »`}
+                  {relativeTime(v.createdAt)} · {v.words} {t(v.words > 1 ? "mots" : "mot")}
+                  {v.title !== page.title && t(" · « {0} »", v.title || t("Sans titre"))}
                 </span>
               </button>
             ))}
@@ -104,16 +105,16 @@ export function HistoryDialog({ page, onClose, onRestored }: { page: PageMeta; o
               <div className="editor readonly" dangerouslySetInnerHTML={{ __html: html }} />
             ) : (
               list &&
-              list.length > 0 && <p className="muted">{page.kind === "document" ? "Chargement…" : "Aperçu indisponible pour ce type de page : restaure la version pour la voir."}</p>
+              list.length > 0 && <p className="muted">{page.kind === "document" ? t("Chargement…") : t("Aperçu indisponible pour ce type de page : restaure la version pour la voir.")}</p>
             )}
           </div>
         </div>
         <footer className="row end">
           <button className="btn ghost" onClick={onClose}>
-            Fermer
+            {t("Fermer")}
           </button>
           <button className="btn primary" disabled={sel === null || busy} onClick={restore}>
-            Restaurer cette version
+            {t("Restaurer cette version")}
           </button>
         </footer>
       </div>

@@ -1,13 +1,14 @@
 import type { Database, DbView, Filter, Sort, ViewConfig } from "../../api/types";
 import { Popover, usePopover } from "../common/Popover";
 import { filterOps, groupable, TITLE } from "./logic";
+import { t as tl } from "../../i18n";
 
-const propName = (db: Database, id: string) => (id === TITLE ? "Nom" : db.properties.find((p) => p.id === id)?.name ?? "?");
+const propName = (db: Database, id: string) => (id === TITLE ? tl("Nom") : db.properties.find((p) => p.id === id)?.name ?? "?");
 
 function PropSelect({ db, value, onChange, filter }: { db: Database; value: string; onChange: (v: string) => void; filter?: (t: string) => boolean }) {
   return (
     <select value={value} onChange={(e) => onChange(e.target.value)}>
-      <option value={TITLE}>Nom</option>
+      <option value={TITLE}>{tl("Nom")}</option>
       {db.properties
         .filter((p) => !filter || filter(p.type))
         .map((p) => (
@@ -47,11 +48,11 @@ function FilterRow({ db, f, onChange, onRemove }: { db: Database; f: Filter; onC
           <input
             type={prop?.type === "number" ? "number" : prop?.type === "date" ? "date" : "text"}
             defaultValue={String(f.value ?? "")}
-            placeholder="Valeur"
+            placeholder={tl("Valeur")}
             onChange={(e) => onChange({ ...f, op: op.op, value: e.target.value })}
           />
         ))}
-      <button className="icon-btn small" title="Retirer" onClick={onRemove}>
+      <button className="icon-btn small" title={tl("Retirer")} onClick={onRemove}>
         ×
       </button>
     </div>
@@ -74,14 +75,14 @@ export function Toolbar({
   return (
     <div className="db-toolbar">
       <button className={`tool-btn${filters.length ? " on" : ""}`} onClick={fp.open}>
-        Filtrer{filters.length ? ` · ${filters.length}` : ""}
+        {tl("Filtrer")}{filters.length ? ` · ${filters.length}` : ""}
       </button>
       <button className={`tool-btn${sorts.length ? " on" : ""}`} onClick={sp.open}>
-        Trier{sorts.length ? ` · ${sorts.length}` : ""}
+        {tl("Trier")}{sorts.length ? ` · ${sorts.length}` : ""}
       </button>
       {(view.type === "board" || view.type === "table" || view.type === "list") && (
         <button className={`tool-btn${cfg.groupBy ? " on" : ""}`} onClick={gp.open}>
-          {view.type === "board" ? "Colonnes" : "Grouper"}
+          {view.type === "board" ? tl("Colonnes") : tl("Grouper")}
           {cfg.groupBy ? ` · ${propName(db, cfg.groupBy)}` : ""}
         </button>
       )}
@@ -91,35 +92,35 @@ export function Toolbar({
           value={cfg.dateProperty ?? dateProps[0]?.id ?? ""}
           onChange={(e) => onConfig({ ...cfg, dateProperty: e.target.value })}
         >
-          {dateProps.length === 0 && <option value="">Aucune propriété date</option>}
+          {dateProps.length === 0 && <option value="">{tl("Aucune propriété date")}</option>}
           {dateProps.map((p) => (
             <option key={p.id} value={p.id}>
-              Par {p.name}
+              {tl("Par")} {p.name}
             </option>
           ))}
         </select>
       )}
       <button className="tool-btn" onClick={pp.open}>
-        Propriétés
+        {tl("Propriétés")}
       </button>
       <span className="grow" />
       <input
         className="db-search"
         type="search"
-        placeholder="Rechercher… (Ctrl F)"
-        aria-label="Rechercher dans la base"
+        placeholder={tl("Rechercher… (Ctrl F)")}
+        aria-label={tl("Rechercher dans la base")}
         value={query}
         onChange={(e) => onQuery(e.target.value)}
         onKeyDown={(e) => e.key === "Escape" && onQuery("")}
       />
       <button className="btn small primary" onClick={onNewRow}>
-        Nouvelle ligne
+        {tl("Nouvelle ligne")}
       </button>
 
       {fp.anchor && (
         <Popover anchor={fp.anchor} onClose={fp.close} width={480}>
           <div className="stack pad-s">
-            {filters.length === 0 && <p className="muted small">Aucun filtre. Les lignes doivent passer tous les filtres.</p>}
+            {filters.length === 0 && <p className="muted small">{tl("Aucun filtre. Les lignes doivent passer tous les filtres.")}</p>}
             {filters.map((f, i) => (
               <FilterRow
                 key={i}
@@ -130,7 +131,7 @@ export function Toolbar({
               />
             ))}
             <button className="btn small ghost" onClick={() => onConfig({ ...cfg, filters: [...filters, { propertyId: TITLE, op: "contains", value: "" }] })}>
-              + Ajouter un filtre
+              {tl("+ Ajouter un filtre")}
             </button>
           </div>
         </Popover>
@@ -145,8 +146,8 @@ export function Toolbar({
                   value={s.direction}
                   onChange={(e) => onConfig({ ...cfg, sorts: sorts.map((x, j) => (j === i ? { ...x, direction: e.target.value as Sort["direction"] } : x)) })}
                 >
-                  <option value="asc">Croissant</option>
-                  <option value="desc">Décroissant</option>
+                  <option value="asc">{tl("Croissant")}</option>
+                  <option value="desc">{tl("Décroissant")}</option>
                 </select>
                 <button className="icon-btn small" onClick={() => onConfig({ ...cfg, sorts: sorts.filter((_, j) => j !== i) })}>
                   ×
@@ -154,7 +155,7 @@ export function Toolbar({
               </div>
             ))}
             <button className="btn small ghost" onClick={() => onConfig({ ...cfg, sorts: [...sorts, { propertyId: TITLE, direction: "asc" }] })}>
-              + Ajouter un tri
+              {tl("+ Ajouter un tri")}
             </button>
           </div>
         </Popover>
@@ -164,10 +165,10 @@ export function Toolbar({
           <div className="picker">
             {view.type !== "board" && (
               <button className={`picker-row${!cfg.groupBy ? " on" : ""}`} onClick={() => onConfig({ ...cfg, groupBy: null })}>
-                Aucun groupe
+                {tl("Aucun groupe")}
               </button>
             )}
-            {groupOpts.length === 0 && <p className="muted small pad">Ajoute une propriété Sélection pour grouper.</p>}
+            {groupOpts.length === 0 && <p className="muted small pad">{tl("Ajoute une propriété Sélection pour grouper.")}</p>}
             {groupOpts.map((p) => (
               <button key={p.id} className={`picker-row${cfg.groupBy === p.id ? " on" : ""}`} onClick={() => onConfig({ ...cfg, groupBy: p.id })}>
                 {p.name}

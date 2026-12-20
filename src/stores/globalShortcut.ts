@@ -2,6 +2,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { isRegistered, register, unregister } from "@tauri-apps/plugin-global-shortcut";
 import { useApp } from "./app";
 import { usePrefs } from "./prefs";
+import { t } from "../i18n";
 
 /** Raccourci système : fait apparaître Carnet et ouvre la palette, prête à créer une note ou une tâche. */
 export const GLOBAL_SHORTCUT = "CommandOrControl+Alt+N";
@@ -48,7 +49,7 @@ export function startGlobalShortcut() {
   return usePrefs.subscribe((s, prev) => {
     if (s.globalShortcut !== prev.globalShortcut)
       void syncGlobalShortcut(s.globalShortcut).then((ok) => {
-        if (!ok) useApp.getState().toast("Impossible d'activer Ctrl Alt N : raccourci déjà pris par une autre application ?", "error");
+        if (!ok) useApp.getState().toast(t("Impossible d'activer Ctrl Alt N : raccourci déjà pris par une autre application ?"), "error");
       });
   });
 }

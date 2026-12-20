@@ -4,6 +4,7 @@ import { api } from "../api";
 import type { PageMeta } from "../api/types";
 import { htmlToDoc } from "../components/editor/markdown";
 import { useApp } from "./app";
+import { locale, t } from "../i18n";
 
 export interface ClipInput {
   url: string;
@@ -15,7 +16,7 @@ export interface ClipInput {
   selection?: boolean;
 }
 
-export const CLIP_FOLDER = "Pages web";
+export const CLIP_FOLDER = t("Pages web");
 
 /** Rend absolues les adresses des liens et images, retire scripts, styles et formulaires. */
 export function cleanArticleHtml(html: string, base: string): string {
@@ -84,12 +85,12 @@ export function sourceBlock(c: ClipInput, now = new Date()): JSONContent {
       return c.url;
     }
   })();
-  const date = now.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
-  const meta = [c.byline?.trim(), `enregistré le ${date}`].filter(Boolean).join(" · ");
+  const date = now.toLocaleDateString(locale(), { day: "numeric", month: "long", year: "numeric" });
+  const meta = [c.byline?.trim(), t("enregistré le {0}", date)].filter(Boolean).join(" · ");
   return {
     type: "paragraph",
     content: [
-      { type: "text", text: "Source : " },
+      { type: "text", text: t("Source : ") },
       { type: "text", text: c.siteName?.trim() || host, marks: [{ type: "link", attrs: { href: c.url } }] },
       { type: "text", text: ` · ${meta}`, marks: [{ type: "italic" }] },
     ],
@@ -130,7 +131,7 @@ export async function savePage(c: ClipInput): Promise<PageMeta> {
   const body = htmlToDoc(cleanArticleHtml(c.html, c.url));
   const doc: JSONContent = { type: "doc", content: [sourceBlock(c), ...(body.content ?? []).filter((n) => !(n.type === "paragraph" && !n.content?.length))] };
   await localizeImages(doc);
-  const page = await api.pageCreate(await clipFolder(), c.title.trim().slice(0, 200) || "Page web");
+  const page = await api.pageCreate(await clipFolder(), c.title.trim().slice(0, 200) || t("Page web"));
   await api.pageSaveContent(page.id, doc);
   return page;
 }
@@ -141,12 +142,12 @@ export async function clipUrl(url: string): Promise<PageMeta | null> {
   let u = url.trim();
   if (!/^https?:\/\//i.test(u)) u = `https://${u}`;
   try {
-    toast("Enregistrement de la page…");
+    toast(t("Enregistrement de la page…"));
     const fetched = await api.webFetch(u);
     const page = await savePage(await extractArticle(fetched.html, fetched.url));
     await refreshPages();
     openPage(page.id);
-    toast(`Page enregistrée dans « ${CLIP_FOLDER} »`);
+    toast(t("Page enregistrée dans « {0} »", CLIP_FOLDER));
     return page;
   } catch (e) {
     fail(e);
@@ -161,7 +162,7 @@ export async function receiveClip(c: ClipInput): Promise<void> {
   try {
     const page = await savePage(c);
     await refreshPages();
-    toast(`${c.selection ? "Sélection enregistrée" : "Page enregistrée"} : ${page.title}`, "info", { label: "Ouvrir", run: () => openPage(page.id) });
+    toast(`${c.selection ? t("Sélection enregistrée") : t("Page enregistrée")} : ${page.title}`, "info", { label: t("Ouvrir"), run: () => openPage(page.id) });
   } catch (e) {
     fail(e);
   }

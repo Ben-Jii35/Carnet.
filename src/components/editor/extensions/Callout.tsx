@@ -1,9 +1,10 @@
 import { createBlockMarkdownSpec, mergeAttributes, Node } from "@tiptap/core";
 import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type ReactNodeViewProps } from "@tiptap/react";
+import { t } from "../../../i18n";
 
 export const CALLOUT_VARIANTS = ["note", "conseil", "attention", "danger"] as const;
 type Variant = (typeof CALLOUT_VARIANTS)[number];
-const LABEL: Record<Variant, string> = { note: "Note", conseil: "Conseil", attention: "Attention", danger: "Danger" };
+const LABEL: Record<Variant, string> = { note: t("Note"), conseil: t("Conseil"), attention: t("Attention"), danger: "Danger" };
 
 function CalloutView({ node, updateAttributes, editor }: ReactNodeViewProps) {
   const variant = (node.attrs.variant as Variant) ?? "note";
@@ -14,7 +15,7 @@ function CalloutView({ node, updateAttributes, editor }: ReactNodeViewProps) {
         type="button"
         contentEditable={false}
         className="callout-label"
-        title="Changer le type"
+        title={t("Changer le type")}
         disabled={!editor.isEditable}
         onClick={() => updateAttributes({ variant: next })}
       >

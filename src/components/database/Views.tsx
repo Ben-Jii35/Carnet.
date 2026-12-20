@@ -7,6 +7,7 @@ import { Popover, usePopover } from "../common/Popover";
 import { Cell } from "./Cells";
 import { groupRows, scalar, TITLE, TYPE_LABELS, type Group } from "./logic";
 import { PropertyMenu } from "./PropertyMenu";
+import { locale, t as tl } from "../../i18n";
 
 export interface ViewProps {
   db: Database;
@@ -43,11 +44,11 @@ function RowTitle({ row, onRename }: { row: Row; onRename: (t: string) => void }
     );
   return (
     <span className="row-title">
-      <button className="row-open" onClick={() => openPage(row.page.id)} title="Ouvrir la page">
+      <button className="row-open" onClick={() => openPage(row.page.id)} title={tl("Ouvrir la page")}>
         {row.page.icon ? `${row.page.icon} ` : ""}
         {displayTitle(row.page)}
       </button>
-      <button className="row-rename" title="Renommer" onClick={() => setEditing(true)}>
+      <button className="row-rename" title={tl("Renommer")} onClick={() => setEditing(true)}>
         ✎
       </button>
     </span>
@@ -105,12 +106,12 @@ export function TableView(props: ViewProps) {
       <table className="db-table">
         <thead>
           <tr>
-            <th className="title-cell">Nom</th>
+            <th className="title-cell">{tl("Nom")}</th>
             {props.visible.map((p) => (
               <HeaderCell key={p.id} p={p} props={props} />
             ))}
             <th className="add-col">
-              <button className="th-btn" title="Ajouter une propriété" onClick={props.addProperty}>
+              <button className="th-btn" title={tl("Ajouter une propriété")} onClick={props.addProperty}>
                 +
               </button>
             </th>
@@ -123,7 +124,7 @@ export function TableView(props: ViewProps) {
         </tbody>
       </table>
       <button className="db-add-row" onClick={() => props.addRow()}>
-        + Nouvelle ligne
+        {tl("+ Nouvelle ligne")}
       </button>
     </div>
   );
@@ -168,7 +169,7 @@ export function BoardView(props: ViewProps) {
   const prop = props.db.properties.find((p) => p.id === groupBy);
   const [over, setOver] = useState<string | null>(null);
   const openPage = useApp((s) => s.openPage);
-  if (!prop) return <p className="muted pad">Choisis la propriété des colonnes (bouton « Colonnes »). Il faut une propriété Sélection.</p>;
+  if (!prop) return <p className="muted pad">{tl("Choisis la propriété des colonnes (bouton « Colonnes »). Il faut une propriété Sélection.")}</p>;
   const groups = groupRows(props.db, props.rows, prop.id);
   const valueFor = (key: string): unknown =>
     prop.type === "checkbox" ? key === "true" || null : key === "" ? null : prop.type === "multi_select" ? [key] : key;
@@ -210,7 +211,7 @@ export function BoardView(props: ViewProps) {
             </div>
           ))}
           <button className="db-add-row" onClick={() => props.addRow({ [prop.id]: valueFor(g.key) })}>
-            + Nouvelle
+            {tl("+ Nouvelle")}
           </button>
         </div>
       ))}
@@ -232,7 +233,7 @@ export function ListView(props: ViewProps) {
         </div>
       ))}
       <button className="db-add-row" onClick={() => props.addRow()}>
-        + Nouvelle ligne
+        {tl("+ Nouvelle ligne")}
       </button>
     </div>
   );
@@ -252,7 +253,7 @@ export function GalleryView(props: ViewProps) {
         </div>
       ))}
       <button className="gallery-card add" onClick={() => props.addRow()}>
-        + Nouvelle
+        {tl("+ Nouvelle")}
       </button>
     </div>
   );
@@ -274,7 +275,7 @@ export function CalendarView(props: ViewProps) {
     start.setDate(1 - ((month.getDay() + 6) % 7)); // lundi
     return Array.from({ length: 42 }, (_, i) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + i));
   }, [month]);
-  if (!prop) return <p className="muted pad">Ajoute une propriété Date pour utiliser le calendrier.</p>;
+  if (!prop) return <p className="muted pad">{tl("Ajoute une propriété Date pour utiliser le calendrier.")}</p>;
   const byDay = new Map<string, Row[]>();
   for (const r of props.rows) {
     const v = r.values[prop.id];
@@ -288,14 +289,14 @@ export function CalendarView(props: ViewProps) {
         <button className="icon-btn" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}>
           ‹
         </button>
-        <strong>{month.toLocaleDateString("fr-FR", { month: "long", year: "numeric" })}</strong>
+        <strong>{month.toLocaleDateString(locale(), { month: "long", year: "numeric" })}</strong>
         <button className="icon-btn" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}>
           ›
         </button>
         <button className="btn small ghost" onClick={() => setMonth(new Date(new Date().getFullYear(), new Date().getMonth(), 1))}>
-          Aujourd'hui
+          {tl("Aujourd'hui")}
         </button>
-        {undated.length > 0 && <span className="muted small">{undated.length} ligne(s) sans date</span>}
+        {undated.length > 0 && <span className="muted small">{undated.length} {tl("ligne(s) sans date")}</span>}
       </div>
       <div className="cal-grid">
         {WEEKDAYS.map((w) => (
@@ -318,7 +319,7 @@ export function CalendarView(props: ViewProps) {
             >
               <div className="cal-num">
                 <span>{d.getDate()}</span>
-                <button className="cal-add" title="Ajouter ce jour" onClick={() => props.addRow({ [prop.id]: key })}>
+                <button className="cal-add" title={tl("Ajouter ce jour")} onClick={() => props.addRow({ [prop.id]: key })}>
                   +
                 </button>
               </div>

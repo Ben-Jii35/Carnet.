@@ -5,6 +5,7 @@ import { useApp } from "../../stores/app";
 import { parseGoal, useWordGoals } from "../../stores/wordGoals";
 import { askText } from "../common/prompt";
 import { countWords, docStats, type DocStats } from "./stats";
+import { locale, t as tl } from "../../i18n";
 
 /** DOM de l'éditeur, ou null tant qu'il n'est pas monté. */
 function editorDom(editor: Editor | null): HTMLElement | null {
@@ -23,7 +24,7 @@ async function copyHeadingLink(heading: string) {
   if (!page || !heading.trim()) return;
   try {
     await navigator.clipboard.writeText(`[[${page.title}#${heading.trim()}]]`);
-    toast("Lien vers le titre copié : colle-le dans une autre page");
+    toast(tl("Lien vers le titre copié : colle-le dans une autre page"));
   } catch (e) {
     fail(e);
   }
@@ -39,7 +40,7 @@ export function Outline({ editor, onClose }: { editor: Editor | null; onClose: (
 
   const editGoal = async () => {
     if (!pageId) return;
-    const v = await askText({ title: "Objectif de mots", label: "Nombre de mots visé pour cette page (vide = aucun)", initial: goal ? String(goal) : "", placeholder: "1000" });
+    const v = await askText({ title: tl("Objectif de mots"), label: tl("Nombre de mots visé pour cette page (vide = aucun)"), initial: goal ? String(goal) : "", placeholder: "1000" });
     if (v === null) return;
     useWordGoals.getState().setGoal(pageId, v.trim() ? parseGoal(v) : null);
   };
@@ -96,14 +97,14 @@ export function Outline({ editor, onClose }: { editor: Editor | null; onClose: (
   const minLevel = stats?.headings.length ? Math.min(...stats.headings.map((h) => h.level)) : 1;
 
   return (
-    <aside className="outline" aria-label="Sommaire">
+    <aside className="outline" aria-label={tl("Sommaire")}>
       <div className="outline-head">
-        <span className="side-heading">Sommaire</span>
-        <button className="icon-btn tiny" title="Masquer le sommaire" onClick={onClose}>
+        <span className="side-heading">{tl("Sommaire")}</span>
+        <button className="icon-btn tiny" title={tl("Masquer le sommaire")} onClick={onClose}>
           <Icon name="close" size={13} />
         </button>
       </div>
-      {stats && stats.headings.length === 0 && <p className="muted small pad-x">Ajoute des titres (# , ## , ###) pour construire le sommaire.</p>}
+      {stats && stats.headings.length === 0 && <p className="muted small pad-x">{tl("Ajoute des titres (# , ## , ###) pour construire le sommaire.")}</p>}
       <nav className="outline-list">
         {stats?.headings.map((h) => (
           <button
@@ -115,34 +116,34 @@ export function Outline({ editor, onClose }: { editor: Editor | null; onClose: (
               e.preventDefault();
               void copyHeadingLink(h.text);
             }}
-            title={`${h.text}\nClic droit : copier un lien vers ce titre`}
+            title={tl("{0}\nClic droit : copier un lien vers ce titre", h.text)}
           >
-            {h.text || "Titre vide"}
+            {h.text || tl("Titre vide")}
           </button>
         ))}
       </nav>
       {stats && (
         <div className="outline-stats">
-          <button className="outline-goal" onClick={() => void editGoal()} title={goal ? "Modifier l'objectif de mots" : "Fixer un objectif de mots"}>
-            {stats.words.toLocaleString("fr-FR")}
-            {goal ? ` / ${goal.toLocaleString("fr-FR")}` : ""} mot{(goal ?? stats.words) > 1 ? "s" : ""}
-            {goal && stats.words >= goal ? " · objectif atteint" : ""}
+          <button className="outline-goal" onClick={() => void editGoal()} title={goal ? tl("Modifier l'objectif de mots") : tl("Fixer un objectif de mots")}>
+            {stats.words.toLocaleString(locale())}
+            {goal ? ` / ${goal.toLocaleString(locale())}` : ""} {tl((goal ?? stats.words) > 1 ? "mots" : "mot")}
+            {goal && stats.words >= goal ? tl(" · objectif atteint") : ""}
             {goal ? (
               <span className={`outline-bar${stats.words >= goal ? " done" : ""}`}>
                 <span style={{ width: `${Math.min(100, (stats.words / goal) * 100)}%` }} />
               </span>
             ) : null}
           </button>
-          <span>{stats.chars.toLocaleString("fr-FR")} caractères</span>
+          <span>{stats.chars.toLocaleString(locale())} {tl("caractères")}</span>
           {selWords > 0 && (
             <span className="outline-sel">
-              Sélection : {selWords.toLocaleString("fr-FR")} mot{selWords > 1 ? "s" : ""}
+              {tl("Sélection :")} {selWords.toLocaleString(locale())} {tl(selWords > 1 ? "mots" : "mot")}
             </span>
           )}
-          {stats.minutes > 0 && <span>≈ {stats.minutes} min de lecture</span>}
+          {stats.minutes > 0 && <span>≈ {stats.minutes} {tl("min de lecture")}</span>}
           {stats.tasksTotal > 0 && (
             <span>
-              {stats.tasksDone}/{stats.tasksTotal} cases cochées
+              {stats.tasksDone}/{stats.tasksTotal} {tl("cases cochées")}
               <span className="outline-bar">
                 <span style={{ width: `${(stats.tasksDone / stats.tasksTotal) * 100}%` }} />
               </span>

@@ -7,6 +7,7 @@ import { displayTitle } from "./tree";
 import { isoWeek } from "./templates";
 import { useApp } from "./app";
 import { useAgenda } from "./agenda";
+import { locale, t as tl } from "../i18n";
 
 type N = Record<string, unknown>;
 const text = (t: string): N => ({ type: "text", text: t });
@@ -18,7 +19,7 @@ const muted = (t: string): N => p({ type: "text", text: t, marks: [{ type: "ital
 
 const DAY = 86_400_000;
 
-export const reviewTitle = (now: Date) => `Revue de la semaine ${isoWeek(now)} (${now.getFullYear()})`;
+export const reviewTitle = (now: Date) => tl("Revue de la semaine {0} ({1})", isoWeek(now), now.getFullYear());
 
 /** Bilan des 7 derniers jours : notes du jour, pages modifiées, tâches faites et en retard. */
 export function weeklyReviewDoc(now: Date, pages: PageMeta[], tasks: Task[]): N {
@@ -31,29 +32,29 @@ export function weeklyReviewDoc(now: Date, pages: PageMeta[], tasks: Task[]): N 
     .sort((a, b) => a.d.getTime() - b.d.getTime());
   const journalIds = new Set(journals.map((j) => j.x.id));
   const edited = alive
-    .filter((x) => x.kind !== "folder" && !journalIds.has(x.id) && x.updatedAt >= from && !x.title.startsWith("Revue de la semaine"))
+    .filter((x) => x.kind !== "folder" && !journalIds.has(x.id) && x.updatedAt >= from && !x.title.startsWith(tl("Revue de la semaine")))
     .sort((a, b) => b.updatedAt - a.updatedAt)
     .slice(0, 12);
   const done = tasks.filter((t) => t.done && (t.completedAt ?? 0) >= from).sort((a, b) => (a.completedAt ?? 0) - (b.completedAt ?? 0));
   const late = tasks.filter((t) => !t.done && t.due && parseLocal(t.due).getTime() < today);
 
   const content: N[] = [
-    muted(`Du ${new Date(from).toLocaleDateString("fr-FR", { day: "numeric", month: "long" })} au ${now.toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}.`),
-    h(2, "Notes de la semaine"),
-    journals.length ? bullets(journals.map((j) => [link(j.x)])) : muted("Aucune note du jour cette semaine."),
-    h(2, "Pages travaillées"),
-    edited.length ? bullets(edited.map((x) => [link({ ...x, title: x.title || displayTitle(x) })])) : muted("Aucune page modifiée."),
-    h(2, `Tâches terminées (${done.length})`),
-    done.length ? bullets(done.map((t) => [text(t.title)])) : muted("Aucune tâche terminée."),
+    muted(tl("Du {0} au {1}.", new Date(from).toLocaleDateString(locale(), { day: "numeric", month: "long" }), now.toLocaleDateString(locale(), { day: "numeric", month: "long" }))),
+    h(2, tl("Notes de la semaine")),
+    journals.length ? bullets(journals.map((j) => [link(j.x)])) : muted(tl("Aucune note du jour cette semaine.")),
+    h(2, tl("Pages travaillées")),
+    edited.length ? bullets(edited.map((x) => [link({ ...x, title: x.title || displayTitle(x) })])) : muted(tl("Aucune page modifiée.")),
+    h(2, tl("Tâches terminées ({0})", done.length)),
+    done.length ? bullets(done.map((t) => [text(t.title)])) : muted(tl("Aucune tâche terminée.")),
   ];
-  if (late.length) content.push(h(2, `En retard (${late.length})`), bullets(late.map((t) => [text(t.title)])));
+  if (late.length) content.push(h(2, tl("En retard ({0})", late.length)), bullets(late.map((t) => [text(t.title)])));
   content.push(
-    h(2, "Bilan"),
-    h(3, "Ce qui a bien marché"),
+    h(2, tl("Bilan")),
+    h(3, tl("Ce qui a bien marché")),
     p(),
-    h(3, "À améliorer"),
+    h(3, tl("À améliorer")),
     p(),
-    h(2, "Priorités de la semaine prochaine"),
+    h(2, tl("Priorités de la semaine prochaine")),
     { type: "taskList", content: [{ type: "taskItem", attrs: { checked: false }, content: [p()] }] },
   );
   return { type: "doc", content };

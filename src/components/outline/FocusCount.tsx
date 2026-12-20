@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { usePrefs } from "../../stores/prefs";
 import { useWordGoals } from "../../stores/wordGoals";
 import { docStats } from "./stats";
+import { locale, t as tl } from "../../i18n";
 
 /** Compteur de mots discret en mode focus (avec l'objectif de la page s'il y en a un). */
 export function FocusCount({ editor, pageId }: { editor: Editor | null; pageId: string }) {
@@ -59,9 +60,9 @@ export function FocusCount({ editor, pageId }: { editor: Editor | null; pageId: 
   const n = goal ?? words;
   return (
     <div className={`focus-count${goal && words >= goal ? " done" : ""}`} aria-live="off">
-      {words.toLocaleString("fr-FR")}
-      {goal ? ` / ${goal.toLocaleString("fr-FR")}` : ""} mot{n > 1 ? "s" : ""}
-      {start !== null && words > start ? ` · +${(words - start).toLocaleString("fr-FR")} cette séance` : ""}
+      {words.toLocaleString(locale())}
+      {goal ? ` / ${goal.toLocaleString(locale())}` : ""} {tl(n > 1 ? "mots" : "mot")}
+      {start !== null && words > start ? tl(" · +{0} cette séance", (words - start).toLocaleString(locale())) : ""}
     </div>
   );
 }

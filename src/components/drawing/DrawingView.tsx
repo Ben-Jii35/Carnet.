@@ -1,6 +1,7 @@
 import { Excalidraw, MainMenu, exportToBlob, exportToSvg, getSceneVersion } from "@excalidraw/excalidraw";
 import "@excalidraw/excalidraw/index.css";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { lang } from "../../i18n";
 import { api, fileUrl } from "../../api";
 import { importFile } from "../../api/importer";
 import { useApp } from "../../stores/app";
@@ -172,7 +173,7 @@ export default function DrawingView({
         excalidrawAPI={(a) => (apiRef.current = a as never)}
         initialData={loaded as never}
         onChange={onChange as never}
-        langCode="fr-FR"
+        langCode={lang() === "en" ? "en" : "fr-FR"}
         theme={dark ? "dark" : "light"}
         UIOptions={{
           canvasActions: { loadScene: false, saveToActiveFile: false, export: false, saveAsImage: false, toggleTheme: false },

@@ -1,6 +1,7 @@
 // Reconnaissance de texte (OCR) hors ligne : Tesseract (WebAssembly), français et anglais,
 // avec les fichiers fournis par l'application (aucun envoi sur internet).
 import type { Worker } from "tesseract.js";
+import { t } from "../../i18n";
 
 let worker: Promise<Worker> | null = null;
 let idle: ReturnType<typeof setTimeout> | undefined;
@@ -8,7 +9,7 @@ let idle: ReturnType<typeof setTimeout> | undefined;
 function getWorker(): Promise<Worker> {
   worker ??= Promise.all([import("tesseract.js"), import("wasm-feature-detect")]).then(async ([{ createWorker }, { simd }]) => {
     // Tous les moteurs web visés (WebView2, WebKit récent) gèrent SIMD : on n'embarque que cette version.
-    if (!(await simd())) throw new Error("La reconnaissance de texte n'est pas disponible sur ce système.");
+    if (!(await simd())) throw new Error(t("La reconnaissance de texte n'est pas disponible sur ce système."));
     return createWorker(["fra", "eng"], 1, {
       workerPath: "/vendor/ocr/worker.min.js",
       corePath: "/vendor/ocr/tesseract-core-simd-lstm.wasm.js",

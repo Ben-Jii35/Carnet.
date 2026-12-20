@@ -34,6 +34,7 @@ import { openImportDialog } from "../common/ImportDialog";
 import { getJournalTemplate, setJournalTemplate } from "../../stores/journal";
 import { Confirm } from "../common/Modal";
 import { GLOBAL_SHORTCUT_LABEL } from "../../stores/globalShortcut";
+import { type LangPref, langPref, locale, setLangPref, t as tl } from "../../i18n";
 
 type Unit = "minutes" | "heures" | "jours";
 const UNIT_MIN: Record<Unit, number> = { minutes: 1, heures: 60, jours: 1440 };
@@ -44,7 +45,7 @@ function splitInterval(min: number): { n: number; unit: Unit } {
   return { n: min, unit: "minutes" };
 }
 
-const fmtDate = (ms: number) => new Date(ms).toLocaleString("fr-FR");
+const fmtDate = (ms: number) => new Date(ms).toLocaleString(locale());
 const fmtSize = (n: number) => (n < 1024 * 1024 ? `${Math.ceil(n / 1024)} Ko` : `${(n / 1024 / 1024).toFixed(1)} Mo`);
 
 export function SettingsView({ tab }: { tab?: SettingsTab }) {
@@ -57,14 +58,14 @@ export function SettingsView({ tab }: { tab?: SettingsTab }) {
 
   return (
     <div className="settings">
-      <nav className="settings-nav" aria-label="Catégories des paramètres">
-        <h1>Paramètres</h1>
+      <nav className="settings-nav" aria-label={tl("Catégories des paramètres")}>
+        <h1>{tl("Paramètres")}</h1>
         <div className="settings-search">
           <Icon name="search" size={14} />
           <input
             value={query}
-            placeholder="Chercher un réglage"
-            aria-label="Chercher un réglage"
+            placeholder={tl("Chercher un réglage")}
+            aria-label={tl("Chercher un réglage")}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter" && matches[0]) go(matches[0].id);
@@ -77,7 +78,7 @@ export function SettingsView({ tab }: { tab?: SettingsTab }) {
           if (!items.length) return null;
           return (
             <div key={g} className="settings-group">
-              <h4 className="side-heading">{g}</h4>
+              <h4 className="side-heading">{tl(g)}</h4>
               {items.map((x) => (
                 <button
                   key={x.id}
@@ -91,7 +92,7 @@ export function SettingsView({ tab }: { tab?: SettingsTab }) {
             </div>
           );
         })}
-        {matches.length === 0 && <p className="muted small pad">Aucun réglage ne correspond.</p>}
+        {matches.length === 0 && <p className="muted small pad">{tl("Aucun réglage ne correspond.")}</p>}
       </nav>
       <div className="settings-content" key={current.id}>
         <header className="settings-head">
@@ -123,11 +124,11 @@ interface Section {
 const SECTIONS: Section[] = [
   {
     id: "general",
-    label: "Général",
+    label: tl("Général"),
     icon: "settings",
     group: "Application",
-    description: "Thème, couleur, taille du texte, police, écriture et démarrage.",
-    keywords: "typographie guillemets ecriture apparence theme clair sombre systeme couleur accent taille texte police largeur demarrage ouverture derniere page raccourci global capture rapide orthographe correcteur fautes machine a ecrire focus defilement",
+    description: tl("Thème, couleur, taille du texte, police, écriture et démarrage."),
+    keywords: tl("typographie guillemets ecriture apparence theme clair sombre systeme couleur accent taille texte police largeur demarrage ouverture derniere page raccourci global capture rapide orthographe correcteur fautes machine a ecrire focus defilement"),
     Component: () => (
       <>
         <Appearance />
@@ -138,20 +139,20 @@ const SECTIONS: Section[] = [
   },
   {
     id: "sidebar",
-    label: "Barre latérale",
+    label: tl("Barre latérale"),
     icon: "panelLeft",
     group: "Application",
-    description: "Choisis les modules affichés, leur ordre et le comportement de la barre.",
-    keywords: "modules masquer cacher ordre reorganiser taches calendrier favoris categories corbeille epingler replier",
+    description: tl("Choisis les modules affichés, leur ordre et le comportement de la barre."),
+    keywords: tl("modules masquer cacher ordre reorganiser taches calendrier favoris categories corbeille epingler replier"),
     Component: SidebarSettings,
   },
   {
     id: "home",
-    label: "Accueil",
+    label: tl("Accueil"),
     icon: "home",
     group: "Application",
-    description: "Les blocs affichés sur la page d'accueil et la note du jour.",
-    keywords: "tableau de bord recents aujourd'hui favoris creation rapide note du jour journal modele",
+    description: tl("Les blocs affichés sur la page d'accueil et la note du jour."),
+    keywords: tl("tableau de bord recents aujourd'hui favoris creation rapide note du jour journal modele"),
     Component: () => (
       <>
         <HomeSettings />
@@ -161,29 +162,29 @@ const SECTIONS: Section[] = [
   },
   {
     id: "reminders",
-    label: "Rappels",
+    label: tl("Rappels"),
     icon: "clock",
     group: "Application",
-    description: "Notifications pour les tâches, les événements et la note du jour.",
-    keywords: "notification rappel alerte alarme tache evenement minutes avant",
+    description: tl("Notifications pour les tâches, les événements et la note du jour."),
+    keywords: tl("notification rappel alerte alarme tache evenement minutes avant"),
     Component: RemindersSettings,
   },
   {
     id: "shortcuts",
-    label: "Raccourcis clavier",
+    label: tl("Raccourcis clavier"),
     icon: "keyboard",
     group: "Application",
-    description: "Les raccourcis disponibles partout dans Carnet.",
-    keywords: "clavier touches ctrl commande",
+    description: tl("Les raccourcis disponibles partout dans Carnet."),
+    keywords: tl("clavier touches ctrl commande"),
     Component: Shortcuts,
   },
   {
     id: "vault",
-    label: "Coffre et sauvegardes",
+    label: tl("Coffre et sauvegardes"),
     icon: "folder",
     group: "Coffre",
-    description: "Nom et emplacement du coffre, sauvegardes automatiques et nettoyage des fichiers.",
-    keywords: "corbeille vider automatiquement renommer dossier sauvegarde restaurer backup nettoyage fichiers orphelins export import markdown obsidian notion",
+    description: tl("Nom et emplacement du coffre, sauvegardes automatiques et nettoyage des fichiers."),
+    keywords: tl("corbeille vider automatiquement renommer dossier sauvegarde restaurer backup nettoyage fichiers orphelins export import markdown obsidian notion"),
     Component: () => (
       <>
         <VaultSection />
@@ -196,47 +197,47 @@ const SECTIONS: Section[] = [
   },
   {
     id: "organisation",
-    label: "Catégories et propriétés",
+    label: tl("Catégories et propriétés"),
     icon: "tag",
     group: "Coffre",
-    description: "Étiquettes de couleur et champs libres des pages.",
-    keywords: "categories etiquettes couleurs proprietes champs",
+    description: tl("Étiquettes de couleur et champs libres des pages."),
+    keywords: tl("categories etiquettes couleurs proprietes champs"),
     Component: CategoriesSettings,
   },
   {
     id: "security",
-    label: "Pages verrouillées",
+    label: tl("Pages verrouillées"),
     icon: "lock",
     group: "Coffre",
-    description: "Chiffrement des pages et reverrouillage automatique.",
-    keywords: "securite mot de passe verrou chiffrement",
+    description: tl("Chiffrement des pages et reverrouillage automatique."),
+    keywords: tl("securite mot de passe verrou chiffrement"),
     Component: SecuritySection,
   },
   {
     id: "ai",
-    label: "Assistant IA",
+    label: tl("Assistant IA"),
     icon: "sparkle",
     group: "Avancé",
-    description: "Fournisseurs d'IA (API ou modèle local) et clés.",
-    keywords: "ia intelligence artificielle api cle modele ollama openai anthropic",
+    description: tl("Fournisseurs d'IA (API ou modèle local) et clés."),
+    keywords: tl("ia intelligence artificielle api cle modele ollama openai anthropic"),
     Component: AiSettings,
   },
   {
     id: "clipper",
-    label: "Web clipper",
+    label: tl("Web clipper"),
     icon: "link",
     group: "Avancé",
-    description: "Enregistrer une page web dans Carnet, depuis son adresse ou le navigateur.",
-    keywords: "web clipper page internet article navigateur extension firefox chrome url lien enregistrer",
+    description: tl("Enregistrer une page web dans Carnet, depuis son adresse ou le navigateur."),
+    keywords: tl("web clipper page internet article navigateur extension firefox chrome url lien enregistrer"),
     Component: ClipperSettings,
   },
   {
     id: "about",
-    label: "À propos",
+    label: tl("À propos"),
     icon: "info",
     group: "Avancé",
-    description: "Version, licence et code source.",
-    keywords: "version licence github open source statistiques chiffres",
+    description: tl("Version, licence et code source."),
+    keywords: tl("version licence github open source statistiques chiffres"),
     Component: About,
   },
 ];
@@ -246,34 +247,33 @@ function Writing() {
   return (
     <>
     <section className="card">
-      <h3>Écriture</h3>
+      <h3>{tl("Écriture")}</h3>
       <label className="check">
         <input type="checkbox" checked={typography} onChange={(e) => setTypography(e.target.checked)} />
-        Typographie française automatique
+        {tl("Typographie française automatique")}
       </label>
       <p className="muted small">
-        Guillemets « » à la place de "", tiret long avec --, … avec trois points et espace insécable avant ? ! ; :. Retour arrière juste après annule.
+        {tl("Guillemets « » à la place de \"\", tiret long avec --, … avec trois points et espace insécable avant ? ! ; :. Retour arrière juste après annule.")}
       </p>
       <label className="check">
         <input type="checkbox" checked={spellcheck} onChange={(e) => setSpellcheck(e.target.checked)} />
-        Souligner les fautes d'orthographe
+        {tl("Souligner les fautes d'orthographe")}
       </label>
-      <p className="muted small">Correcteur du système, en français. Il ne s'applique qu'aux pages ouvertes après le changement.</p>
+      <p className="muted small">{tl("Correcteur du système, en français. Il ne s'applique qu'aux pages ouvertes après le changement.")}</p>
       <label className="check">
         <input type="checkbox" checked={typewriter} onChange={(e) => setTypewriter(e.target.checked)} />
-        Défilement machine à écrire en mode focus
+        {tl("Défilement machine à écrire en mode focus")}
       </label>
-      <p className="muted small">La ligne que tu écris reste au milieu de l'écran (mode focus : Ctrl Maj F).</p>
+      <p className="muted small">{tl("La ligne que tu écris reste au milieu de l'écran (mode focus : Ctrl Maj F).")}</p>
     </section>
     <section className="card">
-      <h3>Capture rapide</h3>
+      <h3>{tl("Capture rapide")}</h3>
       <label className="check">
         <input type="checkbox" checked={globalShortcut} onChange={(e) => setGlobalShortcut(e.target.checked)} />
-        Raccourci global <kbd>{GLOBAL_SHORTCUT_LABEL}</kbd>
+        {tl("Raccourci global")} <kbd>{GLOBAL_SHORTCUT_LABEL}</kbd>
       </label>
       <p className="muted small">
-        Depuis n'importe quelle application, fait apparaître Carnet avec la palette ouverte : tape une note, une tâche ou une page, puis Entrée. Carnet doit
-        être lancé.
+        {tl("Depuis n'importe quelle application, fait apparaître Carnet avec la palette ouverte : tape une note, une tâche ou une page, puis Entrée. Carnet doit être lancé.")}
       </p>
     </section>
     </>
@@ -284,19 +284,19 @@ function Startup() {
   const { startView, setStartView } = usePrefs();
   return (
     <section className="card">
-      <h3>Au démarrage</h3>
+      <h3>{tl("Au démarrage")}</h3>
       <div className="segmented">
         <button className={startView === "home" ? "on" : ""} onClick={() => setStartView("home")}>
-          Afficher l'accueil
+          {tl("Afficher l'accueil")}
         </button>
         <button className={startView === "last" ? "on" : ""} onClick={() => setStartView("last")}>
-          Reprendre la dernière page
+          {tl("Reprendre la dernière page")}
         </button>
         <button className={startView === "journal" ? "on" : ""} onClick={() => setStartView("journal")}>
-          Ouvrir la note du jour
+          {tl("Ouvrir la note du jour")}
         </button>
       </div>
-      <p className="muted small">S'applique aussi quand tu changes de coffre.</p>
+      <p className="muted small">{tl("S'applique aussi quand tu changes de coffre.")}</p>
     </section>
   );
 }
@@ -305,33 +305,33 @@ function RemindersSettings() {
   const { reminders, setReminders } = usePrefs();
   return (
     <section className="card">
-      <h3>Rappels</h3>
+      <h3>{tl("Rappels")}</h3>
       <label className="check">
         <input type="checkbox" checked={reminders.tasks} onChange={(e) => setReminders({ tasks: e.target.checked })} />
-        Prévenir quand une tâche arrive à son heure
+        {tl("Prévenir quand une tâche arrive à son heure")}
       </label>
       <div className="form-grid">
-        <label htmlFor="rem-events">Événements</label>
+        <label htmlFor="rem-events">{tl("Événements")}</label>
         <select id="rem-events" value={reminders.eventsBefore} onChange={(e) => setReminders({ eventsBefore: Number(e.target.value) })}>
           {EVENT_REMINDER_CHOICES.map((m) => (
             <option key={m} value={m}>
-              {m === 0 ? "Pas de rappel" : m === 60 ? "1 heure avant" : `${m} minutes avant`}
+              {m === 0 ? tl("Pas de rappel") : m === 60 ? tl("1 heure avant") : tl("{0} minutes avant", m)}
             </option>
           ))}
         </select>
-        <label htmlFor="rem-journal">Note du jour</label>
+        <label htmlFor="rem-journal">{tl("Note du jour")}</label>
         <select id="rem-journal" value={reminders.journalAt} onChange={(e) => setReminders({ journalAt: e.target.value })}>
           {JOURNAL_REMINDER_CHOICES.map((h) => (
             <option key={h} value={h}>
-              {h ? `À ${Number(h.slice(0, 2))} h si elle n'est pas encore créée` : "Pas de rappel"}
+              {h ? tl("À {0} h si elle n'est pas encore créée", Number(h.slice(0, 2))) : tl("Pas de rappel")}
             </option>
           ))}
         </select>
       </div>
-      <p className="muted small">Notifications du système, envoyées seulement quand Carnet est ouvert. Seules les tâches avec une heure sont rappelées.</p>
+      <p className="muted small">{tl("Notifications du système, envoyées seulement quand Carnet est ouvert. Seules les tâches avec une heure sont rappelées.")}</p>
       <div className="row">
         <button className="btn small" onClick={() => void testReminder((t) => useApp.getState().toast(t))}>
-          Envoyer une notification d'essai
+          {tl("Envoyer une notification d'essai")}
         </button>
       </div>
     </section>
@@ -344,9 +344,9 @@ function JournalSettings() {
   const [tpl, setTpl] = useState(() => getJournalTemplate() ?? "");
   return (
     <section className="card">
-      <h3>Note du jour</h3>
+      <h3>{tl("Note du jour")}</h3>
       <div className="form-grid">
-        <label htmlFor="journal-tpl">Modèle</label>
+        <label htmlFor="journal-tpl">{tl("Modèle")}</label>
         <select
           id="journal-tpl"
           value={templates.some((t) => t.id === tpl) ? tpl : ""}
@@ -355,18 +355,17 @@ function JournalSettings() {
             setJournalTemplate(e.target.value || null);
           }}
         >
-          <option value="">Journal (intégré)</option>
+          <option value="">{tl("Journal (intégré)")}</option>
           {templates.map((t) => (
             <option key={t.id} value={t.id}>
               {t.icon ? `${t.icon} ` : ""}
-              {t.title.trim() || "Sans titre"}
+              {t.title.trim() || tl("Sans titre")}
             </option>
           ))}
         </select>
       </div>
       <p className="muted small">
-        Utilisé pour chaque nouvelle note du jour. Pour créer ton modèle : menu d'une page → « Utiliser comme modèle ». Les flèches en haut d'une
-        note du jour passent à la veille ou au lendemain.
+        {tl("Utilisé pour chaque nouvelle note du jour. Pour créer ton modèle : menu d'une page → « Utiliser comme modèle ». Les flèches en haut d'une note du jour passent à la veille ou au lendemain.")}
       </p>
     </section>
   );
@@ -378,8 +377,8 @@ function SidebarSettings() {
   return (
     <>
       <section className="card">
-        <h3>Modules</h3>
-        <p className="muted small">Coche ce que tu veux voir et range-le avec les flèches. Clic droit sur un module de la barre pour le masquer directement.</p>
+        <h3>{tl("Modules")}</h3>
+        <p className="muted small">{tl("Coche ce que tu veux voir et range-le avec les flèches. Clic droit sur un module de la barre pour le masquer directement.")}</p>
         {(Object.keys(ZONE_LABELS) as SidebarZone[]).map((zone) => {
           const ids = zoneModules(layout, zone);
           return (
@@ -396,12 +395,12 @@ function SidebarSettings() {
                       <span className="mod-label">{m.label}</span>
                       <span className="muted small">{m.hint}</span>
                     </label>
-                    <button className="icon-btn tiny" title="Monter" disabled={i === 0} onClick={() => setSidebar(moveModule(layout, id, -1))}>
+                    <button className="icon-btn tiny" title={tl("Monter")} disabled={i === 0} onClick={() => setSidebar(moveModule(layout, id, -1))}>
                       <Icon name="arrowUp" size={13} />
                     </button>
                     <button
                       className="icon-btn tiny"
-                      title="Descendre"
+                      title={tl("Descendre")}
                       disabled={i === ids.length - 1}
                       onClick={() => setSidebar(moveModule(layout, id, 1))}
                     >
@@ -415,8 +414,8 @@ function SidebarSettings() {
                   <label className="check grow">
                     <input type="checkbox" checked disabled />
                     <Icon name="settings" size={15} className="mod-ico" />
-                    <span className="mod-label">Paramètres</span>
-                    <span className="muted small">Toujours visible</span>
+                    <span className="mod-label">{tl("Paramètres")}</span>
+                    <span className="muted small">{tl("Toujours visible")}</span>
                   </label>
                 </div>
               )}
@@ -425,10 +424,10 @@ function SidebarSettings() {
         })}
       </section>
       <section className="card">
-        <h3>Affichage</h3>
+        <h3>{tl("Affichage")}</h3>
         <label className="check">
           <input type="checkbox" checked={layout.taskBadge} onChange={(e) => setSidebar({ ...layout, taskBadge: e.target.checked })} />
-          Pastille des tâches en retard ou pour aujourd'hui
+          {tl("Pastille des tâches en retard ou pour aujourd'hui")}
         </label>
         <label className="check">
           <input
@@ -436,15 +435,15 @@ function SidebarSettings() {
             checked={layout.categoryCounts}
             onChange={(e) => setSidebar({ ...layout, categoryCounts: e.target.checked })}
           />
-          Nombre d'éléments à côté des catégories
+          {tl("Nombre d'éléments à côté des catégories")}
         </label>
         <label className="check">
           <input type="checkbox" checked={!sidebarPinned} onChange={toggleSidebar} />
-          Replier la barre (elle apparaît au survol du bord gauche) <kbd>Ctrl \</kbd>
+          {tl("Replier la barre (elle apparaît au survol du bord gauche)")} <kbd>{tl("Ctrl \\")}</kbd>
         </label>
         <div className="row">
           <button className="btn small ghost" onClick={resetSidebar}>
-            <Icon name="refresh" size={13} /> Rétablir la disposition par défaut
+            <Icon name="refresh" size={13} /> {tl("Rétablir la disposition par défaut")}
           </button>
         </div>
       </section>
@@ -456,7 +455,7 @@ function HomeSettings() {
   const { homeHidden, setHomeBlock } = usePrefs();
   return (
     <section className="card">
-      <h3>Blocs de l'accueil</h3>
+      <h3>{tl("Blocs de l'accueil")}</h3>
       {HOME_BLOCKS.map((b) => (
         <label key={b.id} className="check">
           <input type="checkbox" checked={!homeHidden.includes(b.id)} onChange={(e) => setHomeBlock(b.id, e.target.checked)} />
@@ -468,35 +467,35 @@ function HomeSettings() {
 }
 
 const SHORTCUTS: [string, string][] = [
-  ["Ctrl K", "Rechercher dans le coffre"],
-  ["Ctrl N", "Nouvelle page"],
-  ["Ctrl ,", "Ouvrir les paramètres"],
-  ["Ctrl /", "Afficher ces raccourcis"],
-  ["Ctrl \\", "Afficher ou replier la barre latérale"],
-  ["Ctrl J", "Assistant IA sur la page"],
-  ["Ctrl Maj O", "Sommaire et statistiques de la page"],
-  ["Ctrl F", "Rechercher dans la page"],
-  ["Ctrl Maj V", "Coller sans mise en forme"],
-  ["Ctrl Maj L", "Lecture seule de la page (activer / désactiver)"],
-  ["Ctrl H", "Rechercher et remplacer dans la page"],
-  ["Ctrl Maj F", "Mode focus (Échap pour quitter)"],
-  ["Ctrl [ / Ctrl ]", "Page précédente / suivante (aussi Alt ← / Alt → et boutons de la souris)"],
-  ["Ctrl Maj J", "Note du jour"],
-  ["Ctrl Maj G", "Graphe des pages"],
-  ["← → / A / M / S / N", "Calendrier : période précédente / suivante, aujourd'hui, mois, semaine, nouvel événement"],
-  ["↑ ↓ / Espace / Suppr / N", "Tâches : parcourir, cocher, supprimer, nouvelle tâche"],
-  ["/", "Menu des blocs dans l'éditeur"],
-  ["@", "Lier une autre page ou une date (@demain, @25 déc)"],
-  [":cafe", "Insérer un emoji"],
-  ["↑ ↓ → ← / F2", "Parcourir l'arborescence des pages, renommer"],
-  ["Ctrl + clic", "Ouvrir un lien web dans le navigateur"],
-  ["Alt ↑ / Alt ↓", "Monter / descendre le bloc ou l'élément de liste"],
-  ["Ctrl Maj D", "Dupliquer le bloc"],
-  ["Ctrl Entrée", "Cocher / décocher la case"],
-  ["Ctrl B / Ctrl I / Ctrl U", "Gras, italique, souligné"],
-  ["Ctrl Maj H", "Surligner la sélection"],
-  ["Ctrl E", "Code dans le texte"],
-  ["Ctrl Z / Ctrl Y", "Annuler / rétablir (carte mentale)"],
+  [tl("Ctrl K"), tl("Rechercher dans le coffre")],
+  [tl("Ctrl N"), tl("Nouvelle page")],
+  [tl("Ctrl ,"), tl("Ouvrir les paramètres")],
+  [tl("Ctrl /"), tl("Afficher ces raccourcis")],
+  [tl("Ctrl \\"), tl("Afficher ou replier la barre latérale")],
+  [tl("Ctrl J"), tl("Assistant IA sur la page")],
+  [tl("Ctrl Maj O"), tl("Sommaire et statistiques de la page")],
+  [tl("Ctrl F"), tl("Rechercher dans la page")],
+  [tl("Ctrl Maj V"), tl("Coller sans mise en forme")],
+  [tl("Ctrl Maj L"), tl("Lecture seule de la page (activer / désactiver)")],
+  [tl("Ctrl H"), tl("Rechercher et remplacer dans la page")],
+  [tl("Ctrl Maj F"), tl("Mode focus (Échap pour quitter)")],
+  [tl("Ctrl [ / Ctrl ]"), tl("Page précédente / suivante (aussi Alt ← / Alt → et boutons de la souris)")],
+  [tl("Ctrl Maj J"), tl("Note du jour")],
+  [tl("Ctrl Maj G"), tl("Graphe des pages")],
+  ["← → / A / M / S / N", tl("Calendrier : période précédente / suivante, aujourd'hui, mois, semaine, nouvel événement")],
+  ["↑ ↓ / Espace / Suppr / N", tl("Tâches : parcourir, cocher, supprimer, nouvelle tâche")],
+  ["/", tl("Menu des blocs dans l'éditeur")],
+  ["@", tl("Lier une autre page ou une date (@demain, @25 déc)")],
+  [":cafe", tl("Insérer un emoji")],
+  ["↑ ↓ → ← / F2", tl("Parcourir l'arborescence des pages, renommer")],
+  [tl("Ctrl + clic"), tl("Ouvrir un lien web dans le navigateur")],
+  [tl("Alt ↑ / Alt ↓"), tl("Monter / descendre le bloc ou l'élément de liste")],
+  [tl("Ctrl Maj D"), tl("Dupliquer le bloc")],
+  [tl("Ctrl Entrée"), tl("Cocher / décocher la case")],
+  [tl("Ctrl B / Ctrl I / Ctrl U"), tl("Gras, italique, souligné")],
+  [tl("Ctrl Maj H"), tl("Surligner la sélection")],
+  [tl("Ctrl E"), tl("Code dans le texte")],
+  [tl("Ctrl Z / Ctrl Y"), tl("Annuler / rétablir (carte mentale)")],
 ];
 
 function Shortcuts() {
@@ -512,7 +511,7 @@ function Shortcuts() {
           </li>
         ))}
       </ul>
-      <p className="muted small">Sur macOS, Ctrl correspond à ⌘.</p>
+      <p className="muted small">{tl("Sur macOS, Ctrl correspond à ⌘.")}</p>
     </section>
   );
 }
@@ -526,12 +525,12 @@ function About() {
     <>
     <section className="card">
       <h3>
-        Carnet<span className="brand-dot">.</span> {version && <span className="muted">version {version}</span>}
+        {tl("Carnet")}<span className="brand-dot">.</span> {version && <span className="muted">version {version}</span>}
       </h3>
-      <p className="muted small">Notes locales, chiffrables et sans compte. Logiciel libre sous licence MIT.</p>
+      <p className="muted small">{tl("Notes locales, chiffrables et sans compte. Logiciel libre sous licence MIT.")}</p>
       <div className="row">
         <button className="btn" onClick={() => openUrl("https://github.com/Ben-Jii35/Carnet.-").catch(() => undefined)}>
-          Code source sur GitHub
+          {tl("Code source sur GitHub")}
         </button>
       </div>
     </section>
@@ -550,18 +549,18 @@ function VaultStats() {
     const done = tasks.filter((t) => t.done).length;
     const oldest = alive.reduce((m, p) => (p.createdAt && p.createdAt < m ? p.createdAt : m), Date.now());
     return [
-      ["Pages", n("document")],
-      ["Dossiers", n("folder")],
-      ["Bases de données", n("database")],
-      ["Dessins et cartes", n("drawing") + n("mindmap")],
-      ["Tâches terminées", `${done} / ${tasks.length}`],
-      ["Favoris", alive.filter((p) => p.isFavorite).length],
-      ["Première page", new Date(oldest).toLocaleDateString("fr-FR", { month: "short", year: "numeric" })],
+      [tl("Pages"), n("document")],
+      [tl("Dossiers"), n("folder")],
+      [tl("Bases de données"), n("database")],
+      [tl("Dessins et cartes"), n("drawing") + n("mindmap")],
+      [tl("Tâches terminées"), `${done} / ${tasks.length}`],
+      [tl("Favoris"), alive.filter((p) => p.isFavorite).length],
+      [tl("Première page"), new Date(oldest).toLocaleDateString(locale(), { month: "short", year: "numeric" })],
     ] as [string, string | number][];
   }, [pages, tasks]);
   return (
     <section className="card">
-      <h3>Ce coffre en chiffres</h3>
+      <h3>{tl("Ce coffre en chiffres")}</h3>
       <div className="vault-stats">
         {stats.map(([label, value]) => (
           <div key={label} className="vault-stat">
@@ -591,20 +590,30 @@ function Appearance() {
   const { appearance: a, setAppearance } = usePrefs();
   return (
     <section className="card">
-      <h3>Apparence</h3>
+      <h3>{tl("Apparence")}</h3>
       <div className="appearance-grid">
-        <span>Thème</span>
+        <span>{tl("Thème")}</span>
         <Seg<Theme>
           value={config.theme ?? "system"}
           onChange={setTheme}
           options={[
-            ["system", "Système"],
-            ["light", "Clair"],
-            ["dark", "Sombre"],
+            ["system", tl("Système")],
+            ["light", tl("Clair")],
+            ["dark", tl("Sombre")],
           ]}
         />
-        <span>Couleur d'accent</span>
-        <div className="accent-row" role="radiogroup" aria-label="Couleur d'accent">
+        <span>{tl("Langue")}</span>
+        <Seg<LangPref>
+          value={langPref()}
+          onChange={setLangPref}
+          options={[
+            ["system", tl("Système")],
+            ["fr", "Français"],
+            ["en", "English"],
+          ]}
+        />
+        <span>{tl("Couleur d'accent")}</span>
+        <div className="accent-row" role="radiogroup" aria-label={tl("Couleur d'accent")}>
           {ACCENTS.map((x) => (
             <button
               key={x.id}
@@ -619,34 +628,34 @@ function Appearance() {
             </button>
           ))}
         </div>
-        <span>Taille du texte</span>
+        <span>{tl("Taille du texte")}</span>
         <Seg<TextSize>
           value={a.textSize}
           onChange={(textSize) => setAppearance({ textSize })}
           options={[
-            ["small", "Petite"],
-            ["normal", "Normale"],
-            ["large", "Grande"],
+            ["small", tl("Petite")],
+            ["normal", tl("Normale")],
+            ["large", tl("Grande")],
           ]}
         />
-        <span>Largeur des pages</span>
+        <span>{tl("Largeur des pages")}</span>
         <Seg<PageWidth>
           value={a.pageWidth}
           onChange={(pageWidth) => setAppearance({ pageWidth })}
           options={[
-            ["narrow", "Étroite"],
-            ["normal", "Normale"],
-            ["wide", "Large"],
+            ["narrow", tl("Étroite")],
+            ["normal", tl("Normale")],
+            ["wide", tl("Large")],
           ]}
         />
-        <span>Police des pages</span>
+        <span>{tl("Police des pages")}</span>
         <Seg<EditorFont>
           value={a.editorFont}
           onChange={(editorFont) => setAppearance({ editorFont })}
           options={[
-            ["sans", "Sans serif"],
+            ["sans", tl("Sans serif")],
             ["serif", "Serif"],
-            ["mono", "Machine à écrire"],
+            ["mono", tl("Machine à écrire")],
           ]}
         />
       </div>
@@ -660,9 +669,9 @@ function VaultSection() {
   if (!vault) return null;
   return (
     <section className="card">
-      <h3>Coffre</h3>
+      <h3>{tl("Coffre")}</h3>
       <label className="field">
-        <span>Nom</span>
+        <span>{tl("Nom")}</span>
         <div className="row">
           <input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} />
           <button
@@ -673,24 +682,24 @@ function VaultSection() {
                 .vaultRename(name)
                 .then((v) => {
                   useApp.setState({ vault: v });
-                  toast("Coffre renommé");
+                  toast(tl("Coffre renommé"));
                 })
                 .catch(fail)
             }
           >
-            Renommer
+            {tl("Renommer")}
           </button>
         </div>
       </label>
       <p className="muted small">
-        Emplacement : <code>{vault.path}</code>
+        {tl("Emplacement :")} <code>{vault.path}</code>
       </p>
       <div className="row">
         <button className="btn" onClick={() => revealItemInDir(`${vault.path}`).catch(fail)}>
-          Ouvrir le dossier
+          {tl("Ouvrir le dossier")}
         </button>
         <button className="btn ghost" onClick={() => api.vaultClose().then(() => setVault(null)).catch(fail)}>
-          Fermer le coffre
+          {tl("Fermer le coffre")}
         </button>
       </div>
     </section>
@@ -709,17 +718,16 @@ function PortabilitySection() {
   };
   return (
     <section className="card">
-      <h3>Exporter et importer</h3>
+      <h3>{tl("Exporter et importer")}</h3>
       <p className="muted small">
-        Tes notes restent à toi : exporte tout le coffre en fichiers Markdown (arborescence et images comprises), ou importe un dossier
-        depuis Notion (archive .zip), Obsidian ou un autre outil. Les pages verrouillées ne sont jamais exportées en clair.
+        {tl("Tes notes restent à toi : exporte tout le coffre en fichiers Markdown (arborescence et images comprises), ou importe un dossier depuis Notion (archive .zip), Obsidian ou un autre outil. Les pages verrouillées ne sont jamais exportées en clair.")}
       </p>
       <div className="row wrap">
         <button className="btn" disabled={busy} onClick={run(exportVault)}>
-          <Icon name="download" size={14} /> Exporter tout en Markdown…
+          <Icon name="download" size={14} /> {tl("Exporter tout en Markdown…")}
         </button>
         <button className="btn" disabled={busy} onClick={openImportDialog}>
-          <Icon name="upload" size={14} /> Importer (Notion, Obsidian, Markdown)…
+          <Icon name="upload" size={14} /> {tl("Importer (Notion, Obsidian, Markdown)…")}
         </button>
       </div>
     </section>
@@ -755,7 +763,7 @@ function BackupSection() {
     try {
       await flushAll();
       const b = await api.backupNow();
-      toast(`Sauvegarde créée : ${b.fileName}`);
+      toast(tl("Sauvegarde créée : {0}", b.fileName));
       await load();
     } catch (e) {
       fail(e);
@@ -773,7 +781,7 @@ function BackupSection() {
       await flushAll();
       const v = await api.backupRestore(path);
       await setVault(v);
-      toast("Sauvegarde restaurée. L'état précédent a été sauvegardé juste avant.");
+      toast(tl("Sauvegarde restaurée. L'état précédent a été sauvegardé juste avant."));
     } catch (e) {
       fail(e);
     } finally {
@@ -782,25 +790,25 @@ function BackupSection() {
   };
 
   const pickArchive = async () => {
-    const f = await open({ title: "Restaurer une sauvegarde", filters: [{ name: "Sauvegarde Carnet", extensions: ["zip"] }] });
+    const f = await open({ title: tl("Restaurer une sauvegarde"), filters: [{ name: tl("Sauvegarde Carnet"), extensions: ["zip"] }] });
     if (typeof f === "string") setRestoreTarget(f);
   };
 
   const pickDir = async () => {
-    const d = await open({ directory: true, title: "Dossier des sauvegardes" });
+    const d = await open({ directory: true, title: tl("Dossier des sauvegardes") });
     if (typeof d === "string") save({ ...s, directory: d });
   };
 
   return (
     <section className="card">
-      <h3>Sauvegardes</h3>
+      <h3>{tl("Sauvegardes")}</h3>
       <label className="check">
         <input type="checkbox" checked={s.enabled} onChange={(e) => save({ ...s, enabled: e.target.checked })} />
-        Sauvegarde automatique
+        {tl("Sauvegarde automatique")}
       </label>
       <fieldset disabled={!s.enabled} className="stack">
         <div className="row wrap">
-          <span>Toutes les</span>
+          <span>{tl("Toutes les")}</span>
           <input
             type="number"
             min={0}
@@ -812,19 +820,19 @@ function BackupSection() {
             value={iv.unit}
             onChange={(e) => save({ ...s, intervalMinutes: iv.n * UNIT_MIN[e.target.value as Unit] })}
           >
-            <option value="minutes">minutes</option>
-            <option value="heures">heures</option>
-            <option value="jours">jours</option>
+            <option value="minutes">{tl("minutes")}</option>
+            <option value="heures">{tl("heures")}</option>
+            <option value="jours">{tl("jours")}</option>
           </select>
-          <span className="muted small">(0 = désactivé)</span>
+          <span className="muted small">{tl("(0 = désactivé)")}</span>
         </div>
         <label className="check">
           <input type="checkbox" checked={s.onClose} onChange={(e) => save({ ...s, onClose: e.target.checked })} />
-          Sauvegarder aussi à la fermeture de l'application
+          {tl("Sauvegarder aussi à la fermeture de l'application")}
         </label>
       </fieldset>
       <div className="row wrap">
-        <span>Conserver les</span>
+        <span>{tl("Conserver les")}</span>
         <input
           type="number"
           min={1}
@@ -832,26 +840,26 @@ function BackupSection() {
           value={s.keep}
           onChange={(e) => save({ ...s, keep: Math.max(1, Number(e.target.value) || 1) })}
         />
-        <span>dernières sauvegardes</span>
+        <span>{tl("dernières sauvegardes")}</span>
       </div>
       <div className="row wrap">
-        <span>Dossier :</span>
+        <span>{tl("Dossier :")}</span>
         <code className="grow">{s.directory || `${vault.path}/backups`}</code>
         <button className="btn small" onClick={pickDir}>
-          Changer…
+          {tl("Changer…")}
         </button>
         {s.directory && (
           <button className="btn small ghost" onClick={() => save({ ...s, directory: null })}>
-            Par défaut
+            {tl("Par défaut")}
           </button>
         )}
       </div>
       <div className="row">
         <button className="btn primary" onClick={now} disabled={busy}>
-          Sauvegarder maintenant
+          {tl("Sauvegarder maintenant")}
         </button>
         <button className="btn" onClick={pickArchive} disabled={busy}>
-          Restaurer depuis un fichier…
+          {tl("Restaurer depuis un fichier…")}
         </button>
       </div>
       {list.length > 0 && (
@@ -862,7 +870,7 @@ function BackupSection() {
                 {fmtDate(b.createdAt)} <span className="muted small">· {fmtSize(b.size)}</span>
               </span>
               <button className="btn small" disabled={busy} onClick={() => setRestoreTarget(b.path)}>
-                Restaurer
+                {tl("Restaurer")}
               </button>
             </li>
           ))}
@@ -870,14 +878,13 @@ function BackupSection() {
       )}
       {restoreTarget && (
         <Confirm
-          title="Restaurer cette sauvegarde ?"
+          title={tl("Restaurer cette sauvegarde ?")}
           message={
             <p>
-              Le contenu actuel du coffre (pages et fichiers) sera remplacé par celui de la sauvegarde. Une sauvegarde
-              de sécurité de l'état actuel est créée juste avant.
+              {tl("Le contenu actuel du coffre (pages et fichiers) sera remplacé par celui de la sauvegarde. Une sauvegarde de sécurité de l'état actuel est créée juste avant.")}
             </p>
           }
-          confirmLabel="Restaurer"
+          confirmLabel={tl("Restaurer")}
           onConfirm={restore}
           onCancel={() => setRestoreTarget(null)}
         />
@@ -897,9 +904,9 @@ function SecuritySection() {
       .catch(fail);
   return (
     <section className="card">
-      <h3>Pages verrouillées</h3>
+      <h3>{tl("Pages verrouillées")}</h3>
       <div className="row wrap">
-        <span>Reverrouiller après</span>
+        <span>{tl("Reverrouiller après")}</span>
         <input
           type="number"
           min={0}
@@ -907,20 +914,19 @@ function SecuritySection() {
           value={minutes}
           onChange={(e) => save(Math.max(0, Math.round(Number(e.target.value) || 0)))}
         />
-        <span>minutes d'inactivité</span>
-        <span className="muted small">(0 = seulement à la fermeture)</span>
+        <span>{tl("minutes d'inactivité")}</span>
+        <span className="muted small">{tl("(0 = seulement à la fermeture)")}</span>
       </div>
       <div className="row wrap">
         <button className="btn" disabled={unlocked.size === 0} onClick={() => relockAll().catch(fail)}>
-          Tout reverrouiller maintenant
+          {tl("Tout reverrouiller maintenant")}
         </button>
         <span className="muted small">
-          {unlocked.size === 0 ? "Aucune page déverrouillée." : `${unlocked.size} page(s) déverrouillée(s) pour cette session.`}
+          {unlocked.size === 0 ? tl("Aucune page déverrouillée.") : tl("{0} page(s) déverrouillée(s) pour cette session.", unlocked.size)}
         </span>
       </div>
       <p className="muted small">
-        Le contenu d'une page verrouillée est chiffré sur le disque (Argon2id + XChaCha20-Poly1305). Sans son mot de passe, il est
-        irrécupérable.
+        {tl("Le contenu d'une page verrouillée est chiffré sur le disque (Argon2id + XChaCha20-Poly1305). Sans son mot de passe, il est irrécupérable.")}
       </p>
     </section>
   );
@@ -932,9 +938,9 @@ function TrashAutoSection() {
   if (!vault) return null;
   return (
     <section className="card">
-      <h3>Corbeille</h3>
+      <h3>{tl("Corbeille")}</h3>
       <div className="form-grid">
-        <label htmlFor="trash-auto">Vider automatiquement</label>
+        <label htmlFor="trash-auto">{tl("Vider automatiquement")}</label>
         <select
           id="trash-auto"
           value={days}
@@ -946,12 +952,12 @@ function TrashAutoSection() {
         >
           {TRASH_AUTO_CHOICES.map((d) => (
             <option key={d} value={d}>
-              {d === 0 ? "Jamais" : `Après ${d} jours`}
+              {d === 0 ? tl("Jamais") : tl("Après {0} jours", d)}
             </option>
           ))}
         </select>
       </div>
-      <p className="muted small">Vérifié à l'ouverture du coffre. Une page effacée de la corbeille ne peut plus être restaurée (sauf depuis une sauvegarde).</p>
+      <p className="muted small">{tl("Vérifié à l'ouverture du coffre. Une page effacée de la corbeille ne peut plus être restaurée (sauf depuis une sauvegarde).")}</p>
     </section>
   );
 }
@@ -964,14 +970,13 @@ function Maintenance() {
     : 0;
   return (
     <section className="card">
-      <h3>Nettoyage des fichiers</h3>
+      <h3>{tl("Nettoyage des fichiers")}</h3>
       <p className="muted small">
-        Vérifie la cohérence entre la base et le dossier <code>files/</code> : fichiers orphelins, fichiers inconnus,
-        fichiers manquants et références cassées.
+        {tl("Vérifie la cohérence entre la base et le dossier")} <code>files/</code> {tl(": fichiers orphelins, fichiers inconnus, fichiers manquants et références cassées.")}
       </p>
       <div className="row">
         <button className="btn" onClick={() => api.filesScan().then(setReport).catch(fail)}>
-          Analyser
+          {tl("Analyser")}
         </button>
         {report && issues > 0 && (
           <button
@@ -982,28 +987,28 @@ function Maintenance() {
                 .then(() => api.filesScan())
                 .then((r) => {
                   setReport(r);
-                  toast("Nettoyage terminé");
+                  toast(tl("Nettoyage terminé"));
                 })
                 .catch(fail)
             }
           >
-            Nettoyer
+            {tl("Nettoyer")}
           </button>
         )}
       </div>
       {report && (
         <ul className="report">
-          <li>Fichiers inutilisés : {report.orphanedFiles.length}</li>
+          <li>{tl("Fichiers inutilisés :")} {report.orphanedFiles.length}</li>
           <li>
-            Fichiers inconnus de la base : {report.untrackedFiles.length}
-            {report.untrackedFiles.length > 0 && <span className="muted small"> (déplacés dans backups/ au nettoyage)</span>}
+            {tl("Fichiers inconnus de la base :")} {report.untrackedFiles.length}
+            {report.untrackedFiles.length > 0 && <span className="muted small"> {tl("(déplacés dans backups/ au nettoyage)")}</span>}
           </li>
-          <li>Fichiers manquants sur le disque : {report.missingFiles.length}</li>
+          <li>{tl("Fichiers manquants sur le disque :")} {report.missingFiles.length}</li>
           <li>
-            Références cassées : {report.brokenRefs.length}
+            {tl("Références cassées :")} {report.brokenRefs.length}
             {report.brokenRefs.map((r) => (
               <div key={r.pageId + r.fileId} className="muted small">
-                · {r.pageTitle || "Sans titre"} → {r.fileId.slice(0, 12)}…
+                · {r.pageTitle || tl("Sans titre")} → {r.fileId.slice(0, 12)}…
               </div>
             ))}
           </li>

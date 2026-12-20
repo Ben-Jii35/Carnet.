@@ -3,6 +3,7 @@ import { api, errorMessage } from "../api";
 import { flushAll } from "../components/editor/autosave";
 import type { AppConfig, PageKind, PageMeta, Theme, VaultInfo } from "../api/types";
 import { lastPageKey, usePrefs } from "./prefs";
+import { t as tl } from "../i18n";
 
 export type SettingsTab =
   | "general"
@@ -202,7 +203,7 @@ export const useApp = create<AppStore>((set, get) => ({
 
   createPage: async (parentId, kind = "document", title) => {
     try {
-      const p = await api.pageCreate(parentId, title ?? (kind === "folder" ? "Nouveau dossier" : ""), kind);
+      const p = await api.pageCreate(parentId, title ?? (kind === "folder" ? tl("Nouveau dossier") : ""), kind);
       get().upsertPage(p);
       get().openPage(p.id);
       return p;
@@ -224,8 +225,8 @@ export const useApp = create<AppStore>((set, get) => ({
           left = true;
         }
       }
-      get().toast("Page déplacée dans la corbeille", "info", {
-        label: "Annuler",
+      get().toast(tl("Page déplacée dans la corbeille"), "info", {
+        label: tl("Annuler"),
         run: () => {
           api
             .pageRestore(id)
@@ -285,7 +286,7 @@ function listenAutoLock() {
       const n = new Set(st.unlocked);
       ids.forEach((id) => n.delete(id));
       useApp.setState({ unlocked: n });
-      st.toast(ids.length > 1 ? `${ids.length} pages reverrouillées après inactivité` : "Page reverrouillée après inactivité");
+      st.toast(ids.length > 1 ? tl("{0} pages reverrouillées après inactivité", ids.length) : tl("Page reverrouillée après inactivité"));
     }),
   );
 }

@@ -3,6 +3,7 @@ import type { Choice, Database, Property, PropertyType } from "../../api/types";
 import { useApp } from "../../stores/app";
 import { displayTitle } from "../../stores/tree";
 import { COLORS, TYPE_LABELS } from "./logic";
+import { t as tl } from "../../i18n";
 
 const TYPES = Object.keys(TYPE_LABELS) as PropertyType[];
 
@@ -29,7 +30,7 @@ export function PropertyMenu({
         onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
       />
       <label className="field compact">
-        <span>Type</span>
+        <span>{tl("Type")}</span>
         <select value={prop.type} onChange={(e) => save({ type: e.target.value as PropertyType })}>
           {TYPES.map((t) => (
             <option key={t} value={t}>
@@ -40,28 +41,28 @@ export function PropertyMenu({
       </label>
       {prop.type === "number" && (
         <label className="field compact">
-          <span>Format</span>
+          <span>{tl("Format")}</span>
           <select
             value={prop.options.format ?? "number"}
             onChange={(e) => save({ options: { ...prop.options, format: e.target.value as "number" } })}
           >
-            <option value="number">Nombre</option>
-            <option value="percent">Pourcentage</option>
-            <option value="euro">Euros</option>
+            <option value="number">{tl("Nombre")}</option>
+            <option value="percent">{tl("Pourcentage")}</option>
+            <option value="euro">{tl("Euros")}</option>
           </select>
         </label>
       )}
       {prop.type === "relation" && (
         <label className="field compact">
-          <span>Base liée</span>
+          <span>{tl("Base liée")}</span>
           <select
             value={prop.options.databaseId ?? ""}
             onChange={(e) => save({ options: { ...prop.options, databaseId: e.target.value || undefined } })}
           >
-            <option value="">Choisir…</option>
+            <option value="">{tl("Choisir…")}</option>
             {databases.map((d) => (
               <option key={d.id} value={d.id}>
-                {d.id === db.page.id ? `${displayTitle(d)} (cette base)` : displayTitle(d)}
+                {d.id === db.page.id ? tl("{0} (cette base)", displayTitle(d)) : displayTitle(d)}
               </option>
             ))}
           </select>
@@ -69,28 +70,27 @@ export function PropertyMenu({
       )}
       {prop.type === "formula" && (
         <label className="field compact">
-          <span>Formule</span>
+          <span>{tl("Formule")}</span>
           <textarea
             className="textarea mono"
             rows={3}
             defaultValue={prop.options.expression ?? ""}
-            placeholder={'prop("Prix") * prop("Quantité")'}
+            placeholder={tl("prop(\"Prix\") * prop(\"Quantité\")")}
             onBlur={(e) => save({ options: { ...prop.options, expression: e.target.value } })}
           />
           <span className="muted small">
-            Fonctions : prop, if, concat, round, abs, min, max, length, upper, lower, contains, today, now, dateBetween,
-            dateAdd, year, month.
+            {tl("Fonctions : prop, if, concat, round, abs, min, max, length, upper, lower, contains, today, now, dateBetween, dateAdd, year, month.")}
           </span>
         </label>
       )}
       {(prop.type === "select" || prop.type === "multi_select") && (
         <div className="choices">
-          <span className="field-label">Options</span>
+          <span className="field-label">{tl("Options")}</span>
           {(prop.options.choices ?? []).map((c, _i, all) => (
             <div key={c.id} className="choice-row">
               <button
                 className={`color-dot tag-${c.color}`}
-                title="Changer la couleur"
+                title={tl("Changer la couleur")}
                 onClick={() =>
                   setChoices(all.map((x) => (x.id === c.id ? { ...x, color: COLORS[(COLORS.indexOf(x.color as never) + 1) % COLORS.length] } : x)))
                 }
@@ -99,7 +99,7 @@ export function PropertyMenu({
                 defaultValue={c.name}
                 onBlur={(e) => e.target.value.trim() && e.target.value !== c.name && setChoices(all.map((x) => (x.id === c.id ? { ...x, name: e.target.value.trim() } : x)))}
               />
-              <button className="icon-btn small" title="Supprimer l'option" onClick={() => setChoices(all.filter((x) => x.id !== c.id))}>
+              <button className="icon-btn small" title={tl("Supprimer l'option")} onClick={() => setChoices(all.filter((x) => x.id !== c.id))}>
                 ×
               </button>
             </div>
@@ -108,24 +108,24 @@ export function PropertyMenu({
             className="btn small ghost"
             onClick={() => {
               const all = prop.options.choices ?? [];
-              setChoices([...all, { id: crypto.randomUUID(), name: `Option ${all.length + 1}`, color: COLORS[all.length % COLORS.length] }]);
+              setChoices([...all, { id: crypto.randomUUID(), name: tl("Option {0}", all.length + 1), color: COLORS[all.length % COLORS.length] }]);
             }}
           >
-            + Ajouter une option
+            {tl("+ Ajouter une option")}
           </button>
         </div>
       )}
       <div className="prop-menu-footer">
         {confirmDelete ? (
           <>
-            <span className="small">Supprimer la propriété et ses valeurs ?</span>
+            <span className="small">{tl("Supprimer la propriété et ses valeurs ?")}</span>
             <button className="btn small danger" onClick={onDelete}>
-              Supprimer
+              {tl("Supprimer")}
             </button>
           </>
         ) : (
           <button className="btn small ghost danger-text" onClick={() => setConfirmDelete(true)}>
-            Supprimer la propriété
+            {tl("Supprimer la propriété")}
           </button>
         )}
       </div>

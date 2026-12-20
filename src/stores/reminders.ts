@@ -2,6 +2,7 @@
 // ou quelques minutes avant un événement. Rien n'est envoyé hors de la machine.
 import type { Occurrence, Task } from "../api/types";
 import { hasTime, parseLocal, timeLabel } from "../components/agenda/dates";
+import { t as tl } from "../i18n";
 
 export interface Reminder {
   key: string;
@@ -26,13 +27,13 @@ export function dueReminders(
     const [h, m] = opts.journalAt.split(":").map(Number);
     const d = new Date(now);
     const at = new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, m).getTime();
-    if (at > since && at <= now) out.push({ key: `j:${d.toDateString()}`, title: "Note du jour", body: "Un moment pour écrire ta note du jour ? (Ctrl Maj J)" });
+    if (at > since && at <= now) out.push({ key: `j:${d.toDateString()}`, title: tl("Note du jour"), body: tl("Un moment pour écrire ta note du jour ? (Ctrl Maj J)") });
   }
   if (opts.tasks) {
     for (const t of tasks) {
       if (t.done || !t.due || !hasTime(t.due)) continue;
       const at = parseLocal(t.due).getTime();
-      if (at > since && at <= now) out.push({ key: `t:${t.id}:${t.due}`, title: t.title, body: `Tâche prévue à ${timeLabel(parseLocal(t.due))}` });
+      if (at > since && at <= now) out.push({ key: `t:${t.id}:${t.due}`, title: t.title, body: tl("Tâche prévue à {0}", timeLabel(parseLocal(t.due))) });
     }
   }
   if (opts.eventsBefore > 0) {
@@ -42,7 +43,7 @@ export function dueReminders(
       const at = start.getTime() - opts.eventsBefore * 60_000;
       if (at > since && at <= now) {
         const where = o.location ? ` · ${o.location}` : "";
-        out.push({ key: `e:${o.eventId}:${o.start}`, title: o.title, body: `À ${timeLabel(start)} (dans ${opts.eventsBefore} min)${where}` });
+        out.push({ key: `e:${o.eventId}:${o.start}`, title: o.title, body: tl("À {0} (dans {1} min){2}", timeLabel(start), opts.eventsBefore, where) });
       }
     }
   }
@@ -66,7 +67,7 @@ async function notify(r: Reminder, fallback: (text: string) => void) {
 
 /** Notification d'essai, depuis les paramètres (demande l'autorisation au besoin). */
 export const testReminder = (fallback: (text: string) => void) =>
-  notify({ key: "test", title: "Carnet", body: "Les rappels fonctionnent." }, fallback);
+  notify({ key: "test", title: tl("Carnet"), body: tl("Les rappels fonctionnent.") }, fallback);
 
 /** Démarre la surveillance des rappels pour le coffre ouvert. Renvoie la fonction d'arrêt. */
 export function startReminders(deps: {

@@ -8,6 +8,7 @@ import { displayTitle } from "../../stores/tree";
 import { dueLabel, parseLocal, dayLabel, timeLabel, hasTime } from "../agenda/dates";
 import { TaskCheck } from "../agenda/TasksView";
 import { Icon, kindIcon } from "../common/Icon";
+import { t as tl } from "../../i18n";
 
 /** Tout ce qui porte une catégorie : pages, tâches, événements. */
 export function CategoryView({ id }: { id: string }) {
@@ -30,7 +31,7 @@ export function CategoryView({ id }: { id: string }) {
       .catch(fail);
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!cat) return <div className="empty-state"><p>Catégorie introuvable.</p></div>;
+  if (!cat) return <div className="empty-state"><p>{tl("Catégorie introuvable.")}</p></div>;
   const has = (t: "page" | "task", itemId: string) => (byType[t][itemId] ?? []).includes(id);
   const catPages = pages.filter((p) => p.trashedAt === null && has("page", p.id));
   const catTasks = tasks.filter((t) => has("task", t.id));
@@ -39,7 +40,7 @@ export function CategoryView({ id }: { id: string }) {
     <div className="agenda-page">
       <header className="page-topbar">
         <nav className="crumbs">
-          <span className="crumb current">Catégorie</span>
+          <span className="crumb current">{tl("Catégorie")}</span>
         </nav>
       </header>
       <div className="agenda-body">
@@ -48,12 +49,12 @@ export function CategoryView({ id }: { id: string }) {
             <span className="cat-dot big" /> {cat.name}
           </h1>
           <button className="btn small ghost" onClick={() => setView({ kind: "settings", tab: "organisation" })}>
-            Gérer les catégories
+            {tl("Gérer les catégories")}
           </button>
         </div>
         <section className="task-group">
-          <h4 className="side-heading">Pages <span className="count">{catPages.length}</span></h4>
-          {catPages.length === 0 && <p className="muted small pad">Aucune page.</p>}
+          <h4 className="side-heading">{tl("Pages")} <span className="count">{catPages.length}</span></h4>
+          {catPages.length === 0 && <p className="muted small pad">{tl("Aucune page.")}</p>}
           {catPages.map((p) => (
             <button key={p.id} className="task-row cat-item" onClick={() => openPage(p.id)}>
               <span className="tree-icon">{p.icon ?? <Icon name={kindIcon(p.kind)} size={15} />}</span>
@@ -63,8 +64,8 @@ export function CategoryView({ id }: { id: string }) {
           ))}
         </section>
         <section className="task-group">
-          <h4 className="side-heading">Tâches <span className="count">{catTasks.length}</span></h4>
-          {catTasks.length === 0 && <p className="muted small pad">Aucune tâche.</p>}
+          <h4 className="side-heading">{tl("Tâches")} <span className="count">{catTasks.length}</span></h4>
+          {catTasks.length === 0 && <p className="muted small pad">{tl("Aucune tâche.")}</p>}
           {catTasks.map((t) => (
             <div key={t.id} className={`task-row${t.done ? " is-done" : ""}`} onClick={() => setView({ kind: "tasks" })}>
               <TaskCheck task={t} />
@@ -74,8 +75,8 @@ export function CategoryView({ id }: { id: string }) {
           ))}
         </section>
         <section className="task-group">
-          <h4 className="side-heading">Événements <span className="count">{events.length}</span></h4>
-          {events.length === 0 && <p className="muted small pad">Aucun événement.</p>}
+          <h4 className="side-heading">{tl("Événements")} <span className="count">{events.length}</span></h4>
+          {events.length === 0 && <p className="muted small pad">{tl("Aucun événement.")}</p>}
           {events.map((e) => {
             const s = parseLocal(e.start);
             return (

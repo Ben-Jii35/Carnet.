@@ -3,6 +3,7 @@ import { api } from "../api";
 import type { Calendar, Task, TaskInput } from "../api/types";
 import { useApp } from "./app";
 import { dueLabel } from "../components/agenda/dates";
+import { t as tl } from "../i18n";
 
 export const taskInput = (t: Task): TaskInput => ({
   title: t.title,
@@ -67,7 +68,7 @@ export const useAgenda = create<AgendaStore>((set, get) => ({
       // Tâche répétée : elle repart à l'échéance suivante et ses sous-tâches sont remises à faire.
       if (patch.done && !saved.done && saved.rrule) {
         await get().loadTasks();
-        if (saved.due) useApp.getState().toast(`Tâche répétée : prochaine échéance ${dueLabel(saved.due)}`);
+        if (saved.due) useApp.getState().toast(tl("Tâche répétée : prochaine échéance {0}", dueLabel(saved.due)));
       }
     } catch (e) {
       useApp.getState().fail(e);
@@ -86,8 +87,8 @@ export const useAgenda = create<AgendaStore>((set, get) => ({
     const main = gone.find((t) => t.id === id);
     if (!main) return;
     // « Annuler » recrée la tâche et ses sous-tâches (nouveaux identifiants).
-    useApp.getState().toast("Tâche supprimée", "info", {
-      label: "Annuler",
+    useApp.getState().toast(tl("Tâche supprimée"), "info", {
+      label: tl("Annuler"),
       run: () =>
         void (async () => {
           try {

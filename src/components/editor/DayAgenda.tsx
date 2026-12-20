@@ -6,6 +6,7 @@ import { taskMenuItems } from "../agenda/TasksView";
 import { useAgenda } from "../../stores/agenda";
 import { useApp } from "../../stores/app";
 import { addDays, hasTime, parseLocal, sameDay, timeLabel, toDateStr } from "../agenda/dates";
+import { t as tl } from "../../i18n";
 
 /** En tête d'une note du jour : les événements et les tâches de ce jour-là. */
 export function DayAgenda({ day }: { day: Date }) {
@@ -41,9 +42,9 @@ export function DayAgenda({ day }: { day: Date }) {
   return (
     <div className="day-agenda">
       {events.map((o) => (
-        <button key={o.eventId + o.start} className="day-item event" onClick={() => setView({ kind: "calendar" })} title="Ouvrir le calendrier">
+        <button key={o.eventId + o.start} className="day-item event" onClick={() => setView({ kind: "calendar" })} title={tl("Ouvrir le calendrier")}>
           <span className="day-bar" style={{ background: o.color }} />
-          <span className="day-time">{o.allDay ? "Journée" : timeLabel(parseLocal(o.start))}</span>
+          <span className="day-time">{o.allDay ? tl("Journée") : timeLabel(parseLocal(o.start))}</span>
           <span className="day-title">{o.title}</span>
         </button>
       ))}
@@ -56,7 +57,7 @@ export function DayAgenda({ day }: { day: Date }) {
             setMenu({ x: e.clientX, y: e.clientY, task: t });
           }}
         >
-          <input type="checkbox" checked={t.done} aria-label={`Terminer « ${t.title} »`} onChange={(e) => void updateTask(t.id, { done: e.target.checked })} />
+          <input type="checkbox" checked={t.done} aria-label={tl("Terminer « {0} »", t.title)} onChange={(e) => void updateTask(t.id, { done: e.target.checked })} />
           {t.due && hasTime(t.due) && <span className="day-time">{timeLabel(parseLocal(t.due))}</span>}
           <span className="day-title">{t.title}</span>
         </div>

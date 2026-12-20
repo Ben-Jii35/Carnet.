@@ -1,5 +1,6 @@
 import { mergeAttributes, Node, type Editor } from "@tiptap/core";
 import { NodeViewWrapper, ReactNodeViewRenderer, useEditorState, type ReactNodeViewProps } from "@tiptap/react";
+import { t } from "../../../i18n";
 
 interface Heading {
   level: number;
@@ -26,9 +27,9 @@ function TocView({ editor }: ReactNodeViewProps) {
   };
   return (
     <NodeViewWrapper className="toc" contentEditable={false} data-drag-handle>
-      <div className="toc-label">Table des matières</div>
+      <div className="toc-label">{t("Table des matières")}</div>
       {headings.length === 0 ? (
-        <p className="muted small">Ajoute des titres à la page : ils apparaîtront ici.</p>
+        <p className="muted small">{t("Ajoute des titres à la page : ils apparaîtront ici.")}</p>
       ) : (
         headings.map((h, i) => (
           <button key={i} className="toc-item" style={{ paddingLeft: 6 + (h.level - min) * 16 }} onClick={() => go(h.pos)}>

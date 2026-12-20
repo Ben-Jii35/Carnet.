@@ -4,6 +4,11 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Ajouté
+
+- **Version anglaise** : toute l'interface existe en anglais. Carnet suit la langue du système (français si le système est en français, anglais sinon) ; Paramètres → Général → Langue pour choisir. Dates, jours et mois, notes du jour (« Sunday 20 December 2026 »), modèles et correcteur d'orthographe suivent. Les notes du jour déjà créées sont reconnues dans les deux langues.
+- Saisie rapide en anglais : « Call Lea tomorrow 2pm », « every monday », « in 3 days », « next week », et `@tomorrow`, `@next mon`, `@25 dec` dans une page. Le français reste compris dans les deux langues.
+
 ### Amélioré
 
 - **Gros coffres** : enregistrer une page ne dépend plus du nombre de pages (index de recherche retrouvé directement, environ 20 fois plus rapide sur 5 000 pages) ; un import de 5 000 pages passe d'une minute à quelques secondes. Migration automatique à l'ouverture.
@@ -12,6 +17,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ### Technique
 
+- Traduction façon gettext : `t("Texte français", …)` avec le français comme clé et un dictionnaire anglais (`src/i18n/en.ts`, ~1 150 textes) ; un test vérifie que chaque traduction garde ses `{0}`. Les messages d'erreur venant du cœur Rust restent en français pour l'instant.
 - **Tests de bout en bout** (Playwright) : l'interface tourne avec un faux cœur en mémoire ; scénarios d'écriture, palette, import, web clipper, clavier, audit d'accessibilité automatique (axe) sur 9 écrans et mesures sur un coffre de 5 000 pages. Lancés par la CI (`npm run e2e`).
 
 ### Ajouté

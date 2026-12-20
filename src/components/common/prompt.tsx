@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { create } from "zustand";
 import { Modal } from "./Modal";
+import { t } from "../../i18n";
 
 /** Boîte de saisie maison (pas de window.prompt, bloquant dans la WebView). */
 interface PromptReq {
@@ -60,10 +61,10 @@ function PromptDialog({ req }: { req: PromptReq }) {
         </label>
         <div className="row end">
           <button type="button" className="btn ghost" onClick={() => close(null)}>
-            Annuler
+            {t("Annuler")}
           </button>
           <button type="submit" className="btn primary">
-            {req.confirmLabel ?? "Valider"}
+            {req.confirmLabel ?? t("Valider")}
           </button>
         </div>
       </form>

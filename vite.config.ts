@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import { cpSync, createReadStream, existsSync, mkdirSync, readdirSync, statSync } from "node:fs";
 import { extname, join, normalize } from "node:path";
 import { defineConfig, type Plugin } from "vite";
@@ -64,4 +65,6 @@ export default defineConfig({
     target: "es2022",
     chunkSizeWarningLimit: 4000,
   },
+  // Les tests vérifient les textes français, quelle que soit la langue de la machine.
+  test: { setupFiles: ["src/test-setup.ts"] },
 });

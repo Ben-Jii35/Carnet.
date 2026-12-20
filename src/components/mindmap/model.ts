@@ -1,3 +1,4 @@
+import { t } from "../../i18n";
 // Modèle d'une carte mentale : arbre de nœuds, opérations pures, mise en page
 // automatique et conversions (liste à puces, Markdown, SVG).
 
@@ -260,7 +261,7 @@ export function parseOutline(text: string): MindNode[] {
 export function toMarkdownList(root: MindNode, includeRoot = false): string {
   const lines: string[] = [];
   const walk = (n: MindNode, depth: number) => {
-    lines.push(`${"  ".repeat(depth)}- ${n.text || "Sans titre"}`);
+    lines.push(`${"  ".repeat(depth)}- ${n.text || t("Sans titre")}`);
     n.children.forEach((c) => walk(c, depth + 1));
   };
   if (includeRoot) walk(root, 0);
@@ -362,7 +363,7 @@ export function toSvg(doc: MindDoc, lay: Layout, opts: { dark?: boolean; resolve
     const weight = n.depth <= 1 ? 600 : 400;
     parts.push(
       `<rect x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="${n.depth === 0 ? 12 : 8}" fill="${fill}" stroke="${c}" stroke-width="${n.depth === 1 ? 2 : 1.25}"/>`,
-      `<text x="${n.x + n.w / 2}" y="${n.y + n.h / 2}" fill="${tc}" font-size="${size}" font-weight="${weight}" text-anchor="middle" dominant-baseline="central">${esc(n.node.text || "Sans titre")}</text>`,
+      `<text x="${n.x + n.w / 2}" y="${n.y + n.h / 2}" fill="${tc}" font-size="${size}" font-weight="${weight}" text-anchor="middle" dominant-baseline="central">${esc(n.node.text || t("Sans titre"))}</text>`,
     );
   }
   return (

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { Icon } from "../common/Icon";
 import { COLORS, COLOR_LABEL, selectionRects, sortAnnotations, type HighlightColor, type PdfAnnotation } from "./annotations";
 import { openPdf, pdfText, pdfjs } from "./pdfjs";
+import { t as tl } from "../../i18n";
 
 export interface PdfViewerProps {
   fileId: string;
@@ -160,7 +161,7 @@ export function PdfViewer(p: PdfViewerProps) {
       <div className="pdf-toolbar" data-drag-handle>
         <Icon name="file" size={16} />
         <span className="pdf-name" title={p.name}>
-          {p.name || "Document PDF"}
+          {p.name || tl("Document PDF")}
         </span>
         {doc && (
           <span className="muted small" aria-live="polite">
@@ -168,22 +169,22 @@ export function PdfViewer(p: PdfViewerProps) {
           </span>
         )}
         <span className="pdf-spacer" />
-        <button type="button" className="icon-btn" aria-label="Réduire" title="Réduire" disabled={zoom <= ZOOMS[0]} onClick={() => setZoom(ZOOMS[Math.max(0, ZOOMS.indexOf(zoom) - 1)])}>
+        <button type="button" className="icon-btn" aria-label={tl("Réduire")} title={tl("Réduire")} disabled={zoom <= ZOOMS[0]} onClick={() => setZoom(ZOOMS[Math.max(0, ZOOMS.indexOf(zoom) - 1)])}>
           −
         </button>
-        <button type="button" className="pdf-zoom muted small" title="Ajuster à la largeur" onClick={() => setZoom(1)}>
+        <button type="button" className="pdf-zoom muted small" title={tl("Ajuster à la largeur")} onClick={() => setZoom(1)}>
           {Math.round(zoom * 100)} %
         </button>
-        <button type="button" className="icon-btn" aria-label="Agrandir le zoom" title="Agrandir le zoom" disabled={zoom >= ZOOMS[ZOOMS.length - 1]} onClick={() => setZoom(ZOOMS[Math.min(ZOOMS.length - 1, ZOOMS.indexOf(zoom) + 1)])}>
+        <button type="button" className="icon-btn" aria-label={tl("Agrandir le zoom")} title={tl("Agrandir le zoom")} disabled={zoom >= ZOOMS[ZOOMS.length - 1]} onClick={() => setZoom(ZOOMS[Math.min(ZOOMS.length - 1, ZOOMS.indexOf(zoom) + 1)])}>
           +
         </button>
         <button type="button" className={`btn small ghost${showList ? " on" : ""}`} aria-pressed={showList} onClick={() => setShowList((v) => !v)}>
-          Annotations{p.annotations.length ? ` (${p.annotations.length})` : ""}
+          {tl("Annotations")}{p.annotations.length ? ` (${p.annotations.length})` : ""}
         </button>
-        <button type="button" className="icon-btn" aria-label={expanded ? "Quitter le plein écran" : "Plein écran"} title={expanded ? "Quitter le plein écran (Échap)" : "Plein écran"} onClick={() => setExpanded((v) => !v)}>
+        <button type="button" className="icon-btn" aria-label={expanded ? tl("Quitter le plein écran") : tl("Plein écran")} title={expanded ? tl("Quitter le plein écran (Échap)") : tl("Plein écran")} onClick={() => setExpanded((v) => !v)}>
           <Icon name={expanded ? "close" : "eye"} size={15} />
         </button>
-        <button type="button" className="icon-btn" aria-label="Ouvrir avec une autre application" title="Ouvrir avec une autre application" onClick={p.onOpenExternal}>
+        <button type="button" className="icon-btn" aria-label={tl("Ouvrir avec une autre application")} title={tl("Ouvrir avec une autre application")} onClick={p.onOpenExternal}>
           <Icon name="download" size={15} />
         </button>
       </div>
@@ -191,13 +192,13 @@ export function PdfViewer(p: PdfViewerProps) {
         <div className="pdf-notice small">
           {ocr ? (
             <span aria-live="polite">
-              Reconnaissance du texte… page {ocr.done} / {ocr.total}
+              {tl("Reconnaissance du texte… page")} {ocr.done} / {ocr.total}
             </span>
           ) : (
             <>
-              <span className="muted">Ce PDF ne contient pas de texte (document scanné ?).</span>
+              <span className="muted">{tl("Ce PDF ne contient pas de texte (document scanné ?).")}</span>
               <button type="button" className="btn small" onClick={() => void runOcr()}>
-                Reconnaître le texte
+                {tl("Reconnaître le texte")}
               </button>
             </>
           )}
@@ -205,8 +206,8 @@ export function PdfViewer(p: PdfViewerProps) {
       )}
       <div className="pdf-body">
         <div ref={scroller} className="pdf-scroll" onScroll={(e) => setCurrent(visiblePage(e.currentTarget))}>
-          {error && <p className="pdf-error">Impossible d'afficher ce PDF : {error}</p>}
-          {!doc && !error && <p className="muted small pdf-loading">Chargement…</p>}
+          {error && <p className="pdf-error">{tl("Impossible d'afficher ce PDF :")} {error}</p>}
+          {!doc && !error && <p className="muted small pdf-loading">{tl("Chargement…")}</p>}
           {doc &&
             width > 0 &&
             Array.from({ length: doc.numPages }, (_, i) => (
@@ -227,9 +228,9 @@ export function PdfViewer(p: PdfViewerProps) {
             ))}
         </div>
         {showList && (
-          <aside className="pdf-list" aria-label="Annotations">
+          <aside className="pdf-list" aria-label={tl("Annotations")}>
             {sorted.length === 0 ? (
-              <p className="muted small">Sélectionne du texte dans le PDF pour le surligner et y ajouter une note.</p>
+              <p className="muted small">{tl("Sélectionne du texte dans le PDF pour le surligner et y ajouter une note.")}</p>
             ) : (
               <>
                 <ul>
@@ -238,7 +239,7 @@ export function PdfViewer(p: PdfViewerProps) {
                       <button type="button" className={`pdf-list-item${a.id === active ? " on" : ""}`} onClick={() => goTo(a.page, a.id)}>
                         <span className={`pdf-dot c-${a.color}`} aria-hidden />
                         <span>
-                          <span className="pdf-quote">{a.text || "Zone surlignée"}</span>
+                          <span className="pdf-quote">{a.text || tl("Zone surlignée")}</span>
                           {a.note && <span className="pdf-note-preview">{a.note}</span>}
                           <span className="muted small">p. {a.page}</span>
                         </span>
@@ -247,7 +248,7 @@ export function PdfViewer(p: PdfViewerProps) {
                   ))}
                 </ul>
                 <button type="button" className="btn small" onClick={p.onCopyAnnotations}>
-                  Copier dans la page
+                  {tl("Copier dans la page")}
                 </button>
               </>
             )}
@@ -255,12 +256,12 @@ export function PdfViewer(p: PdfViewerProps) {
         )}
       </div>
       {pending && (
-        <div className="pdf-pop" style={{ left: pending.x, top: pending.y }} role="toolbar" aria-label="Surligner" onMouseUp={(e) => e.stopPropagation()}>
+        <div className="pdf-pop" style={{ left: pending.x, top: pending.y }} role="toolbar" aria-label={tl("Surligner")} onMouseUp={(e) => e.stopPropagation()}>
           {COLORS.map((c) => (
-            <button key={c} type="button" className={`pdf-dot c-${c}`} aria-label={`Surligner en ${COLOR_LABEL[c].toLowerCase()}`} title={COLOR_LABEL[c]} onClick={() => addHighlight(c)} />
+            <button key={c} type="button" className={`pdf-dot c-${c}`} aria-label={tl("Surligner en {0}", COLOR_LABEL[c].toLowerCase())} title={COLOR_LABEL[c]} onClick={() => addHighlight(c)} />
           ))}
           <button type="button" className="btn small ghost" onClick={() => addHighlight("yellow", true)}>
-            Note
+            {tl("Note")}
           </button>
         </div>
       )}
@@ -283,14 +284,14 @@ function AnnotationCard({ a, onChange, onDelete, onClose }: { a: PdfAnnotation; 
   const [note, setNote] = useState(a.note);
   const save = () => note !== a.note && onChange({ note });
   return (
-    <div className="pdf-card" role="dialog" aria-label="Annotation" onMouseUp={(e) => e.stopPropagation()}>
+    <div className="pdf-card" role="dialog" aria-label={tl("Annotation")} onMouseUp={(e) => e.stopPropagation()}>
       <div className="row">
         {COLORS.map((c) => (
           <button key={c} type="button" className={`pdf-dot c-${c}${a.color === c ? " on" : ""}`} aria-label={COLOR_LABEL[c]} aria-pressed={a.color === c} onClick={() => onChange({ color: c })} />
         ))}
         <span className="pdf-spacer" />
         <span className="muted small">p. {a.page}</span>
-        <button type="button" className="icon-btn" aria-label="Fermer" onClick={() => (save(), onClose())}>
+        <button type="button" className="icon-btn" aria-label={tl("Fermer")} onClick={() => (save(), onClose())}>
           <Icon name="close" size={14} />
         </button>
       </div>
@@ -298,7 +299,7 @@ function AnnotationCard({ a, onChange, onDelete, onClose }: { a: PdfAnnotation; 
       <textarea
         className="input"
         rows={3}
-        placeholder="Ajouter une note…"
+        placeholder={tl("Ajouter une note…")}
         value={note}
         autoFocus={!a.note}
         onChange={(e) => setNote(e.target.value)}
@@ -313,7 +314,7 @@ function AnnotationCard({ a, onChange, onDelete, onClose }: { a: PdfAnnotation; 
       />
       <div className="row end">
         <button type="button" className="btn small danger-text ghost" onClick={onDelete}>
-          Supprimer
+          {tl("Supprimer")}
         </button>
       </div>
     </div>
@@ -382,7 +383,7 @@ function PdfPage(props: { doc: PDFDocumentProxy; n: number; width: number; ratio
 
   return (
     <div ref={box} className="pdf-page" data-page={n} style={{ width, height: width * ratio }} onClick={onClick}>
-      <canvas ref={canvasRef} style={{ width: "100%", height: "100%" }} aria-label={`Page ${n}`} role="img" />
+      <canvas ref={canvasRef} style={{ width: "100%", height: "100%" }} aria-label={tl("Page {0}", n)} role="img" />
       <div className="pdf-marks" aria-hidden>
         {props.annotations.flatMap((a) =>
           a.rects.map(([x, y, w, h], i) => (

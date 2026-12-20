@@ -167,6 +167,10 @@ Les tests de bout en bout lancent le build de production dans Chromium avec un *
 
 L'index plein texte `pages_fts` partage son `rowid` avec `pages` (migration 009) : une page y est retrouvée directement, sans parcours. Ne jamais lancer `VACUUM` sans reconstruire cet index (VACUUM peut renuméroter les `rowid`).
 
+## 5 ter. Langues
+
+L'interface est traduite façon gettext : le texte français du code sert de clé. `t("Nouvelle page")` (alias `tl` dans les fichiers où `t` est déjà pris) renvoie la traduction de `src/i18n/en.ts`, ou le français si elle manque ; `{0}`, `{1}`… sont remplacés par les arguments. La langue est lue une fois au démarrage (`localStorage["carnet.lang"]`, sinon langue du système) ; la changer recharge la fenêtre, donc aucun composant n'a besoin de s'abonner. `locale()` donne la locale des dates et nombres, `lang()` le code de langue (titres des notes du jour, `<html lang>`, correcteur). Ajouter un texte : l'écrire en français dans `t(...)` puis ajouter sa traduction dans `en.ts`. Les tests Vitest forcent le français (`src/test-setup.ts`), Playwright tourne en `fr-FR` sauf `e2e/i18n.e2e.ts`.
+
 ## 6. Préparé pour la suite
 
 - **Types de page** : `pages.kind` + `page_content.format`. Le front choisira le moteur selon `kind` (un dossier par moteur sous `src/components/`). Ajouter Dessin ou Carte mentale = un nouveau moteur, sans toucher au reste.

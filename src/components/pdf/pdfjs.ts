@@ -2,6 +2,7 @@
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import { fileUrl } from "../../api";
+import { t as tl } from "../../i18n";
 
 type PdfJs = typeof import("pdfjs-dist");
 let lib: Promise<PdfJs> | null = null;
@@ -18,7 +19,7 @@ export function pdfjs(): Promise<PdfJs> {
 export async function openPdf(fileId: string): Promise<PDFDocumentProxy> {
   const m = await pdfjs();
   const res = await fetch(fileUrl(fileId));
-  if (!res.ok) throw new Error("PDF introuvable dans le coffre");
+  if (!res.ok) throw new Error(tl("PDF introuvable dans le coffre"));
   const data = new Uint8Array(await res.arrayBuffer());
   return m.getDocument({
     data,

@@ -1,7 +1,8 @@
 import type { PageMeta } from "../api/types";
 import { displayTitle } from "./tree";
+import { t } from "../i18n";
 
-const safe = (s: string) => s.replace(/[<>:"/\\|?*\u0000-\u001f]/g, "_").replace(/\.+$/, "").trim() || "Sans titre";
+const safe = (s: string) => s.replace(/[<>:"/\\|?*\u0000-\u001f]/g, "_").replace(/\.+$/, "").trim() || t("Sans titre");
 
 /**
  * Chemins des fichiers d'export : un dossier devient un répertoire, une page avec des

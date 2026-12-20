@@ -12,13 +12,14 @@ import { Toolbar } from "./Toolbar";
 
 const safeFileName = (s: string) => s.replace(/[<>:"/\\|?*\u0000-\u001f]/g, "_").trim() || "base";
 import { BoardView, CalendarView, GalleryView, ListView, TableView, type ViewProps } from "./Views";
+import { t as tl } from "../../i18n";
 
 const VIEW_LABELS: Record<ViewType, string> = {
-  table: "Tableau",
+  table: tl("Tableau"),
   board: "Kanban",
-  list: "Liste",
-  gallery: "Galerie",
-  calendar: "Calendrier",
+  list: tl("Liste"),
+  gallery: tl("Galerie"),
+  calendar: tl("Calendrier"),
 };
 
 /** Contenu d'une page « base de données » : onglets de vues, barre d'outils, vue active. */
@@ -74,7 +75,7 @@ export function DatabaseView({ pageId }: { pageId: string }) {
       const row = await api.dbAddRow(pageId, "", clean);
       upsertPage(row.page);
       setDb((d) => (d ? { ...d, rows: [...d.rows, row] } : d));
-      const title = await askText({ title: "Nouvelle ligne", label: "Nom", confirmLabel: "Créer" });
+      const title = await askText({ title: tl("Nouvelle ligne"), label: tl("Nom"), confirmLabel: tl("Créer") });
       if (title?.trim()) upsertPage(await api.pageRename(row.page.id, title.trim()));
     } catch (e) {
       fail(e);
@@ -95,7 +96,7 @@ export function DatabaseView({ pageId }: { pageId: string }) {
     },
     addProperty: async () => {
       try {
-        const p = await api.dbAddProperty(pageId, `Propriété ${liveDb.properties.length + 1}`, "text");
+        const p = await api.dbAddProperty(pageId, tl("Propriété {0}", liveDb.properties.length + 1), "text");
         setDb((d) => (d ? { ...d, properties: [...d.properties, p] } : d));
       } catch (e) {
         fail(e);
@@ -121,7 +122,7 @@ export function DatabaseView({ pageId }: { pageId: string }) {
   /** Lignes et colonnes de la vue telles qu'affichées, en CSV pour un tableur. */
   const exportCsv = async (v: DbView) => {
     const dest = await save({
-      title: "Exporter en CSV",
+      title: tl("Exporter en CSV"),
       defaultPath: `${safeFileName(`${displayTitle(liveDb.page)} - ${v.name}`)}.csv`,
       filters: [{ name: "CSV (tableur)", extensions: ["csv"] }],
     });
@@ -130,7 +131,7 @@ export function DatabaseView({ pageId }: { pageId: string }) {
       const visible = liveDb.properties.filter((p) => !(v.config.hidden ?? []).includes(p.id));
       const rows = searchRows(liveDb, applyView(liveDb, v.config, titles), v.id === view.id ? query : "", titles);
       await api.exportWrite(dest, toCsv(liveDb, rows, visible, titles));
-      useApp.getState().toast(`${rows.length} ligne${rows.length > 1 ? "s" : ""} exportée${rows.length > 1 ? "s" : ""} en CSV`);
+      useApp.getState().toast(tl("{0} ligne{1} exportée{2} en CSV", rows.length, rows.length > 1 ? "s" : "", rows.length > 1 ? "s" : ""));
     } catch (e) {
       fail(e);
     }
@@ -140,17 +141,17 @@ export function DatabaseView({ pageId }: { pageId: string }) {
     v
       ? [
           {
-            label: "Renommer la vue",
+            label: tl("Renommer la vue"),
             onClick: async () => {
-              const name = await askText({ title: "Renommer la vue", initial: v.name });
+              const name = await askText({ title: tl("Renommer la vue"), initial: v.name });
               if (!name?.trim()) return;
               setDb({ ...liveDb, views: liveDb.views.map((x) => (x.id === v.id ? { ...x, name } : x)) });
               api.dbUpdateView(v.id, name, v.type, v.config).catch(fail);
             },
           },
-          { label: "Exporter la vue en CSV…", onClick: () => void exportCsv(v) },
+          { label: tl("Exporter la vue en CSV…"), onClick: () => void exportCsv(v) },
           {
-            label: "Supprimer la vue",
+            label: tl("Supprimer la vue"),
             danger: true,
             onClick: () =>
               api
@@ -159,7 +160,7 @@ export function DatabaseView({ pageId }: { pageId: string }) {
                 .catch(fail),
           },
         ]
-      : (Object.keys(VIEW_LABELS) as ViewType[]).map((t) => ({ label: `Vue ${VIEW_LABELS[t]}`, onClick: () => addView(t) }));
+      : (Object.keys(VIEW_LABELS) as ViewType[]).map((t) => ({ label: tl("Vue {0}", VIEW_LABELS[t]), onClick: () => addView(t) }));
 
   const View = { table: TableView, board: BoardView, list: ListView, gallery: GalleryView, calendar: CalendarView }[view.type];
 
@@ -182,7 +183,7 @@ export function DatabaseView({ pageId }: { pageId: string }) {
         ))}
         <button
           className="view-tab add"
-          title="Ajouter une vue"
+          title={tl("Ajouter une vue")}
           onClick={(e) => {
             const r = e.currentTarget.getBoundingClientRect();
             setViewMenu({ x: r.left, y: r.bottom + 4 });
@@ -195,9 +196,9 @@ export function DatabaseView({ pageId }: { pageId: string }) {
       <View {...props} />
       {query.trim() && props.rows.length === 0 && (
         <p className="muted small db-empty">
-          Aucune ligne ne contient « {query.trim()} ».{" "}
+          {tl("Aucune ligne ne contient «")} {query.trim()} ».{" "}
           <button className="link-btn" onClick={() => setQuery("")}>
-            Effacer la recherche
+            {tl("Effacer la recherche")}
           </button>
         </p>
       )}

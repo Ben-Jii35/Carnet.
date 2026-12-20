@@ -5,6 +5,7 @@ import { useApp } from "../../../stores/app";
 import { annotationsMarkdown, parseAnnotations } from "../../pdf/annotations";
 import { PdfViewer } from "../../pdf/PdfViewer";
 import { markdownToDoc } from "../markdown";
+import { t } from "../../../i18n";
 
 function PdfView({ node, updateAttributes, editor, getPos, selected }: ReactNodeViewProps) {
   const { fileId, name } = node.attrs as { fileId: string; name: string };
@@ -29,7 +30,7 @@ function PdfView({ node, updateAttributes, editor, getPos, selected }: ReactNode
           }}
         />
       ) : (
-        <p className="muted">PDF manquant</p>
+        <p className="muted">{t("PDF manquant")}</p>
       )}
     </NodeViewWrapper>
   );

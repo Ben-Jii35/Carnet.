@@ -7,14 +7,15 @@ import { ContextMenu, type MenuItem } from "../common/ContextMenu";
 import { Icon } from "../common/Icon";
 import { askText } from "../common/prompt";
 import { CategoryPicker } from "./CategoryPicker";
+import { t as tl } from "../../i18n";
 
 export const PROPERTY_TYPE_LABELS: Record<PagePropertyType, string> = {
-  text: "Texte",
-  number: "Nombre",
+  text: tl("Texte"),
+  number: tl("Nombre"),
   date: "Date",
-  checkbox: "Case à cocher",
-  url: "Lien",
-  select: "Choix",
+  checkbox: tl("Case à cocher"),
+  url: tl("Lien"),
+  select: tl("Choix"),
 };
 
 function ValueEditor({ prop, value, onChange }: { prop: PageProperty; value: unknown; onChange: (v: unknown) => void }) {
@@ -53,7 +54,7 @@ function ValueEditor({ prop, value, onChange }: { prop: PageProperty; value: unk
         <span className="row grow">
           <input className="input prop-input" value={draft} placeholder="https://…" onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === "Enter" && commit()} aria-label={prop.name} />
           {typeof value === "string" && value && (
-            <button className="icon-btn tiny" title="Ouvrir le lien" onClick={() => import("@tauri-apps/plugin-opener").then((m) => m.openUrl(value))}>
+            <button className="icon-btn tiny" title={tl("Ouvrir le lien")} onClick={() => import("@tauri-apps/plugin-opener").then((m) => m.openUrl(value))}>
               <Icon name="link" size={12} />
             </button>
           )}
@@ -65,7 +66,7 @@ function ValueEditor({ prop, value, onChange }: { prop: PageProperty; value: unk
           className="input prop-input"
           inputMode={prop.type === "number" ? "decimal" : undefined}
           value={draft}
-          placeholder="Vide"
+          placeholder={tl("Vide")}
           onChange={(e) => setDraft(e.target.value)}
           onBlur={commit}
           onKeyDown={(e) => e.key === "Enter" && commit()}
@@ -111,11 +112,11 @@ export function PageProps({ page, locked }: { page: PageMeta; locked: boolean })
     p.type === "checkbox" ? false : p.type === "date" ? new Date().toISOString().slice(0, 10) : p.type === "number" ? 0 : p.type === "select" ? (p.options.choices?.[0]?.id ?? null) : "";
 
   const newProperty = async (type: PagePropertyType) => {
-    const name = await askText({ title: `Nouvelle propriété (${PROPERTY_TYPE_LABELS[type].toLowerCase()})`, label: "Nom", confirmLabel: "Créer" });
+    const name = await askText({ title: tl("Nouvelle propriété ({0})", PROPERTY_TYPE_LABELS[type].toLowerCase()), label: tl("Nom"), confirmLabel: tl("Créer") });
     if (!name?.trim()) return;
     let options = {};
     if (type === "select") {
-      const raw = await askText({ title: "Choix possibles", label: "Séparés par des virgules", placeholder: "À lire, En cours, Lu", confirmLabel: "Valider" });
+      const raw = await askText({ title: tl("Choix possibles"), label: tl("Séparés par des virgules"), placeholder: tl("À lire, En cours, Lu"), confirmLabel: tl("Valider") });
       const names = (raw ?? "").split(",").map((s) => s.trim()).filter(Boolean);
       options = { choices: names.map((n, i) => ({ id: crypto.randomUUID(), name: n, color: ["gray", "blue", "green", "orange", "purple", "pink", "red", "yellow"][i % 8] })) };
     }
@@ -131,17 +132,17 @@ export function PageProps({ page, locked }: { page: PageMeta; locked: boolean })
 
   const items: MenuItem[] = [
     ...available.map((p) => ({ label: `${p.name} · ${PROPERTY_TYPE_LABELS[p.type].toLowerCase()}`, onClick: () => (p.type === "text" || p.type === "url" ? setValues((v) => ({ ...v, [p.id]: "" })) : set(p.id, initial(p))) })),
-    ...(Object.keys(PROPERTY_TYPE_LABELS) as PagePropertyType[]).map((t) => ({ label: `Nouvelle propriété : ${PROPERTY_TYPE_LABELS[t].toLowerCase()}…`, onClick: () => newProperty(t) })),
+    ...(Object.keys(PROPERTY_TYPE_LABELS) as PagePropertyType[]).map((t) => ({ label: tl("Nouvelle propriété : {0}…", PROPERTY_TYPE_LABELS[t].toLowerCase()), onClick: () => newProperty(t) })),
   ];
 
   return (
     <div className="page-props">
       <div className="page-prop">
         <span className="row-prop-name">
-          <Icon name="tag" size={13} /> Catégories
+          <Icon name="tag" size={13} /> {tl("Catégories")}
         </span>
         <span className="row-prop-value">
-          <CategoryPicker itemType="page" itemId={page.id} label="Ajouter" />
+          <CategoryPicker itemType="page" itemId={page.id} label={tl("Ajouter")} />
         </span>
       </div>
       {!locked &&
@@ -159,7 +160,7 @@ export function PageProps({ page, locked }: { page: PageMeta; locked: boolean })
                     api.pagePropertySet(page.id, p.id, null).catch(fail);
                   } else set(p.id, v);
                 }} />
-              <button className="icon-btn tiny prop-remove" title="Retirer de la page" onClick={() => set(p.id, null)}>
+              <button className="icon-btn tiny prop-remove" title={tl("Retirer de la page")} onClick={() => set(p.id, null)}>
                 <Icon name="close" size={11} />
               </button>
             </span>
@@ -167,7 +168,7 @@ export function PageProps({ page, locked }: { page: PageMeta; locked: boolean })
         ))}
       {!locked && (
         <button className="ghost-action prop-add" onClick={(e) => setMenu({ x: e.clientX, y: e.clientY + 8 })}>
-          <Icon name="plus" size={12} /> Propriété
+          <Icon name="plus" size={12} /> {tl("Propriété")}
         </button>
       )}
       {menu && <ContextMenu x={menu.x} y={menu.y} items={items} onClose={() => setMenu(null)} />}

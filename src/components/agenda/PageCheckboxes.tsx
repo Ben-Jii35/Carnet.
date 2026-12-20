@@ -3,6 +3,7 @@ import { api } from "../../api";
 import type { PageCheckbox } from "../../api/types";
 import { useApp } from "../../stores/app";
 import { Icon } from "../common/Icon";
+import { t } from "../../i18n";
 
 const OPEN_KEY = "carnet.tasks.pageBoxes";
 
@@ -56,14 +57,14 @@ export function PageCheckboxes() {
           setOpen(!open);
         }}
       >
-        <Icon name={open ? "chevronDown" : "chevronRight"} size={12} /> Dans tes pages <span className="count">{items.length}</span>
+        <Icon name={open ? "chevronDown" : "chevronRight"} size={12} /> {t("Dans tes pages")} <span className="count">{items.length}</span>
       </button>
       {open &&
         [...byPage.values()].map((list) => (
           <div key={list[0].pageId} className="page-box-group">
-            <button className="page-box-title" onClick={() => openPage(list[0].pageId)} title="Ouvrir la page">
+            <button className="page-box-title" onClick={() => openPage(list[0].pageId)} title={t("Ouvrir la page")}>
               {list[0].icon ? `${list[0].icon} ` : <Icon name="page" size={13} />}
-              {list[0].title.trim() || "Sans titre"}
+              {list[0].title.trim() || t("Sans titre")}
             </button>
             {list.map((c) => {
               const done = justDone.has(`${c.pageId}:${c.index}`);
@@ -73,7 +74,7 @@ export function PageCheckboxes() {
                     className={`task-check square${done ? " done" : ""}`}
                     role="checkbox"
                     aria-checked={done}
-                    title="Cocher dans la page"
+                    title={t("Cocher dans la page")}
                     disabled={done}
                     onClick={() => void toggle(c)}
                   >
