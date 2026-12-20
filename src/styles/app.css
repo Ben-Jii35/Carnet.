@@ -264,7 +264,7 @@ fieldset:disabled { opacity: 0.5; }
 /* Impression / export PDF : seule la page. */
 @media print {
   body { overflow: visible; background: #fff; color: #000; }
-  .sidebar-shell, .sidebar-open, .sidebar-hotzone, .page-topbar, .toasts, .drag-grip, .page-head-actions, .backlinks, .cover-actions, .table-menu { display: none !important; }
+  .sidebar-shell, .sidebar-open, .sidebar-hotzone, .page-topbar, .toasts, .drag-grip, .page-head-actions, .backlinks, .cover-actions, .table-menu, .format-menu { display: none !important; }
   .layout, .main { display: block; height: auto; overflow: visible; }
   .page-body { max-width: none; padding: 0; }
   .cover { margin-top: 0; }
