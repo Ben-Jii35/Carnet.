@@ -144,7 +144,7 @@ export function HomeView() {
                   <Icon name={q.icon} size={14} /> {q.label}
                 </button>
               ))}
-              <button className="quick-chip accent" onClick={openJournal} title={journalTitle(now)}>
+              <button className="quick-chip accent" onClick={() => void openJournal()} title={journalTitle(now)}>
                 <Icon name="pen" size={14} /> Note du jour
               </button>
             </div>

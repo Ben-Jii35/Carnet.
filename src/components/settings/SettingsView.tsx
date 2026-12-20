@@ -24,6 +24,7 @@ import { AiSettings } from "./AiSettings";
 import { CategoriesSettings } from "../categories/CategoriesSettings";
 import { flushAll } from "../editor/autosave";
 import { exportVault, importFolder } from "../../stores/vaultExport";
+import { getJournalTemplate, setJournalTemplate } from "../../stores/journal";
 import { Confirm } from "../common/Modal";
 
 type Unit = "minutes" | "heures" | "jours";
@@ -140,9 +141,14 @@ const SECTIONS: Section[] = [
     label: "Accueil",
     icon: "home",
     group: "Application",
-    description: "Les blocs affichés sur la page d'accueil.",
-    keywords: "tableau de bord recents aujourd'hui favoris creation rapide",
-    Component: HomeSettings,
+    description: "Les blocs affichés sur la page d'accueil et la note du jour.",
+    keywords: "tableau de bord recents aujourd'hui favoris creation rapide note du jour journal modele",
+    Component: () => (
+      <>
+        <HomeSettings />
+        <JournalSettings />
+      </>
+    ),
   },
   {
     id: "shortcuts",
@@ -221,6 +227,40 @@ function Startup() {
         </button>
       </div>
       <p className="muted small">S'applique aussi quand tu changes de coffre.</p>
+    </section>
+  );
+}
+
+function JournalSettings() {
+  const pages = useApp((s) => s.pages);
+  const templates = pages.filter((p) => p.isTemplate && p.trashedAt === null && p.kind === "document" && !p.isLocked);
+  const [tpl, setTpl] = useState(() => getJournalTemplate() ?? "");
+  return (
+    <section className="card">
+      <h3>Note du jour</h3>
+      <div className="form-grid">
+        <label htmlFor="journal-tpl">Modèle</label>
+        <select
+          id="journal-tpl"
+          value={templates.some((t) => t.id === tpl) ? tpl : ""}
+          onChange={(e) => {
+            setTpl(e.target.value);
+            setJournalTemplate(e.target.value || null);
+          }}
+        >
+          <option value="">Journal (intégré)</option>
+          {templates.map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.icon ? `${t.icon} ` : ""}
+              {t.title.trim() || "Sans titre"}
+            </option>
+          ))}
+        </select>
+      </div>
+      <p className="muted small">
+        Utilisé pour chaque nouvelle note du jour. Pour créer ton modèle : menu d'une page → « Utiliser comme modèle ». Les flèches en haut d'une
+        note du jour passent à la veille ou au lendemain.
+      </p>
     </section>
   );
 }
@@ -332,6 +372,9 @@ const SHORTCUTS: [string, string][] = [
   ["Ctrl Maj F", "Mode focus (Échap pour quitter)"],
   ["/", "Menu des blocs dans l'éditeur"],
   ["@", "Lier une autre page"],
+  ["Ctrl B / Ctrl I / Ctrl U", "Gras, italique, souligné"],
+  ["Ctrl Maj H", "Surligner la sélection"],
+  ["Ctrl E", "Code dans le texte"],
   ["Ctrl Z / Ctrl Y", "Annuler / rétablir (carte mentale)"],
 ];
 

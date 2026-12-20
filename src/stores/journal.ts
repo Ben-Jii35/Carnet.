@@ -1,16 +1,51 @@
 import { api } from "../api";
 import type { PageMeta } from "../api/types";
 import { journalTitle } from "../components/home/format";
+export { journalDateOf } from "../components/home/format";
 import { flushAll } from "../components/editor/autosave";
 import { useApp } from "./app";
 import { BUILTIN_TEMPLATES } from "./templates";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
-/** Trouve ou crée la note du jour (dans le dossier « Journal »), sans l'ouvrir. */
-async function ensureJournal(): Promise<PageMeta> {
+const tplKey = () => `carnet.journalTemplate.${useApp.getState().vault?.id ?? ""}`;
+
+/** Modèle personnel choisi pour la note du jour (null = modèle intégré). */
+export function getJournalTemplate(): string | null {
+  try {
+    return localStorage.getItem(tplKey());
+  } catch {
+    return null;
+  }
+}
+
+export function setJournalTemplate(id: string | null) {
+  try {
+    if (id) localStorage.setItem(tplKey(), id);
+    else localStorage.removeItem(tplKey());
+  } catch {
+    /* indisponible : on garde le modèle intégré */
+  }
+}
+
+async function journalDoc(): Promise<{ doc: unknown; icon: string | null }> {
+  const id = getJournalTemplate();
+  const tpl = id ? useApp.getState().pages.find((p) => p.id === id && p.isTemplate && p.trashedAt === null) : undefined;
+  if (tpl && tpl.kind === "document" && !tpl.isLocked) {
+    try {
+      return { doc: (await api.pageGetContent(tpl.id)).data, icon: tpl.icon };
+    } catch {
+      /* modèle illisible : on retombe sur le modèle intégré */
+    }
+  }
+  const b = BUILTIN_TEMPLATES.find((t) => t.key === "journal")!;
+  return { doc: b.doc(), icon: b.icon };
+}
+
+/** Trouve ou crée la note d'un jour (dans le dossier « Journal »), sans l'ouvrir. */
+async function ensureJournal(date = new Date()): Promise<PageMeta> {
   const { pages, upsertPage } = useApp.getState();
-  const title = journalTitle();
+  const title = journalTitle(date);
   const existing = pages.find((p) => p.trashedAt === null && p.kind === "document" && p.title === title);
   if (existing) return existing;
   let folder = pages.find((p) => p.trashedAt === null && p.kind === "folder" && p.parentId === null && p.title === "Journal");
@@ -18,19 +53,20 @@ async function ensureJournal(): Promise<PageMeta> {
     folder = await api.pageCreate(null, "Journal", "folder");
     upsertPage(folder);
   }
-  const tpl = BUILTIN_TEMPLATES.find((t) => t.key === "journal")!;
+  const tpl = await journalDoc();
   let page = await api.pageCreate(folder.id, title, "document");
-  await api.pageSaveContent(page.id, tpl.doc());
-  page = await api.pageSetIcon(page.id, tpl.icon);
+  await api.pageSaveContent(page.id, tpl.doc);
+  if (tpl.icon) page = await api.pageSetIcon(page.id, tpl.icon);
   upsertPage(page);
   return page;
 }
 
-/** Ouvre la note du jour, en la créant depuis le modèle si besoin. */
-export async function openJournal() {
+/** Ouvre la note du jour (ou d'un autre jour), en la créant depuis le modèle si besoin. */
+export async function openJournal(date?: Date) {
   const { openPage, fail } = useApp.getState();
   try {
-    openPage((await ensureJournal()).id);
+    await flushAll();
+    openPage((await ensureJournal(date)).id);
   } catch (e) {
     fail(e);
   }

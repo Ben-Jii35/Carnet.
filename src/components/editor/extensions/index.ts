@@ -24,6 +24,8 @@ export interface EditorHooks {
   pickImage: (editor: Editor) => void;
   pickFile: (editor: Editor) => void;
   editMath: (kind: "inline" | "block", latex: string, pos: number) => void;
+  /** Crée une sous-page de la page courante et y insère un lien. */
+  newSubpage?: (editor: Editor) => void;
 }
 
 /**

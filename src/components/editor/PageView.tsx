@@ -19,6 +19,8 @@ import { FolderView } from "../folder/FolderView";
 import { PageProps } from "../categories/PageProps";
 import { Outline } from "../outline/Outline";
 import { Backlinks } from "./Backlinks";
+import { journalDateOf, openJournal } from "../../stores/journal";
+import { sameDay } from "../agenda/dates";
 import { FindBar } from "./FindBar";
 import { HistoryDialog } from "../history/HistoryDialog";
 import { fromTiptapDoc, toMarkdownList, toSvg, toTiptapDoc } from "../mindmap/model";
@@ -356,6 +358,8 @@ export function PageView({ id }: { id: string }) {
   ];
 
   const crumbs = ancestors(pages, id);
+  const journalDay = crumbs.length && crumbs[crumbs.length - 1].title === "Journal" && page.kind === "document" ? journalDateOf(page.title) : null;
+  const shiftDay = (n: number) => journalDay && void openJournal(new Date(journalDay.getFullYear(), journalDay.getMonth(), journalDay.getDate() + n));
 
   return (
     <div className={`page${canvas ? " canvas-page" : ""}`}>
@@ -380,6 +384,19 @@ export function PageView({ id }: { id: string }) {
           <span className="crumb current">{displayTitle({ title })}</span>
         </nav>
         <div className="row">
+          {journalDay && (
+            <div className="journal-nav">
+              <button className="icon-btn" title="Jour précédent" onClick={() => shiftDay(-1)}>
+                <Icon name="chevronRight" size={15} className="flip" />
+              </button>
+              <button className="journal-today" onClick={() => void openJournal()} disabled={sameDay(journalDay, new Date())}>
+                Aujourd'hui
+              </button>
+              <button className="icon-btn" title="Jour suivant" onClick={() => shiftDay(1)}>
+                <Icon name="chevronRight" size={15} />
+              </button>
+            </div>
+          )}
           <SaveIndicator />
           {isDoc && (
             <button
