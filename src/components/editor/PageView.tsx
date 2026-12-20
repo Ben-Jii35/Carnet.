@@ -146,6 +146,14 @@ export function PageView({ id }: { id: string }) {
         setAiOpen((o) => !o);
       }
       if ((e.ctrlKey || e.metaKey) && !e.shiftKey && (e.key.toLowerCase() === "f" || e.key.toLowerCase() === "h")) {
+        const dbSearch = document.querySelector<HTMLInputElement>(".db-search");
+        if (dbSearch && e.key.toLowerCase() === "f") {
+          // Base de données : Ctrl F va dans la recherche rapide de la vue.
+          e.preventDefault();
+          dbSearch.focus();
+          dbSearch.select();
+          return;
+        }
         if (!document.querySelector(".editor .ProseMirror")) return;
         e.preventDefault();
         setFind(e.key.toLowerCase() === "h" ? "replace" : "find");

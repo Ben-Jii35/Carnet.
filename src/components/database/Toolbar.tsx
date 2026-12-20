@@ -106,7 +106,7 @@ export function Toolbar({
       <input
         className="db-search"
         type="search"
-        placeholder="Rechercher…"
+        placeholder="Rechercher… (Ctrl F)"
         aria-label="Rechercher dans la base"
         value={query}
         onChange={(e) => onQuery(e.target.value)}
