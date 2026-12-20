@@ -50,3 +50,25 @@ describe("note du jour", () => {
     expect(journalDateOf("Courses", now)).toBeNull();
   });
 });
+
+describe("aperçu de la note du jour", () => {
+  it("garde les dernières lignes non vides, cases comprises", async () => {
+    const { previewLines } = await import("./format");
+    const doc = {
+      type: "doc",
+      content: [
+        { type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "Matin" }] },
+        { type: "paragraph" },
+        { type: "taskList", content: [{ type: "taskItem", attrs: { checked: true }, content: [{ type: "paragraph", content: [{ type: "text", text: "Courir" }] }] }] },
+        { type: "paragraph", content: [{ type: "text", text: "Voir " }, { type: "pageLink", attrs: { label: "Dune" } }] },
+      ],
+    };
+    expect(previewLines(doc)).toEqual([
+      { text: "Matin", kind: "h" },
+      { text: "Courir", kind: "done" },
+      { text: "Voir Dune", kind: "p" },
+    ]);
+    expect(previewLines(doc, 1)).toHaveLength(1);
+    expect(previewLines(null)).toEqual([]);
+  });
+});

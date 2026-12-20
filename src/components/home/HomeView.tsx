@@ -9,7 +9,7 @@ import { addDays, dayLabel, dueLabel, monthGrid, monthLabel, parseLocal, parseQu
 import { EventDialog, type EventTarget } from "../agenda/EventDialog";
 import { Icon, kindIcon, type IconName } from "../common/Icon";
 import { createDatabase } from "../sidebar/Sidebar";
-import { agendaDays, greeting, journalTitle, relativeTime } from "./format";
+import { agendaDays, greeting, journalTitle, previewLines, relativeTime } from "./format";
 import { appendToJournal, openJournal } from "../../stores/journal";
 import { markdownToDoc } from "../editor/markdown";
 
@@ -276,6 +276,8 @@ export function HomeView() {
             </section>
           )}
 
+          {show("journal") && <JournalPreview />}
+
           {show("recent") && (
             <section className="home-card">
               <div className="home-card-head">
@@ -461,6 +463,50 @@ function Capture() {
 }
 
 /** Bloc-notes : brouillon gardé sur cet ordinateur, transformable en page. */
+function JournalPreview() {
+  const page = useApp((s) => {
+    const title = journalTitle();
+    return s.pages.find((p) => p.trashedAt === null && p.kind === "document" && p.title === title && !p.isLocked);
+  });
+  const [lines, setLines] = useState<ReturnType<typeof previewLines>>([]);
+  useEffect(() => {
+    if (!page) return setLines([]);
+    let alive = true;
+    api
+      .pageGetContent(page.id)
+      .then((c) => alive && setLines(previewLines(c.data)))
+      .catch(() => alive && setLines([]));
+    return () => {
+      alive = false;
+    };
+  }, [page?.id, page?.updatedAt]);
+
+  return (
+    <section className="home-card journal-preview">
+      <div className="home-card-head">
+        <h3>
+          <Icon name="pen" size={15} /> Note du jour
+        </h3>
+        <button className="link-btn" onClick={() => void openJournal()}>
+          {page ? "Ouvrir" : "Commencer"}
+        </button>
+      </div>
+      {lines.length === 0 ? (
+        <p className="muted small">{page ? "Rien d'écrit pour l'instant." : "Pas encore de note aujourd'hui. Le mode « Note » de la capture y écrit directement."}</p>
+      ) : (
+        <button className="journal-lines" onClick={() => void openJournal()} title="Ouvrir la note du jour">
+          {lines.map((l, i) => (
+            <span key={i} className={`jl ${l.kind}`}>
+              {l.kind === "todo" ? "☐ " : l.kind === "done" ? "☑ " : ""}
+              {l.text}
+            </span>
+          ))}
+        </button>
+      )}
+    </section>
+  );
+}
+
 function Scratchpad({ vaultId }: { vaultId: string }) {
   const key = `carnet.scratch.${vaultId}`;
   const { upsertPage, openPage, fail } = useApp();

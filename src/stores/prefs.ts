@@ -53,12 +53,13 @@ export interface SidebarLayout {
   categoryCounts: boolean;
 }
 
-export type HomeBlockId = "capture" | "resume" | "quick" | "today" | "recent" | "favorites" | "scratch";
+export type HomeBlockId = "capture" | "resume" | "quick" | "today" | "journal" | "recent" | "favorites" | "scratch";
 export const HOME_BLOCKS: { id: HomeBlockId; label: string }[] = [
   { id: "capture", label: "Capture rapide (tâche, événement, note)" },
   { id: "resume", label: "Reprendre la dernière page" },
   { id: "quick", label: "Création rapide et note du jour" },
   { id: "today", label: "Agenda de la semaine et mini-calendrier" },
+  { id: "journal", label: "Aperçu de la note du jour" },
   { id: "recent", label: "Pages récentes" },
   { id: "favorites", label: "Favoris" },
   { id: "scratch", label: "Bloc-notes" },

@@ -879,3 +879,10 @@ button.chip:hover { color: var(--fg); border-color: var(--accent); }
 .move-title { white-space: nowrap; }
 .move-path { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-left: auto; }
 .modal .input { width: 100%; box-sizing: border-box; }
+
+/* Accueil : aperçu de la note du jour */
+.journal-lines { display: flex; flex-direction: column; gap: 3px; text-align: left; width: 100%; padding: 4px 6px; margin: 0 -6px; border-radius: 6px; color: var(--fg); font-size: 13.5px; line-height: 1.45; }
+.journal-lines:hover { background: var(--bg-hover); }
+.jl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.jl.h { font-weight: 600; margin-top: 2px; }
+.jl.done { color: var(--fg-muted); text-decoration: line-through; }
