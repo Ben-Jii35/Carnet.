@@ -2,7 +2,7 @@ import { open, save } from "@tauri-apps/plugin-dialog";
 import type { Editor as CoreEditor } from "@tiptap/core";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { api, fileUrl } from "../../api";
-import type { PageContent, PageMeta } from "../../api/types";
+import type { PageContent } from "../../api/types";
 import { useApp } from "../../stores/app";
 import { ancestors, displayTitle } from "../../stores/tree";
 import { ContextMenu, type MenuItem } from "../common/ContextMenu";
@@ -18,6 +18,7 @@ import { MindMapView, type MindMapHandle } from "../mindmap/MindMapView";
 import { FolderView } from "../folder/FolderView";
 import { PageProps } from "../categories/PageProps";
 import { Outline } from "../outline/Outline";
+import { Backlinks } from "./Backlinks";
 import { FindBar } from "./FindBar";
 import { HistoryDialog } from "../history/HistoryDialog";
 import { fromTiptapDoc, toMarkdownList, toSvg, toTiptapDoc } from "../mindmap/model";
@@ -82,7 +83,6 @@ export function PageView({ id }: { id: string }) {
   const [title, setTitle] = useState(page?.title ?? "");
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
-  const [backlinks, setBacklinks] = useState<PageMeta[]>([]);
   const titleRef = useRef<HTMLTextAreaElement>(null);
   const editorRef = useRef<CoreEditor | null>(null);
   const drawingRef = useRef<DrawingHandle | null>(null);
@@ -104,7 +104,6 @@ export function PageView({ id }: { id: string }) {
         if (p && !p.title) setTimeout(() => titleRef.current?.focus(), 0);
       })
       .catch(fail);
-    api.pageBacklinks(id).then((b) => alive && setBacklinks(b)).catch(() => {});
     return () => {
       alive = false;
     };
@@ -298,6 +297,7 @@ export function PageView({ id }: { id: string }) {
     ...(!page.isLocked && page.kind !== "database"
       ? [
           { label: "Historique des versions…", onClick: () => setHistoryOpen(true) },
+          { label: "Voir dans le graphe", onClick: () => flush(id).then(() => useApp.getState().setView({ kind: "graph", focus: id })) },
           {
             label: "Dupliquer",
             onClick: () =>
@@ -507,18 +507,7 @@ export function PageView({ id }: { id: string }) {
         ) : (
           <div className="editor loading" />
         )}
-        {backlinks.length > 0 && !canvas && (
-          <section className="backlinks">
-            <h4>Pages qui mentionnent celle-ci</h4>
-            {backlinks.map((b) => (
-              <button key={b.id} className="backlink" onClick={() => openPage(b.id)}>
-                <Icon name="link" size={14} />
-                {b.icon ? `${b.icon} ` : ""}
-                {displayTitle(b)}
-              </button>
-            ))}
-          </section>
-        )}
+        {!canvas && <Backlinks key={`bl-${id}-${reload}`} pageId={id} title={page.title} />}
       </div>
       {menu && <ContextMenu {...menu} items={items} onClose={() => setMenu(null)} />}
       {find && isDoc && editor && <FindBar key={`fb-${id}`} editor={editor} withReplace={find === "replace"} onClose={() => setFind(null)} />}

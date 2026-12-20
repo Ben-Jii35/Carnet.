@@ -103,3 +103,26 @@
 .page-link button:hover { background: var(--bg-hover); text-decoration-color: currentColor; }
 .page-link.gone button { color: var(--fg-muted); text-decoration: line-through; }
 .slash-item.compact { padding: 6px 10px; }
+
+/* Barre de mise en forme sur sélection */
+.format-menu { background: var(--bg-elev); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow); padding: 3px; font-size: 13px; }
+.format-row { display: flex; align-items: center; gap: 1px; }
+.format-menu button { min-width: 28px; height: 28px; padding: 0 7px; border-radius: 5px; color: var(--fg); display: inline-flex; align-items: center; justify-content: center; }
+.format-menu button:hover { background: var(--bg-hover); }
+.format-menu button.on { background: var(--bg-active); color: var(--accent); }
+.format-menu .fm-block { color: var(--fg-muted); white-space: nowrap; }
+.format-menu code { font-size: 11.5px; background: none; padding: 0; }
+.fm-sep { width: 1px; height: 18px; background: var(--border); margin: 0 3px; }
+.fm-color { display: inline-block; padding: 0 4px; border-radius: 3px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.format-panel { border-top: 1px solid var(--border); margin-top: 3px; padding-top: 3px; }
+.format-panel.blocks { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; }
+.format-panel.blocks button { justify-content: flex-start; }
+.format-panel.colors { padding: 4px 4px 2px; }
+.fm-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--fg-muted); margin: 2px 2px 3px; }
+.fm-swatches { display: flex; gap: 2px; margin-bottom: 4px; }
+.fm-swatch { width: 20px; height: 20px; border-radius: 4px; display: inline-grid; place-items: center; border: 1px solid var(--border); font-weight: 600; }
+.fm-swatch.none { background: linear-gradient(135deg, transparent 45%, var(--fg-muted) 45% 55%, transparent 55%); }
+.prose mark { border-radius: 3px; padding: 0 2px; background: rgba(255, 212, 0, 0.35); color: inherit; }
+.format-menu .fm-swatches button { min-width: 0; height: auto; padding: 2px; }
+.format-menu .fm-swatches button.on { color: var(--fg); background: var(--bg-active); }
+.format-menu code { color: inherit; }

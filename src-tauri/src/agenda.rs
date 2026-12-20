@@ -55,6 +55,10 @@ pub struct Task {
     pub created_at: i64,
     pub updated_at: i64,
     pub completed_at: Option<i64>,
+    /// Tâche parente (un seul niveau de sous-tâches).
+    pub parent_id: Option<String>,
+    /// Répétition (RRULE iCalendar) : une tâche répétée terminée repart à l'échéance suivante.
+    pub rrule: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -71,9 +75,14 @@ pub struct TaskInput {
     pub due: Option<String>,
     #[serde(default)]
     pub page_id: Option<String>,
+    #[serde(default)]
+    pub parent_id: Option<String>,
+    #[serde(default)]
+    pub rrule: Option<String>,
 }
 
-const TASK_COLS: &str = "id, uid, title, notes, done, priority, due, page_id, position, created_at, updated_at, completed_at";
+const TASK_COLS: &str =
+    "id, uid, title, notes, done, priority, due, page_id, position, created_at, updated_at, completed_at, parent_id, rrule";
 
 fn task_row(r: &Row) -> rusqlite::Result<Task> {
     Ok(Task {
@@ -89,6 +98,8 @@ fn task_row(r: &Row) -> rusqlite::Result<Task> {
         created_at: r.get(9)?,
         updated_at: r.get(10)?,
         completed_at: r.get(11)?,
+        parent_id: r.get(12)?,
+        rrule: r.get(13)?,
     })
 }
 
@@ -114,17 +125,58 @@ fn validate_task(conn: &Connection, t: &TaskInput) -> Result<()> {
         return Err(AppError::Invalid("Priorité invalide.".into()));
     }
     check_date(t.due.as_deref())?;
+    if let Some(r) = t.rrule.as_deref().filter(|r| !r.is_empty()) {
+        if crate::ical::parse_rrule(r).is_none() {
+            return Err(AppError::Invalid("Répétition invalide.".into()));
+        }
+        if t.due.is_none() {
+            return Err(AppError::Invalid("Une tâche répétée a besoin d'une échéance.".into()));
+        }
+    }
     check_page(conn, t.page_id.as_deref())
+}
+
+/// Le parent doit exister et être lui-même une tâche de premier niveau.
+fn check_parent(conn: &Connection, id: Option<&str>, parent: Option<&str>) -> Result<()> {
+    let Some(parent) = parent else { return Ok(()) };
+    if Some(parent) == id {
+        return Err(AppError::Invalid("Une tâche ne peut pas être sa propre sous-tâche.".into()));
+    }
+    let p = task_get(conn, parent)?;
+    if p.parent_id.is_some() {
+        return Err(AppError::Invalid("Un seul niveau de sous-tâches.".into()));
+    }
+    if let Some(id) = id {
+        let has_children: bool = conn.query_row("SELECT EXISTS(SELECT 1 FROM tasks WHERE parent_id = ?1)", [id], |r| r.get(0))?;
+        if has_children {
+            return Err(AppError::Invalid("Une tâche qui a des sous-tâches ne peut pas devenir une sous-tâche.".into()));
+        }
+    }
+    Ok(())
+}
+
+/// Échéance suivante d'une tâche répétée : la première après `due` qui n'est pas déjà passée.
+pub fn next_due(due: &str, rrule: &str, today: chrono::NaiveDate) -> Option<String> {
+    let rule = crate::ical::parse_rrule(rrule)?;
+    let all_day = !due.contains('T');
+    let start = crate::ical::parse_floating(due)?;
+    let floor = start.max(today.and_hms_opt(0, 0, 0)? - chrono::Duration::seconds(1));
+    let horizon = floor + chrono::Duration::days(366 * 5);
+    let next = crate::ical::occurrences(start, chrono::Duration::zero(), &rule, &[], floor + chrono::Duration::seconds(1), horizon)
+        .into_iter()
+        .find(|d| *d > start && *d > floor)?;
+    Some(if all_day { next.format("%Y-%m-%d").to_string() } else { next.format("%Y-%m-%dT%H:%M:%S").to_string() })
 }
 
 pub fn task_create(conn: &Connection, t: &TaskInput) -> Result<Task> {
     validate_task(conn, t)?;
+    check_parent(conn, None, t.parent_id.as_deref())?;
     let id = new_id();
     let now = now_ms();
     let pos: f64 = conn.query_row("SELECT COALESCE(MAX(position), 0) + 1 FROM tasks", [], |r| r.get(0))?;
     conn.execute(
-        "INSERT INTO tasks (id, uid, title, notes, done, priority, due, page_id, position, created_at, updated_at, completed_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?10, ?11)",
+        "INSERT INTO tasks (id, uid, title, notes, done, priority, due, page_id, position, created_at, updated_at, completed_at, parent_id, rrule)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?10, ?11, ?12, ?13)",
         params![
             id,
             format!("{id}@carnet"),
@@ -136,7 +188,9 @@ pub fn task_create(conn: &Connection, t: &TaskInput) -> Result<Task> {
             t.page_id,
             pos,
             now,
-            t.done.then_some(now)
+            t.done.then_some(now),
+            t.parent_id,
+            t.rrule.as_deref().filter(|r| !r.is_empty())
         ],
     )?;
     task_get(conn, &id)
@@ -144,29 +198,48 @@ pub fn task_create(conn: &Connection, t: &TaskInput) -> Result<Task> {
 
 pub fn task_update(conn: &Connection, id: &str, t: &TaskInput) -> Result<Task> {
     validate_task(conn, t)?;
+    check_parent(conn, Some(id), t.parent_id.as_deref())?;
     let old = task_get(conn, id)?;
     let now = now_ms();
-    let completed = match (old.done, t.done) {
+    let rrule = t.rrule.as_deref().filter(|r| !r.is_empty());
+    let mut done = t.done;
+    let mut due = t.due.clone();
+    // Tâche répétée cochée : elle repart à l'échéance suivante, ses sous-tâches sont remises à faire.
+    if !old.done && t.done {
+        if let (Some(r), Some(d)) = (rrule, t.due.as_deref()) {
+            if let Some(next) = next_due(d, r, chrono::Local::now().date_naive()) {
+                done = false;
+                due = Some(next);
+                conn.execute("UPDATE tasks SET done = 0, completed_at = NULL, updated_at = ?2 WHERE parent_id = ?1", params![id, now])?;
+            }
+        }
+    }
+    let completed = match (old.done, done) {
         (false, true) => Some(now),
         (true, true) => old.completed_at,
         _ => None,
     };
     conn.execute(
         "UPDATE tasks SET title = ?2, notes = ?3, done = ?4, priority = ?5, due = ?6, page_id = ?7,
-         updated_at = ?8, completed_at = ?9 WHERE id = ?1",
-        params![id, t.title.trim(), t.notes, t.done as i64, t.priority, t.due, t.page_id, now, completed],
+         updated_at = ?8, completed_at = ?9, parent_id = ?10, rrule = ?11 WHERE id = ?1",
+        params![id, t.title.trim(), t.notes, done as i64, t.priority, due, t.page_id, now, completed, t.parent_id, rrule],
     )?;
     task_get(conn, id)
 }
 
 pub fn task_delete(conn: &Connection, id: &str) -> Result<()> {
+    conn.execute("DELETE FROM tasks WHERE parent_id = ?1", [id])?;
     conn.execute("DELETE FROM tasks WHERE id = ?1", [id])?;
     Ok(())
 }
 
-/// Supprime les tâches terminées. Renvoie leur nombre.
+/// Supprime les tâches terminées (et leurs sous-tâches). Renvoie le nombre de tâches supprimées.
 pub fn task_clear_done(conn: &Connection) -> Result<usize> {
-    Ok(conn.execute("DELETE FROM tasks WHERE done = 1", [])?)
+    let children = conn.execute(
+        "DELETE FROM tasks WHERE parent_id IN (SELECT id FROM tasks WHERE done = 1 AND parent_id IS NULL)",
+        [],
+    )?;
+    Ok(children + conn.execute("DELETE FROM tasks WHERE done = 1", [])?)
 }
 
 // ---------------------------------------------------------------------------

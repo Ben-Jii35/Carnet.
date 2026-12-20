@@ -10,7 +10,7 @@ import { createDatabase } from "../sidebar/Sidebar";
 import { matchScore } from "./match";
 
 /** Affiche l'extrait FTS5 en surlignant les termes trouvés (`[[…]]`). */
-function Snippet({ text }: { text: string }) {
+export function Snippet({ text }: { text: string }) {
   const parts = text.split(/(\[\[.*?\]\])/g);
   return (
     <span className="hit-snippet">
@@ -57,6 +57,7 @@ function actions(): Action[] {
     { label: "Aller à l'accueil", icon: "home", run: () => s.setView({ kind: "home" }) },
     { label: "Aller aux tâches", icon: "tasks", run: () => s.setView({ kind: "tasks" }) },
     { label: "Aller au calendrier", icon: "calendar", run: () => s.setView({ kind: "calendar" }) },
+    { label: "Ouvrir le graphe des pages", icon: "graph", run: () => s.setView({ kind: "graph" }) },
     { label: "Ouvrir la corbeille", icon: "trash", run: () => s.setView({ kind: "trash" }) },
     { label: dark ? "Passer au thème clair" : "Passer au thème sombre", icon: "palette", run: () => s.setTheme(dark ? "light" : "dark") },
     { label: s.sidebarPinned ? "Replier la barre latérale" : "Afficher la barre latérale", icon: "panelLeft", hint: "Ctrl \\", run: s.toggleSidebar },

@@ -1,5 +1,7 @@
 import type { Editor } from "@tiptap/core";
 import { CodeBlockLowlight } from "@tiptap/extension-code-block-lowlight";
+import { Highlight } from "@tiptap/extension-highlight";
+import { Color, TextStyle } from "@tiptap/extension-text-style";
 import { Details, DetailsContent, DetailsSummary } from "@tiptap/extension-details";
 import { TaskItem, TaskList } from "@tiptap/extension-list";
 import { Mathematics } from "@tiptap/extension-mathematics";
@@ -48,6 +50,9 @@ export function buildExtensions(hooks?: EditorHooks) {
     FileBlock,
     Embed,
     PageLink,
+    Highlight.configure({ multicolor: true }),
+    TextStyle,
+    Color,
     Markdown,
   ];
   if (!hooks) return base;

@@ -4,6 +4,8 @@ import type { TrashContent } from "../../api/types";
 import { useApp } from "../../stores/app";
 import { displayTitle } from "../../stores/tree";
 import { Confirm } from "../common/Modal";
+import { Icon, kindIcon } from "../common/Icon";
+import { relativeTime } from "../home/format";
 
 const fmtDate = (ms: number | null) => (ms ? new Date(ms).toLocaleString("fr-FR") : "");
 const fmtSize = (n: number) => (n < 1024 * 1024 ? `${Math.ceil(n / 1024)} Ko` : `${(n / 1024 / 1024).toFixed(1)} Mo`);
@@ -48,23 +50,38 @@ export function TrashView() {
   const empty = trash && trash.pages.length === 0 && trash.files.length === 0;
 
   return (
-    <div className="panel">
-      <header className="panel-head">
-        <h1>Corbeille</h1>
-        <button className="btn danger" disabled={!trash || !!empty} onClick={() => setConfirm({ kind: "empty" })}>
-          Vider la corbeille
-        </button>
+    <div className="agenda-page">
+      <header className="page-topbar">
+        <nav className="crumbs">
+          <span className="crumb current">Corbeille</span>
+        </nav>
       </header>
-      {empty && <p className="muted">La corbeille est vide.</p>}
+      <div className="agenda-body">
+      <div className="agenda-head">
+        <h1>Corbeille</h1>
+        {!empty && trash && (
+          <button className="btn danger" onClick={() => setConfirm({ kind: "empty" })}>
+            Vider la corbeille
+          </button>
+        )}
+      </div>
+      {empty && (
+        <div className="empty-state">
+          <Icon name="trash" size={28} />
+          <p>La corbeille est vide.</p>
+          <p className="muted small">Les pages supprimées arrivent ici et peuvent être restaurées.</p>
+        </div>
+      )}
       {trash && trash.pages.length > 0 && (
         <section>
           <h3>Pages</h3>
           <ul className="list">
             {trash.pages.map((p) => (
               <li key={p.id} className="list-row">
-                <span>
-                  {p.icon ? `${p.icon} ` : ""}{displayTitle(p)}
-                  <span className="muted small"> · supprimée le {fmtDate(p.trashedAt)}</span>
+                <span className="trash-title">
+                  {p.icon ? <span className="trash-icon">{p.icon}</span> : <Icon name={kindIcon(p.kind)} size={15} className="trash-icon" />}
+                  {displayTitle(p)}
+                  <span className="muted small" title={fmtDate(p.trashedAt)}> · supprimée {p.trashedAt ? relativeTime(p.trashedAt) : ""}</span>
                 </span>
                 <span className="row">
                   <button className="btn small" onClick={() => restore(p.id).then(() => openPage(p.id))}>
@@ -101,6 +118,7 @@ export function TrashView() {
           </ul>
         </section>
       )}
+      </div>
       {confirm && (
         <Confirm
           title={confirm.kind === "empty" ? "Vider la corbeille ?" : `Supprimer « ${confirm.title} » ?`}

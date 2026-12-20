@@ -20,7 +20,7 @@ fn v7_vault_migrates() {
     let (_dir, v) = new_vault();
     let p = pages::create(&v.conn, None, "Avant", "document").unwrap();
     v.conn
-        .execute_batch("DROP TABLE page_versions; DROP TRIGGER trg_pages_categories; DROP TRIGGER trg_tasks_categories; DROP TRIGGER trg_events_categories; DROP TABLE page_property_values; DROP TABLE page_properties; DROP TABLE item_categories; DROP TABLE categories; PRAGMA user_version = 5;")
+        .execute_batch("DROP INDEX idx_tasks_parent; ALTER TABLE tasks DROP COLUMN parent_id; ALTER TABLE tasks DROP COLUMN rrule; DROP TABLE page_versions; DROP TRIGGER trg_pages_categories; DROP TRIGGER trg_tasks_categories; DROP TRIGGER trg_events_categories; DROP TABLE page_property_values; DROP TABLE page_properties; DROP TABLE item_categories; DROP TABLE categories; PRAGMA user_version = 5;")
         .unwrap();
     let root = v.root.clone();
     drop(v);
@@ -40,7 +40,7 @@ fn categories_on_pages_tasks_events() {
     assert!(categories::update(&v.conn, &home.id, "Maison", "rouge").is_err());
 
     let p = pages::create(&v.conn, None, "Projet", "document").unwrap();
-    let t = agenda::task_create(&v.conn, &TaskInput { title: "Appeler".into(), notes: String::new(), done: false, priority: 0, due: None, page_id: None }).unwrap();
+    let t = agenda::task_create(&v.conn, &TaskInput { title: "Appeler".into(), notes: String::new(), done: false, priority: 0, due: None, page_id: None, parent_id: None, rrule: None }).unwrap();
     let cal = agenda::calendar_list(&v.conn).unwrap()[0].id.clone();
     let e = agenda::event_create(&v.conn, &EventInput { calendar_id: cal, title: "Réunion".into(), description: String::new(), location: String::new(), start: "2026-12-21T10:00:00".into(), end: None, all_day: false, rrule: None, page_id: None }).unwrap();
 

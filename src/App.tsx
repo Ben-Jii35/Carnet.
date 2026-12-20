@@ -9,6 +9,7 @@ import { Sidebar } from "./components/sidebar/Sidebar";
 import { TrashView } from "./components/trash/TrashView";
 import { TasksView } from "./components/agenda/TasksView";
 import { CalendarView } from "./components/agenda/CalendarView";
+import { GraphView } from "./components/graph/GraphView";
 import { CategoryView } from "./components/categories/CategoryView";
 import { Icon } from "./components/common/Icon";
 import { PromptHost } from "./components/common/prompt";
@@ -106,6 +107,7 @@ export default function App() {
             {view.kind === "home" && <HomeView />}
             {view.kind === "tasks" && <TasksView />}
             {view.kind === "calendar" && <CalendarView />}
+            {view.kind === "graph" && <GraphView key={view.focus ?? ""} focus={view.focus} />}
             {view.kind === "category" && <CategoryView id={view.id} />}
           </main>
           {searchOpen && <SearchPalette />}

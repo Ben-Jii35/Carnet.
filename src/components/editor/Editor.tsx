@@ -10,6 +10,7 @@ import { useApp } from "../../stores/app";
 import { Icon } from "../common/Icon";
 import { askText } from "../common/prompt";
 import { flush, schedule } from "./autosave";
+import { FormatMenu } from "./FormatMenu";
 import { buildExtensions, type EditorHooks } from "./extensions";
 import { insertImageFiles, insertImageNode, isImageFile } from "./extensions/VaultImage";
 
@@ -119,7 +120,7 @@ export function Editor({ pageId, initial, onReady }: { pageId: string; initial: 
       <BubbleMenu
         editor={editor}
         pluginKey="tableMenu"
-        shouldShow={({ editor }) => editor.isActive("table")}
+        shouldShow={({ editor, state }) => editor.isActive("table") && state.selection.empty}
         options={{ placement: "top-start" }}
         className="table-menu"
       >
@@ -132,6 +133,7 @@ export function Editor({ pageId, initial, onReady }: { pageId: string; initial: 
           Supprimer
         </button>
       </BubbleMenu>
+      <FormatMenu editor={editor} />
       <EditorContent editor={editor} className="editor" />
     </>
   );

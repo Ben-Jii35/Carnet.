@@ -238,6 +238,10 @@ export interface Task {
   createdAt: number;
   updatedAt: number;
   completedAt: number | null;
+  /** Tâche parente (un seul niveau de sous-tâches). */
+  parentId: string | null;
+  /** Répétition (RRULE iCalendar). */
+  rrule: string | null;
 }
 
 export interface TaskInput {
@@ -247,6 +251,8 @@ export interface TaskInput {
   priority: number;
   due: string | null;
   pageId: string | null;
+  parentId?: string | null;
+  rrule?: string | null;
 }
 
 export interface Calendar {

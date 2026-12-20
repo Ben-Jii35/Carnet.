@@ -199,6 +199,18 @@ pub fn backlinks(conn: &Connection, id: &str) -> Result<Vec<PageMeta>> {
     Ok(rows.collect::<rusqlite::Result<_>>()?)
 }
 
+/// Tous les liens entre pages vivantes (pour la vue graphe), sans doublon ni boucle.
+pub fn all_links(conn: &Connection) -> Result<Vec<(String, String)>> {
+    let mut stmt = conn.prepare(
+        "SELECT DISTINCT l.source_id, l.target_id FROM page_links l
+         JOIN pages s ON s.id = l.source_id JOIN pages t ON t.id = l.target_id
+         WHERE s.trashed_at IS NULL AND t.trashed_at IS NULL AND s.id != t.id
+         ORDER BY l.source_id, l.target_id",
+    )?;
+    let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
+    Ok(rows.collect::<rusqlite::Result<_>>()?)
+}
+
 pub fn set_favorite(conn: &Connection, id: &str, favorite: bool) -> Result<PageMeta> {
     conn.execute("UPDATE pages SET is_favorite = ?2 WHERE id = ?1", params![id, favorite as i64])?;
     get(conn, id)
@@ -527,6 +539,82 @@ pub fn extract_file_ids(doc: &Value) -> BTreeSet<String> {
 }
 
 /// Tous les `attrs.pageId` du document (liens vers d'autres pages, V2).
+/// Position (en caractères) de `needle` dans `hay`, sans tenir compte de la casse,
+/// entourée de limites de mot.
+fn find_word_ci(hay: &str, needle: &str) -> Option<(usize, usize)> {
+    let h: Vec<char> = hay.chars().collect();
+    let n: Vec<char> = needle.chars().flat_map(char::to_lowercase).collect();
+    if n.is_empty() || h.len() < n.len() {
+        return None;
+    }
+    let low: Vec<char> = h.iter().map(|c| c.to_lowercase().next().unwrap_or(*c)).collect();
+    (0..=low.len() - n.len()).find(|&i| {
+        low[i..i + n.len()] == n[..]
+            && (i == 0 || !low[i - 1].is_alphanumeric())
+            && (i + n.len() == low.len() || !low[i + n.len()].is_alphanumeric())
+    })
+    .map(|i| (i, i + n.len()))
+}
+
+/// Remplace la première mention en clair de `title` par un lien vers `target`.
+/// Ignore le code et les nœuds déjà liés. Renvoie vrai si le document a changé.
+pub fn link_first_mention(doc: &mut Value, title: &str, target: &str) -> bool {
+    fn walk(node: &mut Value, title: &str, target: &str) -> bool {
+        let ty = node.get("type").and_then(Value::as_str).unwrap_or("");
+        if ty == "codeBlock" || ty == "pageLink" {
+            return false;
+        }
+        let Some(children) = node.get_mut("content").and_then(Value::as_array_mut) else { return false };
+        for i in 0..children.len() {
+            let child = &children[i];
+            if child.get("type").and_then(Value::as_str) == Some("text") {
+                let marks = child.get("marks").and_then(Value::as_array);
+                if marks.is_some_and(|m| m.iter().any(|m| matches!(m.get("type").and_then(Value::as_str), Some("code" | "link")))) {
+                    continue;
+                }
+                let text = child.get("text").and_then(Value::as_str).unwrap_or("").to_string();
+                if let Some((a, b)) = find_word_ci(&text, title) {
+                    let chars: Vec<char> = text.chars().collect();
+                    let piece = |s: &[char]| {
+                        let mut t = child.clone();
+                        t["text"] = Value::String(s.iter().collect());
+                        t
+                    };
+                    let mut repl = Vec::new();
+                    if a > 0 {
+                        repl.push(piece(&chars[..a]));
+                    }
+                    repl.push(serde_json::json!({ "type": "pageLink", "attrs": { "pageId": target, "label": title } }));
+                    if b < chars.len() {
+                        repl.push(piece(&chars[b..]));
+                    }
+                    children.splice(i..=i, repl);
+                    return true;
+                }
+            } else if walk(&mut children[i], title, target) {
+                return true;
+            }
+        }
+        false
+    }
+    walk(doc, title.trim(), target)
+}
+
+/// Transforme la première mention de `target` dans `source` en lien.
+pub fn link_mention(conn: &mut Connection, source: &str, target: &str) -> Result<bool> {
+    let page = get(conn, source)?;
+    if page.is_locked || page.kind != "document" {
+        return Err(AppError::Invalid("Seule une page de texte non verrouillée peut être modifiée ainsi".into()));
+    }
+    let title = get(conn, target)?.title;
+    let mut doc = get_content(conn, source)?.data;
+    if !link_first_mention(&mut doc, &title, target) {
+        return Ok(false);
+    }
+    save_content(conn, source, &doc)?;
+    Ok(true)
+}
+
 pub fn extract_page_links(doc: &Value) -> BTreeSet<String> {
     let mut ids = BTreeSet::new();
     collect_attr(doc, "pageId", &mut ids);

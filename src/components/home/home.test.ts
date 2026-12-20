@@ -19,7 +19,7 @@ describe("accueil", () => {
 describe("agenda de l'accueil", () => {
   const now = new Date(2026, 11, 19, 15, 0);
   const task = (id: string, due: string | null, done = false) => ({
-    id, uid: id, title: id, notes: "", done, priority: 0, due, pageId: null, position: 0, createdAt: 0, updatedAt: 0, completedAt: null,
+    id, uid: id, title: id, notes: "", done, priority: 0, due, pageId: null, position: 0, createdAt: 0, updatedAt: 0, completedAt: null, parentId: null, rrule: null,
   });
   const ev = (id: string, start: string, end: string, allDay = false) => ({
     eventId: id, calendarId: "c", title: id, location: "", start, end, allDay, recurring: false, readOnly: false, color: "#000", pageId: null,

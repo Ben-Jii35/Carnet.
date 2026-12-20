@@ -25,7 +25,7 @@ fn age(v: &Vault) {
 #[test]
 fn v8_vault_migrates() {
     let (_dir, v) = new_vault();
-    v.conn.execute_batch("DROP TABLE page_versions; PRAGMA user_version = 6;").unwrap();
+    v.conn.execute_batch("DROP INDEX idx_tasks_parent; ALTER TABLE tasks DROP COLUMN parent_id; ALTER TABLE tasks DROP COLUMN rrule; DROP TABLE page_versions; PRAGMA user_version = 6;").unwrap();
     let root = v.root.clone();
     drop(v);
     let v = Vault::open(&root).unwrap();
@@ -136,4 +136,98 @@ fn export_and_import_markdown_tree() {
         [("".to_string(), "Accueil".to_string()), ("Notes".to_string(), "Idée".to_string()), ("Projets".to_string(), "Site".to_string())]
     );
     assert_eq!(files[0].markdown.trim(), "Bonjour");
+}
+
+fn task(title: &str, due: Option<&str>) -> carnet_lib::agenda::TaskInput {
+    carnet_lib::agenda::TaskInput {
+        title: title.into(),
+        notes: String::new(),
+        done: false,
+        priority: 0,
+        due: due.map(String::from),
+        page_id: None,
+        parent_id: None,
+        rrule: None,
+    }
+}
+
+#[test]
+fn subtasks_one_level_and_cascade() {
+    use carnet_lib::agenda;
+    let (_dir, v) = new_vault();
+    let p = agenda::task_create(&v.conn, &task("Déménager", None)).unwrap();
+    let c = agenda::task_create(&v.conn, &agenda::TaskInput { parent_id: Some(p.id.clone()), ..task("Cartons", None) }).unwrap();
+    assert_eq!(c.parent_id.as_deref(), Some(p.id.as_str()));
+    // Pas de petit-enfant, pas de parent devenu enfant.
+    assert!(agenda::task_create(&v.conn, &agenda::TaskInput { parent_id: Some(c.id.clone()), ..task("x", None) }).is_err());
+    let other = agenda::task_create(&v.conn, &task("Autre", None)).unwrap();
+    assert!(agenda::task_update(&v.conn, &p.id, &agenda::TaskInput { parent_id: Some(other.id.clone()), ..task("Déménager", None) }).is_err());
+    agenda::task_delete(&v.conn, &p.id).unwrap();
+    assert!(agenda::task_get(&v.conn, &c.id).is_err());
+}
+
+#[test]
+fn repeating_task_moves_to_next_due() {
+    use carnet_lib::agenda;
+    use chrono::NaiveDate;
+    let d = |s: &str| NaiveDate::parse_from_str(s, "%Y-%m-%d").unwrap();
+    assert_eq!(agenda::next_due("2026-12-21", "FREQ=WEEKLY", d("2026-12-19")).as_deref(), Some("2026-12-28"));
+    // En retard de plusieurs semaines : on saute à la première échéance à venir.
+    assert_eq!(agenda::next_due("2026-11-02", "FREQ=WEEKLY", d("2026-12-19")).as_deref(), Some("2026-12-21"));
+    assert_eq!(agenda::next_due("2026-12-19T09:00:00", "FREQ=DAILY", d("2026-12-19")).as_deref(), Some("2026-12-20T09:00:00"));
+    assert_eq!(agenda::next_due("2026-01-31", "FREQ=MONTHLY", d("2026-01-31")).as_deref(), Some("2026-03-31"));
+
+    let (_dir, v) = new_vault();
+    let far = "2099-01-05";
+    let t = agenda::task_create(&v.conn, &agenda::TaskInput { rrule: Some("FREQ=WEEKLY".into()), ..task("Poubelles", Some(far)) }).unwrap();
+    let sub = agenda::task_create(&v.conn, &agenda::TaskInput { parent_id: Some(t.id.clone()), done: true, ..task("Sortir le bac", None) }).unwrap();
+    let after = agenda::task_update(&v.conn, &t.id, &agenda::TaskInput { done: true, rrule: Some("FREQ=WEEKLY".into()), ..task("Poubelles", Some(far)) }).unwrap();
+    assert!(!after.done);
+    assert_eq!(after.due.as_deref(), Some("2099-01-12"));
+    assert!(!agenda::task_get(&v.conn, &sub.id).unwrap().done);
+    assert!(agenda::task_create(&v.conn, &agenda::TaskInput { rrule: Some("FREQ=WEEKLY".into()), ..task("Sans date", None) }).is_err());
+    assert!(agenda::task_create(&v.conn, &agenda::TaskInput { rrule: Some("n'importe quoi".into()), ..task("x", Some(far)) }).is_err());
+}
+
+#[test]
+fn all_links_for_graph_skip_trash() {
+    let (_dir, mut v) = new_vault();
+    let a = pages::create(&v.conn, None, "A", "document").unwrap();
+    let b = pages::create(&v.conn, None, "B", "document").unwrap();
+    let c = pages::create(&v.conn, None, "C", "document").unwrap();
+    let link = |id: &str| json!({"type":"pageLink","attrs":{"pageId": id, "label":"x"}});
+    let d = json!({"type":"doc","content":[{"type":"paragraph","content":[link(&b.id), link(&c.id), link(&b.id)]}]});
+    pages::save_content(&mut v.conn, &a.id, &d).unwrap();
+    assert_eq!(pages::all_links(&v.conn).unwrap().len(), 2);
+    pages::trash(&v.conn, &c.id).unwrap();
+    assert_eq!(pages::all_links(&v.conn).unwrap(), vec![(a.id.clone(), b.id.clone())]);
+}
+
+#[test]
+fn unlinked_mentions_and_link_first_mention() {
+    use carnet_lib::search;
+    let (_dir, mut v) = new_vault();
+    let target = pages::create(&v.conn, None, "Projet Atlas", "document").unwrap();
+    let a = pages::create(&v.conn, None, "Notes", "document").unwrap();
+    let b = pages::create(&v.conn, None, "Autre", "document").unwrap();
+    let d = json!({"type":"doc","content":[
+        {"type":"paragraph","content":[{"type":"text","text":"Code: "},{"type":"text","text":"projet atlas","marks":[{"type":"code"}]}]},
+        {"type":"paragraph","content":[{"type":"text","text":"Le projet atlas avance.","marks":[{"type":"bold"}]}]}]});
+    pages::save_content(&mut v.conn, &a.id, &d).unwrap();
+    pages::save_content(&mut v.conn, &b.id, &doc("Rien à voir, Atlasien.")).unwrap();
+    let hits = search::unlinked_mentions(&v.conn, &target.id, 10).unwrap();
+    assert_eq!(hits.iter().map(|h| h.page_id.as_str()).collect::<Vec<_>>(), vec![a.id.as_str()]);
+
+    assert!(pages::link_mention(&mut v.conn, &a.id, &target.id).unwrap());
+    let c = pages::get_content(&v.conn, &a.id).unwrap().data;
+    let p2 = &c["content"][1]["content"];
+    assert_eq!(p2[0]["text"], "Le ");
+    assert_eq!(p2[0]["marks"][0]["type"], "bold");
+    assert_eq!(p2[1]["type"], "pageLink");
+    assert_eq!(p2[1]["attrs"]["pageId"], target.id.as_str());
+    assert_eq!(p2[2]["text"], " avance.");
+    // Le code n'est pas touché, et la page n'est plus une mention « non liée ».
+    assert_eq!(c["content"][0]["content"][1]["text"], "projet atlas");
+    assert!(search::unlinked_mentions(&v.conn, &target.id, 10).unwrap().is_empty());
+    assert_eq!(pages::backlinks(&v.conn, &target.id).unwrap().len(), 1);
 }
