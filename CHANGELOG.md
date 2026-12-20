@@ -5,6 +5,12 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 ## [Non publié]
 
 ### Ajouté
+
+- `Ctrl /` affiche la liste des raccourcis clavier.
+- `Ctrl K` : « Ouvrir une page au hasard » pour redécouvrir ses notes, et bascule lecture seule de la page courante.
+- **Lecture seule** : menu de la page → « Lecture seule » pour protéger une note terminée ; un badge permet de rouvrir l’édition.
+- Bouton « Annuler » sur la notification après la mise à la corbeille d’une page.
+- **Catégories dans `Ctrl K`** : tape `#` puis un nom pour ouvrir une catégorie.
 - **Notes du jour dans le calendrier** : une icône dans la case du mois ouvre la note de ce jour.
 - **Vidage automatique de la corbeille** (désactivé par défaut) : après 7, 30 ou 90 jours, réglé par coffre dans Paramètres → Coffre et sauvegardes.
 - **Tâches liées en bas de page** : les tâches rattachées à une page s'y affichent, cochables.

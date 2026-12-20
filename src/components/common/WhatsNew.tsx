@@ -17,6 +17,7 @@ const NEWS: { title: string; text: string }[] = [
   { title: "Modèles et icônes", text: "Semaine, lecture, recette, voyage… Variables {{date}}, {{heure}}, {{semaine}} dans tes modèles. Choix d'icône avec recherche." },
   { title: "Venir d'Obsidian", text: "Import d'un dossier : [[liens]] reliés, encadrés > [!NOTE] convertis, en-tête YAML retiré." },
   { title: "Recherche", text: "Un résultat de Ctrl K ouvre la page sur le mot cherché, sans souci d'accents. Ctrl K crée aussi pages, tâches et notes." },
+  { title: "Sécurité", text: "Lecture seule par page, « Annuler » juste après une mise à la corbeille, vidage automatique de la corbeille (Paramètres → Coffre)." },
 ];
 
 const useNews = create<{ open: boolean }>(() => ({ open: false }));

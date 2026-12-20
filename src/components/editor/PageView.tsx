@@ -57,6 +57,7 @@ async function svgToPng(svg: string): Promise<Blob> {
 }
 import { docToMarkdown } from "./markdown";
 import { SaveIndicator } from "./SaveIndicator";
+import { useReadOnly } from "../../stores/readOnly";
 
 const IMAGE_EXTENSIONS = ["png", "jpg", "jpeg", "gif", "webp", "avif"];
 
@@ -72,6 +73,12 @@ export function PageView({ id }: { id: string }) {
   // L'instance réellement montée (en mode strict React peut en créer une seconde).
   const mounted = (document.querySelector(".editor .ProseMirror") as (HTMLElement & { editor?: CoreEditor }) | null)?.editor;
   const editor = mounted && !mounted.isDestroyed ? mounted : editorState;
+  const readOnly = useReadOnly((s) => s.ids.includes(id));
+  const toggleReadOnly = useReadOnly((s) => s.toggle);
+  useEffect(() => {
+    if (editorState && !editorState.isDestroyed) editorState.setEditable(!readOnly, false);
+    if (editor && editor !== editorState && !editor.isDestroyed) editor.setEditable(!readOnly, false);
+  }, [readOnly, editor, editorState]);
   const [find, setFind] = useState<null | "find" | "replace">(null);
   const [findInit, setFindInit] = useState<string | undefined>();
   // Arrivée depuis un résultat « Contenu » de la palette : la recherche s'ouvre sur le terme.
@@ -342,6 +349,13 @@ export function PageView({ id }: { id: string }) {
       : []),
     ...(page.kind === "document"
       ? [
+          {
+            label: readOnly ? "Autoriser les modifications" : "Lecture seule",
+            onClick: () => {
+              toggleReadOnly(id);
+              toast(readOnly ? "Modifications autorisées" : "Page en lecture seule");
+            },
+          },
           { label: "Copier en Markdown", onClick: () => void copyMarkdown() },
           { label: "Exporter en Markdown…", onClick: exportMarkdown },
         ]
@@ -428,6 +442,12 @@ export function PageView({ id }: { id: string }) {
             </div>
           )}
           <SaveIndicator />
+          {isDoc && readOnly && (
+            <button className="readonly-chip" title="Cliquer pour autoriser les modifications" onClick={() => toggleReadOnly(id)}>
+              <Icon name="lock" size={13} />
+              Lecture seule
+            </button>
+          )}
           {isDoc && (
             <button
               className={`icon-btn${outlineOpen ? " on" : ""}`}
@@ -497,6 +517,7 @@ export function PageView({ id }: { id: string }) {
             rows={1}
             placeholder="Sans titre"
             value={title}
+            readOnly={readOnly && isDoc}
             onChange={(e) => onTitle(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter" || e.key === "ArrowDown") {

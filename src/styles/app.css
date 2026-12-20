@@ -185,6 +185,9 @@ input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color:
 .toasts { position: fixed; bottom: 16px; right: 16px; display: flex; flex-direction: column; gap: 8px; z-index: 60; align-items: flex-end; pointer-events: none; }
 .toast { background: var(--fg); color: var(--bg); padding: 8px 16px; border-radius: 8px; box-shadow: var(--shadow); font-size: 14px; max-width: 80vw; }
 .toast.error { background: var(--danger); color: #fff; }
+.toast { display: flex; align-items: center; gap: 12px; }
+.toast-action { pointer-events: auto; background: transparent; border: 0; color: inherit; font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; padding: 0; cursor: pointer; opacity: .9; }
+.toast-action:hover { opacity: 1; }
 
 /* Recherche */
 .palette { width: min(640px, 92vw); background: var(--bg-elev); border-radius: 12px; box-shadow: var(--shadow); overflow: hidden; }
@@ -955,3 +958,8 @@ button.chip:hover { color: var(--fg); border-color: var(--accent); }
 .cal-cell { position: relative; }
 .cal-journal { position: absolute; top: 5px; right: 5px; width: 20px; height: 20px; border-radius: 5px; display: grid; place-items: center; color: var(--accent); opacity: 0.75; }
 .cal-journal:hover { opacity: 1; background: var(--bg-hover); }
+.trash-auto { margin: -6px 0 14px; }
+
+/* Lecture seule */
+.readonly-chip { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--fg-muted); background: var(--bg-hover); border: 1px solid var(--border); border-radius: 999px; padding: 3px 10px; cursor: pointer; }
+.readonly-chip:hover { color: var(--fg); }

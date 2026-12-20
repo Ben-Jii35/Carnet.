@@ -41,6 +41,7 @@ interface Toast {
   id: number;
   text: string;
   tone: "info" | "error";
+  action?: { label: string; run: () => void };
 }
 
 interface AppStore {
@@ -79,7 +80,8 @@ interface AppStore {
   trashPage: (id: string) => Promise<void>;
   setTheme: (t: Theme) => void;
   setSearchOpen: (open: boolean) => void;
-  toast: (text: string, tone?: Toast["tone"]) => void;
+  toast: (text: string, tone?: Toast["tone"], action?: Toast["action"]) => void;
+  dismissToast: (id: number) => void;
   fail: (e: unknown) => void;
 }
 
@@ -211,11 +213,26 @@ export const useApp = create<AppStore>((set, get) => ({
       await api.pageTrash(id);
       await get().refreshPages();
       const v = get().view;
+      let left = false;
       if (v.kind === "page") {
         const cur = get().pages.find((p) => p.id === v.id);
-        if (!cur || cur.trashedAt !== null) set({ view: { kind: "home" } });
+        if (!cur || cur.trashedAt !== null) {
+          set({ view: { kind: "home" } });
+          left = true;
+        }
       }
-      get().toast("Page déplacée dans la corbeille");
+      get().toast("Page déplacée dans la corbeille", "info", {
+        label: "Annuler",
+        run: () => {
+          api
+            .pageRestore(id)
+            .then(() => get().refreshPages())
+            .then(() => {
+              if (left) set({ view: v });
+            })
+            .catch(get().fail);
+        },
+      });
     } catch (e) {
       get().fail(e);
     }
@@ -229,11 +246,13 @@ export const useApp = create<AppStore>((set, get) => ({
 
   setSearchOpen: (searchOpen) => set({ searchOpen }),
 
-  toast: (text, tone = "info") => {
+  toast: (text, tone = "info", action) => {
     const id = ++toastId;
-    set((s) => ({ toasts: [...s.toasts, { id, text, tone }] }));
-    setTimeout(() => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })), tone === "error" ? 7000 : 3500);
+    set((s) => ({ toasts: [...s.toasts, { id, text, tone, action }] }));
+    setTimeout(() => get().dismissToast(id), tone === "error" || action ? 7000 : 3500);
   },
+
+  dismissToast: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
 
   fail: (e) => {
     console.error(e);

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "../../api";
 import type { TrashContent } from "../../api/types";
 import { useApp } from "../../stores/app";
+import { getTrashAuto } from "../../stores/trashAuto";
 import { displayTitle } from "../../stores/tree";
 import { Confirm } from "../common/Modal";
 import { Icon, kindIcon } from "../common/Icon";
@@ -48,6 +49,8 @@ export function TrashView() {
   };
 
   const empty = trash && trash.pages.length === 0 && trash.files.length === 0;
+  const vaultId = useApp((s) => s.vault?.id);
+  const autoDays = vaultId ? getTrashAuto(vaultId) : 0;
 
   return (
     <div className="agenda-page">
@@ -65,6 +68,12 @@ export function TrashView() {
           </button>
         )}
       </div>
+      <p className="muted small trash-auto">
+        {autoDays ? `Les pages sont effacées définitivement après ${autoDays} jours dans la corbeille. ` : ""}
+        <button className="link-btn" onClick={() => useApp.getState().setView({ kind: "settings", tab: "vault" })}>
+          {autoDays ? "Modifier" : "Vider automatiquement…"}
+        </button>
+      </p>
       {empty && (
         <div className="empty-state">
           <Icon name="trash" size={28} />
