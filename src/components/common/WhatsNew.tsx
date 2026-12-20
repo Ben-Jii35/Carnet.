@@ -17,7 +17,8 @@ const NEWS: { title: string; text: string }[] = [
   { title: "Modèles et icônes", text: "Semaine, lecture, recette, voyage… Variables {{date}}, {{heure}}, {{semaine}} dans tes modèles. Choix d'icône avec recherche." },
   { title: "Venir d'Obsidian", text: "Import d'un dossier : [[liens]] reliés, encadrés > [!NOTE] convertis, en-tête YAML retiré." },
   { title: "Recherche", text: "Un résultat de Ctrl K ouvre la page sur le mot cherché, sans souci d'accents. Ctrl K crée aussi pages, tâches et notes." },
-  { title: "Capture rapide", text: "Ctrl Alt N depuis n'importe quelle application (à activer dans Paramètres → Général). Ctrl Maj V colle sans mise en forme." },
+  { title: "Pages longues", text: "Replie une section avec la flèche au bout d'un titre. [[Page#Titre]] mène droit à un titre (clic droit dans le sommaire pour copier le lien)." },
+  { title: "Capture rapide", text: "Ctrl Alt N depuis n'importe quelle application (à activer dans Paramètres → Général). Ctrl Maj V colle sans mise en forme. Une liste collée dans Tâches devient plusieurs tâches." },
   { title: "Ranger", text: "Tri A → Z par clic droit, module « Récents » pour la barre latérale, lien [[…]] à copier depuis le menu de la page." },
   { title: "Sécurité", text: "Lecture seule par page, « Annuler » juste après une mise à la corbeille, vidage automatique de la corbeille (Paramètres → Coffre)." },
 ];
