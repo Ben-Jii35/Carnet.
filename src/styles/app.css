@@ -865,3 +865,7 @@ button.chip:hover { color: var(--fg); border-color: var(--accent); }
 .mention-row .backlink { flex: 1; min-width: 0; flex-direction: column; align-items: flex-start; gap: 2px; }
 .mention-title { color: var(--fg); font-size: 14px; }
 .mention-row .hit-snippet { font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.journal-nav { display: inline-flex; align-items: center; gap: 2px; margin-right: 6px; }
+.journal-today { font-size: 12.5px; padding: 3px 8px; border-radius: 5px; color: var(--fg-muted); }
+.journal-today:hover:not(:disabled) { background: var(--bg-hover); color: var(--fg); }
+.journal-today:disabled { opacity: 0.45; cursor: default; }

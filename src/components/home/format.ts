@@ -27,6 +27,27 @@ export function journalTitle(d = new Date()): string {
   return capitalize(`${dayLabel(d)} ${d.getFullYear()}`);
 }
 
+/** Date d'une note du jour d'après son titre (cherchée sur deux ans autour d'aujourd'hui). */
+const dateCache = new Map<string, Date | null>();
+export function journalDateOf(title: string, now = new Date()): Date | null {
+  const key = `${now.toDateString()}|${title}`;
+  if (dateCache.has(key)) return dateCache.get(key)!;
+  const d = findJournalDate(title, now);
+  if (dateCache.size > 200) dateCache.clear();
+  dateCache.set(key, d);
+  return d;
+}
+
+function findJournalDate(title: string, now: Date): Date | null {
+  for (let i = 0; i <= 730; i++) {
+    for (const sign of i === 0 ? [1] : [-1, 1]) {
+      const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + sign * i);
+      if (journalTitle(d) === title) return d;
+    }
+  }
+  return null;
+}
+
 export interface AgendaDay {
   date: Date;
   label: string;

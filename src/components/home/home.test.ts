@@ -39,3 +39,14 @@ describe("agenda de l'accueil", () => {
     expect(journalTitle(now)).toBe("Samedi 19 décembre 2026");
   });
 });
+
+describe("note du jour", () => {
+  it("retrouve la date d'une note d'après son titre", async () => {
+    const { journalDateOf, journalTitle } = await import("./format");
+    const now = new Date(2026, 11, 20);
+    const d = new Date(2026, 10, 3);
+    expect(journalDateOf(journalTitle(d), now)?.getDate()).toBe(3);
+    expect(journalDateOf(journalTitle(new Date(2027, 0, 1)), now)?.getFullYear()).toBe(2027);
+    expect(journalDateOf("Courses", now)).toBeNull();
+  });
+});
