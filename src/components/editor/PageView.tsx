@@ -241,6 +241,16 @@ export function PageView({ id }: { id: string }) {
     }
   };
 
+  /** `[[Titre]]` dans le presse-papiers : collé dans une autre page, il devient un lien vers celle-ci. */
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(`[[${page.title || displayTitle(page)}]]`);
+      toast("Lien copié : colle-le dans une autre page");
+    } catch (e) {
+      fail(e);
+    }
+  };
+
   const exportImage = async (format: "png" | "svg") => {
     const dest = await save({
       title: `Exporter en ${format.toUpperCase()}`,
@@ -331,6 +341,7 @@ export function PageView({ id }: { id: string }) {
       ? [
           { label: "Historique des versions…", onClick: () => setHistoryOpen(true) },
           { label: "Déplacer vers…", onClick: () => askMove(id) },
+          { label: "Copier le lien vers la page", onClick: () => void copyLink() },
           { label: "Voir dans le graphe", onClick: () => flush(id).then(() => useApp.getState().setView({ kind: "graph", focus: id })) },
           {
             label: "Dupliquer",
