@@ -24,6 +24,7 @@ import { askMove } from "../common/MoveDialog";
 import { journalDateOf, openJournal } from "../../stores/journal";
 import { DayAgenda } from "./DayAgenda";
 import { PageTasks } from "./PageTasks";
+import { CarryOver } from "./CarryOver";
 import { sameDay } from "../agenda/dates";
 import { FindBar, takePendingFind } from "./FindBar";
 import { HistoryDialog } from "../history/HistoryDialog";
@@ -541,6 +542,7 @@ export function PageView({ id }: { id: string }) {
         {page.kind === "document" && !locked && <RowProperties key={`rp-${id}`} pageId={id} />}
         {!page.isTemplate && <PageProps key={`pp-${id}`} page={page} locked={locked || page.isLocked} />}
         {journalDay && !locked && <DayAgenda day={journalDay} />}
+        {journalDay && isDoc && !readOnly && editor && <CarryOver pageId={id} day={journalDay} editor={editor} />}
         {locked ? (
           <LockScreen page={page} />
         ) : folder ? (

@@ -6,6 +6,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ### Ajouté
 
+- **Reprise des cases de la veille** : la note du jour propose de reprendre les cases non cochées de la note précédente (sans doublons).
 - « Copier le lien vers la page » (menu de la page) : `[[Titre]]` collé dans une autre page devient un lien.
 - **Tri A → Z** : clic droit sur une page (ses sous-pages) ou sur le titre « Pages » (racine), dossiers en tête.
 - `Ctrl Maj V` colle le texte tel quel, sans convertir le Markdown.

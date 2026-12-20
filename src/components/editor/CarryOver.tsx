@@ -1,0 +1,72 @@
+import type { Editor as CoreEditor } from "@tiptap/core";
+import { useEffect, useState } from "react";
+import { api } from "../../api";
+import { useApp } from "../../stores/app";
+import { journalDateOf } from "../../stores/journal";
+import { displayTitle } from "../../stores/tree";
+import { sameDay } from "../agenda/dates";
+import { Icon } from "../common/Icon";
+import { taskTexts, uncheckedTasks, type JNode } from "./carryOver";
+
+const seenKey = (id: string) => `carnet.carry.${id}`;
+
+/** Note du jour : propose de reprendre les cases non cochées de la note précédente. */
+export function CarryOver({ pageId, day, editor }: { pageId: string; day: Date; editor: CoreEditor }) {
+  const pages = useApp((s) => s.pages);
+  const [offer, setOffer] = useState<{ from: string; items: JNode[] } | null>(null);
+
+  useEffect(() => {
+    setOffer(null);
+    if (!sameDay(day, new Date()) || localStorage.getItem(seenKey(pageId))) return;
+    const me = pages.find((p) => p.id === pageId);
+    let best: { id: string; title: string; d: Date } | null = null;
+    for (const p of pages) {
+      if (p.id === pageId || p.trashedAt !== null || p.kind !== "document" || p.parentId !== me?.parentId) continue;
+      const d = journalDateOf(p.title);
+      if (d && d < day && !sameDay(d, day) && (!best || d > best.d)) best = { id: p.id, title: displayTitle(p), d };
+    }
+    if (!best) return;
+    let alive = true;
+    const prev = best;
+    api
+      .pageGetContent(prev.id)
+      .then((c) => {
+        if (!alive || editor.isDestroyed) return;
+        const items = uncheckedTasks(c.data as JNode, taskTexts(editor.getJSON() as JNode));
+        if (items.length) setOffer({ from: prev.title, items });
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [pageId, day, editor, pages]);
+
+  if (!offer) return null;
+  const close = () => {
+    localStorage.setItem(seenKey(pageId), "1");
+    setOffer(null);
+  };
+  const take = () => {
+    editor
+      .chain()
+      .insertContentAt(editor.state.doc.content.size, { type: "taskList", content: offer.items })
+      .focus("end")
+      .run();
+    close();
+  };
+  const n = offer.items.length;
+  return (
+    <div className="carry-over">
+      <Icon name="tasks" size={15} />
+      <span>
+        {n} case{n > 1 ? "s" : ""} non cochée{n > 1 ? "s" : ""} dans « {offer.from} »
+      </span>
+      <button className="btn small" onClick={take}>
+        Reprendre ici
+      </button>
+      <button className="icon-btn" title="Ignorer" aria-label="Ignorer" onClick={close}>
+        <Icon name="close" size={14} />
+      </button>
+    </div>
+  );
+}
