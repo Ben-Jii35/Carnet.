@@ -43,7 +43,7 @@ async function journalDoc(): Promise<{ doc: unknown; icon: string | null }> {
 }
 
 /** Trouve ou crée la note d'un jour (dans le dossier « Journal »), sans l'ouvrir. */
-async function ensureJournal(date = new Date()): Promise<PageMeta> {
+export async function ensureJournal(date = new Date()): Promise<PageMeta> {
   const { pages, upsertPage } = useApp.getState();
   const title = journalTitle(date);
   const existing = pages.find((p) => p.trashedAt === null && p.kind === "document" && p.title === title);

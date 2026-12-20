@@ -5,6 +5,8 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 ## [Non publié]
 
 ### Ajouté
+- **Dates dans le texte** : `@demain`, `@lundi`, `@25 déc`, `@14/07`, `@dans 3 jours`… insère un lien vers la note de ce jour (créée au besoin).
+- **Graphe** : les titres ne se chevauchent plus (les pages les plus reliées gardent le leur), titres longs tronqués, nom complet au survol.
 - **Page d'accueil** : salutation et date, création rapide (page, base, dessin, carte mentale, dossier), bloc « Aujourd'hui » (événements du jour et tâches en retard ou du jour, cochables), pages récemment modifiées et favoris. Chaque bloc peut être masqué.
 - **Barre latérale personnalisable** : afficher ou masquer chaque module (Rechercher, Nouvelle page, Accueil, Tâches, Calendrier, Favoris, Catégories, Pages, Corbeille) et changer leur ordre. Clic droit sur un module pour le masquer ou le déplacer. Options pour la pastille des tâches et les compteurs des catégories.
 - **Au démarrage** : afficher l'accueil ou reprendre la dernière page ouverte.
