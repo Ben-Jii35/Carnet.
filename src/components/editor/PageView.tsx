@@ -22,6 +22,7 @@ import { Backlinks } from "./Backlinks";
 import { EmojiPicker } from "../common/EmojiPicker";
 import { askMove } from "../common/MoveDialog";
 import { journalDateOf, openJournal } from "../../stores/journal";
+import { DayAgenda } from "./DayAgenda";
 import { sameDay } from "../agenda/dates";
 import { FindBar } from "./FindBar";
 import { HistoryDialog } from "../history/HistoryDialog";
@@ -480,6 +481,7 @@ export function PageView({ id }: { id: string }) {
         </div>
         {page.kind === "document" && !locked && <RowProperties key={`rp-${id}`} pageId={id} />}
         {!page.isTemplate && <PageProps key={`pp-${id}`} page={page} locked={locked || page.isLocked} />}
+        {journalDay && !locked && <DayAgenda day={journalDay} />}
         {locked ? (
           <LockScreen page={page} />
         ) : folder ? (

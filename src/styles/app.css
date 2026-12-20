@@ -913,3 +913,13 @@ button.chip:hover { color: var(--fg); border-color: var(--accent); }
 .emoji-grid-in { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; }
 .emoji-grid-in button { font-size: 21px; height: 36px; border-radius: 6px; }
 .emoji-grid-in button:hover { background: var(--bg-hover); }
+
+/* Note du jour : agenda de ce jour-là */
+.day-agenda { display: flex; flex-direction: column; gap: 2px; margin: 4px 0 14px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-elev); }
+.day-item { display: flex; align-items: center; gap: 10px; padding: 4px 6px; border-radius: 6px; font-size: 14px; text-align: left; width: 100%; min-width: 0; }
+.day-item.event:hover { background: var(--bg-hover); }
+.day-bar { width: 3px; align-self: stretch; border-radius: 2px; flex-shrink: 0; }
+.day-time { color: var(--fg-muted); font-size: 12.5px; font-variant-numeric: tabular-nums; flex-shrink: 0; }
+.day-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.day-item.task input { margin: 0 2px 0 3px; flex-shrink: 0; }
+.day-item.task.done .day-title { color: var(--fg-muted); text-decoration: line-through; }
