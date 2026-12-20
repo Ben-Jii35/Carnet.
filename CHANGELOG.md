@@ -4,6 +4,16 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Amélioré
+
+- **Gros coffres** : enregistrer une page ne dépend plus du nombre de pages (index de recherche retrouvé directement, environ 20 fois plus rapide sur 5 000 pages) ; un import de 5 000 pages passe d'une minute à quelques secondes. Migration automatique à l'ouverture.
+- **Graphe** : la disposition des grands graphes utilise un calcul approché (Barnes-Hut) et reste fluide avec des milliers de pages.
+- **Accessibilité** (WCAG 2.1 AA) : contrastes du texte secondaire et de la couleur d'accent renforcés (thème clair), anneau de focus visible au clavier partout, fenêtres qui gardent le focus (Tab) et le rendent à la fermeture, arborescence et éditeur correctement annoncés par les lecteurs d'écran.
+
+### Technique
+
+- **Tests de bout en bout** (Playwright) : l'interface tourne avec un faux cœur en mémoire ; scénarios d'écriture, palette, import, web clipper, clavier, audit d'accessibilité automatique (axe) sur 9 écrans et mesures sur un coffre de 5 000 pages. Lancés par la CI (`npm run e2e`).
+
 ### Ajouté
 
 - **Web clipper** : enregistre une page web dans Carnet. Colle son adresse dans `Ctrl K` (ou Nouvelle page → Page web) : l'article est gardé sans menus ni publicités, ses images sont rangées dans le coffre, la source et la date sont notées en tête, dans le dossier « Pages web ».

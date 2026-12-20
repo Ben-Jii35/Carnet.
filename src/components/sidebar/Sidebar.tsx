@@ -227,6 +227,7 @@ export function Sidebar() {
             </h4>
             <RootDropZone />
             {tree.length === 0 && <p className="muted small pad">Aucune page. Crée la première !</p>}
+            <div role="tree" aria-label="Pages">
             {tree.map((n) => (
               <TreeItem
                 key={n.page.id}
@@ -240,6 +241,7 @@ export function Sidebar() {
                 onMenu={(e, page) => setMenu({ x: e.clientX, y: e.clientY, page })}
               />
             ))}
+            </div>
           </section>
         );
     }
@@ -445,6 +447,8 @@ function TreeItem(props: {
         onDoubleClick={() => setRenaming(p.id)}
         tabIndex={renaming === p.id ? -1 : 0}
         role="treeitem"
+        aria-level={depth + 1}
+        aria-selected={activeId === p.id}
         aria-expanded={node.children.length ? isOpen : undefined}
         data-page-id={p.id}
         onKeyDown={(e) => {

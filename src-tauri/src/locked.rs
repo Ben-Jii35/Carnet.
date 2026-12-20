@@ -316,8 +316,8 @@ pub fn enable(vault: &mut Vault, id: &str, password: &str, hint: Option<&str>, k
     )?;
     tx.execute("UPDATE pages SET is_locked = 1, cover_file = NULL, updated_at = ?2 WHERE id = ?1", params![id, now])?;
     tx.execute("UPDATE locked_files SET orphaned_at = NULL WHERE page_id = ?1", [id])?;
-    tx.execute("DELETE FROM pages_fts WHERE page_id = ?1", [id])?;
-    tx.execute("INSERT INTO pages_fts (title, text, page_id) VALUES (?1, '', ?2)", params![page.title, id])?;
+    tx.execute("DELETE FROM pages_fts WHERE rowid = (SELECT rowid FROM pages WHERE id = ?1)", [id])?;
+    tx.execute("INSERT INTO pages_fts (rowid, title, text, page_id) VALUES ((SELECT rowid FROM pages WHERE id = ?2), ?1, '', ?2)", params![page.title, id])?;
     tx.execute("DELETE FROM page_links WHERE source_id = ?1", [id])?;
     files::set_page_refs(&tx, id, &BTreeSet::new())?;
     crate::versions::purge(&tx, id)?;

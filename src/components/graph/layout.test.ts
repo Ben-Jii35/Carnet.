@@ -41,3 +41,31 @@ describe("graphe", () => {
     expect(r1.n.get("a")!.degree).toBe(2);
   });
 });
+
+describe("répulsion approchée (gros graphes)", () => {
+  it("Barnes-Hut reste proche du calcul exact", async () => {
+    const { initNodes, repulseExact, repulseBarnesHut } = await import("./layout");
+    const ids = Array.from({ length: 600 }, (_, i) => `p${i}`);
+    const a = [...initNodes(ids, []).values()];
+    const b = a.map((n) => ({ ...n }));
+    repulseExact(a, 7000);
+    repulseBarnesHut(b, 7000);
+    let err = 0;
+    let norm = 0;
+    a.forEach((n, i) => {
+      err += Math.hypot(n.vx - b[i].vx, n.vy - b[i].vy);
+      norm += Math.hypot(n.vx, n.vy);
+    });
+    expect(err / norm).toBeLessThan(0.15);
+  });
+  it("5 000 pages : un pas en moins de 300 ms", async () => {
+    const { initNodes, step } = await import("./layout");
+    const ids = Array.from({ length: 5000 }, (_, i) => `p${i}`);
+    const edges = ids.slice(1).map((id, i) => ({ source: ids[Math.floor(i / 3)], target: id, kind: "link" as const }));
+    const nodes = initNodes(ids, edges);
+    const t = performance.now();
+    for (let i = 0; i < 3; i++) step(nodes, edges);
+    expect((performance.now() - t) / 3).toBeLessThan(300);
+    expect([...nodes.values()].every((n) => Number.isFinite(n.x) && Number.isFinite(n.y))).toBe(true);
+  });
+});

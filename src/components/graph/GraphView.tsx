@@ -81,7 +81,9 @@ export function GraphView({ focus }: { focus?: string }) {
     const loop = () => {
       const pinned = drag.current?.id ?? null;
       let e = 0;
-      for (let i = 0; i < 3; i++) e = step(nodesRef.current, graph.edges, alpha.current, pinned);
+      // Gros graphe : un seul pas par image pour garder l'interface fluide.
+      const steps = nodesRef.current.size > 1500 ? 1 : 3;
+      for (let i = 0; i < steps; i++) e = step(nodesRef.current, graph.edges, alpha.current, pinned);
       alpha.current = Math.max(0.05, alpha.current * 0.985);
       setTick((t) => t + 1);
       if (e > 0.02 || drag.current) raf.current = requestAnimationFrame(loop);

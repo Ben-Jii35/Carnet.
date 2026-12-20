@@ -69,13 +69,11 @@ export function initNodes(ids: string[], edges: GEdge[], prev?: Map<string, GNod
   return nodes;
 }
 
-/** Un pas de simulation. Renvoie l'énergie cinétique (pour arrêter quand c'est stable). */
-export function step(nodes: Map<string, GNode>, edges: GEdge[], alpha = 1, pinned?: string | null): number {
-  const list = [...nodes.values()];
-  const REPULSE = 7000;
-  const SPRING = 0.04;
-  const LENGTH = 130;
-  const GRAVITY = 0.008;
+const CUTOFF2 = 640000; // au-delà de 800 px, deux pages ne se repoussent plus
+/** Au-delà, la répulsion passe par un quadtree (Barnes-Hut) : O(n log n) au lieu de O(n²). */
+export const BH_THRESHOLD = 400;
+
+export function repulseExact(list: GNode[], k: number) {
   for (let i = 0; i < list.length; i++) {
     const a = list[i];
     for (let j = i + 1; j < list.length; j++) {
@@ -88,8 +86,8 @@ export function step(nodes: Map<string, GNode>, edges: GEdge[], alpha = 1, pinne
         dy = hash(b.id + a.id) - 0.5;
         d2 = 0.01;
       }
-      if (d2 > 640000) continue;
-      const f = (REPULSE * alpha) / d2;
+      if (d2 > CUTOFF2) continue;
+      const f = k / d2;
       const d = Math.sqrt(d2);
       a.vx += (dx / d) * f;
       a.vy += (dy / d) * f;
@@ -97,6 +95,96 @@ export function step(nodes: Map<string, GNode>, edges: GEdge[], alpha = 1, pinne
       b.vy -= (dy / d) * f;
     }
   }
+}
+
+interface Quad {
+  x: number;
+  y: number;
+  size: number;
+  mass: number;
+  cx: number;
+  cy: number;
+  node: GNode | null;
+  kids: Quad[] | null;
+}
+
+const quad = (x: number, y: number, size: number): Quad => ({ x, y, size, mass: 0, cx: 0, cy: 0, node: null, kids: null });
+
+function insert(q: Quad, n: GNode, depth = 0) {
+  q.cx = (q.cx * q.mass + n.x) / (q.mass + 1);
+  q.cy = (q.cy * q.mass + n.y) / (q.mass + 1);
+  q.mass++;
+  if (q.mass === 1) {
+    q.node = n;
+    return;
+  }
+  if (depth > 40) return; // pages superposées : on arrête de découper
+  if (!q.kids) {
+    const h = q.size / 2;
+    q.kids = [quad(q.x, q.y, h), quad(q.x + h, q.y, h), quad(q.x, q.y + h, h), quad(q.x + h, q.y + h, h)];
+    const old = q.node!;
+    q.node = null;
+    insert(child(q, old), old, depth + 1);
+  }
+  insert(child(q, n), n, depth + 1);
+}
+
+function child(q: Quad, n: GNode): Quad {
+  const h = q.size / 2;
+  return q.kids![(n.x >= q.x + h ? 1 : 0) + (n.y >= q.y + h ? 2 : 0)];
+}
+
+export function repulseBarnesHut(list: GNode[], k: number) {
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const n of list) {
+    minX = Math.min(minX, n.x);
+    minY = Math.min(minY, n.y);
+    maxX = Math.max(maxX, n.x);
+    maxY = Math.max(maxY, n.y);
+  }
+  const root = quad(minX - 1, minY - 1, Math.max(maxX - minX, maxY - minY) + 2);
+  for (const n of list) insert(root, n);
+  const THETA2 = 0.81;
+  for (const a of list) {
+    const stack: Quad[] = [root];
+    while (stack.length) {
+      const q = stack.pop()!;
+      if (!q.mass || (q.node === a && !q.kids)) continue;
+      let dx = a.x - q.cx;
+      let dy = a.y - q.cy;
+      let d2 = dx * dx + dy * dy;
+      const far = !q.kids || (q.size * q.size) / Math.max(d2, 0.01) < THETA2;
+      if (!far) {
+        for (const c of q.kids!) stack.push(c);
+        continue;
+      }
+      if (q.node === a) continue;
+      if (d2 < 0.01) {
+        dx = hash(a.id + String(q.mass)) - 0.5;
+        dy = hash(String(q.mass) + a.id) - 0.5;
+        d2 = 0.01;
+      }
+      if (d2 > CUTOFF2 + q.size * q.size) continue;
+      const f = (k * q.mass) / d2;
+      const d = Math.sqrt(d2);
+      a.vx += (dx / d) * f;
+      a.vy += (dy / d) * f;
+    }
+  }
+}
+
+/** Un pas de simulation. Renvoie l'énergie cinétique (pour arrêter quand c'est stable). */
+export function step(nodes: Map<string, GNode>, edges: GEdge[], alpha = 1, pinned?: string | null): number {
+  const list = [...nodes.values()];
+  const REPULSE = 7000;
+  const SPRING = 0.04;
+  const LENGTH = 130;
+  const GRAVITY = 0.008;
+  if (list.length > BH_THRESHOLD) repulseBarnesHut(list, REPULSE * alpha);
+  else repulseExact(list, REPULSE * alpha);
   for (const e of edges) {
     const s = nodes.get(e.source);
     const t = nodes.get(e.target);

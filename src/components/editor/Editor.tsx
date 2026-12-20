@@ -118,7 +118,7 @@ export function Editor({ pageId, initial, onReady }: { pageId: string; initial: 
       content: initial as object,
       autofocus: false,
       editorProps: {
-        attributes: () => ({ class: "prose", spellcheck: usePrefs.getState().spellcheck ? "true" : "false" }),
+        attributes: () => ({ class: "prose", spellcheck: usePrefs.getState().spellcheck ? "true" : "false", role: "textbox", "aria-multiline": "true", "aria-label": "Contenu de la page" }),
         // Ctrl / Cmd + clic sur un lien : ouvrir dans le navigateur (un clic simple place le curseur).
         handleClick: (_view, _pos, event) => {
           if (!(event.ctrlKey || event.metaKey)) return false;

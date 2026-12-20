@@ -135,7 +135,7 @@ pub fn create(conn: &Connection, parent_id: Option<&str>, title: &str, kind: &st
         params![id, format_for_kind(kind), serde_json::to_vec(&empty)?],
     )?;
     conn.execute(
-        "INSERT INTO pages_fts (title, text, page_id) VALUES (?1, '', ?2)",
+        "INSERT INTO pages_fts (rowid, title, text, page_id) VALUES ((SELECT rowid FROM pages WHERE id = ?2), ?1, '', ?2)",
         params![title, id],
     )?;
     get(conn, &id)
@@ -149,7 +149,7 @@ pub fn rename(conn: &Connection, id: &str, title: &str) -> Result<PageMeta> {
     if n == 0 {
         return Err(AppError::NotFound(format!("page {id}")));
     }
-    conn.execute("UPDATE pages_fts SET title = ?2 WHERE page_id = ?1", params![id, title])?;
+    conn.execute("UPDATE pages_fts SET title = ?2 WHERE rowid = (SELECT rowid FROM pages WHERE id = ?1)", params![id, title])?;
     get(conn, id)
 }
 
@@ -308,7 +308,7 @@ pub fn purge(conn: &Connection, id: &str) -> Result<()> {
     // Des enfants aux parents pour respecter la clé étrangère parent_id.
     for d in ids.iter().rev() {
         let file_ids = files::refs_of_page(conn, d)?;
-        conn.execute("DELETE FROM pages_fts WHERE page_id = ?1", [d])?;
+        conn.execute("DELETE FROM pages_fts WHERE rowid = (SELECT rowid FROM pages WHERE id = ?1)", [d])?;
         conn.execute("DELETE FROM pages WHERE id = ?1", [d])?;
         files::mark_orphans(conn, &file_ids)?;
     }
@@ -388,9 +388,9 @@ pub fn write_content(conn: &Connection, page: &PageMeta, doc: &Value) -> Result<
         params![id, format, serde_json::to_vec(doc)?, text],
     )?;
     conn.execute("UPDATE pages SET updated_at = ?2 WHERE id = ?1", params![id, now_ms()])?;
-    conn.execute("DELETE FROM pages_fts WHERE page_id = ?1", [id])?;
+    conn.execute("DELETE FROM pages_fts WHERE rowid = (SELECT rowid FROM pages WHERE id = ?1)", [id])?;
     conn.execute(
-        "INSERT INTO pages_fts (title, text, page_id) VALUES (?1, ?2, ?3)",
+        "INSERT INTO pages_fts (rowid, title, text, page_id) VALUES ((SELECT rowid FROM pages WHERE id = ?3), ?1, ?2, ?3)",
         params![page.title, text, id],
     )?;
     files::set_page_refs(conn, id, &file_ids)?;
