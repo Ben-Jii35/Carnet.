@@ -27,6 +27,7 @@ import {
 } from "./dates";
 import { EventDialog, type EventTarget } from "./EventDialog";
 import { TaskCheck, TaskDetail } from "./TasksView";
+import { journalTitle } from "../home/format";
 
 const COLORS = ["#d9730d", "#2f7fc1", "#448361", "#9065b0", "#c14c8a", "#787774", "#c94335", "#c29a0c"];
 const HOUR_PX = 44;
@@ -128,7 +129,15 @@ function MonthView(props: {
   const days = monthGrid(anchor.getFullYear(), anchor.getMonth());
   const today = new Date();
   const [over, setOver] = useState<string | null>(null);
-  const MAX = 4;
+  const MAX = 3;
+  // Notes du jour existantes : un petit bouton dans la case ouvre la note.
+  const pages = useApp((st) => st.pages);
+  const openPage = useApp((st) => st.openPage);
+  const journals = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const p of pages) if (p.trashedAt === null && p.kind === "document") m.set(p.title, p.id);
+    return m;
+  }, [pages]);
   return (
     <div className="cal-month">
       {WEEKDAYS_SHORT.map((w) => (
@@ -161,6 +170,11 @@ function MonthView(props: {
             <button className="cal-daynum" title={dayLabel(d)} onClick={() => onShowWeek(d)}>
               {d.getDate()}
             </button>
+            {journals.has(journalTitle(d)) && (
+              <button className="cal-journal" title="Ouvrir la note du jour" onClick={() => openPage(journals.get(journalTitle(d))!)}>
+                <Icon name="pen" size={12} />
+              </button>
+            )}
             <div className="cal-cell-items">
               {dayItems.slice(0, extra > 0 ? MAX - 1 : MAX).map((it) => (
                 <Chip key={it.key} it={it} onOpen={onOpen} />
