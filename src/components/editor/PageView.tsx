@@ -212,6 +212,17 @@ export function PageView({ id }: { id: string }) {
     }
   };
 
+  const copyMarkdown = async () => {
+    const ed = editor && !editor.isDestroyed ? editor : editorRef.current;
+    const doc = ed && !ed.isDestroyed ? ed.getJSON() : content?.data;
+    try {
+      await navigator.clipboard.writeText(`# ${displayTitle(page)}\n\n${docToMarkdown(doc)}\n`);
+      toast("Page copiée en Markdown");
+    } catch (e) {
+      fail(e);
+    }
+  };
+
   const exportImage = async (format: "png" | "svg") => {
     const dest = await save({
       title: `Exporter en ${format.toUpperCase()}`,
@@ -318,7 +329,12 @@ export function PageView({ id }: { id: string }) {
           },
         ]
       : []),
-    ...(page.kind === "document" ? [{ label: "Exporter en Markdown…", onClick: exportMarkdown }] : []),
+    ...(page.kind === "document"
+      ? [
+          { label: "Copier en Markdown", onClick: () => void copyMarkdown() },
+          { label: "Exporter en Markdown…", onClick: exportMarkdown },
+        ]
+      : []),
     ...(page.kind === "mindmap" ? [{ label: "Exporter en liste Markdown…", onClick: exportMindmapMarkdown }] : []),
     ...(canvas
       ? [
