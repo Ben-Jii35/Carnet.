@@ -301,7 +301,7 @@ export function SearchPalette() {
         icon: <Icon name="tasks" size={15} />,
         hint: quick.due ? dueLabel(quick.due) : undefined,
         run: close(async () => {
-          const t = await useAgenda.getState().createTask({ title: quick.title || text, notes: "", done: false, priority: quick.priority, due: quick.due, pageId: null });
+          const t = await useAgenda.getState().createTask({ title: quick.title || text, notes: "", done: false, priority: quick.priority, due: quick.due, pageId: null, rrule: quick.rrule ?? null });
           if (t) useApp.getState().toast(t.due ? `Tâche créée, pour ${dueLabel(t.due)}` : "Tâche créée");
         }),
       },

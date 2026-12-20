@@ -65,3 +65,15 @@ describe("report d'une tâche", () => {
     expect(nextMonday(new Date(2026, 11, 21)).getDate()).toBe(28); // lundi → lundi suivant
   });
 });
+
+describe("parseQuickTask répétitions", () => {
+  it("comprend chaque jour / tous les lundis / chaque mois", () => {
+    expect(parseQuickTask("Méditer chaque jour 7h", NOW)).toEqual({ title: "Méditer", due: "2026-12-19T07:00:00", priority: 0, rrule: "FREQ=DAILY" });
+    expect(parseQuickTask("Sortir les poubelles tous les lundis", NOW)).toEqual({ title: "Sortir les poubelles", due: "2026-12-21", priority: 0, rrule: "FREQ=WEEKLY" });
+    expect(parseQuickTask("Payer le loyer chaque mois", NOW)).toEqual({ title: "Payer le loyer", due: "2026-12-19", priority: 0, rrule: "FREQ=MONTHLY" });
+    expect(parseQuickTask("Courses toutes les semaines", NOW).rrule).toBe("FREQ=WEEKLY");
+  });
+  it("le jour même pour « tous les samedis » un samedi", () => {
+    expect(parseQuickTask("Marché tous les samedis", NOW).due).toBe("2026-12-19");
+  });
+});

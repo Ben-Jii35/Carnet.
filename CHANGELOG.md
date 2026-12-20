@@ -6,6 +6,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ### Ajouté
 
+- Saisie rapide des tâches : **répétitions en toutes lettres** (« chaque jour », « tous les lundis », « toutes les semaines », « chaque mois »…).
 - Clic droit sur un lien de page : ouvrir, copier le lien `[[…]]`, ou retirer le lien en gardant le texte.
 - Ctrl K : créer une **sous-page** de la page ouverte en tapant son titre.
 - Clic droit sur une tâche : « Dupliquer » et « Ouvrir la page liée ».

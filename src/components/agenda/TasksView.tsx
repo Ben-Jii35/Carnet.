@@ -297,7 +297,7 @@ export function QuickAdd({ due, pageId, autoFocus, categoryId }: { due?: string;
   const parsed = useMemo(() => parseQuickTask(text), [text]);
   const submit = async () => {
     if (!parsed.title) return;
-    const t = await createTask({ title: parsed.title, notes: "", done: false, priority: parsed.priority, due: parsed.due ?? due ?? null, pageId: pageId ?? null });
+    const t = await createTask({ title: parsed.title, notes: "", done: false, priority: parsed.priority, due: parsed.due ?? due ?? null, pageId: pageId ?? null, rrule: parsed.rrule ?? null });
     // Dans une vue filtrée, la nouvelle tâche prend la catégorie affichée.
     if (t && categoryId) await setItem("task", t.id, [categoryId]);
     setText("");
@@ -321,17 +321,18 @@ export function QuickAdd({ due, pageId, autoFocus, categoryId }: { due?: string;
             for (const line of lines) {
               const p = parseQuickTask(line);
               if (!p.title) continue;
-              const t = await createTask({ title: p.title, notes: "", done: false, priority: p.priority, due: p.due ?? due ?? null, pageId: pageId ?? null });
+              const t = await createTask({ title: p.title, notes: "", done: false, priority: p.priority, due: p.due ?? due ?? null, pageId: pageId ?? null, rrule: p.rrule ?? null });
               if (t && categoryId) await setItem("task", t.id, [categoryId]);
             }
             useApp.getState().toast(`${lines.length} tâches ajoutées`);
           })();
         }}
       />
-      {text && (parsed.due || parsed.priority > 0) && (
+      {text && (parsed.due || parsed.priority > 0 || parsed.rrule) && (
         <span className="quick-hint">
           {parsed.due && dueLabel(parsed.due)}
           {parsed.priority > 0 && ` · priorité ${PRIORITY_LABELS[parsed.priority].toLowerCase()}`}
+          {parsed.rrule && ` · ${repeatLabel(parsed.rrule).toLowerCase()}`}
         </span>
       )}
     </div>
