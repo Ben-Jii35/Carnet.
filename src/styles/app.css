@@ -969,3 +969,9 @@ body:has(.editor .ProseMirror[contenteditable="false"]) .drag-grip { display: no
 .carry-over { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; padding: 8px 12px; border: 1px dashed var(--border); border-radius: 10px; color: var(--fg-muted); font-size: 13px; }
 .carry-over span { flex: 1; }
 .carry-over > svg { color: var(--accent); flex: none; }
+
+/* Image en grand */
+.lightbox { position: fixed; inset: 0; z-index: 200; background: rgba(15, 15, 17, .85); display: flex; align-items: center; justify-content: center; padding: 32px; cursor: zoom-out; animation: lightbox-in .12s ease-out; }
+.lightbox img { max-width: calc(100vw - 64px); max-height: calc(100vh - 64px); width: auto; height: auto; object-fit: contain; border-radius: 8px; box-shadow: 0 20px 60px rgba(0,0,0,.45); }
+.ProseMirror img { cursor: zoom-in; }
+@keyframes lightbox-in { from { opacity: 0; } }

@@ -6,6 +6,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ### Ajouté
 
+- **Double-clic sur une image** : affichage en grand (clic ou Échap pour fermer).
 - **Clic droit sur une tâche** : reporter à aujourd’hui, demain ou lundi prochain (l’heure est gardée), retirer l’échéance, priorité haute, supprimer.
 - **Export HTML** (menu de la page) : un seul fichier, images incluses, lisible dans n’importe quel navigateur (thème clair ou sombre).
 - **Capture rapide depuis n’importe où** : raccourci global `Ctrl Alt N` (`Cmd Option N` sur Mac), à activer dans Paramètres → Général. Il fait apparaître Carnet avec la palette ouverte pour noter une idée, une tâche ou une page.
