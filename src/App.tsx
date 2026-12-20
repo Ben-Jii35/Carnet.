@@ -27,6 +27,7 @@ import { useAgenda } from "./stores/agenda";
 import { usePrefs } from "./stores/prefs";
 import { startReminders } from "./stores/reminders";
 import { startGlobalShortcut } from "./stores/globalShortcut";
+import { useReadOnly } from "./stores/readOnly";
 import { getTrashAuto, runTrashAuto } from "./stores/trashAuto";
 
 function Toasts() {
@@ -109,6 +110,12 @@ export default function App() {
       if (mod && e.key === "," && useApp.getState().vault) {
         e.preventDefault();
         useApp.getState().setView({ kind: "settings" });
+      }
+      if (mod && e.shiftKey && e.key.toLowerCase() === "l" && useApp.getState().view.kind === "page") {
+        e.preventDefault();
+        const id = (useApp.getState().view as { id: string }).id;
+        useReadOnly.getState().toggle(id);
+        useApp.getState().toast(useReadOnly.getState().ids.includes(id) ? "Page en lecture seule" : "Modifications autorisées");
       }
       if (mod && e.key === "/" && useApp.getState().vault) {
         e.preventDefault();

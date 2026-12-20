@@ -380,7 +380,7 @@ export function PageView({ id }: { id: string }) {
     ...(page.kind === "document"
       ? [
           {
-            label: readOnly ? "Autoriser les modifications" : "Lecture seule",
+            label: readOnly ? "Autoriser les modifications (Ctrl Maj L)" : "Lecture seule (Ctrl Maj L)",
             onClick: () => {
               toggleReadOnly(id);
               toast(readOnly ? "Modifications autorisées" : "Page en lecture seule");
