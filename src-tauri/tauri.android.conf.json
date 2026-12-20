@@ -1,0 +1,10 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "identifier": "app.carnet.mobile",
+  "app": {
+    "windows": [{ "title": "Carnet." }]
+  },
+  "bundle": {
+    "android": { "minSdkVersion": 26 }
+  }
+}

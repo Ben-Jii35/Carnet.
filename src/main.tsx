@@ -4,6 +4,9 @@ import App from "./App";
 import "katex/dist/katex.min.css";
 import "./styles/app.css";
 import "./styles/editor.css";
+import { startMobile } from "./experimental/mobile/mobile";
+
+startMobile();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

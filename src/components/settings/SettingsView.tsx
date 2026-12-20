@@ -29,6 +29,7 @@ import { AiSettings } from "./AiSettings";
 import { ClipperSettings } from "./ClipperSettings";
 import { CategoriesSettings } from "../categories/CategoriesSettings";
 import { flushAll } from "../editor/autosave";
+import { ExperimentalSettings } from "../../experimental/sync/SyncSettings";
 import { exportVault } from "../../stores/vaultExport";
 import { openImportDialog } from "../common/ImportDialog";
 import { getJournalTemplate, setJournalTemplate } from "../../stores/journal";
@@ -229,6 +230,15 @@ const SECTIONS: Section[] = [
     description: "Enregistrer une page web dans Carnet, depuis son adresse ou le navigateur.",
     keywords: "web clipper page internet article navigateur extension firefox chrome url lien enregistrer",
     Component: ClipperSettings,
+  },
+  {
+    id: "experimental",
+    label: "Expérimental",
+    icon: "refresh",
+    group: "Avancé",
+    description: "Fonctions en test, comme la synchro entre appareils.",
+    keywords: "synchro synchronisation appareils telephone mobile android webdav syncthing dropbox drive nextcloud test beta",
+    Component: ExperimentalSettings,
   },
   {
     id: "about",

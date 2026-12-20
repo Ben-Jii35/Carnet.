@@ -1,0 +1,49 @@
+/* Mise en page téléphone. Tout est préfixé par html.mobile : sans effet sur ordinateur. */
+html.mobile { -webkit-text-size-adjust: 100%; }
+html.mobile body { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+html.mobile input, html.mobile select, html.mobile textarea { font-size: 16px; }
+html.mobile .btn { min-height: 40px; }
+
+/* Tiroir : la barre latérale s'ouvre par-dessus la page, sur un voile. */
+html.mobile .sidebar-hotzone { display: none; }
+html.mobile .layout:not(.collapsed) .sidebar-shell {
+  position: fixed; z-index: 40; inset: 0; width: 100%; padding: 0;
+  background: rgba(0, 0, 0, 0.32);
+}
+html.mobile .layout:not(.collapsed) .sidebar {
+  width: min(86vw, 320px); height: 100%; border-radius: 0 14px 14px 0; border-left: 0;
+}
+html.mobile .layout:not(.collapsed) .sidebar-open { display: none; }
+html.mobile .sidebar-open { width: 38px; height: 38px; top: calc(6px + env(safe-area-inset-top)); left: 8px; }
+html.mobile .side-btn, html.mobile .tree-row { min-height: 38px; }
+
+/* Pages et éditeur. */
+html.mobile .page-topbar { height: 50px; padding-right: 8px; }
+html.mobile .layout.collapsed .page-topbar { padding-left: 56px; }
+html.mobile .page-body { padding: 16px 18px 40vh; }
+html.mobile .page-body.canvas { padding: 4px 8px 8px; }
+html.mobile .outline { display: none; }
+
+/* Réglages : rubriques en bandeau défilant au-dessus du contenu. */
+html.mobile .settings { flex-direction: column; align-items: stretch; }
+html.mobile .settings-nav {
+  width: auto; position: static; max-height: none; padding: 54px 12px 8px;
+  flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 6px; overflow-x: auto;
+  border-bottom: 1px solid var(--border); scrollbar-width: none;
+}
+html.mobile .settings-nav h1, html.mobile .settings-nav .side-heading, html.mobile .settings-search { display: none; }
+html.mobile .settings-group { display: contents; }
+html.mobile .settings-group .side-btn { width: auto; flex-shrink: 0; white-space: nowrap; border: 1px solid var(--border); border-radius: 999px; padding: 6px 12px; }
+html.mobile .settings-content { width: 100%; max-width: 100%; padding: 16px 14px 60px; }
+html.mobile .settings-content code { word-break: break-all; }
+html.mobile .settings-content .card { max-width: 100%; overflow-wrap: anywhere; }
+html.mobile .settings-head h2 { font-size: 24px; }
+html.mobile kbd { display: none; }
+
+/* Accueil, agenda et fenêtres. */
+html.mobile .home-columns { grid-template-columns: 1fr; }
+html.mobile .modal { width: calc(100vw - 24px) !important; max-width: none; }
+
+/* Premier lancement sur téléphone. */
+.mobile-onboarding { min-height: 100%; display: grid; place-items: center; padding: 24px; }
+.mobile-onboarding .onboarding-card { width: 100%; max-width: 420px; }
