@@ -16,6 +16,7 @@ import { Icon } from "./components/common/Icon";
 import { PromptHost } from "./components/common/prompt";
 import { MoveHost } from "./components/common/MoveDialog";
 import { WhatsNewHost } from "./components/common/WhatsNew";
+import { ErrorBoundary } from "./components/common/ErrorBoundary";
 import { TemplatePickerHost } from "./components/common/TemplatePicker";
 import { useApp } from "./stores/app";
 import { HomeView } from "./components/home/HomeView";
@@ -146,14 +147,16 @@ export default function App() {
             <Sidebar />
           </div>
           <main className="main">
-            {view.kind === "page" && <PageView id={view.id} />}
-            {view.kind === "trash" && <TrashView />}
-            {view.kind === "settings" && <SettingsView tab={view.tab} />}
-            {view.kind === "home" && <HomeView />}
-            {view.kind === "tasks" && <TasksView />}
-            {view.kind === "calendar" && <CalendarView />}
-            {view.kind === "graph" && <GraphView key={view.focus ?? ""} focus={view.focus} />}
-            {view.kind === "category" && <CategoryView id={view.id} />}
+            <ErrorBoundary key={view.kind === "page" ? view.id : view.kind} onHome={() => useApp.getState().setView({ kind: "home" })}>
+              {view.kind === "page" && <PageView id={view.id} />}
+              {view.kind === "trash" && <TrashView />}
+              {view.kind === "settings" && <SettingsView tab={view.tab} />}
+              {view.kind === "home" && <HomeView />}
+              {view.kind === "tasks" && <TasksView />}
+              {view.kind === "calendar" && <CalendarView />}
+              {view.kind === "graph" && <GraphView key={view.focus ?? ""} focus={view.focus} />}
+              {view.kind === "category" && <CategoryView id={view.id} />}
+            </ErrorBoundary>
           </main>
           {searchOpen && <SearchPalette />}
         </div>

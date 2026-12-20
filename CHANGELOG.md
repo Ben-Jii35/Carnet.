@@ -5,6 +5,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 ## [Non publié]
 
 ### Ajouté
+- **Filet de sécurité** : si une vue plante, un message remplace l'écran blanc (Réessayer, Retour à l'accueil) et la barre latérale reste utilisable.
 - **Tout reporter à aujourd'hui** : les tâches en retard passent à aujourd'hui en un clic (l'heure est gardée).
 - **Quoi de neuf** : une fenêtre résume les nouveautés à la première ouverture après une mise à jour (et via `Ctrl K` → « Quoi de neuf »).
 - **Aperçu au survol** d'un lien vers une page : titre, premières lignes et date de modification.
