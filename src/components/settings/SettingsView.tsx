@@ -29,7 +29,8 @@ import { AiSettings } from "./AiSettings";
 import { CategoriesSettings } from "../categories/CategoriesSettings";
 import { flushAll } from "../editor/autosave";
 import { ExperimentalSettings } from "../../experimental/sync/SyncSettings";
-import { exportVault, importFolder } from "../../stores/vaultExport";
+import { exportVault } from "../../stores/vaultExport";
+import { openImportDialog } from "../common/ImportDialog";
 import { getJournalTemplate, setJournalTemplate } from "../../stores/journal";
 import { Confirm } from "../common/Modal";
 import { GLOBAL_SHORTCUT_LABEL } from "../../stores/globalShortcut";
@@ -711,14 +712,14 @@ function PortabilitySection() {
       <h3>Exporter et importer</h3>
       <p className="muted small">
         Tes notes restent à toi : exporte tout le coffre en fichiers Markdown (arborescence et images comprises), ou importe un dossier
-        venu d'Obsidian, de Notion (export Markdown) ou d'un autre outil. Les pages verrouillées ne sont jamais exportées en clair.
+        depuis Notion (archive .zip), Obsidian ou un autre outil. Les pages verrouillées ne sont jamais exportées en clair.
       </p>
       <div className="row wrap">
         <button className="btn" disabled={busy} onClick={run(exportVault)}>
           <Icon name="download" size={14} /> Exporter tout en Markdown…
         </button>
-        <button className="btn" disabled={busy} onClick={run(importFolder)}>
-          <Icon name="upload" size={14} /> Importer un dossier…
+        <button className="btn" disabled={busy} onClick={openImportDialog}>
+          <Icon name="upload" size={14} /> Importer (Notion, Obsidian, Markdown)…
         </button>
       </div>
     </section>

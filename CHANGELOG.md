@@ -6,6 +6,9 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ### Ajouté
 
+- **Import Notion** : l'archive `.zip` exportée en « Markdown & CSV » s'importe directement (y compris les exports découpés en plusieurs parties). Les sous-pages restent sous leur page, les images sont copiées, les liens entre pages deviennent de vrais liens et chaque base Notion devient une base Carnet, ses pages remplissant les lignes.
+- **Fenêtre « Importer »** (Nouvelle page, `Ctrl K`, Paramètres) : Notion, Obsidian, dossier Markdown, fichiers Markdown ou CSV.
+- Import Obsidian : les images intégrées `![[photo.png]]` sont reprises, et les liens Markdown `[texte](Autre note.md)` sont reliés comme les `[[liens]]`.
 - Ctrl K « Dupliquer la page ».
 - Mentions non liées : bouton « Tout lier » quand plusieurs pages citent la page.
 - **Import CSV** (Excel, Notion, LibreOffice…) : le fichier devient une base de données, avec le type des colonnes deviné (nombre, date, case à cocher, lien). Menu « Nouvelle page » ou Ctrl K.

@@ -8,6 +8,7 @@ use crate::error::{AppError, Result};
 use crate::files;
 use crate::vault::Vault;
 use serde::Serialize;
+use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -144,10 +145,30 @@ pub fn export_many(vault: &Vault, dir: &Path, entries: &[ExportEntry]) -> Result
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ImportedFile {
-    /// Dossiers parents, relatifs au dossier importé (`["Projets", "2026"]`).
+    /// Dossiers parents, relatifs au dossier importé (`["Projets", "2026"]`), noms nettoyés.
     pub folders: Vec<String>,
+    /// Nom du fichier sans extension, nettoyé (sert à rattacher les sous-pages Notion).
+    pub name: String,
     pub title: String,
     pub markdown: String,
+    /// Chemin relatif d'origine, séparateurs `/` (sert à relier les liens `[texte](Autre.md)`).
+    pub path: String,
+}
+
+/// Une table CSV trouvée dans l'import (base de données Notion exportée).
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ImportedCsv {
+    pub folders: Vec<String>,
+    pub title: String,
+    pub text: String,
+}
+
+#[derive(Debug, Serialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct ImportedTree {
+    pub files: Vec<ImportedFile>,
+    pub csvs: Vec<ImportedCsv>,
 }
 
 /// Retire l'identifiant qu'ajoute Notion à la fin des noms (`Page 1a2b…32 hex`).
@@ -162,14 +183,86 @@ pub fn clean_name(name: &str) -> String {
 }
 
 const MAX_IMPORT_FILES: usize = 5000;
+const MAX_UNZIPPED_BYTES: u64 = 4 * 1024 * 1024 * 1024;
 
-/// Parcourt un dossier et importe tous ses `.md` (images locales comprises).
-/// Les dossiers cachés (`.obsidian`, `.git`, `.trash`…) sont ignorés.
-pub fn import_dir(vault: &Vault, root: &Path) -> Result<Vec<ImportedFile>> {
-    if !root.is_dir() {
-        return Err(AppError::Invalid("Ce n'est pas un dossier".into()));
+fn has_ext(p: &Path, exts: &[&str]) -> bool {
+    p.extension().and_then(|x| x.to_str()).is_some_and(|x| exts.iter().any(|e| x.eq_ignore_ascii_case(e)))
+}
+
+/// Décompresse `zip_path` dans `dest` (protégé contre les chemins `../`), puis les ZIP
+/// qu'il contient (Notion découpe les gros exports en `Part-1.zip`, `Part-2.zip`…).
+pub fn unzip_all(zip_path: &Path, dest: &Path) -> Result<()> {
+    let mut total = 0u64;
+    let mut queue = vec![(zip_path.to_path_buf(), dest.to_path_buf(), false)];
+    while let Some((zp, out, remove)) = queue.pop() {
+        let file = fs::File::open(&zp)?;
+        let mut archive = zip::ZipArchive::new(file).map_err(|e| AppError::Invalid(format!("Archive illisible : {e}")))?;
+        for i in 0..archive.len() {
+            let mut entry = archive.by_index(i).map_err(|e| AppError::Invalid(format!("Archive illisible : {e}")))?;
+            let Some(rel) = entry.enclosed_name() else { continue };
+            let target = out.join(rel);
+            if entry.is_dir() {
+                fs::create_dir_all(&target)?;
+                continue;
+            }
+            total += entry.size();
+            if total > MAX_UNZIPPED_BYTES {
+                return Err(AppError::Invalid("Archive trop volumineuse (plus de 4 Go une fois décompressée).".into()));
+            }
+            if let Some(parent) = target.parent() {
+                fs::create_dir_all(parent)?;
+            }
+            let mut w = fs::File::create(&target)?;
+            std::io::copy(&mut entry, &mut w)?;
+            if has_ext(&target, &["zip"]) {
+                let inner = target.with_extension("");
+                queue.push((target.clone(), inner, true));
+            }
+        }
+        if remove {
+            fs::remove_file(&zp).ok();
+        }
     }
-    let mut out = Vec::new();
+    Ok(())
+}
+
+/// Dossier temporaire supprimé à la fin de l'import.
+struct TempDir(PathBuf);
+impl Drop for TempDir {
+    fn drop(&mut self) {
+        fs::remove_dir_all(&self.0).ok();
+    }
+}
+
+/// Importe un dossier ou une archive ZIP (export Notion) : tous les `.md`, images locales
+/// comprises, et les `.csv` (bases Notion). Les dossiers cachés (`.obsidian`, `.git`…) sont ignorés.
+pub fn import_dir(vault: &Vault, root: &Path) -> Result<ImportedTree> {
+    if root.is_file() && has_ext(root, &["zip"]) {
+        let tmp = TempDir(std::env::temp_dir().join(format!("carnet-import-{}", crate::util::new_id())));
+        unzip_all(root, &tmp.0)?;
+        // Un export Notion contient souvent un seul dossier racine : on le traverse.
+        let mut inner = tmp.0.clone();
+        loop {
+            let entries: Vec<_> = fs::read_dir(&inner)?.filter_map(|e| e.ok()).filter(|e| !e.file_name().to_string_lossy().starts_with('.')).collect();
+            if entries.len() == 1 && entries[0].path().is_dir() {
+                inner = entries[0].path();
+            } else {
+                break;
+            }
+        }
+        return walk(vault, &inner);
+    }
+    if !root.is_dir() {
+        return Err(AppError::Invalid("Choisis un dossier ou une archive .zip".into()));
+    }
+    walk(vault, root)
+}
+
+fn walk(vault: &Vault, root: &Path) -> Result<ImportedTree> {
+    // 1) Inventaire : fichiers Markdown, CSV et index des pièces par nom (pour `![[image.png]]`).
+    let mut mds = Vec::new();
+    let mut csvs = Vec::new();
+    let mut by_name: HashMap<String, PathBuf> = HashMap::new();
     let mut stack = vec![root.to_path_buf()];
     while let Some(dir) = stack.pop() {
         let mut entries: Vec<_> = fs::read_dir(&dir)?.filter_map(|e| e.ok()).collect();
@@ -182,19 +275,80 @@ pub fn import_dir(vault: &Vault, root: &Path) -> Result<Vec<ImportedFile>> {
             }
             if p.is_dir() {
                 stack.push(p);
-            } else if p.extension().is_some_and(|x| x.eq_ignore_ascii_case("md") || x.eq_ignore_ascii_case("markdown")) {
-                if out.len() >= MAX_IMPORT_FILES {
+            } else if has_ext(&p, &["md", "markdown"]) {
+                if mds.len() >= MAX_IMPORT_FILES {
                     return Err(AppError::Invalid(format!("Plus de {MAX_IMPORT_FILES} fichiers : importe un dossier plus petit.")));
                 }
-                let imp = import(vault, &p)?;
-                let rel = p.parent().and_then(|d| d.strip_prefix(root).ok()).map(Path::to_path_buf).unwrap_or_default();
-                let folders = rel.components().map(|c| clean_name(&c.as_os_str().to_string_lossy())).collect();
-                out.push(ImportedFile { folders, title: clean_name(&imp.title), markdown: imp.markdown });
+                mds.push(p);
+            } else if has_ext(&p, &["csv"]) {
+                csvs.push(p);
+            } else {
+                by_name.entry(name.to_lowercase()).or_insert(p);
             }
         }
     }
-    out.sort_by(|a, b| a.folders.cmp(&b.folders).then(a.title.cmp(&b.title)));
-    Ok(out)
+    let rel_folders = |p: &Path| -> Vec<String> {
+        let rel = p.parent().and_then(|d| d.strip_prefix(root).ok()).map(Path::to_path_buf).unwrap_or_default();
+        rel.components().map(|c| clean_name(&c.as_os_str().to_string_lossy())).collect()
+    };
+    let mut tree = ImportedTree::default();
+    for p in &mds {
+        let imp = import_with(vault, p, Some(&by_name))?;
+        let stem = p.file_stem().and_then(|s| s.to_str()).unwrap_or("Import");
+        let path = p.strip_prefix(root).unwrap_or(p).components().map(|c| c.as_os_str().to_string_lossy()).collect::<Vec<_>>().join("/");
+        tree.files.push(ImportedFile { folders: rel_folders(p), name: clean_name(stem), title: clean_name(&imp.title), markdown: imp.markdown, path });
+    }
+    // Notion exporte deux CSV par base : `Base.csv` (vue) et `Base_all.csv` (toutes les lignes).
+    let all: std::collections::HashSet<PathBuf> = csvs
+        .iter()
+        .filter_map(|p| {
+            let stem = p.file_stem()?.to_str()?;
+            stem.strip_suffix("_all").map(|s| p.with_file_name(format!("{s}.csv")))
+        })
+        .collect();
+    for p in &csvs {
+        if all.contains(p) {
+            continue;
+        }
+        let Ok(text) = fs::read_to_string(p) else { continue };
+        let stem = p.file_stem().and_then(|s| s.to_str()).unwrap_or("Base");
+        let stem = stem.strip_suffix("_all").unwrap_or(stem);
+        tree.csvs.push(ImportedCsv { folders: rel_folders(p), title: clean_name(stem), text: text.trim_start_matches('\u{feff}').to_string() });
+    }
+    tree.files.sort_by(|a, b| a.folders.cmp(&b.folders).then(a.title.cmp(&b.title)));
+    tree.csvs.sort_by(|a, b| a.folders.cmp(&b.folders).then(a.title.cmp(&b.title)));
+    Ok(tree)
+}
+
+/// `![[image.png]]` ou `![[image.png|300]]` (Obsidian) → `![](<chemin>)` quand le fichier est connu.
+fn obsidian_embeds(md: &str, base: &Path, by_name: &HashMap<String, PathBuf>) -> String {
+    let mut out = String::with_capacity(md.len());
+    let mut rest = md;
+    while let Some(start) = rest.find("![[") {
+        let Some(end) = rest[start..].find("]]") else { break };
+        let inner = &rest[start + 3..start + end];
+        let target = inner.split('|').next().unwrap_or("").trim();
+        out.push_str(&rest[..start]);
+        let resolved = if target.is_empty() || target.contains('\n') {
+            None
+        } else {
+            let direct = base.join(target);
+            if direct.is_file() {
+                Some(direct)
+            } else {
+                by_name.get(&target.rsplit('/').next().unwrap_or(target).to_lowercase()).cloned()
+            }
+        };
+        match resolved {
+            Some(p) if !has_ext(&p, &["md", "markdown"]) => {
+                out.push_str(&format!("![{}](<{}>)", target.rsplit('/').next().unwrap_or(target), p.display()));
+            }
+            _ => out.push_str(&rest[start..start + end + 2]),
+        }
+        rest = &rest[start + end + 2..];
+    }
+    out.push_str(rest);
+    out
 }
 
 #[derive(Debug, Serialize)]
@@ -208,8 +362,14 @@ pub struct ImportedMarkdown {
 /// Lit un fichier Markdown, importe ses images locales dans le coffre et renvoie
 /// le texte avec des liens `carnet-file:`. Le premier titre `# ` devient le titre de la page.
 pub fn import(vault: &Vault, path: &Path) -> Result<ImportedMarkdown> {
+    import_with(vault, path, None)
+}
+
+fn import_with(vault: &Vault, path: &Path, by_name: Option<&HashMap<String, PathBuf>>) -> Result<ImportedMarkdown> {
     let text = fs::read_to_string(path)?;
     let base: PathBuf = path.parent().map(Path::to_path_buf).unwrap_or_default();
+    let empty = HashMap::new();
+    let text = if text.contains("![[") { obsidian_embeds(&text, &base, by_name.unwrap_or(&empty)) } else { text };
     let mut images = 0;
     let md = rewrite_image_targets(&text, |target| {
         if target.contains("://") || target.starts_with("data:") || target.is_empty() {

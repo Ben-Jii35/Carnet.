@@ -11,6 +11,12 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/Ben-Jii35/Carnet.-/releases/latest"><b>⬇ Télécharger Carnet</b></a>
+  ·
+  <a href="https://github.com/Ben-Jii35/Carnet.-/releases/latest"><img src="https://img.shields.io/github/v/release/Ben-Jii35/Carnet.-?label=version" alt="Dernière version"></a>
+</p>
+
+<p align="center">
   <img src="docs/screenshots/01-accueil.jpg" alt="Page d'accueil de Carnet">
 </p>
 
@@ -152,7 +158,9 @@ Apparence (thème, couleur d'accent, taille, police), barre latérale personnali
 
 ## Installation
 
-Les paquets sont produits par la CI à chaque commit sur `main` (onglet **Actions** → dernier run → *Artifacts*) et attachés aux releases.
+**[⬇ Télécharger la dernière version](https://github.com/Ben-Jii35/Carnet.-/releases/latest)** (Linux, Windows, macOS) : les fichiers sont dans la section *Assets* de la release.
+
+Chaque tag `vX.Y.Z` publie automatiquement une release avec tous les paquets.
 
 - **Debian / Ubuntu** : `sudo apt install ./Carnet_0.8.0_amd64.deb`
 - **AppImage** : `chmod +x Carnet_0.8.0_amd64.AppImage && ./Carnet_0.8.0_amd64.AppImage`

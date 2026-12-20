@@ -1,0 +1,79 @@
+//! Tests V10 : import Notion (archive ZIP, CSV) et Obsidian (`![[image]]`).
+
+use carnet_lib::{markdown, vault::Vault};
+use std::fs;
+use std::io::Write;
+use tempfile::TempDir;
+
+fn new_vault() -> (TempDir, Vault) {
+    let dir = TempDir::new().unwrap();
+    let v = Vault::create(dir.path(), "V10").unwrap();
+    (dir, v)
+}
+
+const PNG: &[u8] = &[0x89, b'P', b'N', b'G', 13, 10, 26, 10, 0, 0, 0, 0, 1, 2, 3];
+const ID: &str = "0123456789abcdef0123456789abcdef";
+
+fn zip_bytes(entries: &[(&str, &[u8])]) -> Vec<u8> {
+    let mut buf = std::io::Cursor::new(Vec::new());
+    {
+        let mut z = zip::ZipWriter::new(&mut buf);
+        let o = zip::write::SimpleFileOptions::default();
+        for (name, data) in entries {
+            z.start_file(*name, o).unwrap();
+            z.write_all(data).unwrap();
+        }
+        z.finish().unwrap();
+    }
+    buf.into_inner()
+}
+
+#[test]
+fn notion_zip_with_nested_part_and_csv() {
+    let (_dir, v) = new_vault();
+    let tmp = TempDir::new().unwrap();
+    let md = format!("# Projet\n\nVoir [Tâche](Projet%20{ID}/T%C3%A2che%20{ID}.md)\n\n![](Projet%20{ID}/img.png)");
+    let inner = zip_bytes(&[
+        (&format!("Projet {ID}.md"), md.as_bytes()),
+        (&format!("Projet {ID}/Tâche {ID}.md"), b"# T\xc3\xa2che\n\nStatut: Fait\n\nCorps"),
+        (&format!("Projet {ID}/img.png"), PNG),
+        (&format!("Projet {ID}/Base {ID}.csv"), b"Nom,Statut\nA,Fait\n"),
+        (&format!("Projet {ID}/Base {ID}_all.csv"), "\u{feff}Nom,Statut\nA,Fait\nB,À faire\n".as_bytes()),
+        ("../evil.md", b"non"),
+    ]);
+    let outer = zip_bytes(&[("Export-abc-Part-1.zip", &inner)]);
+    let zpath = tmp.path().join("export.zip");
+    fs::write(&zpath, outer).unwrap();
+
+    let tree = markdown::import_dir(&v, &zpath).unwrap();
+    let names: Vec<_> = tree.files.iter().map(|f| (f.folders.join("/"), f.name.clone(), f.title.clone())).collect();
+    assert_eq!(names, [("".into(), "Projet".into(), "Projet".into()), ("Projet".into(), "Tâche".into(), "Tâche".into())] as [(String, String, String); 2]);
+    assert_eq!(tree.files[1].path, format!("Projet {ID}/Tâche {ID}.md"));
+    assert!(tree.files[0].markdown.contains("carnet-file:"), "image importée");
+    assert_eq!(tree.csvs.len(), 1, "seul le CSV _all est gardé");
+    assert_eq!(tree.csvs[0].title, "Base");
+    assert!(tree.csvs[0].text.starts_with("Nom,Statut") && tree.csvs[0].text.contains("B,À faire"));
+    assert!(!tmp.path().parent().unwrap().join("evil.md").exists());
+}
+
+#[test]
+fn obsidian_embeds_resolve_by_name() {
+    let (_dir, v) = new_vault();
+    let root = TempDir::new().unwrap();
+    fs::create_dir_all(root.path().join("attachments")).unwrap();
+    fs::write(root.path().join("attachments/Photo 1.png"), PNG).unwrap();
+    fs::write(root.path().join("Note.md"), "Avant ![[Photo 1.png|300]] après ![[Autre note]]").unwrap();
+    let tree = markdown::import_dir(&v, root.path()).unwrap();
+    let md = &tree.files[0].markdown;
+    assert!(md.contains("![Photo 1.png](carnet-file:"), "{md}");
+    assert!(md.contains("![[Autre note]]"), "une note intégrée reste telle quelle");
+}
+
+#[test]
+fn rejects_plain_files() {
+    let (_dir, v) = new_vault();
+    let root = TempDir::new().unwrap();
+    let f = root.path().join("a.txt");
+    fs::write(&f, "x").unwrap();
+    assert!(markdown::import_dir(&v, &f).is_err());
+}
