@@ -26,6 +26,7 @@ import { api } from "./api";
 import { useAgenda } from "./stores/agenda";
 import { usePrefs } from "./stores/prefs";
 import { startReminders } from "./stores/reminders";
+import { startGlobalShortcut } from "./stores/globalShortcut";
 import { getTrashAuto, runTrashAuto } from "./stores/trashAuto";
 
 function Toasts() {
@@ -76,6 +77,8 @@ export default function App() {
       toast: (t) => useApp.getState().toast(t),
     });
   }, [vault?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => startGlobalShortcut(), []);
 
   useEffect(() => {
     init();

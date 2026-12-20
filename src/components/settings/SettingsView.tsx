@@ -29,6 +29,7 @@ import { flushAll } from "../editor/autosave";
 import { exportVault, importFolder } from "../../stores/vaultExport";
 import { getJournalTemplate, setJournalTemplate } from "../../stores/journal";
 import { Confirm } from "../common/Modal";
+import { GLOBAL_SHORTCUT_LABEL } from "../../stores/globalShortcut";
 
 type Unit = "minutes" | "heures" | "jours";
 const UNIT_MIN: Record<Unit, number> = { minutes: 1, heures: 60, jours: 1440 };
@@ -122,7 +123,7 @@ const SECTIONS: Section[] = [
     icon: "settings",
     group: "Application",
     description: "Thème, couleur, taille du texte, police, écriture et démarrage.",
-    keywords: "typographie guillemets ecriture apparence theme clair sombre systeme couleur accent taille texte police largeur demarrage ouverture derniere page",
+    keywords: "typographie guillemets ecriture apparence theme clair sombre systeme couleur accent taille texte police largeur demarrage ouverture derniere page raccourci global capture rapide",
     Component: () => (
       <>
         <Appearance />
@@ -228,8 +229,9 @@ const SECTIONS: Section[] = [
 ];
 
 function Writing() {
-  const { typography, setTypography } = usePrefs();
+  const { typography, setTypography, globalShortcut, setGlobalShortcut } = usePrefs();
   return (
+    <>
     <section className="card">
       <h3>Écriture</h3>
       <label className="check">
@@ -240,6 +242,18 @@ function Writing() {
         Guillemets « » à la place de "", tiret long avec --, … avec trois points et espace insécable avant ? ! ; :. Retour arrière juste après annule.
       </p>
     </section>
+    <section className="card">
+      <h3>Capture rapide</h3>
+      <label className="check">
+        <input type="checkbox" checked={globalShortcut} onChange={(e) => setGlobalShortcut(e.target.checked)} />
+        Raccourci global <kbd>{GLOBAL_SHORTCUT_LABEL}</kbd>
+      </label>
+      <p className="muted small">
+        Depuis n'importe quelle application, fait apparaître Carnet avec la palette ouverte : tape une note, une tâche ou une page, puis Entrée. Carnet doit
+        être lancé.
+      </p>
+    </section>
+    </>
   );
 }
 

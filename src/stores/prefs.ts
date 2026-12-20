@@ -116,6 +116,8 @@ export interface Prefs {
   reminders: Reminders;
   /** Typographie française à la frappe (guillemets, espaces insécables…). */
   typography: boolean;
+  /** Raccourci système (Ctrl Alt N) qui fait apparaître Carnet pour noter, même depuis une autre application. */
+  globalShortcut: boolean;
 }
 
 export const DEFAULT_PREFS: Prefs = {
@@ -130,6 +132,7 @@ export const DEFAULT_PREFS: Prefs = {
   appearance: { accent: "orange", textSize: "normal", pageWidth: "normal", editorFont: "sans" },
   reminders: { tasks: true, eventsBefore: 10 },
   typography: true,
+  globalShortcut: false,
 };
 
 /** Applique l'apparence au document : couleur d'accent, taille du texte, largeur et police des pages. */
@@ -158,6 +161,7 @@ export function normalizePrefs(raw: unknown): Prefs {
     appearance?: Partial<Record<keyof Appearance, unknown>>;
     reminders?: { tasks?: unknown; eventsBefore?: unknown };
     typography?: unknown;
+    globalShortcut?: unknown;
   };
   const r = (raw && typeof raw === "object" ? raw : {}) as Loose;
   const sb = r.sidebar ?? {};
@@ -193,6 +197,7 @@ export function normalizePrefs(raw: unknown): Prefs {
       eventsBefore: EVENT_REMINDER_CHOICES.includes(r.reminders?.eventsBefore as number) ? (r.reminders!.eventsBefore as number) : 10,
     },
     typography: r.typography !== false,
+    globalShortcut: r.globalShortcut === true,
   };
 }
 
@@ -239,14 +244,15 @@ interface PrefsStore extends Prefs {
   setAppearance: (patch: Partial<Appearance>) => void;
   setReminders: (patch: Partial<Reminders>) => void;
   setTypography: (on: boolean) => void;
+  setGlobalShortcut: (on: boolean) => void;
 }
 
 export const usePrefs = create<PrefsStore>((set, get) => {
   const save = (patch: Partial<Prefs>) => {
     set(patch);
-    const { sidebar, homeHidden, startView, appearance, reminders, typography } = get();
+    const { sidebar, homeHidden, startView, appearance, reminders, typography, globalShortcut } = get();
     try {
-      localStorage.setItem(KEY, JSON.stringify({ sidebar, homeHidden, startView, appearance, reminders, typography }));
+      localStorage.setItem(KEY, JSON.stringify({ sidebar, homeHidden, startView, appearance, reminders, typography, globalShortcut }));
     } catch {
       /* stockage plein ou indisponible : la préférence reste pour la session */
     }
@@ -269,6 +275,7 @@ export const usePrefs = create<PrefsStore>((set, get) => {
     },
     setReminders: (patch) => save({ reminders: { ...get().reminders, ...patch } }),
     setTypography: (typography) => save({ typography }),
+    setGlobalShortcut: (globalShortcut) => save({ globalShortcut }),
   };
 });
 

@@ -52,6 +52,7 @@ Application de prise de notes **100 % locale**, open source (MIT) : éditeur par
 | `Ctrl N` | Nouvelle page |
 | `Ctrl ,` | Paramètres |
 | `Ctrl /` | Liste des raccourcis |
+| `Ctrl Alt N` | Capture rapide depuis une autre application (à activer dans Paramètres) |
 | `Ctrl Maj J` | Note du jour |
 | `Ctrl Maj G` | Graphe des pages |
 | `Ctrl [` / `Ctrl ]` | Page précédente / suivante |
