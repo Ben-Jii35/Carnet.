@@ -62,6 +62,18 @@ export function lookbackDays(now = new Date()): { label: string; date: Date }[] 
   return out.filter((x, i) => i === 0 || x.date.getDate() === d);
 }
 
+/** Jours d'affilée avec une note du jour, jusqu'à aujourd'hui (ou hier si aujourd'hui est encore vide). */
+export function journalStreak(has: (title: string) => boolean, now = new Date()): number {
+  const day = (n: number) => journalTitle(new Date(now.getFullYear(), now.getMonth(), now.getDate() - n));
+  let i = has(day(0)) ? 0 : 1;
+  let n = 0;
+  while (n < 3650 && has(day(i))) {
+    n++;
+    i++;
+  }
+  return n;
+}
+
 export interface AgendaDay {
   date: Date;
   label: string;

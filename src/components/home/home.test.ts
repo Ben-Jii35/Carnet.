@@ -85,3 +85,16 @@ describe("lookbackDays", () => {
     expect(lookbackDays(new Date(2026, 2, 31)).map((x) => x.label)).toEqual(["Il y a une semaine", "Il y a un an"]);
   });
 });
+
+describe("journalStreak", () => {
+  it("compte les jours d'affilée", async () => {
+    const { journalStreak, journalTitle } = await import("./format");
+    const now = new Date(2026, 11, 20);
+    const t = (n: number) => journalTitle(new Date(2026, 11, 20 - n));
+    const set = new Set([t(0), t(1), t(2), t(4)]);
+    expect(journalStreak((x) => set.has(x), now)).toBe(3);
+    const noToday = new Set([t(1), t(2)]);
+    expect(journalStreak((x) => noToday.has(x), now)).toBe(2);
+    expect(journalStreak(() => false, now)).toBe(0);
+  });
+});

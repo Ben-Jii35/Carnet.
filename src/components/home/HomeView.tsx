@@ -9,7 +9,7 @@ import { addDays, dayLabel, dueLabel, monthGrid, monthLabel, parseLocal, parseQu
 import { EventDialog, type EventTarget } from "../agenda/EventDialog";
 import { Icon, kindIcon, type IconName } from "../common/Icon";
 import { createDatabase } from "../sidebar/Sidebar";
-import { agendaDays, greeting, journalTitle, lookbackDays, previewLines, relativeTime } from "./format";
+import { agendaDays, greeting, journalStreak, journalTitle, lookbackDays, previewLines, relativeTime } from "./format";
 import { appendToJournal, openJournal } from "../../stores/journal";
 import { openTemplatePicker } from "../common/TemplatePicker";
 import { markdownToDoc } from "../editor/markdown";
@@ -472,6 +472,11 @@ function JournalPreview() {
     const title = journalTitle();
     return s.pages.find((p) => p.trashedAt === null && p.kind === "document" && p.title === title && !p.isLocked);
   });
+  const pages = useApp((s) => s.pages);
+  const streak = useMemo(() => {
+    const titles = new Set(pages.filter((p) => p.trashedAt === null && p.kind === "document").map((p) => p.title));
+    return journalStreak((t) => titles.has(t));
+  }, [pages]);
   const [lines, setLines] = useState<ReturnType<typeof previewLines>>([]);
   useEffect(() => {
     if (!page) return setLines([]);
@@ -490,6 +495,11 @@ function JournalPreview() {
       <div className="home-card-head">
         <h3>
           <Icon name="pen" size={15} /> Note du jour
+          {streak >= 2 && (
+            <span className="journal-streak" title="Jours d'affilée avec une note du jour">
+              {streak} jours d'affilée
+            </span>
+          )}
         </h3>
         <button className="link-btn" onClick={() => void openJournal()}>
           {page ? "Ouvrir" : "Commencer"}
