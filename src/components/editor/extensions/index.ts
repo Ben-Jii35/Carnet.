@@ -1,5 +1,4 @@
 import type { Editor } from "@tiptap/core";
-import { CodeBlockLowlight } from "@tiptap/extension-code-block-lowlight";
 import { Highlight } from "@tiptap/extension-highlight";
 import { Color, TextStyle } from "@tiptap/extension-text-style";
 import { Details, DetailsContent, DetailsSummary } from "@tiptap/extension-details";
@@ -11,6 +10,7 @@ import { Markdown } from "@tiptap/markdown";
 import StarterKit from "@tiptap/starter-kit";
 import { common, createLowlight } from "lowlight";
 import { Callout } from "./Callout";
+import { CodeBlock } from "./CodeBlock";
 import { Embed } from "./Embed";
 import { FileBlock } from "./FileBlock";
 import { FindReplace } from "./FindReplace";
@@ -36,7 +36,7 @@ export interface EditorHooks {
 export function buildExtensions(hooks?: EditorHooks) {
   const base = [
     StarterKit.configure({ codeBlock: false, link: { openOnClick: false } }),
-    CodeBlockLowlight.configure({ lowlight, defaultLanguage: null }),
+    CodeBlock.configure({ lowlight, defaultLanguage: null }),
     TaskList,
     TaskItem.configure({ nested: true }),
     VaultImage,

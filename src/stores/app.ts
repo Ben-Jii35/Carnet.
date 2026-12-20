@@ -15,6 +15,17 @@ export type SettingsTab =
   | "shortcuts"
   | "about";
 
+const sameView = (a: View, b: View) => JSON.stringify(a) === JSON.stringify(b);
+
+/** Une vue de page n'a de sens que si la page existe encore hors corbeille. */
+const alive = (pages: PageMeta[], v: View) => v.kind !== "page" || pages.some((p) => p.id === v.id && p.trashedAt === null);
+
+/** Nouvelle vue : l'actuelle part dans « Précédent », « Suivant » est vidé. */
+function pushHistory(s: { view: View; back: View[] }, view: View): { view: View; back?: View[]; forward?: View[] } {
+  if (sameView(s.view, view)) return { view };
+  return { view, back: [...s.back, s.view].slice(-50), forward: [] };
+}
+
 export type View =
   | { kind: "page"; id: string }
   | { kind: "trash" }
@@ -58,6 +69,11 @@ interface AppStore {
   upsertPage: (p: PageMeta) => void;
   openPage: (id: string) => void;
   setView: (v: View) => void;
+  /** Historique de navigation (Alt ← / Alt →). */
+  back: View[];
+  forward: View[];
+  goBack: () => void;
+  goForward: () => void;
   createPage: (parentId: string | null, kind?: PageKind) => Promise<PageMeta | undefined>;
   trashPage: (id: string) => Promise<void>;
   setTheme: (t: Theme) => void;
@@ -124,7 +140,7 @@ export const useApp = create<AppStore>((set, get) => ({
   },
 
   setVault: async (vault) => {
-    set({ vault, pages: [], view: { kind: "home" }, unlocked: new Set() });
+    set({ vault, pages: [], view: { kind: "home" }, back: [], forward: [], unlocked: new Set() });
     if (!vault) return;
     await get().refreshPages();
     // Démarrage : l'accueil, ou la dernière page ouverte si on l'a demandé dans les réglages.
@@ -158,9 +174,25 @@ export const useApp = create<AppStore>((set, get) => ({
   openPage: (id) => {
     const v = get().vault;
     if (v) localStorage.setItem(lastPageKey(v.id), id);
-    set({ view: { kind: "page", id }, searchOpen: false });
+    set({ ...pushHistory(get(), { kind: "page", id }), searchOpen: false });
   },
-  setView: (view) => set({ view }),
+  setView: (view) => set(pushHistory(get(), view)),
+  back: [],
+  forward: [],
+  goBack: () => {
+    const { forward, view } = get();
+    const back = get().back.filter((v) => alive(get().pages, v));
+    const prev = back[back.length - 1];
+    if (!prev) return set({ back });
+    set({ view: prev, back: back.slice(0, -1), forward: [...forward, view] });
+  },
+  goForward: () => {
+    const { back, view } = get();
+    const forward = get().forward.filter((v) => alive(get().pages, v));
+    const next = forward[forward.length - 1];
+    if (!next) return set({ forward });
+    set({ view: next, forward: forward.slice(0, -1), back: [...back, view] });
+  },
 
   createPage: async (parentId, kind = "document") => {
     try {

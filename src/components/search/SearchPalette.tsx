@@ -61,6 +61,7 @@ function actions(): Action[] {
       : []),
     { label: "Exporter tout le coffre en Markdown", icon: "download", run: () => void exportVault() },
     { label: "Importer un dossier Markdown (Obsidian, Notion…)", icon: "upload", run: () => void importFolder() },
+    ...(s.back.length ? [{ label: "Revenir en arrière", icon: "chevronRight" as IconName, hint: "Ctrl [", run: s.goBack }] : []),
     { label: "Aller à l'accueil", icon: "home", run: () => s.setView({ kind: "home" }) },
     { label: "Aller aux tâches", icon: "tasks", run: () => s.setView({ kind: "tasks" }) },
     { label: "Aller au calendrier", icon: "calendar", run: () => s.setView({ kind: "calendar" }) },
