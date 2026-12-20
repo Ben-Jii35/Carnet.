@@ -105,6 +105,23 @@ export function Editor({ pageId, initial, onReady }: { pageId: string; initial: 
         },
         handleDrop: (view, event, _slice, moved) => {
           if (moved) return false;
+          // Page glissée depuis la barre latérale ou un dossier : on insère un lien vers elle.
+          const dropped = event.dataTransfer?.getData("application/x-carnet-page");
+          if (dropped) {
+            const page = useApp.getState().pages.find((p) => p.id === dropped);
+            const at = view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos;
+            if (!page || page.id === pageId || at === undefined) return true;
+            event.preventDefault();
+            const { schema } = view.state;
+            if (!schema.nodes.pageLink) return true;
+            const link = [schema.nodes.pageLink.create({ pageId: page.id, label: page.title }), schema.text(" ")];
+            const $at = view.state.doc.resolve(at);
+            const inline = $at.parent.inlineContent;
+            if (inline && $at.parentOffset > 0 && !/\s/.test(view.state.doc.textBetween(at - 1, at) || " ")) link.unshift(schema.text(" "));
+            view.dispatch(view.state.tr.insert(at, inline ? link : schema.nodes.paragraph.create(null, link)));
+            view.focus();
+            return true;
+          }
           const files = Array.from(event.dataTransfer?.files ?? []).filter(isImageFile);
           if (!files.length) return false;
           event.preventDefault();
