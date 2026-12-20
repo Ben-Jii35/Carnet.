@@ -3,5 +3,5 @@
   "identifier": "default",
   "description": "Permissions de la fenêtre principale",
   "windows": ["main"],
-  "permissions": ["core:default", "dialog:default", "opener:default", "notification:default"]
+  "permissions": ["core:default", "dialog:default", "opener:default", "notification:default", "global-shortcut:allow-register", "global-shortcut:allow-unregister", "global-shortcut:allow-is-registered", "core:window:allow-show", "core:window:allow-unminimize", "core:window:allow-set-focus"]
 }
