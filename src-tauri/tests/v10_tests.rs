@@ -92,3 +92,30 @@ fn pdf_text_and_notes_are_searchable() {
     pages::save_content(&mut v.conn, &p.id, &doc).unwrap();
     assert_eq!(search::search(&v.conn, "chlorophylle", 10).unwrap().len(), 1);
 }
+
+#[test]
+fn clip_server_accepts_only_the_extension_with_token() {
+    use carnet_lib::clipper::{ClipServer, PORT};
+    use std::io::Read;
+    use std::net::TcpStream;
+    use std::sync::mpsc;
+    let server = ClipServer::default();
+    let (tx, rx) = mpsc::channel();
+    server.start("0123456789abcdef0123456789abcdef".into(), move |c| tx.send(c).unwrap()).unwrap();
+    let send = |origin: &str, token: &str| -> String {
+        let body = r#"{"url":"https://exemple.fr/a","title":"Article","html":"<p>Bonjour</p>"}"#;
+        let mut s = TcpStream::connect(("127.0.0.1", PORT)).unwrap();
+        write!(s, "POST /clip HTTP/1.1\r\nHost: 127.0.0.1\r\nOrigin: {origin}\r\nAuthorization: Bearer {token}\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}", body.len()).unwrap();
+        let mut out = String::new();
+        s.read_to_string(&mut out).unwrap();
+        out.lines().next().unwrap_or("").to_string()
+    };
+    assert!(send("https://site.fr", "0123456789abcdef0123456789abcdef").contains("403"));
+    assert!(send("moz-extension://x", "mauvais").contains("401"));
+    assert!(send("moz-extension://x", "0123456789abcdef0123456789abcdef").contains("202"));
+    let clip = rx.recv_timeout(std::time::Duration::from_secs(2)).unwrap();
+    assert_eq!(clip.title, "Article");
+    assert!(server.running());
+    server.stop();
+    assert!(!server.running());
+}

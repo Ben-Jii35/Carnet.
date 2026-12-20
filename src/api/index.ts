@@ -62,6 +62,11 @@ export const api = {
   markdownImport: (path: string) => invoke<T.ImportedMarkdown>("markdown_import", { path }),
   markdownExportVault: (dir: string, entries: { path: string; markdown: string }[]) =>
     invoke<number>("markdown_export_vault", { dir, entries }),
+  webFetch: (url: string) => invoke<{ url: string; html: string }>("web_fetch", { url }),
+  fileImportUrl: (url: string) => invoke<T.FileInfo>("file_import_url", { url }),
+  clipperStart: (token: string) => invoke<number>("clipper_start", { token }),
+  clipperStop: () => invoke<void>("clipper_stop"),
+  clipperStatus: () => invoke<boolean>("clipper_status"),
   markdownImportDir: (path: string) => invoke<T.ImportedTree>("markdown_import_dir", { path }),
   filesScan: () => invoke<T.CleanupReport>("files_scan"),
   filesCleanup: () => invoke<T.CleanupReport>("files_cleanup"),

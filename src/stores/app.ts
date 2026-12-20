@@ -13,6 +13,7 @@ export type SettingsTab =
   | "organisation"
   | "security"
   | "ai"
+  | "clipper"
   | "shortcuts"
   | "about";
 

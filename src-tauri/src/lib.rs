@@ -6,6 +6,7 @@ pub mod app_config;
 pub mod backup;
 pub mod categories;
 pub mod checklist;
+pub mod clipper;
 pub mod commands;
 pub mod crypto;
 pub mod databases;
@@ -183,6 +184,11 @@ pub fn run() {
             commands::event_skip_occurrence,
             commands::agenda_range,
             commands::ics_import,
+            commands::web_fetch,
+            commands::file_import_url,
+            commands::clipper_start,
+            commands::clipper_stop,
+            commands::clipper_status,
             commands::ics_subscribe,
             commands::ics_refresh,
             commands::ics_export,
