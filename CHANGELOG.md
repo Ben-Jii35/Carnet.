@@ -6,6 +6,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ### Ajouté
 
+- **Export HTML** (menu de la page) : un seul fichier, images incluses, lisible dans n’importe quel navigateur (thème clair ou sombre).
 - **Capture rapide depuis n’importe où** : raccourci global `Ctrl Alt N` (`Cmd Option N` sur Mac), à activer dans Paramètres → Général. Il fait apparaître Carnet avec la palette ouverte pour noter une idée, une tâche ou une page.
 - **Revue de la semaine** (`Ctrl K` ou « Nouvelle page ») : une page qui réunit les notes du jour, les pages travaillées, les tâches faites et en retard des 7 derniers jours, avec un bilan à remplir.
 - **Reprise des cases de la veille** : la note du jour propose de reprendre les cases non cochées de la note précédente (sans doublons).
