@@ -152,6 +152,48 @@ export const BUILTIN_TEMPLATES: BuiltinTemplate[] = [
 const today = () => new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
 /** Crée une page à partir d'un modèle (fourni ou page modèle de l'utilisateur). */
+const DAYS_FR = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
+const MONTHS_FR = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+
+/** Numéro de semaine ISO 8601. */
+export function isoWeek(d: Date): number {
+  const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  const day = t.getUTCDay() || 7;
+  t.setUTCDate(t.getUTCDate() + 4 - day);
+  const y0 = new Date(Date.UTC(t.getUTCFullYear(), 0, 1));
+  return Math.ceil(((t.getTime() - y0.getTime()) / 86_400_000 + 1) / 7);
+}
+
+/** Valeurs des variables d'un modèle personnel : {{date}}, {{heure}}, {{jour}}, {{semaine}}… */
+export function templateVars(now = new Date()): Record<string, string> {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return {
+    date: `${DAYS_FR[now.getDay()]} ${now.getDate()} ${MONTHS_FR[now.getMonth()]} ${now.getFullYear()}`,
+    jour: DAYS_FR[now.getDay()],
+    mois: MONTHS_FR[now.getMonth()],
+    annee: String(now.getFullYear()),
+    année: String(now.getFullYear()),
+    heure: `${pad(now.getHours())}:${pad(now.getMinutes())}`,
+    semaine: String(isoWeek(now)),
+    iso: `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`,
+  };
+}
+
+/** Remplace les {{variables}} connues dans un texte ; les autres restent telles quelles. */
+export function fillText(text: string, vars: Record<string, string>): string {
+  return text.replace(/\{\{\s*([\wéè]+)\s*\}\}/gi, (all, k: string) => vars[k.toLowerCase()] ?? all);
+}
+
+/** Même chose dans tout un document TipTap. */
+export function fillDoc<T>(doc: T, vars: Record<string, string>): T {
+  const walk = (n: JSONContent): JSONContent => ({
+    ...n,
+    ...(typeof n.text === "string" ? { text: fillText(n.text, vars) } : {}),
+    ...(n.content ? { content: n.content.map(walk) } : {}),
+  });
+  return doc && typeof doc === "object" ? (walk(doc as JSONContent) as T) : doc;
+}
+
 export async function createFromTemplate(tpl: BuiltinTemplate | PageMeta, parentId: string | null = null) {
   const { upsertPage, openPage, fail } = useApp.getState();
   try {
@@ -163,8 +205,9 @@ export async function createFromTemplate(tpl: BuiltinTemplate | PageMeta, parent
       title = tpl.key === "journal" ? today().replace(/^./, (c) => c.toUpperCase()) : "";
       icon = tpl.icon;
     } else {
-      doc = (await api.pageGetContent(tpl.id)).data;
-      title = tpl.title;
+      const vars = templateVars();
+      doc = fillDoc((await api.pageGetContent(tpl.id)).data, vars);
+      title = fillText(tpl.title, vars);
       icon = tpl.icon;
     }
     // Un modèle garde son type (dessin, carte mentale) ; une base sert de page texte.

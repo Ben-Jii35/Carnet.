@@ -53,6 +53,9 @@ export function TemplatePickerHost() {
           ))}
         </div>
       )}
+      <p className="muted small tpl-vars">
+        Dans tes modèles, <code>{"{{date}}"}</code>, <code>{"{{jour}}"}</code>, <code>{"{{heure}}"}</code> et <code>{"{{semaine}}"}</code> sont remplacés à la création.
+      </p>
     </Modal>
   );
 }

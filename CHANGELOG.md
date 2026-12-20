@@ -5,6 +5,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 ## [Non publié]
 
 ### Ajouté
+- **Variables dans les modèles personnels** : `{{date}}`, `{{jour}}`, `{{heure}}`, `{{semaine}}`, `{{iso}}`… remplacées à la création (et dans la note du jour).
 - **Encadrés Obsidian / GitHub à l'import** : `> [!NOTE]`, `> [!TIP]`, `> [!WARNING]`… deviennent des encadrés Carnet (import, collage Markdown).
 - **Filet de sécurité** : si une vue plante, un message remplace l'écran blanc (Réessayer, Retour à l'accueil) et la barre latérale reste utilisable.
 - **Tout reporter à aujourd'hui** : les tâches en retard passent à aujourd'hui en un clic (l'heure est gardée).
