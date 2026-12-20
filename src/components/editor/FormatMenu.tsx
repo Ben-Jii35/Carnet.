@@ -3,6 +3,10 @@ import { TextSelection } from "@tiptap/pm/state";
 import { useEditorState } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
 import { useState } from "react";
+import { useAgenda } from "../../stores/agenda";
+import { useApp } from "../../stores/app";
+import { dueLabel, parseQuickTask } from "../agenda/dates";
+import { Icon } from "../common/Icon";
 import { askText } from "../common/prompt";
 
 /** Couleurs lisibles en clair comme en sombre. */
@@ -43,8 +47,18 @@ async function editLink(editor: Editor) {
   else c.setLink({ href: /^[a-z]+:/i.test(url.trim()) ? url.trim() : `https://${url.trim()}` }).run();
 }
 
+/** Crée une tâche depuis le texte sélectionné (« demain 14h », « ! » compris), liée à la page. */
+async function selectionToTask(editor: Editor, pageId: string) {
+  const { from, to } = editor.state.selection;
+  const text = editor.state.doc.textBetween(from, to, " ").replace(/\s+/g, " ").trim();
+  if (!text) return;
+  const q = parseQuickTask(text);
+  const task = await useAgenda.getState().createTask({ title: q.title || text, notes: "", done: false, priority: q.priority, due: q.due, pageId });
+  if (task) useApp.getState().toast(task.due ? `Tâche créée, pour ${dueLabel(task.due)}` : "Tâche créée");
+}
+
 /** Barre de mise en forme affichée sur une sélection de texte. */
-export function FormatMenu({ editor }: { editor: Editor }) {
+export function FormatMenu({ editor, pageId }: { editor: Editor; pageId?: string }) {
   const [panel, setPanel] = useState<null | "block" | "color">(null);
   const s = useEditorState({
     editor,
@@ -95,6 +109,12 @@ export function FormatMenu({ editor }: { editor: Editor }) {
           <span className="fm-color" style={{ color: s.color ?? undefined, background: s.highlight && s.highlight !== "on" ? s.highlight : undefined }}>
             A
           </span>,
+        )}
+        {pageId && (
+          <>
+            <span className="fm-sep" />
+            {btn(false, "Créer une tâche avec ce texte", () => void selectionToTask(editor, pageId), <Icon name="tasks" size={15} />)}
+          </>
         )}
       </div>
       {panel === "block" && (

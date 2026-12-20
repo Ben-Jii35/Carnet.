@@ -9,6 +9,7 @@ import {
   ACCENTS,
   HOME_BLOCKS,
   ZONE_LABELS,
+  EVENT_REMINDER_CHOICES,
   moduleDef,
   moveModule,
   toggleModule,
@@ -19,6 +20,7 @@ import {
   type SidebarZone,
   type TextSize,
 } from "../../stores/prefs";
+import { testReminder } from "../../stores/reminders";
 import { Icon, type IconName } from "../common/Icon";
 import { AiSettings } from "./AiSettings";
 import { CategoriesSettings } from "../categories/CategoriesSettings";
@@ -118,11 +120,12 @@ const SECTIONS: Section[] = [
     label: "Général",
     icon: "settings",
     group: "Application",
-    description: "Thème, couleur, taille du texte, police et démarrage.",
-    keywords: "apparence theme clair sombre systeme couleur accent taille texte police largeur demarrage ouverture derniere page",
+    description: "Thème, couleur, taille du texte, police, écriture et démarrage.",
+    keywords: "typographie guillemets ecriture apparence theme clair sombre systeme couleur accent taille texte police largeur demarrage ouverture derniere page",
     Component: () => (
       <>
         <Appearance />
+        <Writing />
         <Startup />
       </>
     ),
@@ -149,6 +152,15 @@ const SECTIONS: Section[] = [
         <JournalSettings />
       </>
     ),
+  },
+  {
+    id: "reminders",
+    label: "Rappels",
+    icon: "clock",
+    group: "Application",
+    description: "Notifications pour les tâches à leur heure et avant les événements.",
+    keywords: "notification rappel alerte alarme tache evenement minutes avant",
+    Component: RemindersSettings,
   },
   {
     id: "shortcuts",
@@ -213,6 +225,22 @@ const SECTIONS: Section[] = [
   },
 ];
 
+function Writing() {
+  const { typography, setTypography } = usePrefs();
+  return (
+    <section className="card">
+      <h3>Écriture</h3>
+      <label className="check">
+        <input type="checkbox" checked={typography} onChange={(e) => setTypography(e.target.checked)} />
+        Typographie française automatique
+      </label>
+      <p className="muted small">
+        Guillemets « » à la place de "", tiret long avec --, … avec trois points et espace insécable avant ? ! ; :. Retour arrière juste après annule.
+      </p>
+    </section>
+  );
+}
+
 function Startup() {
   const { startView, setStartView } = usePrefs();
   return (
@@ -227,6 +255,35 @@ function Startup() {
         </button>
       </div>
       <p className="muted small">S'applique aussi quand tu changes de coffre.</p>
+    </section>
+  );
+}
+
+function RemindersSettings() {
+  const { reminders, setReminders } = usePrefs();
+  return (
+    <section className="card">
+      <h3>Rappels</h3>
+      <label className="check">
+        <input type="checkbox" checked={reminders.tasks} onChange={(e) => setReminders({ tasks: e.target.checked })} />
+        Prévenir quand une tâche arrive à son heure
+      </label>
+      <div className="form-grid">
+        <label htmlFor="rem-events">Événements</label>
+        <select id="rem-events" value={reminders.eventsBefore} onChange={(e) => setReminders({ eventsBefore: Number(e.target.value) })}>
+          {EVENT_REMINDER_CHOICES.map((m) => (
+            <option key={m} value={m}>
+              {m === 0 ? "Pas de rappel" : m === 60 ? "1 heure avant" : `${m} minutes avant`}
+            </option>
+          ))}
+        </select>
+      </div>
+      <p className="muted small">Notifications du système, envoyées seulement quand Carnet est ouvert. Seules les tâches avec une heure sont rappelées.</p>
+      <div className="row">
+        <button className="btn small" onClick={() => void testReminder((t) => useApp.getState().toast(t))}>
+          Envoyer une notification d'essai
+        </button>
+      </div>
     </section>
   );
 }

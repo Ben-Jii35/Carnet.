@@ -883,6 +883,7 @@ button.chip:hover { color: var(--fg); border-color: var(--accent); }
 /* Accueil : aperçu de la note du jour */
 .journal-lines { display: flex; flex-direction: column; gap: 3px; text-align: left; width: 100%; padding: 4px 6px; margin: 0 -6px; border-radius: 6px; color: var(--fg); font-size: 13.5px; line-height: 1.45; }
 .journal-lines:hover { background: var(--bg-hover); }
+.journal-streak { margin-left: 8px; padding: 1px 8px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); font-size: 11.5px; font-weight: 600; }
 .journal-lookback { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .journal-lookback .chip { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; }
 .jl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -913,3 +914,13 @@ button.chip:hover { color: var(--fg); border-color: var(--accent); }
 .emoji-grid-in { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; }
 .emoji-grid-in button { font-size: 21px; height: 36px; border-radius: 6px; }
 .emoji-grid-in button:hover { background: var(--bg-hover); }
+
+/* Note du jour : agenda de ce jour-là */
+.day-agenda { display: flex; flex-direction: column; gap: 2px; margin: 4px 0 14px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-elev); }
+.day-item { display: flex; align-items: center; gap: 10px; padding: 4px 6px; border-radius: 6px; font-size: 14px; text-align: left; width: 100%; min-width: 0; }
+.day-item.event:hover { background: var(--bg-hover); }
+.day-bar { width: 3px; align-self: stretch; border-radius: 2px; flex-shrink: 0; }
+.day-time { color: var(--fg-muted); font-size: 12.5px; font-variant-numeric: tabular-nums; flex-shrink: 0; }
+.day-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.day-item.task input { margin: 0 2px 0 3px; flex-shrink: 0; accent-color: var(--accent); }
+.day-item.task.done .day-title { color: var(--fg-muted); text-decoration: line-through; }

@@ -1,0 +1,26 @@
+import { describe, expect, it } from "vitest";
+import type { Occurrence, Task } from "../api/types";
+import { dueReminders } from "./reminders";
+
+const task = (id: string, due: string | null, done = false) => ({ id, title: `T${id}`, due, done }) as unknown as Task;
+const ev = (id: string, start: string, allDay = false) => ({ eventId: id, title: `E${id}`, start, allDay, location: "" }) as unknown as Occurrence;
+const t = (h: number, m: number) => new Date(2026, 11, 20, h, m).getTime();
+const opts = { tasks: true, eventsBefore: 10 };
+
+describe("rappels", () => {
+  it("tâche à son heure, une seule fois", () => {
+    const tasks = [task("1", "2026-12-20T14:00:00"), task("2", "2026-12-20"), task("3", "2026-12-20T14:00:00", true)];
+    expect(dueReminders(tasks, [], t(13, 59), t(14, 0), opts).map((r) => r.title)).toEqual(["T1"]);
+    expect(dueReminders(tasks, [], t(14, 0), t(14, 1), opts)).toEqual([]);
+  });
+  it("événement N minutes avant, jamais pour la journée entière", () => {
+    const events = [ev("a", "2026-12-20T10:00:00"), ev("b", "2026-12-20T00:00:00", true)];
+    const r = dueReminders([], events, t(9, 49), t(9, 50), opts);
+    expect(r.map((x) => x.title)).toEqual(["Ea"]);
+    expect(r[0].body).toContain("10:00");
+    expect(dueReminders([], events, t(9, 49), t(9, 50), { tasks: true, eventsBefore: 0 })).toEqual([]);
+  });
+  it("désactivé pour les tâches", () => {
+    expect(dueReminders([task("1", "2026-12-20T14:00:00")], [], t(13, 0), t(15, 0), { tasks: false, eventsBefore: 0 })).toEqual([]);
+  });
+});

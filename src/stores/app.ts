@@ -8,6 +8,7 @@ export type SettingsTab =
   | "general"
   | "sidebar"
   | "home"
+  | "reminders"
   | "vault"
   | "organisation"
   | "security"

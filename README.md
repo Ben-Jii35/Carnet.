@@ -14,13 +14,14 @@ Application de prise de notes **100 % locale**, open source (MIT) : éditeur par
 ## Fonctionnalités
 
 - **Accueil « poste de pilotage »** : capture rapide (tâche, événement ou note du jour en langage naturel), agenda de la semaine, mini-calendrier, aperçu de la note du jour, pages récentes, favoris, bloc-notes. Chaque bloc se masque.
-- **Note du jour** (`Ctrl Maj J`) : une page par jour dans le dossier Journal, flèches veille / lendemain, modèle au choix.
+- **Note du jour** (`Ctrl Maj J`) : une page par jour dans le dossier Journal, flèches veille / lendemain, modèle au choix, événements et tâches du jour en tête de page.
 - **Palette de commandes** (`Ctrl K`) : pages, recherche dans le contenu et toutes les actions (`>` pour les actions seules).
 - **Coffres** : un coffre = un dossier autonome (`vault.db`, `vault.json`, `files/`, `backups/`). Création, ouverture, bascule entre plusieurs coffres.
 - **Pages imbriquées** dans la barre latérale : créer, renommer (double-clic), déplacer par glisser-déposer ou « Déplacer vers… », dupliquer, favoris, icônes (recherche d'emojis), corbeille avec restauration. Barre latérale personnalisable (modules masquables et réordonnables).
 - **Historique des versions** : une version par séance d'écriture, aperçu et restauration réversible.
 - **Éditeur par blocs** : texte, titres, listes à puces / numérotées, cases à cocher, citations, code avec coloration, séparateurs, images.
   - Menu **`/`** pour insérer un bloc.
+  - **Typographie française** à la frappe : « guillemets », tiret long, …, espaces insécables (désactivable).
   - Raccourcis Markdown : `#`, `##`, `###`, `-`, `1.`, `[ ]`, `>`, ` ``` `, `---`, `**gras**`, `*italique*`, `` `code` ``.
   - **Barre de mise en forme** sur la sélection : gras, italique, souligné, barré, code, lien, couleur et surlignage, type de bloc.
   - **Rechercher / remplacer** dans la page (`Ctrl F`, `Ctrl H`), **sommaire** et statistiques (`Ctrl Maj O`), **mode focus** (`Ctrl Maj F`).
@@ -34,7 +35,7 @@ Application de prise de notes **100 % locale**, open source (MIT) : éditeur par
 - **Pages verrouillées** : menu ⋯ → « Verrouiller avec un mot de passe ». Contenu, images et pièces jointes chiffrés (Argon2id + XChaCha20-Poly1305), reverrouillage automatique après inactivité. ⚠️ Un mot de passe oublié rend la page **irrécupérable**.
 - **Assistant IA** (`Ctrl J`) : résumer, reformuler, traduire, continuer, questions sur la page ou le coffre, carte mentale générée. Anthropic, OpenAI, Mistral ou modèle local (Ollama, LM Studio, serveur compatible OpenAI), à régler dans Paramètres → Assistant IA. Les clés API vont dans le trousseau du système. Les pages verrouillées ne sont **jamais** envoyées à l'IA.
 - **Dossiers** pour ranger les pages (menu « Nouvelle page » → Dossier).
-- **Tâches et calendrier** en haut de la barre latérale : saisie rapide (« demain 14h ! »), sous-tâches, tâches répétées, cases à cocher des pages réunies dans Tâches, vues mois et semaine, répétitions, glisser-déposer. Import, abonnement (`webcal://`) et export **.ics** compatibles Google Agenda, Apple Calendrier, Outlook et Thunderbird.
+- **Tâches et calendrier** en haut de la barre latérale : saisie rapide (« demain 14h ! »), sous-tâches, tâches répétées, cases à cocher des pages réunies dans Tâches, vues mois et semaine, répétitions, glisser-déposer, **rappels** (notifications du système). Import, abonnement (`webcal://`) et export **.ics** compatibles Google Agenda, Apple Calendrier, Outlook et Thunderbird.
 - **Catégories et propriétés** : étiquettes de couleur sur pages, tâches et événements, champs libres (texte, nombre, date, case, lien, choix) sur n'importe quelle page, gérés dans Paramètres.
 - **Enregistrement automatique** en continu (pas de bouton « Enregistrer »).
 - **Images** : collage, glisser-déposer ou `/image`. Copiées dans `files/images/<sha256>.<ext>`. Une image retirée de toutes les pages part dans la corbeille ; elle est effacée du disque quand on vide la corbeille. Un fichier utilisé par plusieurs pages n'est supprimé qu'au retrait de la dernière référence.

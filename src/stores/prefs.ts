@@ -96,11 +96,22 @@ export const EDITOR_FONTS: Record<EditorFont, string> = {
   mono: "var(--mono)",
 };
 
+/** Notifications du système : tâche à son heure, événement quelques minutes avant. */
+export interface Reminders {
+  tasks: boolean;
+  /** Minutes avant un événement (0 = pas de rappel). */
+  eventsBefore: number;
+}
+export const EVENT_REMINDER_CHOICES = [0, 5, 10, 15, 30, 60];
+
 export interface Prefs {
   sidebar: SidebarLayout;
   homeHidden: HomeBlockId[];
   startView: StartView;
   appearance: Appearance;
+  reminders: Reminders;
+  /** Typographie française à la frappe (guillemets, espaces insécables…). */
+  typography: boolean;
 }
 
 export const DEFAULT_PREFS: Prefs = {
@@ -113,6 +124,8 @@ export const DEFAULT_PREFS: Prefs = {
   homeHidden: [],
   startView: "home",
   appearance: { accent: "orange", textSize: "normal", pageWidth: "normal", editorFont: "sans" },
+  reminders: { tasks: true, eventsBefore: 10 },
+  typography: true,
 };
 
 /** Applique l'apparence au document : couleur d'accent, taille du texte, largeur et police des pages. */
@@ -136,6 +149,8 @@ export function normalizePrefs(raw: unknown): Prefs {
     homeHidden?: unknown;
     startView?: unknown;
     appearance?: Partial<Record<keyof Appearance, unknown>>;
+    reminders?: { tasks?: unknown; eventsBefore?: unknown };
+    typography?: unknown;
   };
   const r = (raw && typeof raw === "object" ? raw : {}) as Loose;
   const sb = r.sidebar ?? {};
@@ -159,6 +174,11 @@ export function normalizePrefs(raw: unknown): Prefs {
       pageWidth: pick(ap.pageWidth, Object.keys(PAGE_WIDTHS) as PageWidth[], "normal"),
       editorFont: pick(ap.editorFont, Object.keys(EDITOR_FONTS) as EditorFont[], "sans"),
     },
+    reminders: {
+      tasks: r.reminders?.tasks !== false,
+      eventsBefore: EVENT_REMINDER_CHOICES.includes(r.reminders?.eventsBefore as number) ? (r.reminders!.eventsBefore as number) : 10,
+    },
+    typography: r.typography !== false,
   };
 }
 
@@ -203,14 +223,16 @@ interface PrefsStore extends Prefs {
   setHomeBlock: (id: HomeBlockId, visible: boolean) => void;
   setStartView: (v: StartView) => void;
   setAppearance: (patch: Partial<Appearance>) => void;
+  setReminders: (patch: Partial<Reminders>) => void;
+  setTypography: (on: boolean) => void;
 }
 
 export const usePrefs = create<PrefsStore>((set, get) => {
   const save = (patch: Partial<Prefs>) => {
     set(patch);
-    const { sidebar, homeHidden, startView, appearance } = get();
+    const { sidebar, homeHidden, startView, appearance, reminders, typography } = get();
     try {
-      localStorage.setItem(KEY, JSON.stringify({ sidebar, homeHidden, startView, appearance }));
+      localStorage.setItem(KEY, JSON.stringify({ sidebar, homeHidden, startView, appearance, reminders, typography }));
     } catch {
       /* stockage plein ou indisponible : la préférence reste pour la session */
     }
@@ -231,6 +253,8 @@ export const usePrefs = create<PrefsStore>((set, get) => {
       applyAppearance(appearance);
       save({ appearance });
     },
+    setReminders: (patch) => save({ reminders: { ...get().reminders, ...patch } }),
+    setTypography: (typography) => save({ typography }),
   };
 });
 
