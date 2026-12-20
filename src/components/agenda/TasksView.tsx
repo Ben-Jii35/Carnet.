@@ -371,6 +371,41 @@ export function TasksView() {
   const groups = GROUP_ORDER.map((g) => ({ g, items: todo.filter((t) => taskGroup(t.due) === g) })).filter((x) => x.items.length);
   const sel = tasks.find((t) => t.id === selected);
 
+  // Clavier : ↑ ↓ pour parcourir, Espace pour cocher, Suppr pour supprimer, Échap pour fermer le détail.
+  const visible = tab === "todo" ? groups.flatMap(({ items }) => items.flatMap((t) => [t, ...childrenOf(t.id, false)])) : done;
+  const visibleRef = useRef(visible);
+  visibleRef.current = visible;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented || document.querySelector(".modal-backdrop, .menu")) return;
+      const t = e.target as HTMLElement | null;
+      const inQuickAdd = t?.classList.contains("quick-input") && !(t as HTMLInputElement).value;
+      if (t && !inQuickAdd && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      if (inQuickAdd && e.key !== "ArrowDown") return;
+      const list = visibleRef.current;
+      const i = list.findIndex((x) => x.id === selected);
+      const cur = i >= 0 ? list[i] : undefined;
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        const next = list[Math.max(0, Math.min(list.length - 1, i < 0 ? 0 : i + (e.key === "ArrowDown" ? 1 : -1)))];
+        if (!next) return;
+        if (inQuickAdd) t!.blur();
+        setSelected(next.id);
+        requestAnimationFrame(() => document.querySelector(".task-row.selected")?.scrollIntoView({ block: "nearest" }));
+      } else if (e.key === " " && cur && !(t?.closest("button, a") && !t.closest(".task-row"))) {
+        void useAgenda.getState().updateTask(cur.id, { done: !cur.done });
+      } else if (e.key === "Delete" && cur) {
+        const after = list[i + 1] ?? list[i - 1];
+        void useAgenda.getState().deleteTask(cur.id);
+        setSelected(after?.id ?? null);
+      } else if (e.key === "Escape" && cur) {
+        setSelected(null);
+      } else return;
+      e.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selected]);
+
   const clearDone = async () => {
     const n = await api.taskClearDone().catch(useApp.getState().fail);
     if (typeof n === "number") useApp.getState().toast(`${n} tâche(s) supprimée(s)`);

@@ -473,6 +473,7 @@ const SHORTCUTS: [string, string][] = [
   ["Ctrl Maj J", "Note du jour"],
   ["Ctrl Maj G", "Graphe des pages"],
   ["← → / A / M / S", "Calendrier : période précédente / suivante, aujourd'hui, mois, semaine"],
+  ["↑ ↓ / Espace / Suppr", "Tâches : parcourir, cocher, supprimer"],
   ["/", "Menu des blocs dans l'éditeur"],
   ["@", "Lier une autre page ou une date (@demain, @25 déc)"],
   [":cafe", "Insérer un emoji"],

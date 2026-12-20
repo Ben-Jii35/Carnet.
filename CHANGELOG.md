@@ -6,6 +6,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ### Ajouté
 
+- Tâches au clavier : ↑ ↓ pour parcourir, Espace pour cocher, Suppr pour supprimer (avec « Annuler »), Échap pour fermer le détail.
 - Calendrier au clavier : ← → pour changer de période, A pour aujourd'hui, M / S pour le mois ou la semaine.
 - Ctrl K « Nouvelle page depuis le presse-papiers » : le Markdown copié (ChatGPT, GitHub…) devient une page mise en forme, `[[liens]]` reliés.
 - Saisie rapide des tâches : **répétitions en toutes lettres** (« chaque jour », « tous les lundis », « toutes les semaines », « chaque mois »…).
