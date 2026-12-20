@@ -27,7 +27,8 @@ export function linkWikiRefs(doc: JSONContent, resolve: (title: string) => { id:
         const target = resolve(m[1].trim());
         if (!target) continue;
         if (m.index! > last) content.push({ ...c, text: c.text.slice(last, m.index) });
-        content.push({ type: "pageLink", attrs: { pageId: target.id, label: target.title } });
+        const anchor = m[2] ? m[2].slice(1).trim() : "";
+        content.push({ type: "pageLink", attrs: { pageId: target.id, label: target.title, ...(anchor ? { anchor } : {}) } });
         last = m.index! + m[0].length;
       }
       if (last < c.text.length) content.push(last ? { ...c, text: c.text.slice(last) } : c);

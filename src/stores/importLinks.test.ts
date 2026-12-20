@@ -18,4 +18,9 @@ describe("import Obsidian", () => {
     expect(out[1].attrs).toEqual({ pageId: "p1", label: "Dune" });
     expect(out[4].text).toBe(" et [[Inconnue]].");
   });
+  it("garde le titre visé par [[Page#Titre]]", () => {
+    const doc = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "[[Dune#Les Fremen]]" }] }] };
+    const out = linkWikiRefs(doc, () => ({ id: "p1", title: "Dune" })).content![0].content!;
+    expect(out[0].attrs).toEqual({ pageId: "p1", label: "Dune", anchor: "Les Fremen" });
+  });
 });

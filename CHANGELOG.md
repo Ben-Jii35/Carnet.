@@ -6,6 +6,8 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ### Ajouté
 
+- **Liens vers un titre** : `[[Page#Titre]]` mène directement à ce titre (clic droit sur un titre du sommaire pour copier le lien ; aussi reconnu à l’import Obsidian).
+- **Coller une liste dans Tâches** : chaque ligne devient une tâche (puces et cases Markdown retirées, dates et priorités comprises).
 - Au démarrage : nouvelle option « Ouvrir la note du jour » (Paramètres → Général).
 - **Rappel de la note du jour** (Paramètres → Rappels) : une notification à l’heure choisie si la note du jour n’est pas encore créée.
 - Réglage « Souligner les fautes d’orthographe » (Paramètres → Général → Écriture).
@@ -13,7 +15,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 - Saisie rapide des tâches : comprend aussi « dans 3 jours », « dans 2 semaines », « la semaine prochaine » et les dates « 24/12 ».
 - **Ce coffre en chiffres** (Paramètres → À propos) : pages, dossiers, bases, tâches terminées, favoris.
 - **Double-clic sur une image** : affichage en grand (clic ou Échap pour fermer).
-- **Clic droit sur une tâche** : reporter à aujourd’hui, demain ou lundi prochain (l’heure est gardée), retirer l’échéance, priorité haute, supprimer.
+- **Clic droit sur une tâche** (vue Tâches, accueil et note du jour) : reporter à aujourd’hui, demain ou lundi prochain (l’heure est gardée), retirer l’échéance, priorité haute, supprimer.
 - **Export HTML** (menu de la page) : un seul fichier, images incluses, lisible dans n’importe quel navigateur (thème clair ou sombre).
 - **Capture rapide depuis n’importe où** : raccourci global `Ctrl Alt N` (`Cmd Option N` sur Mac), à activer dans Paramètres → Général. Il fait apparaître Carnet avec la palette ouverte pour noter une idée, une tâche ou une page.
 - **Revue de la semaine** (`Ctrl K` ou « Nouvelle page ») : une page qui réunit les notes du jour, les pages travaillées, les tâches faites et en retard des 7 derniers jours, avec un bilan à remplir.

@@ -66,6 +66,14 @@ function actions(): Action[] {
     ...(s.view.kind === "page"
       ? [
           { label: "Déplacer la page vers…", icon: "folder" as IconName, run: () => askMove((s.view as { id: string }).id) },
+          {
+            label: "Copier le lien vers la page",
+            icon: "link" as IconName,
+            run: () => {
+              const pg = s.pages.find((p) => p.id === (s.view as { id: string }).id);
+              if (pg) void navigator.clipboard.writeText(`[[${pg.title}]]`).then(() => s.toast("Lien copié : colle-le dans une autre page"), s.fail);
+            },
+          },
           { label: "Voir la page dans le graphe", icon: "graph" as IconName, run: () => s.setView({ kind: "graph", focus: (s.view as { id: string }).id }) },
           ...(() => {
             const ed = (document.querySelector(".editor .ProseMirror") as (HTMLElement & { editor?: { commands: { foldAll: () => boolean; unfoldAll: () => boolean } } }) | null)?.editor;

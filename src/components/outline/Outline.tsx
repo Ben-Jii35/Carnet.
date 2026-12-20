@@ -1,6 +1,7 @@
 import type { Editor } from "@tiptap/core";
 import { useEffect, useState } from "react";
 import { Icon } from "../common/Icon";
+import { useApp } from "../../stores/app";
 import { docStats, type DocStats } from "./stats";
 
 /** DOM de l'éditeur, ou null tant qu'il n'est pas monté. */
@@ -10,6 +11,19 @@ function editorDom(editor: Editor | null): HTMLElement | null {
     return editor.view.dom;
   } catch {
     return null;
+  }
+}
+
+/** `[[Page#Titre]]` dans le presse-papiers : collé dans une autre page, il mène à ce titre. */
+async function copyHeadingLink(heading: string) {
+  const { view, pages, toast, fail } = useApp.getState();
+  const page = view.kind === "page" ? pages.find((p) => p.id === view.id) : undefined;
+  if (!page || !heading.trim()) return;
+  try {
+    await navigator.clipboard.writeText(`[[${page.title}#${heading.trim()}]]`);
+    toast("Lien vers le titre copié : colle-le dans une autre page");
+  } catch (e) {
+    fail(e);
   }
 }
 
@@ -73,7 +87,11 @@ export function Outline({ editor, onClose }: { editor: Editor | null; onClose: (
             className={`outline-item${active === h.index ? " active" : ""}`}
             style={{ paddingLeft: 8 + (h.level - minLevel) * 12 }}
             onClick={() => go(h.index)}
-            title={h.text}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              void copyHeadingLink(h.text);
+            }}
+            title={`${h.text}\nClic droit : copier un lien vers ce titre`}
           >
             {h.text || "Titre vide"}
           </button>

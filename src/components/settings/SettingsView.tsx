@@ -247,6 +247,7 @@ function Writing() {
         <input type="checkbox" checked={spellcheck} onChange={(e) => setSpellcheck(e.target.checked)} />
         Souligner les fautes d'orthographe
       </label>
+      <p className="muted small">Correcteur du système, en français. Il ne s'applique qu'aux pages ouvertes après le changement.</p>
     </section>
     <section className="card">
       <h3>Capture rapide</h3>

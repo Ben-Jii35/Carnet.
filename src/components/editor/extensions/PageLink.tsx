@@ -10,6 +10,7 @@ import { displayTitle } from "../../../stores/tree";
 import { Icon } from "../../common/Icon";
 import { journalDateOf, journalTitle, previewLines, relativeTime } from "../../home/format";
 import { ensureJournal } from "../../../stores/journal";
+import { scrollToHeading, setPendingAnchor } from "../anchor";
 import { dateSuggestions, relativeName } from "../dateQuery";
 
 interface Item {
@@ -203,7 +204,17 @@ function PageLinkView({ node }: ReactNodeViewProps) {
         onClick={() => {
           window.clearTimeout(timer.current);
           setHover(null);
-          if (!gone) openPage(pageId);
+          if (gone) return;
+          const anchor = node.attrs.anchor as string | null;
+          const v = useApp.getState().view;
+          if (anchor && v.kind === "page" && v.id === pageId) {
+            // Lien vers un titre de la même page : on y va directement.
+            const ed = (document.querySelector(".editor .ProseMirror") as (HTMLElement & { editor?: Editor }) | null)?.editor;
+            if (ed && !ed.isDestroyed) scrollToHeading(ed, anchor);
+            return;
+          }
+          if (anchor) setPendingAnchor(pageId, anchor);
+          openPage(pageId);
         }}
         onMouseEnter={(e) => {
           if (gone) return;
@@ -217,6 +228,7 @@ function PageLinkView({ node }: ReactNodeViewProps) {
       >
         <Icon name={page && journalDateOf(page.title) ? "calendar" : "page"} size={13} />
         {page ? displayTitle(page) : (node.attrs.label as string) || "Page"}
+        {node.attrs.anchor && <span className="page-link-anchor"> › {node.attrs.anchor as string}</span>}
       </button>
       {hover && <LinkPreview pageId={pageId} at={hover} />}
     </NodeViewWrapper>
@@ -233,12 +245,18 @@ export const PageLink = Mention.extend({
     return {
       pageId: { default: null, parseHTML: (el) => el.getAttribute("data-page-id"), renderHTML: (a) => ({ "data-page-id": a.pageId }) },
       label: { default: "", parseHTML: (el) => el.textContent ?? "", renderHTML: () => ({}) },
+      /** Titre visé dans la page liée (`[[Page#Titre]]`), ou null. */
+      anchor: { default: null, parseHTML: (el) => el.getAttribute("data-anchor"), renderHTML: (a) => (a.anchor ? { "data-anchor": a.anchor } : {}) },
     };
   },
   parseHTML: () => [{ tag: "span[data-page-id]" }],
-  renderHTML: ({ node }) => ["span", { "data-page-id": node.attrs.pageId, class: "page-link" }, node.attrs.label],
-  renderText: ({ node }) => node.attrs.label,
-  renderMarkdown: (node) => `[[${node.attrs?.label ?? ""}]]`,
+  renderHTML: ({ node }) => [
+    "span",
+    { "data-page-id": node.attrs.pageId, ...(node.attrs.anchor ? { "data-anchor": node.attrs.anchor } : {}), class: "page-link" },
+    node.attrs.anchor ? `${node.attrs.label} › ${node.attrs.anchor}` : node.attrs.label,
+  ],
+  renderText: ({ node }) => (node.attrs.anchor ? `${node.attrs.label} › ${node.attrs.anchor}` : node.attrs.label),
+  renderMarkdown: (node) => `[[${node.attrs?.label ?? ""}${node.attrs?.anchor ? `#${node.attrs.anchor}` : ""}]]`,
   addNodeView() {
     return ReactNodeViewRenderer(PageLinkView, { as: "span" });
   },

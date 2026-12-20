@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../../api";
-import type { Occurrence } from "../../api/types";
+import type { Occurrence, Task } from "../../api/types";
+import { ContextMenu } from "../common/ContextMenu";
+import { taskMenuItems } from "../agenda/TasksView";
 import { useAgenda } from "../../stores/agenda";
 import { useApp } from "../../stores/app";
 import { addDays, hasTime, parseLocal, sameDay, timeLabel, toDateStr } from "../agenda/dates";
@@ -12,6 +14,7 @@ export function DayAgenda({ day }: { day: Date }) {
   const eventsVersion = useAgenda((s) => s.eventsVersion);
   const setView = useApp((s) => s.setView);
   const [events, setEvents] = useState<Occurrence[]>([]);
+  const [menu, setMenu] = useState<{ x: number; y: number; task: Task } | null>(null);
   const key = toDateStr(day);
 
   useEffect(() => {
@@ -45,12 +48,20 @@ export function DayAgenda({ day }: { day: Date }) {
         </button>
       ))}
       {tasks.map((t) => (
-        <div key={t.id} className={`day-item task${t.done ? " done" : ""}`}>
+        <div
+          key={t.id}
+          className={`day-item task${t.done ? " done" : ""}`}
+          onContextMenu={(e) => {
+            e.preventDefault();
+            setMenu({ x: e.clientX, y: e.clientY, task: t });
+          }}
+        >
           <input type="checkbox" checked={t.done} aria-label={`Terminer « ${t.title} »`} onChange={(e) => void updateTask(t.id, { done: e.target.checked })} />
           {t.due && hasTime(t.due) && <span className="day-time">{timeLabel(parseLocal(t.due))}</span>}
           <span className="day-title">{t.title}</span>
         </div>
       ))}
+      {menu && <ContextMenu x={menu.x} y={menu.y} items={taskMenuItems(menu.task)} onClose={() => setMenu(null)} />}
     </div>
   );
 }
