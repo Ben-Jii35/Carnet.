@@ -10,6 +10,7 @@ import { exportVault, importFolder } from "../../stores/vaultExport";
 import { displayTitle } from "../../stores/tree";
 import { Icon, kindIcon, type IconName } from "../common/Icon";
 import { createDatabase } from "../sidebar/Sidebar";
+import { repeatLabel } from "../agenda/TasksView";
 import { matchScore } from "./match";
 import { askMove } from "../common/MoveDialog";
 import { setPendingFind } from "../editor/FindBar";
@@ -299,7 +300,7 @@ export function SearchPalette() {
         section: "Créer",
         label: `Tâche « ${quick.title || text} »`,
         icon: <Icon name="tasks" size={15} />,
-        hint: quick.due ? dueLabel(quick.due) : undefined,
+        hint: [quick.due ? dueLabel(quick.due) : "", quick.rrule ? repeatLabel(quick.rrule).toLowerCase() : ""].filter(Boolean).join(" · ") || undefined,
         run: close(async () => {
           const t = await useAgenda.getState().createTask({ title: quick.title || text, notes: "", done: false, priority: quick.priority, due: quick.due, pageId: null, rrule: quick.rrule ?? null });
           if (t) useApp.getState().toast(t.due ? `Tâche créée, pour ${dueLabel(t.due)}` : "Tâche créée");
