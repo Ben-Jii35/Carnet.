@@ -397,6 +397,8 @@ export function TasksView() {
         const after = list[i + 1] ?? list[i - 1];
         void useAgenda.getState().deleteTask(cur.id);
         setSelected(after?.id ?? null);
+      } else if (e.key.toLowerCase() === "n" && !e.shiftKey) {
+        document.querySelector<HTMLInputElement>(".agenda-body .quick-input")?.focus();
       } else if (e.key === "Escape" && cur) {
         setSelected(null);
       } else return;
