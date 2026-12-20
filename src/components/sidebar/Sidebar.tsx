@@ -69,6 +69,14 @@ export function Sidebar() {
   const dueNow = tasks.filter((t) => !t.done && ["overdue", "today"].includes(taskGroup(t.due))).length;
   const tree = useMemo(() => buildTree(pages), [pages]);
   const favorites = pages.filter((p) => p.isFavorite && p.trashedAt === null);
+  const recent = useMemo(
+    () =>
+      pages
+        .filter((p) => p.trashedAt === null && p.kind !== "folder" && !p.isTemplate)
+        .sort((a, b) => b.updatedAt - a.updatedAt)
+        .slice(0, 5),
+    [pages],
+  );
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [menu, setMenu] = useState<{ x: number; y: number; page: PageMeta } | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -168,6 +176,27 @@ export function Sidebar() {
                   style={{ paddingLeft: 12 }}
                 >
                   <span className="tree-icon">{p.icon ?? <Icon name="star" size={14} />}</span>
+                  <span className="tree-title">{displayTitle(p)}</span>
+                </button>
+              ))}
+            </section>
+          )
+        );
+      case "recent":
+        return (
+          recent.length > 0 && (
+            <section key={id}>
+              <h4 className="side-heading" onContextMenu={ctx(id)}>
+                Récents
+              </h4>
+              {recent.map((p) => (
+                <button
+                  key={p.id}
+                  className={`tree-row${activeId === p.id ? " active" : ""}`}
+                  onClick={() => openPage(p.id)}
+                  style={{ paddingLeft: 12 }}
+                >
+                  <span className="tree-icon">{p.icon ?? <Icon name={kindIcon(p.kind)} size={14} />}</span>
                   <span className="tree-title">{displayTitle(p)}</span>
                 </button>
               ))}

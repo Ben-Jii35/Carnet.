@@ -13,6 +13,7 @@ export type SidebarModuleId =
   | "calendar"
   | "graph"
   | "favorites"
+  | "recent"
   | "categories"
   | "pages"
   | "trash";
@@ -35,6 +36,7 @@ export const SIDEBAR_MODULES: SidebarModuleDef[] = [
   { id: "calendar", label: "Calendrier", icon: "calendar", zone: "top", hint: "Agenda mois, semaine et jour" },
   { id: "graph", label: "Graphe", icon: "graph", zone: "top", hint: "Carte des liens entre les pages" },
   { id: "favorites", label: "Favoris", icon: "star", zone: "middle", hint: "Pages marquées d'une étoile" },
+  { id: "recent", label: "Récents", icon: "clock", zone: "middle", hint: "Les 5 dernières pages modifiées" },
   { id: "categories", label: "Catégories", icon: "tag", zone: "middle", hint: "Étiquettes de couleur" },
   { id: "pages", label: "Pages", icon: "page", zone: "middle", hint: "Arborescence complète du coffre" },
   { id: "trash", label: "Corbeille", icon: "trash", zone: "bottom", hint: "Pages supprimées" },
@@ -119,7 +121,7 @@ export interface Prefs {
 export const DEFAULT_PREFS: Prefs = {
   sidebar: {
     order: SIDEBAR_MODULES.map((m) => m.id),
-    hidden: [],
+    hidden: ["recent"],
     taskBadge: true,
     categoryCounts: true,
   },
@@ -139,6 +141,9 @@ export function applyAppearance(a: Appearance) {
   root.style.setProperty("--page-width", PAGE_WIDTHS[a.pageWidth]);
   root.style.setProperty("--editor-font", EDITOR_FONTS[a.editorFont]);
 }
+
+/** Modules masqués tant que l'utilisateur ne les active pas (y compris après une mise à jour). */
+const HIDDEN_BY_DEFAULT: SidebarModuleId[] = ["recent"];
 
 const KEY = "carnet.prefs";
 const pick = <T extends string>(v: unknown, allowed: readonly T[], def: T): T => (allowed.includes(v as T) ? (v as T) : def);
@@ -160,11 +165,18 @@ export function normalizePrefs(raw: unknown): Prefs {
   const order: SidebarModuleId[] = Array.isArray(sb.order) ? sb.order.filter(isModule) : [];
   const uniq = [...new Set(order)];
   // Un module ajouté par une nouvelle version prend sa place par défaut à la fin de sa zone.
-  for (const m of SIDEBAR_MODULES) if (!uniq.includes(m.id)) uniq.push(m.id);
+  const added: SidebarModuleId[] = [];
+  for (const m of SIDEBAR_MODULES)
+    if (!uniq.includes(m.id)) {
+      uniq.push(m.id);
+      added.push(m.id);
+    }
+  const hidden = Array.isArray(sb.hidden) ? [...new Set(sb.hidden.filter(isModule))] : [];
+  for (const m of added) if (HIDDEN_BY_DEFAULT.includes(m) && !hidden.includes(m)) hidden.push(m);
   return {
     sidebar: {
       order: uniq,
-      hidden: Array.isArray(sb.hidden) ? [...new Set(sb.hidden.filter(isModule))] : [],
+      hidden,
       taskBadge: sb.taskBadge ?? true,
       categoryCounts: sb.categoryCounts ?? true,
     },
