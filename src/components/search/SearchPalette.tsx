@@ -17,6 +17,9 @@ import { openWhatsNew } from "../common/WhatsNew";
 import { BUILTIN_TEMPLATES, createFromTemplate } from "../../stores/templates";
 import { useReadOnly } from "../../stores/readOnly";
 import { openWeeklyReview } from "../../stores/review";
+import type { Editor } from "@tiptap/core";
+import { scrollToHeading } from "../editor/anchor";
+import { foldKey, hiddenRanges } from "../editor/extensions/HeadingFold";
 
 /** Affiche l'extrait FTS5 en surlignant les termes trouvés (`[[…]]`). */
 export function Snippet({ text }: { text: string }) {
@@ -76,13 +79,30 @@ function actions(): Action[] {
           },
           { label: "Voir la page dans le graphe", icon: "graph" as IconName, run: () => s.setView({ kind: "graph", focus: (s.view as { id: string }).id }) },
           ...(() => {
-            const ed = (document.querySelector(".editor .ProseMirror") as (HTMLElement & { editor?: { commands: { foldAll: () => boolean; unfoldAll: () => boolean } } }) | null)?.editor;
-            return ed
-              ? [
-                  { label: "Replier toutes les sections", icon: "outline" as IconName, run: () => ed.commands.foldAll() },
-                  { label: "Déplier toutes les sections", icon: "outline" as IconName, run: () => ed.commands.unfoldAll() },
-                ]
-              : [];
+            const ed = (document.querySelector(".editor .ProseMirror") as (HTMLElement & { editor?: Editor }) | null)?.editor;
+            if (!ed || ed.isDestroyed) return [];
+            const hidden = hiddenRanges(ed.state.doc, foldKey.getState(ed.state) ?? new Set());
+            const headings = new Map<string, boolean>();
+            ed.state.doc.descendants((n, pos) => {
+              const t = n.textContent.trim();
+              if (n.type.name === "heading" && t && !headings.has(t)) headings.set(t, hidden.some((r) => pos >= r.from && pos < r.to));
+              return n.type.name !== "heading";
+            });
+            return [
+              { label: "Replier toutes les sections", icon: "outline" as IconName, run: () => ed.commands.foldAll() },
+              { label: "Déplier toutes les sections", icon: "outline" as IconName, run: () => ed.commands.unfoldAll() },
+              ...[...headings].map(([h, isHidden]) => ({
+                label: `Aller au titre : ${h}`,
+                icon: "outline" as IconName,
+                run: () => {
+                  if (isHidden) ed.commands.unfoldAll();
+                  requestAnimationFrame(() => {
+                    scrollToHeading(ed, h);
+                    ed.commands.focus();
+                  });
+                },
+              })),
+            ];
           })(),
           (() => {
             const id = (s.view as { id: string }).id;
