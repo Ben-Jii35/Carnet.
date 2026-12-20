@@ -959,3 +959,7 @@ button.chip:hover { color: var(--fg); border-color: var(--accent); }
 .cal-journal { position: absolute; top: 5px; right: 5px; width: 20px; height: 20px; border-radius: 5px; display: grid; place-items: center; color: var(--accent); opacity: 0.75; }
 .cal-journal:hover { opacity: 1; background: var(--bg-hover); }
 .trash-auto { margin: -6px 0 14px; }
+
+/* Lecture seule */
+.readonly-chip { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--fg-muted); background: var(--bg-hover); border: 1px solid var(--border); border-radius: 999px; padding: 3px 10px; cursor: pointer; }
+.readonly-chip:hover { color: var(--fg); }
