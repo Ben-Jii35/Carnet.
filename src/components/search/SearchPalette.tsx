@@ -20,7 +20,7 @@ import { useReadOnly } from "../../stores/readOnly";
 import { openWeeklyReview } from "../../stores/review";
 import type { Editor } from "@tiptap/core";
 import { scrollToHeading } from "../editor/anchor";
-import { extractSelectionToPage } from "../editor/extractPage";
+import { extractSelectionToPage, pageFromClipboard } from "../editor/extractPage";
 import { docToMarkdown } from "../editor/markdown";
 import { listAt, sortListTr, type ListSort } from "../editor/listSort";
 import { foldKey, hiddenRanges } from "../editor/extensions/HeadingFold";
@@ -68,6 +68,7 @@ function actions(): Action[] {
     { label: "Nouvelle carte mentale", icon: "mindmap", run: create("mindmap") },
     { label: "Nouveau dossier", icon: "folder", run: create("folder") },
     ...BUILTIN_TEMPLATES.filter((t) => t.key !== "journal").map((t) => ({ label: `Nouvelle page : ${t.title}`, icon: "template" as IconName, run: () => void createFromTemplate(t) })),
+    { label: "Nouvelle page depuis le presse-papiers", icon: "page", run: () => void pageFromClipboard() },
     { label: "Note du jour", icon: "calendar", hint: "Ctrl Maj J", run: () => void openJournal() },
     { label: "Revue de la semaine", icon: "calendar", run: () => void openWeeklyReview() },
     ...(s.view.kind === "page"
