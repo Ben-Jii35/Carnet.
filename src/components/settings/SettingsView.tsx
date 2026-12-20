@@ -11,6 +11,7 @@ import {
   HOME_BLOCKS,
   ZONE_LABELS,
   EVENT_REMINDER_CHOICES,
+  JOURNAL_REMINDER_CHOICES,
   moduleDef,
   moveModule,
   toggleModule,
@@ -124,7 +125,7 @@ const SECTIONS: Section[] = [
     icon: "settings",
     group: "Application",
     description: "Thème, couleur, taille du texte, police, écriture et démarrage.",
-    keywords: "typographie guillemets ecriture apparence theme clair sombre systeme couleur accent taille texte police largeur demarrage ouverture derniere page raccourci global capture rapide",
+    keywords: "typographie guillemets ecriture apparence theme clair sombre systeme couleur accent taille texte police largeur demarrage ouverture derniere page raccourci global capture rapide orthographe correcteur fautes",
     Component: () => (
       <>
         <Appearance />
@@ -161,7 +162,7 @@ const SECTIONS: Section[] = [
     label: "Rappels",
     icon: "clock",
     group: "Application",
-    description: "Notifications pour les tâches à leur heure et avant les événements.",
+    description: "Notifications pour les tâches, les événements et la note du jour.",
     keywords: "notification rappel alerte alarme tache evenement minutes avant",
     Component: RemindersSettings,
   },
@@ -230,7 +231,7 @@ const SECTIONS: Section[] = [
 ];
 
 function Writing() {
-  const { typography, setTypography, globalShortcut, setGlobalShortcut } = usePrefs();
+  const { typography, setTypography, globalShortcut, setGlobalShortcut, spellcheck, setSpellcheck } = usePrefs();
   return (
     <>
     <section className="card">
@@ -242,6 +243,10 @@ function Writing() {
       <p className="muted small">
         Guillemets « » à la place de "", tiret long avec --, … avec trois points et espace insécable avant ? ! ; :. Retour arrière juste après annule.
       </p>
+      <label className="check">
+        <input type="checkbox" checked={spellcheck} onChange={(e) => setSpellcheck(e.target.checked)} />
+        Souligner les fautes d'orthographe
+      </label>
     </section>
     <section className="card">
       <h3>Capture rapide</h3>
@@ -270,6 +275,9 @@ function Startup() {
         <button className={startView === "last" ? "on" : ""} onClick={() => setStartView("last")}>
           Reprendre la dernière page
         </button>
+        <button className={startView === "journal" ? "on" : ""} onClick={() => setStartView("journal")}>
+          Ouvrir la note du jour
+        </button>
       </div>
       <p className="muted small">S'applique aussi quand tu changes de coffre.</p>
     </section>
@@ -291,6 +299,14 @@ function RemindersSettings() {
           {EVENT_REMINDER_CHOICES.map((m) => (
             <option key={m} value={m}>
               {m === 0 ? "Pas de rappel" : m === 60 ? "1 heure avant" : `${m} minutes avant`}
+            </option>
+          ))}
+        </select>
+        <label htmlFor="rem-journal">Note du jour</label>
+        <select id="rem-journal" value={reminders.journalAt} onChange={(e) => setReminders({ journalAt: e.target.value })}>
+          {JOURNAL_REMINDER_CHOICES.map((h) => (
+            <option key={h} value={h}>
+              {h ? `À ${Number(h.slice(0, 2))} h si elle n'est pas encore créée` : "Pas de rappel"}
             </option>
           ))}
         </select>

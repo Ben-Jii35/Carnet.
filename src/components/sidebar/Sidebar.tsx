@@ -270,7 +270,12 @@ export function Sidebar() {
         { label: `Masquer « ${moduleDef(modMenu.id).label} »`, onClick: () => setSidebar(toggleModule(layout, modMenu.id, false)) },
         { label: "Monter", onClick: () => setSidebar(moveModule(layout, modMenu.id, -1)) },
         { label: "Descendre", onClick: () => setSidebar(moveModule(layout, modMenu.id, 1)) },
-        ...(modMenu.id === "pages" ? [{ label: "Trier les pages de A à Z", onClick: () => void sortChildren(null) }] : []),
+        ...(modMenu.id === "pages"
+          ? [
+              { label: "Trier les pages de A à Z", onClick: () => void sortChildren(null) },
+              ...(expanded.size ? [{ label: "Tout replier", onClick: () => setExpanded(new Set()) }] : []),
+            ]
+          : []),
         { label: "Personnaliser la barre latérale…", onClick: () => setView({ kind: "settings", tab: "sidebar" }) },
       ]
     : [];

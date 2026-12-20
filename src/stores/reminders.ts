@@ -18,9 +18,16 @@ export function dueReminders(
   events: Occurrence[],
   since: number,
   now: number,
-  opts: { tasks: boolean; eventsBefore: number },
+  opts: { tasks: boolean; eventsBefore: number; journalAt?: string },
+  journalWritten = true,
 ): Reminder[] {
   const out: Reminder[] = [];
+  if (opts.journalAt && !journalWritten) {
+    const [h, m] = opts.journalAt.split(":").map(Number);
+    const d = new Date(now);
+    const at = new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, m).getTime();
+    if (at > since && at <= now) out.push({ key: `j:${d.toDateString()}`, title: "Note du jour", body: "Un moment pour écrire ta note du jour ? (Ctrl Maj J)" });
+  }
   if (opts.tasks) {
     for (const t of tasks) {
       if (t.done || !t.due || !hasTime(t.due)) continue;
@@ -65,8 +72,10 @@ export const testReminder = (fallback: (text: string) => void) =>
 export function startReminders(deps: {
   tasks: () => Task[];
   events: (from: string, to: string) => Promise<Occurrence[]>;
-  options: () => { tasks: boolean; eventsBefore: number };
+  options: () => { tasks: boolean; eventsBefore: number; journalAt?: string };
   toast: (text: string) => void;
+  /** Vrai si la note du jour existe déjà. */
+  journalWritten?: () => boolean;
 }): () => void {
   let since = Date.now();
   let events: Occurrence[] = [];
@@ -87,7 +96,7 @@ export function startReminders(deps: {
         /* agenda illisible : on réessaiera au prochain passage */
       }
     }
-    for (const r of dueReminders(deps.tasks(), events, since, now, opts)) {
+    for (const r of dueReminders(deps.tasks(), events, since, now, opts, deps.journalWritten?.() ?? true)) {
       if (sent.has(r.key)) continue;
       sent.add(r.key);
       void notify(r, deps.toast);

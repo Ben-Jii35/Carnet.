@@ -67,6 +67,15 @@ function actions(): Action[] {
       ? [
           { label: "Déplacer la page vers…", icon: "folder" as IconName, run: () => askMove((s.view as { id: string }).id) },
           { label: "Voir la page dans le graphe", icon: "graph" as IconName, run: () => s.setView({ kind: "graph", focus: (s.view as { id: string }).id }) },
+          ...(() => {
+            const ed = (document.querySelector(".editor .ProseMirror") as (HTMLElement & { editor?: { commands: { foldAll: () => boolean; unfoldAll: () => boolean } } }) | null)?.editor;
+            return ed
+              ? [
+                  { label: "Replier toutes les sections", icon: "outline" as IconName, run: () => ed.commands.foldAll() },
+                  { label: "Déplier toutes les sections", icon: "outline" as IconName, run: () => ed.commands.unfoldAll() },
+                ]
+              : [];
+          })(),
           (() => {
             const id = (s.view as { id: string }).id;
             const ro = useReadOnly.getState().ids.includes(id);

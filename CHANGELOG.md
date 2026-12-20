@@ -6,6 +6,10 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ### Ajouté
 
+- Au démarrage : nouvelle option « Ouvrir la note du jour » (Paramètres → Général).
+- **Rappel de la note du jour** (Paramètres → Rappels) : une notification à l’heure choisie si la note du jour n’est pas encore créée.
+- Réglage « Souligner les fautes d’orthographe » (Paramètres → Général → Écriture).
+- **Sections repliables** : la petite flèche au bout d’un titre replie tout ce qui suit jusqu’au titre suivant de même niveau (le document n’est pas modifié, l’impression montre tout). « Replier / Déplier toutes les sections » dans `Ctrl K`.
 - Saisie rapide des tâches : comprend aussi « dans 3 jours », « dans 2 semaines », « la semaine prochaine » et les dates « 24/12 ».
 - **Ce coffre en chiffres** (Paramètres → À propos) : pages, dossiers, bases, tâches terminées, favoris.
 - **Double-clic sur une image** : affichage en grand (clic ou Échap pour fermer).
@@ -21,7 +25,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 - `Ctrl /` affiche la liste des raccourcis clavier.
 - `Ctrl K` : « Ouvrir une page au hasard » pour redécouvrir ses notes, et bascule lecture seule de la page courante.
 - **Lecture seule** : `Ctrl Maj L` ou menu de la page → « Lecture seule » pour protéger une note terminée ; un badge permet de rouvrir l’édition.
-- Bouton « Annuler » sur la notification après la mise à la corbeille d’une page.
+- Bouton « Annuler » sur la notification après la mise à la corbeille d’une page ou la suppression d’une tâche (sous-tâches comprises).
 - **Catégories dans `Ctrl K`** : tape `#` puis un nom pour ouvrir une catégorie.
 - **Notes du jour dans le calendrier** : une icône dans la case du mois ouvre la note de ce jour.
 - **Vidage automatique de la corbeille** (désactivé par défaut) : après 7, 30 ou 90 jours, réglé par coffre dans Paramètres → Coffre et sauvegardes.
@@ -88,6 +92,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 - L'assistant IA et le sommaire utilisent toujours l'instance d'éditeur réellement affichée.
 
 ### Modifié
+- Les animations s’effacent quand le système demande de réduire les mouvements.
 - Démarrage plus léger : paramètres, corbeille, calendrier et graphe sont chargés à la première ouverture.
 - **Réglages → Paramètres** : vrai menu rangé par catégories (Général, Barre latérale, Accueil, Raccourcis clavier, Coffre et sauvegardes, Catégories et propriétés, Pages verrouillées, Assistant IA, À propos), avec recherche d'un réglage. Mêmes icônes que dans le reste de l'application.
 

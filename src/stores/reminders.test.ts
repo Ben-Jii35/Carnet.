@@ -24,3 +24,13 @@ describe("rappels", () => {
     expect(dueReminders([task("1", "2026-12-20T14:00:00")], [], t(13, 0), t(15, 0), { tasks: false, eventsBefore: 0 })).toEqual([]);
   });
 });
+
+describe("rappel de la note du jour", () => {
+  it("sort une fois à l'heure choisie si la note n'existe pas", () => {
+    const at = new Date(2026, 11, 20, 20, 0).getTime();
+    const opts = { tasks: false, eventsBefore: 0, journalAt: "20:00" };
+    expect(dueReminders([], [], at - 30_000, at, opts, false).map((r) => r.title)).toEqual(["Note du jour"]);
+    expect(dueReminders([], [], at - 30_000, at, opts, true)).toEqual([]);
+    expect(dueReminders([], [], at, at + 30_000, opts, false)).toEqual([]);
+  });
+});

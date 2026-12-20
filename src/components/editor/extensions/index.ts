@@ -21,6 +21,7 @@ import { FindReplace } from "./FindReplace";
 import { PageLink } from "./PageLink";
 import { SlashCommand } from "./SlashCommand";
 import { VaultImage } from "./VaultImage";
+import { HeadingFold } from "./HeadingFold";
 import { TableOfContents } from "./TableOfContents";
 
 const lowlight = createLowlight(common);
@@ -68,6 +69,7 @@ export function buildExtensions(hooks?: EditorHooks) {
     ...base,
     FindReplace,
     BlockMove,
+    HeadingFold,
     EmojiSuggest,
     FrenchTypography.configure({ enabled: () => usePrefs.getState().typography }),
     Placeholder.configure({
