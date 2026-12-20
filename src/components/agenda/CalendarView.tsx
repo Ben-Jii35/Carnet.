@@ -555,7 +555,7 @@ export function CalendarView() {
   const move = (dir: number) =>
     setAnchor((a) => (mode === "week" ? addDays(a, 7 * dir) : new Date(a.getFullYear(), a.getMonth() + dir, 1)));
 
-  // Clavier : ← → pour changer de période, A pour aujourd'hui, M / S pour le mois ou la semaine.
+  // Clavier : ← → pour changer de période, A pour aujourd'hui, M / S pour le mois ou la semaine, N pour un événement.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
@@ -568,6 +568,12 @@ export function CalendarView() {
       else if (k === "a") setAnchor(startOfDay(new Date()));
       else if (k === "m") setMode("month");
       else if (k === "s") setMode("week");
+      else if (k === "n") {
+        const d = new Date();
+        d.setMinutes(0, 0, 0);
+        d.setHours(d.getHours() + 1);
+        newAt(sameDay(anchor, new Date()) || mode === "month" ? d : new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate(), 9), false);
+      }
       else return;
       e.preventDefault();
     };
