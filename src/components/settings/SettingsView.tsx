@@ -120,11 +120,12 @@ const SECTIONS: Section[] = [
     label: "Général",
     icon: "settings",
     group: "Application",
-    description: "Thème, couleur, taille du texte, police et démarrage.",
-    keywords: "apparence theme clair sombre systeme couleur accent taille texte police largeur demarrage ouverture derniere page",
+    description: "Thème, couleur, taille du texte, police, écriture et démarrage.",
+    keywords: "typographie guillemets ecriture apparence theme clair sombre systeme couleur accent taille texte police largeur demarrage ouverture derniere page",
     Component: () => (
       <>
         <Appearance />
+        <Writing />
         <Startup />
       </>
     ),
@@ -223,6 +224,22 @@ const SECTIONS: Section[] = [
     Component: About,
   },
 ];
+
+function Writing() {
+  const { typography, setTypography } = usePrefs();
+  return (
+    <section className="card">
+      <h3>Écriture</h3>
+      <label className="check">
+        <input type="checkbox" checked={typography} onChange={(e) => setTypography(e.target.checked)} />
+        Typographie française automatique
+      </label>
+      <p className="muted small">
+        Guillemets « » à la place de "", tiret long avec --, … avec trois points et espace insécable avant ? ! ; :. Retour arrière juste après annule.
+      </p>
+    </section>
+  );
+}
 
 function Startup() {
   const { startView, setStartView } = usePrefs();

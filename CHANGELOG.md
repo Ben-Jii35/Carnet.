@@ -5,6 +5,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 ## [Non publié]
 
 ### Ajouté
+- **Typographie française à la frappe** : « guillemets », tiret long (`--`), points de suspension, espaces insécables avant `? ! ; :`. Retour arrière annule ; désactivable dans Paramètres → Général.
 - **Rappels** : notification du système quand une tâche arrive à son heure et quelques minutes avant un événement (Paramètres → Rappels, avec notification d'essai).
 - **Tâche depuis une sélection** : bouton de la barre de mise en forme ; « demain 14h » et « ! » dans le texte règlent l'échéance et la priorité, la tâche est liée à la page.
 - **Agenda dans la note du jour** : en haut de chaque note du jour, les événements et les tâches de ce jour-là (cochables).

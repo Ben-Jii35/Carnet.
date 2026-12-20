@@ -21,6 +21,7 @@ Application de prise de notes **100 % locale**, open source (MIT) : éditeur par
 - **Historique des versions** : une version par séance d'écriture, aperçu et restauration réversible.
 - **Éditeur par blocs** : texte, titres, listes à puces / numérotées, cases à cocher, citations, code avec coloration, séparateurs, images.
   - Menu **`/`** pour insérer un bloc.
+  - **Typographie française** à la frappe : « guillemets », tiret long, …, espaces insécables (désactivable).
   - Raccourcis Markdown : `#`, `##`, `###`, `-`, `1.`, `[ ]`, `>`, ` ``` `, `---`, `**gras**`, `*italique*`, `` `code` ``.
   - **Barre de mise en forme** sur la sélection : gras, italique, souligné, barré, code, lien, couleur et surlignage, type de bloc.
   - **Rechercher / remplacer** dans la page (`Ctrl F`, `Ctrl H`), **sommaire** et statistiques (`Ctrl Maj O`), **mode focus** (`Ctrl Maj F`).
