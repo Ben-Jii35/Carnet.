@@ -14,6 +14,8 @@ import { appendToJournal, openJournal } from "../../stores/journal";
 import { openTemplatePicker } from "../common/TemplatePicker";
 import { markdownToDoc } from "../editor/markdown";
 import { openWeeklyReview } from "../../stores/review";
+import { ContextMenu } from "../common/ContextMenu";
+import { taskMenuItems } from "../agenda/TasksView";
 
 const QUICK: { kind: PageKind | "database"; label: string; icon: IconName }[] = [
   { kind: "document", label: "Page", icon: "page" },
@@ -346,8 +348,16 @@ function TaskLine({
   onDelete: () => void;
   tomorrowLabel?: string;
 }) {
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   return (
-    <div className="home-task">
+    <div
+      className="home-task"
+      onContextMenu={(e) => {
+        e.preventDefault();
+        setMenu({ x: e.clientX, y: e.clientY });
+      }}
+    >
+      {menu && <ContextMenu {...menu} items={taskMenuItems(t)} onClose={() => setMenu(null)} />}
       <input type="checkbox" checked={t.done} aria-label={`Terminer « ${t.title} »`} onChange={(e) => onToggle(e.target.checked)} />
       <span className="grow ellipsis">{t.title}</span>
       {t.priority > 0 && (
