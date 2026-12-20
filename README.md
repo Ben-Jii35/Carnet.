@@ -9,12 +9,13 @@
 
 Application de prise de notes **100 % locale**, open source (MIT) : éditeur par blocs façon Notion, et bientôt dessins (Excalidraw) et cartes mentales. Tes données restent dans un dossier sur ton ordinateur.
 
-> Version actuelle : **0.8.0 (V8)**. Voir le [CHANGELOG](CHANGELOG.md) et le [plan des versions](docs/ARCHITECTURE.md#7-plan-des-versions).
+> Version actuelle : **0.9.0 (V9)**. Voir le [CHANGELOG](CHANGELOG.md) et le [plan des versions](docs/ARCHITECTURE.md#7-plan-des-versions).
 
 ## Fonctionnalités
 
 - **Accueil « poste de pilotage »** : capture rapide (tâche, événement ou note du jour en langage naturel), agenda de la semaine, mini-calendrier, aperçu de la note du jour, pages récentes, favoris, bloc-notes. Chaque bloc se masque.
-- **Note du jour** (`Ctrl Maj J`) : une page par jour dans le dossier Journal, flèches veille / lendemain, modèle au choix, événements et tâches du jour en tête de page.
+- **Note du jour** (`Ctrl Maj J`) : une page par jour dans le dossier Journal, flèches veille / lendemain, modèle au choix, événements et tâches du jour en tête de page, reprise en un clic des cases non cochées de la veille. **Revue de la semaine** générée (notes, pages travaillées, tâches faites et en retard).
+- **Capture rapide depuis n'importe où** : raccourci global `Ctrl Alt N` (à activer dans Paramètres).
 - **Palette de commandes** (`Ctrl K`) : pages, recherche dans le contenu et toutes les actions (`>` pour les actions seules).
 - **Coffres** : un coffre = un dossier autonome (`vault.db`, `vault.json`, `files/`, `backups/`). Création, ouverture, bascule entre plusieurs coffres.
 - **Pages imbriquées** dans la barre latérale : créer, renommer (double-clic), déplacer par glisser-déposer ou « Déplacer vers… », dupliquer, favoris, icônes (recherche d'emojis), corbeille avec restauration. Barre latérale personnalisable (modules masquables et réordonnables).
@@ -25,10 +26,11 @@ Application de prise de notes **100 % locale**, open source (MIT) : éditeur par
   - Raccourcis Markdown : `#`, `##`, `###`, `-`, `1.`, `[ ]`, `>`, ` ``` `, `---`, `**gras**`, `*italique*`, `` `code` ``.
   - **Barre de mise en forme** sur la sélection : gras, italique, souligné, barré, code, lien, couleur et surlignage, type de bloc.
   - **Rechercher / remplacer** dans la page (`Ctrl F`, `Ctrl H`), **sommaire** et statistiques (`Ctrl Maj O`), **mode focus** (`Ctrl Maj F`).
+  - **Sections repliables** sous chaque titre, **lecture seule** par page (`Ctrl Maj L`), image en grand au double-clic, collage sans mise en forme (`Ctrl Maj V`).
 - **Blocs avancés** : table des matières, sous-pages, encadrés, blocs dépliables, tableaux, équations LaTeX, pièces jointes, intégrations (vidéos, cartes, pages web), glisser-déposer des blocs avec la poignée à gauche.
 - **Liens entre pages** : tape `@` ou `[[` pour lier une page (ou en créer une), ou une date (`@demain`, `@25 déc`) pour lier la note de ce jour. Chaque page affiche ses rétroliens et ses **mentions non liées** (bouton « Lier »). **Vue graphe** (`Ctrl Maj G`) de toutes les pages et de leurs liens.
 - **Couvertures, icônes et modèles** : modèles fournis (journal, réunion, projet, revue de la semaine, fiche de lecture, recette, voyage) et pages personnelles réutilisables comme modèles (« Nouvelle page → Depuis un modèle… »).
-- **Import / export Markdown** (avec les images), **export de tout le coffre** en dossier Markdown, **import d'un dossier** (Obsidian, export Notion, Logseq) et **export PDF** (menu ⋯ de la page → Exporter en PDF / imprimer).
+- **Import / export Markdown** (avec les images), **export de tout le coffre** en dossier Markdown, **import d'un dossier** (Obsidian, export Notion, Logseq) **export HTML** autonome (images incluses) et **export PDF** (menu ⋯ de la page → Exporter en PDF / imprimer).
 - **Bases de données** : propriétés typées (texte, nombre, date, sélection, multi-sélection, case, URL, relation, formule), vues tableau, kanban, liste, galerie et calendrier, filtres, tris et groupes. Chaque ligne est une page.
 - **Dessins** : pages tableau blanc Excalidraw (formes, flèches, texte, main levée, images), export PNG / SVG.
 - **Cartes mentales** : ajout au clavier (`Tab` enfant, `Entrée` sœur, `F2`, flèches, `Espace` pour replier), couleurs par branche, glisser-déposer pour réorganiser, mise en page automatique, collage d'un plan, export PNG / SVG / Markdown, conversion liste à puces ↔ carte.
