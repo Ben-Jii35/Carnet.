@@ -15,6 +15,15 @@
       security: { autoLockMinutes: 10 },
     },
   };
+  // `seed.firstRun` : premier lancement, aucun coffre connu.
+  const config = seed.firstRun
+    ? { vaults: [], lastVault: null, theme: "light" }
+    : { vaults: [{ path: vault.path, name: vault.name, lastOpened: now() }], lastVault: vault.path, theme: "light" };
+  let current = seed.firstRun ? null : vault;
+  const known = (v) => {
+    config.vaults = [{ path: v.path, name: v.name, lastOpened: now() }, ...config.vaults.filter((k) => k.path !== v.path)];
+    config.lastVault = v.path;
+  };
   const pages = new Map();
   const content = new Map();
   const tasks = [];
@@ -65,10 +74,24 @@
   const callbacks = new Map();
 
   const handlers = {
-    bootstrap: () => ({ config: { vaults: [{ path: vault.path, name: vault.name, lastOpened: now() }], lastVault: vault.path, theme: "light" }, vault, error: null }),
-    vault_open: () => vault,
-    vault_create: () => vault,
-    vault_is_valid: () => true,
+    bootstrap: () => ({ config: { ...config }, vault: current, error: null }),
+    vault_open: ({ path }) => {
+      current = { ...vault, path };
+      known(current);
+      return current;
+    },
+    vault_create: ({ parent, name }) => {
+      current = { ...vault, name, path: `${parent}/${name}` };
+      known(current);
+      return current;
+    },
+    vault_close: () => {
+      current = null;
+      config.lastVault = null;
+    },
+    vault_forget: ({ path }) => (config.vaults = config.vaults.filter((v) => v.path !== path)),
+    vault_is_valid: ({ path }) => !String(path).includes("introuvable"),
+    "plugin:path|resolve_directory": () => "/home/test/Documents",
     pages_list: () => [...pages.values()].map((p) => ({ ...p })),
     page_create: ({ parentId, title, kind }) => ({ ...create(parentId ?? null, title ?? "", kind ?? "document") }),
     page_rename: ({ id, title }) => touch(id, { title }),
@@ -123,7 +146,7 @@
     "plugin:dialog|save": () => null,
     "plugin:notification|is_permission_granted": () => false,
   };
-  const LISTS = new Set("vault_forget pages_list page_backlinks page_unlinked_mentions page_checkboxes page_links_all versions_list ai_models tasks_list calendars_list agenda_range categories_list page_properties_list search backup_list".split(" "));
+  const LISTS = new Set("pages_list page_backlinks page_unlinked_mentions page_checkboxes page_links_all versions_list ai_models tasks_list calendars_list agenda_range categories_list page_properties_list search backup_list".split(" "));
   const calls = [];
   window.__carnetCalls = calls;
   window.__TAURI_INTERNALS__ = {

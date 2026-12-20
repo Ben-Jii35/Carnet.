@@ -68,6 +68,11 @@ interface AppStore {
   toggleSidebar: () => void;
   setSidebarPeek: (peek: boolean) => void;
 
+  /** Écran de choix du coffre : accueil ou directement « Créer ». */
+  vaultPicker: "welcome" | "create";
+  /** Ferme le coffre courant et montre l'écran de choix. */
+  changeVault: (step?: "welcome" | "create") => Promise<void>;
+
   init: () => Promise<void>;
   setVault: (v: VaultInfo | null) => Promise<void>;
   refreshPages: () => Promise<void>;
@@ -128,6 +133,19 @@ export const useApp = create<AppStore>((set, get) => ({
     }),
   setSidebarPeek: (sidebarPeek) => set({ sidebarPeek }),
 
+  vaultPicker: "welcome",
+  changeVault: async (step = "welcome") => {
+    try {
+      await flushAll();
+      await api.vaultClose();
+      const b = await api.bootstrap();
+      set({ config: b.config, vaultPicker: step });
+      await get().setVault(null);
+    } catch (e) {
+      get().fail(e);
+    }
+  },
+
   init: async () => {
     if (initStarted) return;
     initStarted = true;
@@ -146,7 +164,7 @@ export const useApp = create<AppStore>((set, get) => ({
   },
 
   setVault: async (vault) => {
-    set({ vault, pages: [], view: { kind: "home" }, back: [], forward: [], unlocked: new Set() });
+    set({ vault, pages: [], view: { kind: "home" }, back: [], forward: [], unlocked: new Set(), ...(vault ? { vaultPicker: "welcome" as const } : {}) });
     if (!vault) return;
     await get().refreshPages();
     // Démarrage : l'accueil, la dernière page ouverte ou la note du jour, selon les réglages.

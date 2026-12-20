@@ -52,6 +52,8 @@ export interface AppConfig {
   vaults: KnownVault[];
   lastVault: string | null;
   theme: Theme | null;
+  /** Au démarrage, demander quel coffre ouvrir. */
+  askOnStart?: boolean;
 }
 
 export interface Bootstrap {

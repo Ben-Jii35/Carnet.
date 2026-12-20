@@ -40,7 +40,10 @@ fn set_vault(state: &AppState, v: Vault) -> Result<VaultInfo> {
 /// Au démarrage : rouvre le dernier coffre s'il existe encore.
 #[tauri::command]
 pub fn bootstrap(state: St) -> Result<Bootstrap> {
-    let last = state.config.lock().map_err(|_| AppError::Invalid("verrou".into()))?.last_vault.clone();
+    let last = {
+        let c = state.config.lock().map_err(|_| AppError::Invalid("verrou".into()))?;
+        if c.ask_on_start { None } else { c.last_vault.clone() }
+    };
     let mut error = None;
     let mut vault = None;
     if state.vault.lock().map_err(|_| AppError::Invalid("verrou".into()))?.is_some() {
@@ -105,6 +108,12 @@ pub fn vault_rename(state: St, name: String) -> Result<VaultInfo> {
     state.config.lock().map_err(|_| AppError::Invalid("verrou".into()))?.touch(&info.path, &info.name);
     state.save_config()?;
     Ok(info)
+}
+
+#[tauri::command]
+pub fn set_ask_on_start(state: St, ask: bool) -> Result<()> {
+    state.config.lock().map_err(|_| AppError::Invalid("verrou".into()))?.ask_on_start = ask;
+    state.save_config()
 }
 
 #[tauri::command]

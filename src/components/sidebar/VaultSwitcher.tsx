@@ -8,7 +8,7 @@ import { t } from "../../i18n";
 
 /** Nom du coffre courant + bascule vers un autre coffre. */
 export function VaultSwitcher() {
-  const { vault, config, setVault, fail, sidebarPinned, toggleSidebar } = useApp();
+  const { vault, config, setVault, changeVault, fail, sidebarPinned, toggleSidebar } = useApp();
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   if (!vault) return null;
 
@@ -25,7 +25,8 @@ export function VaultSwitcher() {
         if (typeof dir === "string") switchTo(dir);
       },
     },
-    { label: t("Créer un nouveau coffre…"), onClick: () => api.vaultClose().then(() => setVault(null)).catch(fail) },
+    { label: t("Créer un nouveau coffre…"), onClick: () => changeVault("create") },
+    { label: t("Gérer les coffres…"), onClick: () => changeVault() },
   ];
 
   return (
