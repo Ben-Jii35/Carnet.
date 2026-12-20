@@ -15,6 +15,7 @@ import { askMove } from "../common/MoveDialog";
 import { setPendingFind } from "../editor/FindBar";
 import { openWhatsNew } from "../common/WhatsNew";
 import { BUILTIN_TEMPLATES, createFromTemplate } from "../../stores/templates";
+import { useReadOnly } from "../../stores/readOnly";
 
 /** Affiche l'extrait FTS5 en surlignant les termes trouvés (`[[…]]`). */
 export function Snippet({ text }: { text: string }) {
@@ -64,8 +65,23 @@ function actions(): Action[] {
       ? [
           { label: "Déplacer la page vers…", icon: "folder" as IconName, run: () => askMove((s.view as { id: string }).id) },
           { label: "Voir la page dans le graphe", icon: "graph" as IconName, run: () => s.setView({ kind: "graph", focus: (s.view as { id: string }).id }) },
+          (() => {
+            const id = (s.view as { id: string }).id;
+            const ro = useReadOnly.getState().ids.includes(id);
+            return { label: ro ? "Autoriser les modifications de la page" : "Passer la page en lecture seule", icon: "lock" as IconName, run: () => useReadOnly.getState().toggle(id) };
+          })(),
         ]
       : []),
+    {
+      label: "Ouvrir une page au hasard",
+      icon: "sparkle",
+      run: () => {
+        const pool = s.pages.filter((p) => p.trashedAt === null && p.kind !== "folder" && !p.isTemplate && !p.isLocked);
+        const pick = pool[Math.floor(Math.random() * pool.length)];
+        if (pick) s.openPage(pick.id);
+        else s.toast("Aucune page à ouvrir");
+      },
+    },
     { label: "Exporter tout le coffre en Markdown", icon: "download", run: () => void exportVault() },
     { label: "Importer un dossier Markdown (Obsidian, Notion…)", icon: "upload", run: () => void importFolder() },
     ...(s.back.length ? [{ label: "Revenir en arrière", icon: "chevronRight" as IconName, hint: "Ctrl [", run: s.goBack }] : []),
