@@ -155,3 +155,14 @@
 .code-block:hover .code-tools, .code-tools:focus-within { opacity: 1; }
 .code-tools select, .code-tools button { font: inherit; font-size: 11.5px; color: var(--fg-muted); background: var(--bg-elev); border: 1px solid var(--border); border-radius: 5px; padding: 2px 6px; }
 .code-tools button:hover, .code-tools select:hover { color: var(--fg); }
+
+/* « :cafe » → emojis */
+.emoji-suggest { display: flex; gap: 2px; padding: 4px; background: var(--bg-elev); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow); }
+.emoji-suggest button { width: 32px; height: 32px; border-radius: 6px; font-size: 19px; display: grid; place-items: center; }
+.emoji-suggest button.selected { background: var(--bg-hover); }
+
+/* Aperçu d'une page liée au survol */
+.link-preview { position: fixed; z-index: 80; width: 310px; padding: 10px 12px; background: var(--bg-elev); border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--shadow); pointer-events: none; font-size: 13.5px; }
+.link-preview .lp-title { font-weight: 600; margin-bottom: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.link-preview .journal-lines.static { padding: 0; margin: 0; }
+.link-preview .lp-foot { margin-top: 8px; font-size: 11.5px; }

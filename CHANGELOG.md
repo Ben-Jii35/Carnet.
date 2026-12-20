@@ -5,6 +5,12 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 ## [Non publié]
 
 ### Ajouté
+- **Tout reporter à aujourd'hui** : les tâches en retard passent à aujourd'hui en un clic (l'heure est gardée).
+- **Quoi de neuf** : une fenêtre résume les nouveautés à la première ouverture après une mise à jour (et via `Ctrl K` → « Quoi de neuf »).
+- **Aperçu au survol** d'un lien vers une page : titre, premières lignes et date de modification.
+- **Emojis au clavier** : `:cafe`, `:fusee`, `:coeur`… propose les emojis correspondants dans l'éditeur.
+- **Créer depuis la palette** (`Ctrl K`) : le texte tapé devient une page, une tâche (« demain 14h » compris) ou une ligne de la note du jour.
+- **Module « Note du jour »** dans la barre latérale (masquable comme les autres).
 - **Copier en Markdown** : menu ⋯ de la page, pour coller ailleurs (messagerie, GitHub, autre éditeur).
 - **Typographie française à la frappe** : « guillemets », tiret long (`--`), points de suspension, espaces insécables avant `? ! ; :`. Retour arrière annule ; désactivable dans Paramètres → Général.
 - **Rappels** : notification du système quand une tâche arrive à son heure et quelques minutes avant un événement (Paramètres → Rappels, avec notification d'essai).

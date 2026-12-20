@@ -60,6 +60,7 @@ Application de prise de notes **100 % locale**, open source (MIT) : éditeur par
 | `Ctrl \` | Replier / épingler la barre latérale |
 | `/` | Insérer un bloc |
 | `@` ou `[[` | Lien vers une page (ou une date : `@demain`) |
+| `:` + mot | Emoji (`:cafe` → ☕) |
 | `Alt ↑` / `Alt ↓` | Monter / descendre un bloc |
 | `Ctrl Maj D` | Dupliquer un bloc |
 | `Ctrl Entrée` | Cocher / décocher une case |

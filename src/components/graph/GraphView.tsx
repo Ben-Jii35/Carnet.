@@ -184,6 +184,8 @@ export function GraphView({ focus }: { focus?: string }) {
       const r = nodeRadius(n.degree) / Math.sqrt(cam.k);
       const cx = (n.x - cam.x) * cam.k;
       const top = (n.y + r - cam.y) * cam.k + 2;
+      // Hors de l'écran : pas de titre (et pas de calcul de chevauchement).
+      if (!forced(n) && (Math.abs(cx) > w / 2 + 120 || Math.abs(top) > h / 2 + 40)) continue;
       const half = (labelText(n).length * 6.6) / 2 + 3;
       const box: [number, number, number, number] = [cx - half, top, cx + half, top + 15];
       const hit = boxes.some((b) => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1]);

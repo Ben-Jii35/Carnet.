@@ -15,6 +15,8 @@ import { markdownToDoc } from "../editor/markdown";
 import { openTemplatePicker } from "../common/TemplatePicker";
 import { VaultSwitcher } from "./VaultSwitcher";
 import { importFolder } from "../../stores/vaultExport";
+import { openJournal } from "../../stores/journal";
+import { journalTitle } from "../home/format";
 
 export async function createDatabase(parentId: string | null) {
   const { upsertPage, openPage, fail } = useApp.getState();
@@ -130,6 +132,8 @@ export function Sidebar() {
         );
       case "home":
         return navBtn(id, view.kind === "home", () => setView({ kind: "home" }));
+      case "journal":
+        return navBtn(id, !!activeId && pages.some((p) => p.id === activeId && p.title === journalTitle()), () => void openJournal());
       case "tasks":
         return navBtn(
           id,
