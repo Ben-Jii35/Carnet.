@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { docToMarkdown, markdownToDoc } from "./markdown";
+import { docToMarkdown, looksLikeMarkdown, markdownToDoc } from "./markdown";
 
 const ID = "a".repeat(64);
 
@@ -47,5 +47,13 @@ describe("conversion Markdown", () => {
     expect(types).toContain("table");
     const img = JSON.stringify(doc);
     expect(img).toContain(`"fileId":"${ID}"`);
+  });
+
+  it("reconnaît du Markdown collé, pas du texte ordinaire", () => {
+    expect(looksLikeMarkdown("# Titre\n\n- un\n- deux")).toBe(true);
+    expect(looksLikeMarkdown("- [ ] lait\n- [x] pain")).toBe(true);
+    expect(looksLikeMarkdown("Bonjour,\nà demain.")).toBe(false);
+    expect(looksLikeMarkdown("un mot")).toBe(false);
+    expect(looksLikeMarkdown("voir **ceci**")).toBe(true);
   });
 });

@@ -11,6 +11,7 @@ import { Icon } from "../common/Icon";
 import { askText } from "../common/prompt";
 import { flush, schedule } from "./autosave";
 import { FormatMenu } from "./FormatMenu";
+import { looksLikeMarkdown, markdownToDoc } from "./markdown";
 import { buildExtensions, type EditorHooks } from "./extensions";
 import { insertImageFiles, insertImageNode, isImageFile } from "./extensions/VaultImage";
 
@@ -87,8 +88,19 @@ export function Editor({ pageId, initial, onReady }: { pageId: string; initial: 
         attributes: { class: "prose", spellcheck: "true" },
         handlePaste: (view, event) => {
           const files = Array.from(event.clipboardData?.files ?? []).filter(isImageFile);
-          if (!files.length) return false;
-          void insertImageFiles(view, files, undefined, fail);
+          if (files.length) {
+            void insertImageFiles(view, files, undefined, fail);
+            return true;
+          }
+          // Markdown collé en texte brut (depuis un éditeur, ChatGPT, GitHub…) : on le met en forme.
+          // L'instance vivante (en mode strict, editorRef peut pointer vers une instance détruite).
+          const ed = ((view.dom as HTMLElement & { editor?: CoreEditor }).editor ?? editorRef.current) as CoreEditor | null;
+          const text = event.clipboardData?.getData("text/plain") ?? "";
+          if (!ed || event.clipboardData?.types.includes("text/html") || ed.isActive("codeBlock") || !looksLikeMarkdown(text)) return false;
+          const blocks = markdownToDoc(text).content ?? [];
+          if (!blocks.length) return false;
+          const single = blocks.length === 1 && blocks[0].type === "paragraph";
+          ed.chain().focus().insertContent(single ? (blocks[0].content ?? []) : blocks).run();
           return true;
         },
         handleDrop: (view, event, _slice, moved) => {

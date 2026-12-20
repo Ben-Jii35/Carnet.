@@ -32,6 +32,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 - **Précédent / suivant** : `Ctrl [` et `Ctrl ]` (ou `Alt ←` / `Alt →`, ou les boutons de la souris) pour revenir aux pages et vues déjà ouvertes.
 - **Quatre nouveaux modèles** : revue de la semaine, fiche de lecture, recette, voyage (avec tableau de budget), dans une fenêtre de choix (« Nouvelle page → Depuis un modèle… », bouton « Modèle » de l'accueil) et dans la palette.
 - **Icônes de page** : plus de 120 emojis par groupe, recherche en français (« livre », « voyage »…) et n'importe quel emoji collé.
+- **Coller du Markdown** (depuis un éditeur de texte, GitHub, une IA…) le met en forme automatiquement : titres, listes, cases, code, liens.
 - **Mode focus** (`Ctrl Maj F`, Échap pour quitter) : barre latérale masquée, barre du haut qui n'apparaît qu'au survol.
 - **Apparence** : couleur d'accent (7 teintes), taille du texte, largeur et police des pages.
 
