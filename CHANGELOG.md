@@ -13,6 +13,10 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 - **Palette de commandes** (`Ctrl K`) : pages récentes, recherche par titre et dans le contenu, et actions (créer, note du jour, naviguer, thème, barre latérale, sections des paramètres). Préfixe `>` pour les actions seules.
 - **Sommaire de page** (`Ctrl Maj O`) : titres cliquables avec le titre courant suivi pendant le défilement, nombre de mots et de caractères, temps de lecture, progression des cases à cocher.
 - **Rechercher / remplacer dans la page** (`Ctrl F`, `Ctrl H`) : surlignage de toutes les occurrences, navigation, respect de la casse, remplacer un ou tout.
+- **Historique des versions** (menu de la page) : une version par séance d'écriture (50 au plus), aperçu, restauration réversible. Jamais pour une page verrouillée : son historique en clair est effacé au verrouillage. Migration de schéma 7 (`page_versions`).
+- **Exporter tout le coffre en Markdown** (Paramètres → Coffre et sauvegardes, ou palette) : arborescence conservée, images dans `assets/`, cartes mentales en listes ; les pages verrouillées ne sont jamais exportées.
+- **Importer un dossier Markdown** (Obsidian, export Notion, Logseq…) : sous-dossiers recréés, images importées, identifiants Notion retirés des noms, dossiers cachés (`.obsidian`…) ignorés.
+- **Dupliquer** une page, un dessin ou une carte mentale (menu de la page).
 - **Mode focus** (`Ctrl Maj F`, Échap pour quitter) : barre latérale masquée, barre du haut qui n'apparaît qu'au survol.
 - **Apparence** : couleur d'accent (7 teintes), taille du texte, largeur et police des pages.
 

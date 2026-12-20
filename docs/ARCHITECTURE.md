@@ -169,7 +169,8 @@ Une base est une page `kind = 'database'` ; chaque ligne est une page enfant (on
 | V3 (livrée, 0.3.0) | Bases de données (propriétés typées, vues tableau/kanban/liste/galerie/calendrier, filtres, tris, groupes, formules) · packaging complet (`.rpm`, `.msi`/NSIS, PKGBUILD AUR, AppStream). |
 | V4 (livrée, 0.4.0) | Pages « Dessin » (Excalidraw) et « Carte mentale » (moteur maison : mise en page auto, clavier, replis, couleurs, glisser-déposer, conversion liste ↔ carte, export PNG/SVG). |
 | V5 (livrée, 0.5.0) | Pages verrouillées chiffrées (Argon2id + XChaCha20-Poly1305), fichiers chiffrés, reverrouillage automatique. |
-| V8 (livrée, 0.8.0) | Catégories (pages, tâches, événements), propriétés libres des pages, gestion dans les Réglages. |
+| V9 (en cours) | Paramètres par catégories, barre latérale personnalisable, accueil « poste de pilotage », palette de commandes, apparence, sommaire, rechercher/remplacer, mode focus, historique des versions, duplication. |
+| V8 (livrée, 0.8.0) | Catégories (pages, tâches, événements), propriétés libres des pages, gestion dans les Paramètres. |
 | V7 (livrée, 0.7.0) | Dossiers, tâches, calendrier (mois/semaine, répétitions), import / abonnement / export iCalendar. |
 | V6 (livrée, 0.6.0) | Assistant IA (Anthropic, OpenAI, Mistral, Ollama, LM Studio, compatible OpenAI), clés dans le trousseau, pages verrouillées jamais envoyées. |
 
@@ -220,3 +221,10 @@ clé de page ──XChaCha20-Poly1305──▶ contenu (page_content.format = 'e
 - Migration 6 : `categories` (nom unique sans casse, couleur), `item_categories` (rattachement à une page, une tâche ou un événement ; nettoyé par déclencheurs à la suppression de l'élément, y compris en cascade), `page_properties` (définitions communes au coffre) et `page_property_values` (valeurs JSON validées par type).
 - `src-tauri/src/categories.rs` : création, renommage, rattachements, conversion des valeurs quand une propriété change de type (ce qui ne se convertit pas est effacé, après confirmation dans l'interface).
 - L'import iCalendar crée ou réutilise les catégories par nom ; l'export écrit `CATEGORIES`.
+
+### Historique des versions (V9)
+
+- Migration 7 : `page_versions` (contenu JSON complet, titre, nombre de mots). Avant chaque enregistrement, `versions::snapshot` garde l'état précédent si la dernière version a plus de 10 minutes : une version par séance d'écriture, 50 au plus par page.
+- Restaurer garde d'abord l'état courant : la restauration se défait depuis l'historique.
+- Une page verrouillée n'a pas d'historique : ses versions en clair sont effacées dans la transaction du verrouillage.
+- Préférences d'interface (barre latérale, accueil, apparence, démarrage) : `localStorage`, propres à l'ordinateur (`src/stores/prefs.ts`).

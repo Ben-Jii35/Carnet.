@@ -13,6 +13,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { markdownToDoc } from "../editor/markdown";
 import { BUILTIN_TEMPLATES, createFromTemplate } from "../../stores/templates";
 import { VaultSwitcher } from "./VaultSwitcher";
+import { importFolder } from "../../stores/vaultExport";
 
 export async function createDatabase(parentId: string | null) {
   const { upsertPage, openPage, fail } = useApp.getState();
@@ -77,6 +78,7 @@ export function Sidebar() {
     ...BUILTIN_TEMPLATES.map((t) => ({ label: `Modèle : ${t.title}`, onClick: () => createFromTemplate(t) })),
     ...userTemplates.map((t) => ({ label: `Modèle : ${displayTitle(t)}`, onClick: () => createFromTemplate(t) })),
     { label: "Importer du Markdown…", onClick: importMarkdown },
+    { label: "Importer un dossier (Obsidian, Notion…)…", onClick: () => void importFolder() },
   ];
 
   const toggle = (id: string, force?: boolean) =>

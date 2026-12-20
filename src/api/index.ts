@@ -31,6 +31,11 @@ export const api = {
   pageGetContent: (id: string) => invoke<T.PageContent>("page_get_content", { id }),
   pageSaveContent: (id: string, doc: unknown) => invoke<void>("page_save_content", { id, doc }),
 
+  versionsList: (pageId: string) => invoke<T.VersionMeta[]>("versions_list", { pageId }),
+  versionGet: (id: number) => invoke<T.PageContent>("version_get", { id }),
+  versionRestore: (id: number) => invoke<string>("version_restore", { id }),
+  pageDuplicate: (id: string) => invoke<T.PageMeta>("page_duplicate", { id }),
+
   trashList: () => invoke<T.TrashContent>("trash_list"),
   trashEmpty: () => invoke<T.EmptyReport>("trash_empty"),
 
@@ -47,6 +52,9 @@ export const api = {
   fileOpen: (id: string) => invoke<void>("file_open", { id }),
   markdownExport: (markdown: string, dest: string) => invoke<number>("markdown_export", { markdown, dest }),
   markdownImport: (path: string) => invoke<T.ImportedMarkdown>("markdown_import", { path }),
+  markdownExportVault: (dir: string, entries: { path: string; markdown: string }[]) =>
+    invoke<number>("markdown_export_vault", { dir, entries }),
+  markdownImportDir: (path: string) => invoke<T.ImportedFile[]>("markdown_import_dir", { path }),
   filesScan: () => invoke<T.CleanupReport>("files_scan"),
   filesCleanup: () => invoke<T.CleanupReport>("files_cleanup"),
 

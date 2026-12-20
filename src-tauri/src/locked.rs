@@ -320,6 +320,7 @@ pub fn enable(vault: &mut Vault, id: &str, password: &str, hint: Option<&str>, k
     tx.execute("INSERT INTO pages_fts (title, text, page_id) VALUES (?1, '', ?2)", params![page.title, id])?;
     tx.execute("DELETE FROM page_links WHERE source_id = ?1", [id])?;
     files::set_page_refs(&tx, id, &BTreeSet::new())?;
+    crate::versions::purge(&tx, id)?;
     tx.commit()?;
     vault.keys.insert(id, page_key);
     // Les originaux en clair qui ne servent à aucune autre page sont effacés tout de

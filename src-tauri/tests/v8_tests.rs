@@ -20,7 +20,7 @@ fn v7_vault_migrates() {
     let (_dir, v) = new_vault();
     let p = pages::create(&v.conn, None, "Avant", "document").unwrap();
     v.conn
-        .execute_batch("DROP TRIGGER trg_pages_categories; DROP TRIGGER trg_tasks_categories; DROP TRIGGER trg_events_categories; DROP TABLE page_property_values; DROP TABLE page_properties; DROP TABLE item_categories; DROP TABLE categories; PRAGMA user_version = 5;")
+        .execute_batch("DROP TABLE page_versions; DROP TRIGGER trg_pages_categories; DROP TRIGGER trg_tasks_categories; DROP TRIGGER trg_events_categories; DROP TABLE page_property_values; DROP TABLE page_properties; DROP TABLE item_categories; DROP TABLE categories; PRAGMA user_version = 5;")
         .unwrap();
     let root = v.root.clone();
     drop(v);

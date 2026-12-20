@@ -199,6 +199,26 @@ pub fn page_get_content(state: St, id: String) -> Result<PageContent> {
 }
 
 #[tauri::command]
+pub fn versions_list(state: St, page_id: String) -> Result<Vec<crate::versions::VersionMeta>> {
+    state.with_vault(|v| crate::versions::list(&v.conn, &page_id))
+}
+
+#[tauri::command]
+pub fn version_get(state: St, id: i64) -> Result<PageContent> {
+    state.with_vault(|v| crate::versions::get(&v.conn, id))
+}
+
+#[tauri::command]
+pub fn version_restore(state: St, id: i64) -> Result<String> {
+    state.with_vault(|v| crate::versions::restore(&mut v.conn, id))
+}
+
+#[tauri::command]
+pub fn page_duplicate(state: St, id: String) -> Result<PageMeta> {
+    state.with_vault(|v| pages::duplicate(&mut v.conn, &id))
+}
+
+#[tauri::command]
 pub fn page_save_content(state: St, id: String, doc: serde_json::Value) -> Result<()> {
     state.with_vault(|v| {
         if pages::get(&v.conn, &id)?.is_locked {
@@ -303,6 +323,16 @@ pub fn file_open(app: tauri::AppHandle, state: St, id: String) -> Result<()> {
 #[tauri::command]
 pub fn markdown_export(state: St, markdown: String, dest: String) -> Result<usize> {
     state.with_vault(|v| crate::markdown::export(v, &markdown, &PathBuf::from(dest)))
+}
+
+#[tauri::command(async)]
+pub fn markdown_export_vault(state: St, dir: String, entries: Vec<crate::markdown::ExportEntry>) -> Result<usize> {
+    state.with_vault(|v| crate::markdown::export_many(v, &PathBuf::from(dir), &entries))
+}
+
+#[tauri::command(async)]
+pub fn markdown_import_dir(state: St, path: String) -> Result<Vec<crate::markdown::ImportedFile>> {
+    state.with_vault(|v| crate::markdown::import_dir(v, &PathBuf::from(path)))
 }
 
 #[tauri::command]

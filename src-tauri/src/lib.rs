@@ -20,6 +20,7 @@ pub mod state;
 pub mod trash;
 pub mod util;
 pub mod vault;
+pub mod versions;
 
 use state::AppState;
 use std::sync::Arc;
@@ -114,12 +115,18 @@ pub fn run() {
             commands::markdown_export,
             commands::export_write,
             commands::markdown_import,
+            commands::markdown_export_vault,
+            commands::markdown_import_dir,
             commands::page_move,
             commands::page_trash,
             commands::page_restore,
             commands::page_purge,
             commands::page_get_content,
             commands::page_save_content,
+            commands::versions_list,
+            commands::version_get,
+            commands::version_restore,
+            commands::page_duplicate,
             commands::trash_list,
             commands::trash_empty,
             commands::file_import_path,

@@ -19,6 +19,7 @@ import { FolderView } from "../folder/FolderView";
 import { PageProps } from "../categories/PageProps";
 import { Outline } from "../outline/Outline";
 import { FindBar } from "./FindBar";
+import { HistoryDialog } from "../history/HistoryDialog";
 import { fromTiptapDoc, toMarkdownList, toSvg, toTiptapDoc } from "../mindmap/model";
 
 // Excalidraw est lourd : chargé seulement à l'ouverture d'un dessin.
@@ -66,6 +67,8 @@ export function PageView({ id }: { id: string }) {
   const mounted = (document.querySelector(".editor .ProseMirror") as (HTMLElement & { editor?: CoreEditor }) | null)?.editor;
   const editor = mounted && !mounted.isDestroyed ? mounted : editorState;
   const [find, setFind] = useState<null | "find" | "replace">(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [reload, setReload] = useState(0);
   const [outlineOpen, setOutlineOpen] = useState(() => localStorage.getItem("carnet.outline") === "1");
   const toggleOutline = useCallback((force?: boolean) => {
     setOutlineOpen((o) => {
@@ -107,7 +110,7 @@ export function PageView({ id }: { id: string }) {
     };
     // Recharge aussi quand la page passe en chiffré (ou en clair) : les identifiants
     // de ses fichiers changent.
-  }, [id, fail, locked, isLockedPage]);
+  }, [reload, id, fail, locked, isLockedPage]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -292,6 +295,24 @@ export function PageView({ id }: { id: string }) {
         { label: "Retirer le verrou…", onClick: () => setLockDialog("disable") },
       ]
     : [
+    ...(!page.isLocked && page.kind !== "database"
+      ? [
+          { label: "Historique des versions…", onClick: () => setHistoryOpen(true) },
+          {
+            label: "Dupliquer",
+            onClick: () =>
+              flush(id)
+                .then(() => api.pageDuplicate(id))
+                .then((p) => {
+                  upsertPage(p);
+                  useApp.getState().refreshPages();
+                  openPage(p.id);
+                  toast("Page dupliquée");
+                })
+                .catch(fail),
+          },
+        ]
+      : []),
     ...(page.kind === "document" ? [{ label: "Exporter en Markdown…", onClick: exportMarkdown }] : []),
     ...(page.kind === "mindmap" ? [{ label: "Exporter en liste Markdown…", onClick: exportMindmapMarkdown }] : []),
     ...(canvas
@@ -462,20 +483,20 @@ export function PageView({ id }: { id: string }) {
         ) : page.kind === "drawing" ? (
           content ? (
             <Suspense fallback={<div className="drawing loading" />}>
-              <DrawingView key={id} pageId={id} initial={content.data} onReady={onDrawingReady} />
+              <DrawingView key={`${id}-${reload}`} pageId={id} initial={content.data} onReady={onDrawingReady} />
             </Suspense>
           ) : (
             <div className="drawing loading" />
           )
         ) : page.kind === "mindmap" ? (
           content ? (
-            <MindMapView key={id} pageId={id} initial={content.data} placeholder={title} onReady={onMindReady} />
+            <MindMapView key={`${id}-${reload}`} pageId={id} initial={content.data} placeholder={title} onReady={onMindReady} />
           ) : (
             <div className="mindmap loading" />
           )
         ) : content ? (
           <Editor
-            key={id}
+            key={`${id}-${reload}`}
             pageId={id}
             initial={content.data}
             onReady={(e) => {
@@ -503,6 +524,7 @@ export function PageView({ id }: { id: string }) {
       {find && isDoc && editor && <FindBar key={`fb-${id}`} editor={editor} withReplace={find === "replace"} onClose={() => setFind(null)} />}
       {outlineOpen && isDoc && !aiOpen && <Outline key={`ol-${id}`} editor={editor} onClose={() => toggleOutline(false)} />}
       {aiOpen && !folder && <AiPanel key={id} page={page} editor={editor ?? editorRef.current} onClose={() => setAiOpen(false)} />}
+      {historyOpen && <HistoryDialog page={page} onClose={() => setHistoryOpen(false)} onRestored={() => setReload((r) => r + 1)} />}
       {lockDialog === "enable" && <EnableLockDialog page={page} onClose={() => setLockDialog(null)} />}
       {lockDialog === "change" && <ChangePasswordDialog page={page} onClose={() => setLockDialog(null)} />}
       {lockDialog === "disable" && <DisableLockDialog page={page} onClose={() => setLockDialog(null)} />}

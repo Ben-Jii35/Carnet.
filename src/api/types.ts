@@ -338,3 +338,17 @@ export interface PageProperty {
   options: { choices?: PagePropertyChoice[] };
   used: number;
 }
+
+export interface VersionMeta {
+  id: number;
+  pageId: string;
+  createdAt: number;
+  title: string;
+  words: number;
+}
+
+export interface ImportedFile {
+  folders: string[];
+  title: string;
+  markdown: string;
+}
