@@ -245,3 +245,15 @@ export function toCsv(db: Database, rows: Row[], props: Property[], titles?: Map
   ]);
   return "\uFEFF" + [head, ...lines].map((l) => l.map(csvCell).join(";")).join("\r\n") + "\r\n";
 }
+
+const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+/** Recherche rapide : garde les lignes dont le nom ou une valeur contient tous les mots (sans souci d'accents). */
+export function searchRows(db: Database, rows: Row[], query: string, titles?: Map<string, string>): Row[] {
+  const words = fold(query).split(/\s+/).filter(Boolean);
+  if (!words.length) return rows;
+  return rows.filter((row) => {
+    const hay = fold([displayTitle(row.page), ...db.properties.map((p) => String(scalar(db, row, p, titles) ?? ""))].join(" "));
+    return words.every((w) => hay.includes(w));
+  });
+}

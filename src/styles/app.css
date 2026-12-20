@@ -1005,3 +1005,5 @@ body:has(.editor .ProseMirror[contenteditable="false"]) .drag-grip { display: no
 @media print { .focus-count { display: none; } }
 /* Machine à écrire : de la marge en bas pour pouvoir centrer les dernières lignes. */
 .layout.focus .page-body { padding-bottom: 55vh; }
+.db-search { width: 160px; height: 28px; padding: 0 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--fg); font: inherit; font-size: 13px; transition: width 0.15s; }
+.db-search:focus { width: 220px; outline: none; border-color: var(--accent); }
