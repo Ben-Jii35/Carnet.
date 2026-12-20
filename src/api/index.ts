@@ -12,6 +12,7 @@ export const api = {
   vaultForget: (path: string) => invoke<T.KnownVault[]>("vault_forget", { path }),
   vaultIsValid: (path: string) => invoke<boolean>("vault_is_valid", { path }),
   vaultRename: (name: string) => invoke<T.VaultInfo>("vault_rename", { name }),
+  setAskOnStart: (ask: boolean) => invoke<void>("set_ask_on_start", { ask }),
   setTheme: (theme: T.Theme) => invoke<void>("set_theme", { theme }),
 
   pagesList: () => invoke<T.PageMeta[]>("pages_list"),

@@ -6,6 +6,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ### Ajouté
 
+- **Choix du coffre au premier lancement** : écran sobre « Créer un coffre » (nom + emplacement, Documents proposé d'office) ou « Ouvrir un coffre existant », avec les coffres récents (introuvables grisés, retrait de la liste). Changer de coffre : menu du coffre dans la barre latérale (« Gérer les coffres… ») ou Paramètres → Coffre. Option « Au démarrage, demander quel coffre ouvrir ».
 - **Version anglaise** : toute l'interface existe en anglais. Carnet suit la langue du système (français si le système est en français, anglais sinon) ; Paramètres → Général → Langue pour choisir. Dates, jours et mois, notes du jour (« Sunday 20 December 2026 »), modèles et correcteur d'orthographe suivent. Les notes du jour déjà créées sont reconnues dans les deux langues.
 - Saisie rapide en anglais : « Call Lea tomorrow 2pm », « every monday », « in 3 days », « next week », et `@tomorrow`, `@next mon`, `@25 dec` dans une page. Le français reste compris dans les deux langues.
 

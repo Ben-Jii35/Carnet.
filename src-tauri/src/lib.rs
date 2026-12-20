@@ -99,6 +99,7 @@ pub fn run() {
             commands::vault_is_valid,
             commands::vault_rename,
             commands::set_theme,
+            commands::set_ask_on_start,
             commands::pages_list,
             commands::page_create,
             commands::page_rename,

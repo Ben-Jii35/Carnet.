@@ -22,6 +22,8 @@ pub struct AppConfig {
     pub last_vault: Option<String>,
     /// "system" | "light" | "dark"
     pub theme: Option<String>,
+    /// Au démarrage, montrer le choix du coffre au lieu de rouvrir le dernier.
+    pub ask_on_start: bool,
     /// Fournisseurs d'IA (sans les clés, rangées dans le trousseau du système).
     pub ai: crate::ai::AiConfig,
 }

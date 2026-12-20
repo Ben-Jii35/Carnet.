@@ -674,7 +674,7 @@ function Appearance() {
 }
 
 function VaultSection() {
-  const { vault, setVault, fail, toast } = useApp();
+  const { vault, config, changeVault, fail, toast } = useApp();
   const [name, setName] = useState(vault?.name ?? "");
   if (!vault) return null;
   return (
@@ -708,10 +708,24 @@ function VaultSection() {
         <button className="btn" onClick={() => revealItemInDir(`${vault.path}`).catch(fail)}>
           {tl("Ouvrir le dossier")}
         </button>
-        <button className="btn ghost" onClick={() => api.vaultClose().then(() => setVault(null)).catch(fail)}>
-          {tl("Fermer le coffre")}
+        <button className="btn" onClick={() => changeVault()}>
+          {tl("Changer de coffre…")}
         </button>
       </div>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={!!config.askOnStart}
+          onChange={(e) => {
+            const ask = e.target.checked;
+            api
+              .setAskOnStart(ask)
+              .then(() => useApp.setState((s) => ({ config: { ...s.config, askOnStart: ask } })))
+              .catch(fail);
+          }}
+        />
+        <span>{tl("Au démarrage, demander quel coffre ouvrir")}</span>
+      </label>
     </section>
   );
 }
