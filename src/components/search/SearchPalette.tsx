@@ -11,6 +11,7 @@ import { Icon, kindIcon, type IconName } from "../common/Icon";
 import { createDatabase } from "../sidebar/Sidebar";
 import { matchScore } from "./match";
 import { askMove } from "../common/MoveDialog";
+import { setPendingFind } from "../editor/FindBar";
 import { openWhatsNew } from "../common/WhatsNew";
 import { BUILTIN_TEMPLATES, createFromTemplate } from "../../stores/templates";
 
@@ -161,7 +162,10 @@ export function SearchPalette() {
         label: displayTitle(h),
         icon: h.icon ?? <Icon name="page" size={15} />,
         snippet: h.snippet,
-        run: () => openPage(h.pageId),
+        run: () => {
+          setPendingFind(h.pageId, query.trim());
+          openPage(h.pageId);
+        },
       }));
     // Saisie libre : créer directement une page, une tâche ou une ligne dans la note du jour.
     const text = query.trim();
