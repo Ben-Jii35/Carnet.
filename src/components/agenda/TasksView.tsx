@@ -266,6 +266,14 @@ function Subtasks({ parent }: { parent: Task }) {
   );
 }
 
+/** Lignes d'une liste collée, débarrassées des puces et cases Markdown (« - [ ] », « * », « 1. »). */
+export function pastedTaskLines(text: string): string[] {
+  return text
+    .split(/\r?\n/)
+    .map((l) => l.replace(/^\s*(?:[-*+•]\s+)?(?:\[[ xX]\]\s+)?(?:\d+[.)]\s+)?/, "").trim())
+    .filter(Boolean);
+}
+
 export function QuickAdd({ due, pageId, autoFocus, categoryId }: { due?: string; pageId?: string; autoFocus?: boolean; categoryId?: string }) {
   const createTask = useAgenda((s) => s.createTask);
   const setItem = useCategories((s) => s.setItem);
@@ -288,6 +296,21 @@ export function QuickAdd({ due, pageId, autoFocus, categoryId }: { due?: string;
         placeholder="Ajouter une tâche… ex. « Appeler Léa demain 14h ! »"
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => e.key === "Enter" && submit()}
+        onPaste={(e) => {
+          // Une liste collée (plusieurs lignes) devient autant de tâches.
+          const lines = pastedTaskLines(e.clipboardData.getData("text/plain"));
+          if (lines.length < 2) return;
+          e.preventDefault();
+          void (async () => {
+            for (const line of lines) {
+              const p = parseQuickTask(line);
+              if (!p.title) continue;
+              const t = await createTask({ title: p.title, notes: "", done: false, priority: p.priority, due: p.due ?? due ?? null, pageId: pageId ?? null });
+              if (t && categoryId) await setItem("task", t.id, [categoryId]);
+            }
+            useApp.getState().toast(`${lines.length} tâches ajoutées`);
+          })();
+        }}
       />
       {text && (parsed.due || parsed.priority > 0) && (
         <span className="quick-hint">

@@ -6,6 +6,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ### Ajouté
 
+- **Coller une liste dans Tâches** : chaque ligne devient une tâche (puces et cases Markdown retirées, dates et priorités comprises).
 - Au démarrage : nouvelle option « Ouvrir la note du jour » (Paramètres → Général).
 - **Rappel de la note du jour** (Paramètres → Rappels) : une notification à l’heure choisie si la note du jour n’est pas encore créée.
 - Réglage « Souligner les fautes d’orthographe » (Paramètres → Général → Écriture).
