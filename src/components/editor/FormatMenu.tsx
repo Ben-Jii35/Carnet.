@@ -8,6 +8,7 @@ import { useApp } from "../../stores/app";
 import { dueLabel, parseQuickTask } from "../agenda/dates";
 import { Icon } from "../common/Icon";
 import { askText } from "../common/prompt";
+import { openExternal } from "../common/openExternal";
 
 /** Couleurs lisibles en clair comme en sombre. */
 export const TEXT_COLORS = [
@@ -102,6 +103,11 @@ export function FormatMenu({ editor, pageId }: { editor: Editor; pageId?: string
         {btn(s.code, "Code (Ctrl E)", () => ch().toggleCode().run(), <code>{"<>"}</code>)}
         <span className="fm-sep" />
         {btn(s.link, "Lien", () => void editLink(editor), "Lien")}
+        {s.link &&
+          btn(false, "Ouvrir le lien (ou Ctrl + clic)", () => {
+            const href = editor.getAttributes("link").href as string | undefined;
+            if (href) void openExternal(href);
+          }, <Icon name="link" size={14} />)}
         {btn(
           panel === "color" || !!s.color || !!s.highlight,
           "Couleur et surlignage",

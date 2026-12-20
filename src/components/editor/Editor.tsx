@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { api } from "../../api";
 import { importPath } from "../../api/importer";
 import { useApp } from "../../stores/app";
+import { openExternal } from "../common/openExternal";
 import { Icon } from "../common/Icon";
 import { askText } from "../common/prompt";
 import { flush, schedule } from "./autosave";
@@ -86,6 +87,15 @@ export function Editor({ pageId, initial, onReady }: { pageId: string; initial: 
       autofocus: false,
       editorProps: {
         attributes: { class: "prose", spellcheck: "true" },
+        // Ctrl / Cmd + clic sur un lien : ouvrir dans le navigateur (un clic simple place le curseur).
+        handleClick: (_view, _pos, event) => {
+          if (!(event.ctrlKey || event.metaKey)) return false;
+          const href = (event.target as HTMLElement | null)?.closest("a[href]")?.getAttribute("href");
+          if (!href || !/^(https?|mailto):/i.test(href)) return false;
+          event.preventDefault();
+          void openExternal(href);
+          return true;
+        },
         handlePaste: (view, event) => {
           const files = Array.from(event.clipboardData?.files ?? []).filter(isImageFile);
           if (files.length) {
