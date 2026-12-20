@@ -18,10 +18,36 @@ export function docToMarkdown(doc: unknown): string {
 export function markdownToDoc(markdown: string): JSONContent {
   const ed = headless();
   try {
-    return ed.markdown!.parse(markdown);
+    return admonitions(ed.markdown!.parse(markdown));
   } finally {
     ed.destroy();
   }
+}
+
+const ADMONITION: Record<string, string> = {
+  note: "note", info: "note", abstract: "note", summary: "note", quote: "note", example: "note", todo: "note",
+  tip: "conseil", hint: "conseil", important: "conseil", success: "conseil", check: "conseil", done: "conseil",
+  warning: "attention", caution: "attention", attention: "attention", question: "attention", help: "attention",
+  danger: "danger", error: "danger", bug: "danger", failure: "danger", fail: "danger",
+};
+
+/** `> [!WARNING] Titre` (Obsidian, GitHub) → encadré Carnet, au lieu d'une citation avec le marqueur en clair. */
+function admonitions(node: JSONContent): JSONContent {
+  const content = node.content?.map(admonitions);
+  const out = content ? { ...node, content } : node;
+  if (out.type !== "blockquote" || !out.content?.length) return out;
+  const [first, ...rest] = out.content;
+  const text = first.type === "paragraph" ? first.content?.[0] : undefined;
+  const m = text?.type === "text" ? /^\[!(\w+)\][+-]?[ \t]*([^\n]*)\n?/.exec(text.text ?? "") : null;
+  if (!m || !text) return out;
+  const variant = ADMONITION[m[1].toLowerCase()] ?? "note";
+  const remaining = (text.text ?? "").slice(m[0].length);
+  const inline = [...(remaining ? [{ ...text, text: remaining }] : []), ...(first.content ?? []).slice(1)];
+  const blocks: JSONContent[] = [];
+  if (m[2].trim()) blocks.push({ type: "paragraph", content: [{ type: "text", marks: [{ type: "bold" }], text: m[2].trim() }] });
+  if (inline.length) blocks.push({ ...first, content: inline });
+  blocks.push(...rest);
+  return { type: "callout", attrs: { variant }, content: blocks.length ? blocks : [{ type: "paragraph" }] };
 }
 
 /** Heuristique : un texte collé sans HTML ressemble-t-il à du Markdown (titres, listes, code…) ? */

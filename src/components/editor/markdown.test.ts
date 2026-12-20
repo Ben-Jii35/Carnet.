@@ -57,3 +57,21 @@ describe("conversion Markdown", () => {
     expect(looksLikeMarkdown("voir **ceci**")).toBe(true);
   });
 });
+
+describe("encadrés Obsidian / GitHub", () => {
+  it("> [!WARNING] devient un encadré « attention »", () => {
+    const d = markdownToDoc("> [!WARNING] Prudence\n> Attention ici");
+    expect(d.content?.[0].type).toBe("callout");
+    expect(d.content?.[0].attrs?.variant).toBe("attention");
+    expect(JSON.stringify(d)).toContain("Prudence");
+    expect(JSON.stringify(d)).toContain("Attention ici");
+    expect(JSON.stringify(d)).not.toContain("[!WARNING]");
+  });
+  it("une citation ordinaire reste une citation", () => {
+    expect(markdownToDoc("> Une citation").content?.[0].type).toBe("blockquote");
+  });
+  it("aller-retour d'un encadré", () => {
+    const md = docToMarkdown({ type: "doc", content: [{ type: "callout", attrs: { variant: "conseil" }, content: [{ type: "paragraph", content: [{ type: "text", text: "Astuce" }] }] }] });
+    expect(markdownToDoc(md).content?.[0]).toMatchObject({ type: "callout", attrs: { variant: "conseil" } });
+  });
+});
