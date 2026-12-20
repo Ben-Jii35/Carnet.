@@ -29,7 +29,11 @@ export const VaultImage = Image.extend({
     const fileId = href.startsWith("carnet-file:") ? href.slice("carnet-file:".length) : null;
     return helpers.createNode("image", { src: fileId ? null : href, fileId, alt: token.text ?? null });
   },
-}).configure({ inline: false, allowBase64: false });
+}).configure({
+  inline: false,
+  allowBase64: false,
+  resize: { enabled: true, directions: ["bottom-left", "bottom-right", "left", "right"], minWidth: 80, minHeight: 40, alwaysPreserveAspectRatio: true },
+});
 
 export function isImageFile(f: File) {
   return f.type.startsWith("image/");
