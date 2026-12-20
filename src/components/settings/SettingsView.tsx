@@ -372,6 +372,9 @@ const SHORTCUTS: [string, string][] = [
   ["Ctrl Maj F", "Mode focus (Échap pour quitter)"],
   ["/", "Menu des blocs dans l'éditeur"],
   ["@", "Lier une autre page"],
+  ["Ctrl B / Ctrl I / Ctrl U", "Gras, italique, souligné"],
+  ["Ctrl Maj H", "Surligner la sélection"],
+  ["Ctrl E", "Code dans le texte"],
   ["Ctrl Z / Ctrl Y", "Annuler / rétablir (carte mentale)"],
 ];
 
