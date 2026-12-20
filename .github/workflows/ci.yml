@@ -134,6 +134,8 @@ jobs:
       - name: Notes de version (CHANGELOG)
         run: |
           version="${GITHUB_REF_NAME#v}"
+          # Pré-version (v1.2.0-test.1…) : notes de la section « Non publié ».
+          case "$version" in *-*) version="Non publié" ;; esac
           awk -v v="$version" '
             /^## \[/ { if (on) exit; if (index($0, "## [" v "]") == 1) { on = 1; next } }
             on { print }
@@ -144,6 +146,7 @@ jobs:
             echo
             echo "- **Linux** : \`.AppImage\` (toutes distributions), \`.deb\` (Debian, Ubuntu), \`.rpm\` (Fedora, openSUSE)"
             echo "- **Windows** : \`.exe\` (installateur) ou \`.msi\`"
+            echo "- **Android** (expérimental) : \`.apk\`, ajouté par le workflow Android"
             echo "- **macOS** : \`.dmg\` universel (Intel et Apple Silicon), non signé : clic droit → Ouvrir au premier lancement"
             echo "- **Extension web clipper** : \`carnet-clipper.zip\` (Firefox, Chrome, Edge, Brave), voir \`clipper/README.md\`"
           } >> notes.md
@@ -151,8 +154,9 @@ jobs:
       - name: Release GitHub
         uses: softprops/action-gh-release@v2
         with:
-          name: Carnet ${{ github.ref_name }}
+          name: Carnet ${{ github.ref_name }}${{ contains(github.ref_name, '-') && ' (version de test)' || '' }}
           body_path: notes.md
-          make_latest: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          make_latest: ${{ !contains(github.ref_name, '-') }}
           fail_on_unmatched_files: true
           files: dist/**/*
