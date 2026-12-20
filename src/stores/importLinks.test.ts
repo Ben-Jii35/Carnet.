@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { linkWikiRefs, stripFrontmatter } from "./importLinks";
+import { linkWikiRefs, rewriteFileLinks, stripFrontmatter, stripNotionProps } from "./importLinks";
 
 describe("import Obsidian", () => {
   it("retire l'en-tête YAML", () => {
@@ -22,5 +22,20 @@ describe("import Obsidian", () => {
     const doc = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "[[Dune#Les Fremen]]" }] }] };
     const out = linkWikiRefs(doc, () => ({ id: "p1", title: "Dune" })).content![0].content!;
     expect(out[0].attrs).toEqual({ pageId: "p1", label: "Dune", anchor: "Les Fremen" });
+  });
+});
+
+describe("import Notion", () => {
+  it("relie les liens Markdown vers un fichier importé", () => {
+    const paths: Record<string, string> = { "Projet abc/Tâche def.md": "t1", "Accueil.md": "a1" };
+    const r = (p: string) => paths[p] ?? null;
+    const md = "Voir [Tâche](Tâche%20def.md#Étapes), [web](https://x.fr/a.md), ![img](i.png) et [retour](../Accueil.md).";
+    expect(rewriteFileLinks(md, "Projet abc/Page.md", r)).toBe(
+      "Voir [[§t1#Étapes]], [web](https://x.fr/a.md), ![img](i.png) et [[§a1]].",
+    );
+  });
+  it("retire les propriétés de ligne en tête", () => {
+    expect(stripNotionProps("Statut: Fait\nDate: 1 janv. 2026\n\nCorps: du texte", ["Nom", "Statut", "Date"])).toBe("Corps: du texte");
+    expect(stripNotionProps("Note: libre", ["Statut"])).toBe("Note: libre");
   });
 });

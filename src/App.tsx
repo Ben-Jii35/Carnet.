@@ -15,6 +15,7 @@ import { MoveHost } from "./components/common/MoveDialog";
 import { WhatsNewHost } from "./components/common/WhatsNew";
 import { ErrorBoundary } from "./components/common/ErrorBoundary";
 import { TemplatePickerHost } from "./components/common/TemplatePicker";
+import { ImportDialogHost } from "./components/common/ImportDialog";
 import { useApp } from "./stores/app";
 
 // Vues moins fréquentes : chargées à la demande pour un démarrage plus rapide.
@@ -208,6 +209,7 @@ export default function App() {
       <MoveHost />
       <WhatsNewHost />
       <TemplatePickerHost />
+      <ImportDialogHost />
       <Toasts />
     </>
   );

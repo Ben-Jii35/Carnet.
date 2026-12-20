@@ -7,6 +7,7 @@ import { useAgenda } from "../../stores/agenda";
 import { useCategories } from "../../stores/categories";
 import { dueLabel, parseQuickTask } from "../agenda/dates";
 import { exportVault, importFolder } from "../../stores/vaultExport";
+import { openImportDialog } from "../common/ImportDialog";
 import { displayTitle } from "../../stores/tree";
 import { Icon, kindIcon, type IconName } from "../common/Icon";
 import { createDatabase } from "../sidebar/Sidebar";
@@ -177,7 +178,8 @@ function actions(): Action[] {
       },
     },
     { label: "Exporter tout le coffre en Markdown", icon: "download", run: () => void exportVault() },
-    { label: "Importer un dossier Markdown (Obsidian, Notion…)", icon: "upload", run: () => void importFolder() },
+    { label: "Importer depuis Notion, Obsidian ou Markdown…", icon: "upload", run: openImportDialog },
+    { label: "Importer un export Notion (.zip)", icon: "archive", run: () => void importFolder("notion") },
     { label: "Importer un CSV en base de données (Excel, Notion…)", icon: "table", run: () => void importCsv() },
     ...(s.back.length ? [{ label: "Revenir en arrière", icon: "chevronRight" as IconName, hint: "Ctrl [", run: s.goBack }] : []),
     { label: "Aller à l'accueil", icon: "home", run: () => s.setView({ kind: "home" }) },

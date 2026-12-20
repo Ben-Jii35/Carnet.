@@ -380,7 +380,7 @@ pub fn markdown_export_vault(state: St, dir: String, entries: Vec<crate::markdow
 }
 
 #[tauri::command(async)]
-pub fn markdown_import_dir(state: St, path: String) -> Result<Vec<crate::markdown::ImportedFile>> {
+pub fn markdown_import_dir(state: St, path: String) -> Result<crate::markdown::ImportedTree> {
     state.with_vault(|v| crate::markdown::import_dir(v, &PathBuf::from(path)))
 }
 
