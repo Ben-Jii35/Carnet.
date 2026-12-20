@@ -59,6 +59,7 @@ async function svgToPng(svg: string): Promise<Blob> {
 import { docToMarkdown } from "./markdown";
 import { SaveIndicator } from "./SaveIndicator";
 import { useReadOnly } from "../../stores/readOnly";
+import { buildHtml, inlineImages } from "./exportHtml";
 
 const IMAGE_EXTENSIONS = ["png", "jpg", "jpeg", "gif", "webp", "avif"];
 
@@ -231,6 +232,23 @@ export function PageView({ id }: { id: string }) {
     }
   };
 
+  const exportHtml = async () => {
+    const ed = editor && !editor.isDestroyed ? editor : editorRef.current;
+    if (!ed || ed.isDestroyed) return;
+    const dest = await save({
+      title: "Exporter en HTML",
+      defaultPath: `${safeFileName(displayTitle(page))}.html`,
+      filters: [{ name: "Page web", extensions: ["html"] }],
+    });
+    if (!dest) return;
+    try {
+      await api.exportWrite(dest, buildHtml(displayTitle(page), await inlineImages(ed.getHTML())));
+      toast("Page exportée en HTML : elle s'ouvre dans n'importe quel navigateur");
+    } catch (e) {
+      fail(e);
+    }
+  };
+
   const copyMarkdown = async () => {
     const ed = editor && !editor.isDestroyed ? editor : editorRef.current;
     const doc = ed && !ed.isDestroyed ? ed.getJSON() : content?.data;
@@ -362,7 +380,7 @@ export function PageView({ id }: { id: string }) {
     ...(page.kind === "document"
       ? [
           {
-            label: readOnly ? "Autoriser les modifications" : "Lecture seule",
+            label: readOnly ? "Autoriser les modifications (Ctrl Maj L)" : "Lecture seule (Ctrl Maj L)",
             onClick: () => {
               toggleReadOnly(id);
               toast(readOnly ? "Modifications autorisées" : "Page en lecture seule");
@@ -370,6 +388,7 @@ export function PageView({ id }: { id: string }) {
           },
           { label: "Copier en Markdown", onClick: () => void copyMarkdown() },
           { label: "Exporter en Markdown…", onClick: exportMarkdown },
+          { label: "Exporter en HTML…", onClick: () => void exportHtml() },
         ]
       : []),
     ...(page.kind === "mindmap" ? [{ label: "Exporter en liste Markdown…", onClick: exportMindmapMarkdown }] : []),

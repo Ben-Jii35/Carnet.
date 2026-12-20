@@ -8,6 +8,7 @@ import { api } from "../../api";
 import { importPath } from "../../api/importer";
 import { useApp } from "../../stores/app";
 import { openExternal } from "../common/openExternal";
+import { openLightbox } from "../common/lightbox";
 import { linkWikiRefs } from "../../stores/importLinks";
 import { Icon } from "../common/Icon";
 import { askText } from "../common/prompt";
@@ -95,6 +96,15 @@ export function Editor({ pageId, initial, onReady }: { pageId: string; initial: 
           if (!href || !/^(https?|mailto):/i.test(href)) return false;
           event.preventDefault();
           void openExternal(href);
+          return true;
+        },
+        // Double-clic sur une image : affichage en grand.
+        handleDoubleClickOn: (_view, _pos, node, _nodePos, event) => {
+          if (node.type.name !== "image") return false;
+          const t = event.target as HTMLElement;
+          const src = t instanceof HTMLImageElement ? t.src : t.querySelector?.("img")?.src;
+          if (!src) return false;
+          openLightbox(src, String(node.attrs.alt ?? ""));
           return true;
         },
         handlePaste: (view, event) => {

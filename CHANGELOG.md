@@ -6,6 +6,11 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ### Ajouté
 
+- Saisie rapide des tâches : comprend aussi « dans 3 jours », « dans 2 semaines », « la semaine prochaine » et les dates « 24/12 ».
+- **Ce coffre en chiffres** (Paramètres → À propos) : pages, dossiers, bases, tâches terminées, favoris.
+- **Double-clic sur une image** : affichage en grand (clic ou Échap pour fermer).
+- **Clic droit sur une tâche** : reporter à aujourd’hui, demain ou lundi prochain (l’heure est gardée), retirer l’échéance, priorité haute, supprimer.
+- **Export HTML** (menu de la page) : un seul fichier, images incluses, lisible dans n’importe quel navigateur (thème clair ou sombre).
 - **Capture rapide depuis n’importe où** : raccourci global `Ctrl Alt N` (`Cmd Option N` sur Mac), à activer dans Paramètres → Général. Il fait apparaître Carnet avec la palette ouverte pour noter une idée, une tâche ou une page.
 - **Revue de la semaine** (`Ctrl K` ou « Nouvelle page ») : une page qui réunit les notes du jour, les pages travaillées, les tâches faites et en retard des 7 derniers jours, avec un bilan à remplir.
 - **Reprise des cases de la veille** : la note du jour propose de reprendre les cases non cochées de la note précédente (sans doublons).
@@ -15,7 +20,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 - **Module « Récents »** pour la barre latérale (à activer dans Paramètres → Barre latérale) : les 5 dernières pages modifiées.
 - `Ctrl /` affiche la liste des raccourcis clavier.
 - `Ctrl K` : « Ouvrir une page au hasard » pour redécouvrir ses notes, et bascule lecture seule de la page courante.
-- **Lecture seule** : menu de la page → « Lecture seule » pour protéger une note terminée ; un badge permet de rouvrir l’édition.
+- **Lecture seule** : `Ctrl Maj L` ou menu de la page → « Lecture seule » pour protéger une note terminée ; un badge permet de rouvrir l’édition.
 - Bouton « Annuler » sur la notification après la mise à la corbeille d’une page.
 - **Catégories dans `Ctrl K`** : tape `#` puis un nom pour ouvrir une catégorie.
 - **Notes du jour dans le calendrier** : une icône dans la case du mois ouvre la note de ce jour.

@@ -8,7 +8,8 @@ import { PageCheckboxes } from "./PageCheckboxes";
 import { Icon } from "../common/Icon";
 import { useCategories } from "../../stores/categories";
 import { CategoryChips, CategoryPicker } from "../categories/CategoryPicker";
-import { dueLabel, GROUP_LABELS, hasTime, parseQuickTask, taskGroup, toDateStr, type TaskGroup } from "./dates";
+import { addDays, dueLabel, GROUP_LABELS, hasTime, nextMonday, parseQuickTask, rescheduleDue, taskGroup, toDateStr, type TaskGroup } from "./dates";
+import { ContextMenu, type MenuItem } from "../common/ContextMenu";
 
 const GROUP_ORDER: TaskGroup[] = ["overdue", "today", "tomorrow", "week", "later", "none"];
 export const PRIORITY_LABELS = ["Aucune", "Basse", "Moyenne", "Haute"];
@@ -48,8 +49,33 @@ function TaskRow({ task, selected, onSelect, sub }: { task: Task; selected: bool
   const children = allTasks.filter((t) => t.parentId === task.id);
   const page = task.pageId ? pages.find((p) => p.id === task.pageId) : undefined;
   const group = taskGroup(task.due);
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const { updateTask, deleteTask } = useAgenda.getState();
+  const today = new Date();
+  const items: MenuItem[] = [
+    { label: "Aujourd'hui", onClick: () => void updateTask(task.id, { due: rescheduleDue(task.due, today) }) },
+    { label: "Demain", onClick: () => void updateTask(task.id, { due: rescheduleDue(task.due, addDays(today, 1)) }) },
+    { label: "Lundi prochain", onClick: () => void updateTask(task.id, { due: rescheduleDue(task.due, nextMonday(today)) }) },
+    ...(task.due ? [{ label: "Retirer l'échéance", onClick: () => void updateTask(task.id, { due: null }) }] : []),
+    task.priority === 3
+      ? { label: "Retirer la priorité", onClick: () => void updateTask(task.id, { priority: 0 }) }
+      : { label: "Priorité haute", onClick: () => void updateTask(task.id, { priority: 3 }) },
+    { label: "Supprimer", danger: true, onClick: () => void deleteTask(task.id) },
+  ];
   return (
-    <div className={`task-row${selected ? " selected" : ""}${task.done ? " is-done" : ""}${sub ? " sub" : ""}`} onClick={onSelect}>
+    <div
+      className={`task-row${selected ? " selected" : ""}${task.done ? " is-done" : ""}${sub ? " sub" : ""}`}
+      onClick={onSelect}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        setMenu({ x: e.clientX, y: e.clientY });
+      }}
+    >
+      {menu && (
+        <span onClick={(e) => e.stopPropagation()}>
+          <ContextMenu {...menu} items={items} onClose={() => setMenu(null)} />
+        </span>
+      )}
       <TaskCheck task={task} />
       <span className="task-title">{task.title}</span>
       <span className="task-meta">
