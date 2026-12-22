@@ -1,7 +1,7 @@
 import { withShortcut } from "../../stores/shortcutKeys";
 import type { Database, DbView, Filter, Sort, ViewConfig } from "../../api/types";
 import { Popover, usePopover } from "../common/Popover";
-import { filterOps, groupable, TITLE } from "./logic";
+import { filterOps, groupable, TITLE, valueType } from "./logic";
 import { t as tl } from "../../i18n";
 
 const propName = (db: Database, id: string) => (id === TITLE ? tl("Nom") : db.properties.find((p) => p.id === id)?.name ?? "?");
@@ -22,12 +22,16 @@ function PropSelect({ db, value, onChange, filter }: { db: Database; value: stri
 }
 
 function FilterRow({ db, f, onChange, onRemove }: { db: Database; f: Filter; onChange: (f: Filter) => void; onRemove: () => void }) {
-  const prop = db.properties.find((p) => p.id === f.propertyId);
+  const typed = (id: string) => {
+    const p = db.properties.find((x) => x.id === id);
+    return p && { ...p, type: valueType(db, p) };
+  };
+  const prop = typed(f.propertyId);
   const ops = filterOps(prop);
   const op = ops.find((o) => o.op === f.op) ?? ops[0];
   return (
     <div className="filter-row">
-      <PropSelect db={db} value={f.propertyId} onChange={(propertyId) => onChange({ propertyId, op: filterOps(db.properties.find((p) => p.id === propertyId))[0].op })} />
+      <PropSelect db={db} value={f.propertyId} onChange={(propertyId) => onChange({ propertyId, op: filterOps(typed(propertyId))[0].op })} />
       <select value={op.op} onChange={(e) => onChange({ ...f, op: e.target.value })}>
         {ops.map((o) => (
           <option key={o.op} value={o.op}>
