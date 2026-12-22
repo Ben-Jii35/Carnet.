@@ -6,9 +6,11 @@ on:
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
+  schedule:
+    - cron: "17 3 * * *" # paquet macOS, chaque nuit
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 env:
@@ -64,6 +66,7 @@ jobs:
   bundle:
     name: Paquets ${{ matrix.name }}
     needs: test
+    if: github.event_name != 'schedule'
     strategy:
       fail-fast: false
       matrix:
@@ -77,14 +80,6 @@ jobs:
               src-tauri/target/release/bundle/deb/*.deb
               src-tauri/target/release/bundle/appimage/*.AppImage
               src-tauri/target/release/bundle/rpm/*.rpm
-          - name: macOS (.dmg universel)
-            os: macos-latest
-            bundles: app,dmg
-            target: universal-apple-darwin
-            root: .
-            artifact: carnet-macos
-            paths: |
-              src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
           - name: Windows (.exe, .msi)
             os: windows-latest
             bundles: nsis,msi
@@ -119,8 +114,6 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev patchelf rpm
       - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: ${{ runner.os == 'macOS' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: ${{ matrix.root }}/src-tauri
@@ -131,17 +124,46 @@ jobs:
       - run: npm ci
       - name: Build des paquets
         shell: bash
-        run: npx tauri build --bundles ${{ matrix.bundles }} ${{ matrix.target && format('--target {0}', matrix.target) || '' }}
+        run: npx tauri build --bundles ${{ matrix.bundles }}
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.artifact }}
           path: ${{ matrix.paths }}
           if-no-files-found: error
 
+  # GitHub manque régulièrement de machines macOS et annule alors le job au bout
+  # de 15 minutes. On ne le lance donc ni sur les PR ni sur main : seulement pour
+  # les versions (tags), chaque nuit et à la demande (« Run workflow »).
+  macos:
+    name: Paquets macOS (.dmg universel)
+    needs: test
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build des paquets
+        run: npx tauri build --bundles app,dmg --target universal-apple-darwin
+      - uses: actions/upload-artifact@v4
+        with:
+          name: carnet-macos
+          path: src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+          if-no-files-found: error
+
   release:
     name: Publication
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: bundle
+    needs: [bundle, macos]
     runs-on: ubuntu-latest
     permissions:
       contents: write
