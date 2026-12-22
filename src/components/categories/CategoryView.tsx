@@ -1,97 +1,238 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { api } from "../../api";
-import type { AgendaEvent } from "../../api/types";
+import type { AgendaEvent, Occurrence, PageKind, Task } from "../../api/types";
 import { useAgenda } from "../../stores/agenda";
 import { useApp } from "../../stores/app";
 import { useCategories } from "../../stores/categories";
 import { displayTitle } from "../../stores/tree";
-import { dueLabel, parseLocal, dayLabel, timeLabel, hasTime } from "../agenda/dates";
-import { TaskCheck } from "../agenda/TasksView";
-import { Icon, kindIcon } from "../common/Icon";
-import { t as tl } from "../../i18n";
+import { addDays, dayLabel, dueLabel, hasTime, parseLocal, shortDate, taskGroup, timeLabel, toDateStr, toDateTimeStr } from "../agenda/dates";
+import { EventDialog, type EventTarget } from "../agenda/EventDialog";
+import { PRIORITY_LABELS, QuickAdd, TaskCheck, TaskDetail } from "../agenda/TasksView";
+import { Icon, kindIcon, type IconName } from "../common/Icon";
+import { relativeTime } from "../home/format";
+import { sortTodo, splitEvents, type DatedEvent } from "./categoryData";
+import { plural, t as tl } from "../../i18n";
+
+const KIND_LABELS: Record<PageKind, string> = {
+  document: tl("Page"),
+  database: tl("Base de données"),
+  drawing: tl("Dessin"),
+  mindmap: tl("Carte mentale"),
+  folder: tl("Dossier"),
+};
+
+/** Bloc de la page : titre, compteur, action à droite. */
+function Section({ icon, title, count, action, card, children }: { icon: IconName; title: string; count: number; action?: ReactNode; card?: boolean; children: ReactNode }) {
+  return (
+    <section className={`cat-section${card ? " card-look" : ""}`}>
+      <div className="cat-section-head">
+        <h2>
+          <Icon name={icon} size={15} /> {title} <span className="count">{count}</span>
+        </h2>
+        {action}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+/** Éléments terminés ou passés, repliés par défaut. */
+function Folded({ label, children }: { label: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button className="link-btn cat-fold" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <Icon name={open ? "chevronDown" : "chevronRight"} size={12} /> {label}
+      </button>
+      {open && children}
+    </>
+  );
+}
+
+function TaskLine({ task, selected, onOpen }: { task: Task; selected: boolean; onOpen: () => void }) {
+  const late = !task.done && taskGroup(task.due) === "overdue";
+  return (
+    <div className={`task-row${selected ? " selected" : ""}${task.done ? " is-done" : ""}`}>
+      <TaskCheck task={task} />
+      <button className="cat-line" onClick={onOpen}>
+        <span className="task-title">{task.title}</span>
+        <span className="task-meta">
+          {task.priority > 0 && (
+            <span className={`prio p${task.priority}`} title={tl("Priorité {0}", PRIORITY_LABELS[task.priority].toLowerCase())}>
+              {"!".repeat(task.priority)}
+            </span>
+          )}
+          {task.due && <span className={`task-due${late ? " late" : ""}`}>{dueLabel(task.due)}</span>}
+        </span>
+      </button>
+    </div>
+  );
+}
+
+function EventLine({ item, onOpen }: { item: DatedEvent; onOpen: () => void }) {
+  const { event, start } = item;
+  const d = parseLocal(start);
+  const [day, month] = shortDate(d).split(" ");
+  return (
+    <button className="cat-event" onClick={onOpen}>
+      <span className="cat-date" aria-hidden="true">
+        <strong>{day}</strong>
+        <span>{month}</span>
+      </span>
+      <span className="cat-event-text">
+        <span className="ellipsis">{event.title}</span>
+        <span className="muted small ellipsis">
+          {dayLabel(d)}
+          {hasTime(start) && ` · ${timeLabel(d)}`}
+          {event.location && ` · ${event.location}`}
+        </span>
+      </span>
+      {event.rrule && <Icon name="repeat" size={13} className="muted" />}
+    </button>
+  );
+}
 
 /** Tout ce qui porte une catégorie : pages, tâches, événements. */
 export function CategoryView({ id }: { id: string }) {
-  const { categories, byType, load } = useCategories();
-  const { pages, openPage, setView, fail } = useApp();
-  const { tasks, loadTasks } = useAgenda();
+  const { categories, byType, load, setItem } = useCategories();
+  const { pages, openPage, createPage, setView, fail } = useApp();
+  const { tasks, calendars, eventsVersion, loadTasks, loadCalendars } = useAgenda();
   const [events, setEvents] = useState<AgendaEvent[]>([]);
+  const [occurrences, setOccurrences] = useState<Occurrence[]>([]);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [dialog, setDialog] = useState<EventTarget | null>(null);
   const cat = categories.find((c) => c.id === id);
 
   useEffect(() => {
-    load();
+    setSelected(null);
     loadTasks();
-  }, [id, load, loadTasks]);
+    loadCalendars();
+  }, [id, loadTasks, loadCalendars]);
+  useEffect(() => {
+    load();
+  }, [id, eventsVersion, load]);
 
   const eventIds = Object.entries(byType.event).filter(([, ids]) => ids.includes(id)).map(([e]) => e);
   const key = eventIds.join(",");
   useEffect(() => {
-    Promise.all(eventIds.map((e) => api.eventGet(e).catch(() => null)))
-      .then((r) => setEvents((r.filter(Boolean) as AgendaEvent[]).sort((a, b) => a.start.localeCompare(b.start))))
+    let live = true;
+    const today = new Date();
+    Promise.all([
+      Promise.all(eventIds.map((e) => api.eventGet(e).catch(() => null))),
+      // Prochaine date des séries : on regarde un an devant.
+      eventIds.length ? api.agendaRange(toDateStr(today), toDateStr(addDays(today, 366))) : [],
+    ])
+      .then(([list, occ]) => {
+        if (!live) return;
+        setEvents(list.filter((e) => e !== null));
+        setOccurrences(occ);
+      })
       .catch(fail);
-  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+    return () => {
+      live = false;
+    };
+  }, [key, eventsVersion]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!cat) return <div className="empty-state"><p>{tl("Catégorie introuvable.")}</p></div>;
   const has = (t: "page" | "task", itemId: string) => (byType[t][itemId] ?? []).includes(id);
-  const catPages = pages.filter((p) => p.trashedAt === null && has("page", p.id));
+  const catPages = pages.filter((p) => p.trashedAt === null && has("page", p.id)).sort((a, b) => b.updatedAt - a.updatedAt);
   const catTasks = tasks.filter((t) => has("task", t.id));
+  const todo = sortTodo(catTasks.filter((t) => !t.done));
+  const done = catTasks.filter((t) => t.done).sort((a, b) => (b.completedAt ?? 0) - (a.completedAt ?? 0));
+  const { upcoming, past } = splitEvents(events, occurrences, new Set(calendars.filter((c) => c.visible).map((c) => c.id)));
+  const sel = catTasks.find((t) => t.id === selected);
+
+  const newPage = async () => {
+    const p = await createPage(null);
+    if (p) await setItem("page", p.id, [id]);
+  };
+  const newEvent = () => {
+    const start = new Date();
+    start.setHours(start.getHours() + 1, 0, 0, 0);
+    const end = new Date(start.getTime() + 3_600_000);
+    setDialog({ mode: "new", start: toDateTimeStr(start), end: toDateTimeStr(end), allDay: false });
+  };
+  const taskLine = (t: Task) => <TaskLine key={t.id} task={t} selected={t.id === selected} onOpen={() => setSelected(t.id)} />;
+  const eventLine = (x: DatedEvent) => <EventLine key={x.event.id} item={x} onOpen={() => setDialog({ mode: "edit", eventId: x.event.id, occurrence: x.start })} />;
 
   return (
-    <div className="agenda-page">
+    <div className={`agenda-page cat-page${sel ? " with-panel" : ""}`} style={{ ["--cat" as string]: cat.color }}>
       <header className="page-topbar">
         <nav className="crumbs">
           <span className="crumb current">{tl("Catégorie")}</span>
         </nav>
       </header>
       <div className="agenda-body">
-        <div className="agenda-head">
-          <h1 className="cat-title" style={{ ["--cat" as string]: cat.color }}>
-            <span className="cat-dot big" /> {cat.name}
-          </h1>
-          <button className="btn small ghost" onClick={() => setView({ kind: "settings", tab: "organisation" })}>
-            {tl("Gérer les catégories")}
+        <div className="cat-head">
+          <span className="cat-badge">
+            <Icon name="tag" size={22} />
+          </span>
+          <div className="cat-head-text">
+            <h1>{cat.name}</h1>
+            <p className="muted small">
+              {[
+                plural(catPages.length, "{0} page", "{0} pages"),
+                plural(todo.length, "{0} tâche à faire", "{0} tâches à faire"),
+                plural(upcoming.length, "{0} événement à venir", "{0} événements à venir"),
+              ].join(" · ")}
+            </p>
+          </div>
+          <button className="icon-btn" title={tl("Gérer les catégories")} aria-label={tl("Gérer les catégories")} onClick={() => setView({ kind: "settings", tab: "organisation" })}>
+            <Icon name="settings" size={16} />
           </button>
         </div>
-        <section className="task-group">
-          <h4 className="side-heading">{tl("Pages")} <span className="count">{catPages.length}</span></h4>
-          {catPages.length === 0 && <p className="muted small pad">{tl("Aucune page.")}</p>}
-          {catPages.map((p) => (
-            <button key={p.id} className="task-row cat-item" onClick={() => openPage(p.id)}>
-              <span className="tree-icon">{p.icon ?? <Icon name={kindIcon(p.kind)} size={15} />}</span>
-              <span className="task-title">{displayTitle(p)}</span>
-              {p.isLocked && <Icon name="lock" size={12} className="muted" />}
-            </button>
-          ))}
-        </section>
-        <section className="task-group">
-          <h4 className="side-heading">{tl("Tâches")} <span className="count">{catTasks.length}</span></h4>
-          {catTasks.length === 0 && <p className="muted small pad">{tl("Aucune tâche.")}</p>}
-          {catTasks.map((t) => (
-            <div key={t.id} className={`task-row${t.done ? " is-done" : ""}`} onClick={() => setView({ kind: "tasks" })}>
-              <TaskCheck task={t} />
-              <span className="task-title">{t.title}</span>
-              {t.due && <span className="task-meta">{dueLabel(t.due)}</span>}
-            </div>
-          ))}
-        </section>
-        <section className="task-group">
-          <h4 className="side-heading">{tl("Événements")} <span className="count">{events.length}</span></h4>
-          {events.length === 0 && <p className="muted small pad">{tl("Aucun événement.")}</p>}
-          {events.map((e) => {
-            const s = parseLocal(e.start);
-            return (
-              <div key={e.id} className="task-row" onClick={() => setView({ kind: "calendar" })}>
-                <Icon name={e.rrule ? "repeat" : "calendar"} size={14} className="muted" />
-                <span className="task-title">{e.title}</span>
-                <span className="task-meta">
-                  {dayLabel(s)}
-                  {hasTime(e.start) ? ` · ${timeLabel(s)}` : ""}
+
+        <Section icon="page" title={tl("Pages")} count={catPages.length}>
+          <div className="cat-pages">
+            {catPages.map((p) => (
+              <button key={p.id} className="cat-page-card" onClick={() => openPage(p.id)}>
+                <span className="cat-page-icon">{p.icon ?? <Icon name={kindIcon(p.kind)} size={17} />}</span>
+                <span className="cat-page-text">
+                  <span className="cat-page-title">
+                    <span className="ellipsis">{displayTitle(p)}</span>
+                    {p.isLocked && <Icon name="lock" size={12} className="muted" />}
+                  </span>
+                  <span className="muted small ellipsis">
+                    {KIND_LABELS[p.kind]} · {relativeTime(p.updatedAt)}
+                  </span>
                 </span>
-              </div>
-            );
-          })}
-        </section>
+              </button>
+            ))}
+            <button className="cat-page-card new" onClick={newPage}>
+              <span className="cat-page-icon">
+                <Icon name="plus" size={16} />
+              </span>
+              {tl("Nouvelle page")}
+            </button>
+          </div>
+        </Section>
+
+        <div className="cat-columns">
+          <Section card icon="tasks" title={tl("Tâches")} count={todo.length}>
+            <QuickAdd categoryId={id} />
+            {todo.length === 0 && <p className="muted small cat-empty">{done.length ? tl("Tout est fait.") : tl("Aucune tâche.")}</p>}
+            {todo.map(taskLine)}
+            {done.length > 0 && <Folded key={id} label={`${tl("Terminées")} (${done.length})`}>{done.map(taskLine)}</Folded>}
+          </Section>
+          <Section
+            card
+            icon="calendar"
+            title={tl("Événements")}
+            count={upcoming.length}
+            action={
+              <button className="icon-btn" title={tl("Nouvel événement")} aria-label={tl("Nouvel événement")} onClick={newEvent}>
+                <Icon name="plus" size={15} />
+              </button>
+            }
+          >
+            {upcoming.length === 0 && <p className="muted small cat-empty">{tl("Aucun événement à venir.")}</p>}
+            {upcoming.map(eventLine)}
+            {past.length > 0 && <Folded key={id} label={`${tl("Passés")} (${past.length})`}>{past.map(eventLine)}</Folded>}
+          </Section>
+        </div>
       </div>
+      {sel && <TaskDetail task={sel} onClose={() => setSelected(null)} />}
+      {dialog && <EventDialog target={dialog} categoryId={id} onClose={() => setDialog(null)} />}
     </div>
   );
 }

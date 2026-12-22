@@ -1,7 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { Icon, type IconName } from "./Icon";
 
 export interface MenuItem {
+  icon: IconName;
   label: string;
   onClick: () => void;
   danger?: boolean;
@@ -58,7 +60,8 @@ export function ContextMenu({ x, y, items, onClose }: { x: number; y: number; it
             it.onClick();
           }}
         >
-          {it.label}
+          <Icon name={it.icon} />
+          <span className="menu-label">{it.label}</span>
         </button>
       ))}
     </div>,

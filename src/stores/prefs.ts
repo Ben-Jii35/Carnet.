@@ -1,5 +1,6 @@
 // Préférences d'interface propres à cet ordinateur (barre latérale, accueil, démarrage).
 // Gardées dans le localStorage : elles ne voyagent pas avec le coffre.
+import { normalizeShortcuts, type ShortcutOverrides } from "./shortcuts";
 import { create } from "zustand";
 import type { IconName } from "../components/common/Icon";
 import { t } from "../i18n";
@@ -29,10 +30,10 @@ export interface SidebarModuleDef {
 
 /** Ordre par défaut, zone par zone. « Paramètres » reste toujours visible en bas. */
 export const SIDEBAR_MODULES: SidebarModuleDef[] = [
-  { id: "search", label: t("Rechercher"), icon: "search", zone: "top", hint: t("Palette de recherche (Ctrl K)") },
+  { id: "search", label: t("Rechercher"), icon: "search", zone: "top", hint: t("Palette de recherche") },
   { id: "new", label: t("Nouvelle page"), icon: "plus", zone: "top", hint: t("Création rapide, modèles et import") },
   { id: "home", label: t("Accueil"), icon: "home", zone: "top", hint: t("Tableau de bord du coffre") },
-  { id: "journal", label: t("Note du jour"), icon: "pen", zone: "top", hint: t("Ouvre la note d'aujourd'hui (Ctrl Maj J)") },
+  { id: "journal", label: t("Note du jour"), icon: "pen", zone: "top", hint: t("Ouvre la note d'aujourd'hui") },
   { id: "tasks", label: t("Tâches"), icon: "tasks", zone: "top", hint: t("Liste des tâches et compteur du jour") },
   { id: "calendar", label: t("Calendrier"), icon: "calendar", zone: "top", hint: t("Agenda mois, semaine et jour") },
   { id: "graph", label: t("Graphe"), icon: "graph", zone: "top", hint: t("Carte des liens entre les pages") },
@@ -120,7 +121,7 @@ export interface Prefs {
   reminders: Reminders;
   /** Typographie française à la frappe (guillemets, espaces insécables…). */
   typography: boolean;
-  /** Raccourci système (Ctrl Alt N) qui fait apparaître Carnet pour noter, même depuis une autre application. */
+  /** Raccourci système (Ctrl Alt N par défaut) qui fait apparaître Carnet pour noter, même depuis une autre application. */
   globalShortcut: boolean;
   /** Soulignement des fautes par le correcteur du système. */
   spellcheck: boolean;
@@ -128,6 +129,8 @@ export interface Prefs {
   typewriter: boolean;
   /** Réception des pages envoyées par l'extension de navigateur (serveur local, 127.0.0.1). */
   clipper: boolean;
+  /** Raccourcis clavier modifiés (Paramètres → Raccourcis clavier). */
+  shortcuts: ShortcutOverrides;
 }
 
 export const DEFAULT_PREFS: Prefs = {
@@ -146,6 +149,7 @@ export const DEFAULT_PREFS: Prefs = {
   spellcheck: true,
   typewriter: false,
   clipper: false,
+  shortcuts: {},
 };
 
 /** Applique l'apparence au document : couleur d'accent, taille du texte, largeur et police des pages. */
@@ -178,6 +182,7 @@ export function normalizePrefs(raw: unknown): Prefs {
     spellcheck?: unknown;
     typewriter?: unknown;
     clipper?: unknown;
+    shortcuts?: unknown;
   };
   const r = (raw && typeof raw === "object" ? raw : {}) as Loose;
   const sb = r.sidebar ?? {};
@@ -218,6 +223,7 @@ export function normalizePrefs(raw: unknown): Prefs {
     spellcheck: r.spellcheck !== false,
     typewriter: r.typewriter === true,
     clipper: r.clipper === true,
+    shortcuts: normalizeShortcuts(r.shortcuts),
   };
 }
 
@@ -268,14 +274,15 @@ interface PrefsStore extends Prefs {
   setSpellcheck: (on: boolean) => void;
   setTypewriter: (on: boolean) => void;
   setClipper: (on: boolean) => void;
+  setShortcuts: (s: ShortcutOverrides) => void;
 }
 
 export const usePrefs = create<PrefsStore>((set, get) => {
   const save = (patch: Partial<Prefs>) => {
     set(patch);
-    const { sidebar, homeHidden, startView, appearance, reminders, typography, globalShortcut, spellcheck, typewriter, clipper } = get();
+    const { sidebar, homeHidden, startView, appearance, reminders, typography, globalShortcut, spellcheck, typewriter, clipper, shortcuts } = get();
     try {
-      localStorage.setItem(KEY, JSON.stringify({ sidebar, homeHidden, startView, appearance, reminders, typography, globalShortcut, spellcheck, typewriter, clipper }));
+      localStorage.setItem(KEY, JSON.stringify({ sidebar, homeHidden, startView, appearance, reminders, typography, globalShortcut, spellcheck, typewriter, clipper, shortcuts }));
     } catch {
       /* stockage plein ou indisponible : la préférence reste pour la session */
     }
@@ -302,6 +309,7 @@ export const usePrefs = create<PrefsStore>((set, get) => {
     setSpellcheck: (spellcheck) => save({ spellcheck }),
     setTypewriter: (typewriter) => save({ typewriter }),
     setClipper: (clipper) => save({ clipper }),
+    setShortcuts: (shortcuts) => save({ shortcuts }),
   };
 });
 

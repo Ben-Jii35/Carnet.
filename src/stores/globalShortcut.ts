@@ -1,12 +1,10 @@
+import { currentBindings, shortcutLabel } from "./shortcutKeys";
+import { toAccelerator } from "./shortcuts";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { isRegistered, register, unregister } from "@tauri-apps/plugin-global-shortcut";
 import { useApp } from "./app";
 import { usePrefs } from "./prefs";
 import { t } from "../i18n";
-
-/** Raccourci système : fait apparaître Carnet et ouvre la palette, prête à créer une note ou une tâche. */
-export const GLOBAL_SHORTCUT = "CommandOrControl+Alt+N";
-export const GLOBAL_SHORTCUT_LABEL = "Ctrl Alt N";
 
 async function summon() {
   const w = getCurrentWindow();
@@ -20,21 +18,25 @@ async function summon() {
   if (useApp.getState().vault) useApp.getState().setSearchOpen(true);
 }
 
-let current = false;
+/** Raccourci enregistré auprès du système. */
+let current: string | null = null;
+let queue: Promise<unknown> = Promise.resolve();
 
-/** Enregistre ou retire le raccourci selon la préférence. Renvoie false si le système l'a refusé. */
-export async function syncGlobalShortcut(on = usePrefs.getState().globalShortcut): Promise<boolean> {
-  if (typeof window === "undefined" || !("__TAURI_INTERNALS__" in window)) return true;
+async function apply(): Promise<boolean> {
+  const combo = usePrefs.getState().globalShortcut ? currentBindings().global : null;
+  const wanted = combo && toAccelerator(combo);
+  if (wanted === current) return true;
   try {
-    if (on && !current) {
-      if (await isRegistered(GLOBAL_SHORTCUT)) await unregister(GLOBAL_SHORTCUT);
-      await register(GLOBAL_SHORTCUT, (e) => {
+    if (current) {
+      await unregister(current);
+      current = null;
+    }
+    if (wanted) {
+      if (await isRegistered(wanted)) await unregister(wanted);
+      await register(wanted, (e) => {
         if (e.state === "Pressed") void summon();
       });
-      current = true;
-    } else if (!on && current) {
-      await unregister(GLOBAL_SHORTCUT);
-      current = false;
+      current = wanted;
     }
     return true;
   } catch (e) {
@@ -43,13 +45,22 @@ export async function syncGlobalShortcut(on = usePrefs.getState().globalShortcut
   }
 }
 
+/** Raccourci système : fait apparaître Carnet et ouvre la palette. Suit les préférences ; renvoie false si le système l'a refusé. */
+export function syncGlobalShortcut(): Promise<boolean> {
+  if (typeof window === "undefined" || !("__TAURI_INTERNALS__" in window)) return Promise.resolve(true);
+  // L'un après l'autre : deux changements rapprochés ne doivent pas se croiser.
+  const next = queue.then(apply);
+  queue = next;
+  return next;
+}
+
 /** À appeler au démarrage : suit la préférence pendant toute la session. */
 export function startGlobalShortcut() {
   void syncGlobalShortcut();
   return usePrefs.subscribe((s, prev) => {
-    if (s.globalShortcut !== prev.globalShortcut)
-      void syncGlobalShortcut(s.globalShortcut).then((ok) => {
-        if (!ok) useApp.getState().toast(t("Impossible d'activer Ctrl Alt N : raccourci déjà pris par une autre application ?"), "error");
-      });
+    if (s.globalShortcut === prev.globalShortcut && s.shortcuts === prev.shortcuts) return;
+    void syncGlobalShortcut().then((ok) => {
+      if (!ok) useApp.getState().toast(t("Impossible d'activer {0} : raccourci déjà pris par une autre application ?", shortcutLabel("global") ?? ""), "error");
+    });
   });
 }

@@ -1,3 +1,4 @@
+import { withShortcut } from "../../stores/shortcutKeys";
 import { open } from "@tauri-apps/plugin-dialog";
 import { useState } from "react";
 import { api } from "../../api";
@@ -17,16 +18,17 @@ export function VaultSwitcher() {
   const items: MenuItem[] = [
     ...config.vaults
       .filter((v) => v.path !== vault.path)
-      .map((v) => ({ label: `↪ ${v.name}`, onClick: () => switchTo(v.path) })),
+      .map((v) => ({ icon: "archive" as const, label: v.name, onClick: () => switchTo(v.path) })),
     {
+      icon: "folder",
       label: t("Ouvrir un autre coffre…"),
       onClick: async () => {
         const dir = await open({ directory: true, title: t("Ouvrir un coffre Carnet") });
         if (typeof dir === "string") switchTo(dir);
       },
     },
-    { label: t("Créer un nouveau coffre…"), onClick: () => changeVault("create") },
-    { label: t("Gérer les coffres…"), onClick: () => changeVault() },
+    { icon: "plus", label: t("Créer un nouveau coffre…"), onClick: () => changeVault("create") },
+    { icon: "settings", label: t("Gérer les coffres…"), onClick: () => changeVault() },
   ];
 
   return (
@@ -44,7 +46,7 @@ export function VaultSwitcher() {
       </button>
       <button
         className="pin-btn"
-        title={sidebarPinned ? t("Replier la barre latérale (Ctrl \\)") : t("Épingler la barre latérale (Ctrl \\)")}
+        title={withShortcut(sidebarPinned ? t("Replier la barre latérale") : t("Épingler la barre latérale"), "sidebar")}
         onClick={toggleSidebar}
       >
         <Icon name="panelLeft" size={16} />

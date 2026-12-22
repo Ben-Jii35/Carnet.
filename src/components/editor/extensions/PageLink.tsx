@@ -208,10 +208,11 @@ function PageLinkView({ node, editor, getPos }: ReactNodeViewProps) {
     editor.chain().focus().insertContentAt({ from: pos, to: pos + node.nodeSize }, text).run();
   };
   const menuItems: MenuItem[] = [
-    ...(gone ? [] : [{ label: t("Ouvrir la page"), onClick: () => openPage(pageId) }]),
+    ...(gone ? [] : [{ icon: "page" as const, label: t("Ouvrir la page"), onClick: () => openPage(pageId) }]),
     ...(page && !gone
       ? [
           {
+            icon: "copy" as const,
             label: t("Copier le lien [[…]]"),
             onClick: () =>
               void navigator.clipboard
@@ -220,7 +221,7 @@ function PageLinkView({ node, editor, getPos }: ReactNodeViewProps) {
           },
         ]
       : []),
-    ...(editor.isEditable ? [{ label: t("Retirer le lien (garder le texte)"), onClick: unlink }] : []),
+    ...(editor.isEditable ? [{ icon: "unlink" as const, label: t("Retirer le lien (garder le texte)"), onClick: unlink }] : []),
   ];
   return (
     <NodeViewWrapper as="span" className={`page-link${gone ? " gone" : ""}`} contentEditable={false}>

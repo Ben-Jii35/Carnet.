@@ -23,6 +23,7 @@ import {
   type TextSize,
 } from "../../stores/prefs";
 import { testReminder } from "../../stores/reminders";
+import { BACKUP_UNITS, type BackupUnit, bestUnit, UNIT_MINUTES } from "../../stores/backupInterval";
 import { getTrashAuto, setTrashAuto, TRASH_AUTO_CHOICES } from "../../stores/trashAuto";
 import { Icon, type IconName } from "../common/Icon";
 import { AiSettings } from "./AiSettings";
@@ -33,17 +34,9 @@ import { exportVault } from "../../stores/vaultExport";
 import { openImportDialog } from "../common/ImportDialog";
 import { getJournalTemplate, setJournalTemplate } from "../../stores/journal";
 import { Confirm } from "../common/Modal";
-import { GLOBAL_SHORTCUT_LABEL } from "../../stores/globalShortcut";
+import { shortcutLabel, withShortcut } from "../../stores/shortcutKeys";
+import { ShortcutsSettings } from "./ShortcutsSettings";
 import { type LangPref, langPref, locale, setLangPref, t as tl } from "../../i18n";
-
-type Unit = "minutes" | "heures" | "jours";
-const UNIT_MIN: Record<Unit, number> = { minutes: 1, heures: 60, jours: 1440 };
-
-function splitInterval(min: number): { n: number; unit: Unit } {
-  if (min > 0 && min % 1440 === 0) return { n: min / 1440, unit: "jours" };
-  if (min > 0 && min % 60 === 0) return { n: min / 60, unit: "heures" };
-  return { n: min, unit: "minutes" };
-}
 
 const fmtDate = (ms: number) => new Date(ms).toLocaleString(locale());
 const fmtSize = (n: number) => (n < 1024 * 1024 ? `${Math.ceil(n / 1024)} Ko` : `${(n / 1024 / 1024).toFixed(1)} Mo`);
@@ -174,9 +167,9 @@ const SECTIONS: Section[] = [
     label: tl("Raccourcis clavier"),
     icon: "keyboard",
     group: "Application",
-    description: tl("Les raccourcis disponibles partout dans Carnet."),
-    keywords: tl("clavier touches ctrl commande"),
-    Component: Shortcuts,
+    description: tl("Choisis tes raccourcis pour chaque action."),
+    keywords: tl("clavier touches ctrl commande personnaliser modifier raccourci global"),
+    Component: ShortcutsSettings,
   },
   {
     id: "vault",
@@ -265,16 +258,17 @@ function Writing() {
         <input type="checkbox" checked={typewriter} onChange={(e) => setTypewriter(e.target.checked)} />
         {tl("Défilement machine à écrire en mode focus")}
       </label>
-      <p className="muted small">{tl("La ligne que tu écris reste au milieu de l'écran (mode focus : Ctrl Maj F).")}</p>
+      <p className="muted small">{withShortcut(tl("La ligne que tu écris reste au milieu de l'écran en mode focus"), "focus")}.</p>
     </section>
     <section className="card">
       <h3>{tl("Capture rapide")}</h3>
       <label className="check">
         <input type="checkbox" checked={globalShortcut} onChange={(e) => setGlobalShortcut(e.target.checked)} />
-        {tl("Raccourci global")} <kbd>{GLOBAL_SHORTCUT_LABEL}</kbd>
+        {tl("Raccourci global")} <kbd>{shortcutLabel("global") ?? tl("Aucun")}</kbd>
       </label>
       <p className="muted small">
-        {tl("Depuis n'importe quelle application, fait apparaître Carnet avec la palette ouverte : tape une note, une tâche ou une page, puis Entrée. Carnet doit être lancé.")}
+        {tl("Depuis n'importe quelle application, fait apparaître Carnet avec la palette ouverte : tape une note, une tâche ou une page, puis Entrée. Carnet doit être lancé.")}{" "}
+        {tl("Le raccourci se change dans Raccourcis clavier.")}
       </p>
     </section>
     </>
@@ -440,7 +434,7 @@ function SidebarSettings() {
         </label>
         <label className="check">
           <input type="checkbox" checked={!sidebarPinned} onChange={toggleSidebar} />
-          {tl("Replier la barre (elle apparaît au survol du bord gauche)")} <kbd>{tl("Ctrl \\")}</kbd>
+          {tl("Replier la barre (elle apparaît au survol du bord gauche)")} {shortcutLabel("sidebar") && <kbd>{shortcutLabel("sidebar")}</kbd>}
         </label>
         <div className="row">
           <button className="btn small ghost" onClick={resetSidebar}>
@@ -463,56 +457,6 @@ function HomeSettings() {
           {b.label}
         </label>
       ))}
-    </section>
-  );
-}
-
-const SHORTCUTS: [string, string][] = [
-  [tl("Ctrl K"), tl("Rechercher dans le coffre")],
-  [tl("Ctrl N"), tl("Nouvelle page")],
-  [tl("Ctrl ,"), tl("Ouvrir les paramètres")],
-  [tl("Ctrl /"), tl("Afficher ces raccourcis")],
-  [tl("Ctrl \\"), tl("Afficher ou replier la barre latérale")],
-  [tl("Ctrl J"), tl("Assistant IA sur la page")],
-  [tl("Ctrl Maj O"), tl("Sommaire et statistiques de la page")],
-  [tl("Ctrl F"), tl("Rechercher dans la page")],
-  [tl("Ctrl Maj V"), tl("Coller sans mise en forme")],
-  [tl("Ctrl Maj L"), tl("Lecture seule de la page (activer / désactiver)")],
-  [tl("Ctrl H"), tl("Rechercher et remplacer dans la page")],
-  [tl("Ctrl Maj F"), tl("Mode focus (Échap pour quitter)")],
-  [tl("Ctrl [ / Ctrl ]"), tl("Page précédente / suivante (aussi Alt ← / Alt → et boutons de la souris)")],
-  [tl("Ctrl Maj J"), tl("Note du jour")],
-  [tl("Ctrl Maj G"), tl("Graphe des pages")],
-  ["← → / A / M / S / N", tl("Calendrier : période précédente / suivante, aujourd'hui, mois, semaine, nouvel événement")],
-  ["↑ ↓ / Espace / Suppr / N", tl("Tâches : parcourir, cocher, supprimer, nouvelle tâche")],
-  ["/", tl("Menu des blocs dans l'éditeur")],
-  ["@", tl("Lier une autre page ou une date (@demain, @25 déc)")],
-  [":cafe", tl("Insérer un emoji")],
-  ["↑ ↓ → ← / F2", tl("Parcourir l'arborescence des pages, renommer")],
-  [tl("Ctrl + clic"), tl("Ouvrir un lien web dans le navigateur")],
-  [tl("Alt ↑ / Alt ↓"), tl("Monter / descendre le bloc ou l'élément de liste")],
-  [tl("Ctrl Maj D"), tl("Dupliquer le bloc")],
-  [tl("Ctrl Entrée"), tl("Cocher / décocher la case")],
-  [tl("Ctrl B / Ctrl I / Ctrl U"), tl("Gras, italique, souligné")],
-  [tl("Ctrl Maj H"), tl("Surligner la sélection")],
-  [tl("Ctrl E"), tl("Code dans le texte")],
-  [tl("Ctrl Z / Ctrl Y"), tl("Annuler / rétablir (carte mentale)")],
-];
-
-function Shortcuts() {
-  return (
-    <section className="card">
-      <ul className="shortcut-list">
-        {SHORTCUTS.map(([k, l]) => (
-          <li key={k}>
-            <span>{l}</span>
-            <span className="keys">
-              {k.split(" ").map((p, i) => (p === "/" && i > 0 ? <span key={i}> / </span> : <kbd key={i}>{p}</kbd>))}
-            </span>
-          </li>
-        ))}
-      </ul>
-      <p className="muted small">{tl("Sur macOS, Ctrl correspond à ⌘.")}</p>
     </section>
   );
 }
@@ -752,6 +696,8 @@ function PortabilitySection() {
 function BackupSection() {
   const { vault, setVault, fail, toast } = useApp();
   const [s, setS] = useState<BackupSettings | null>(vault?.settings.backup ?? null);
+  // Unité gardée à part : elle ne doit pas changer pendant la saisie du nombre.
+  const [unit, setUnit] = useState<BackupUnit>(() => bestUnit(s?.intervalMinutes ?? 0));
   const [list, setList] = useState<BackupEntry[]>([]);
   const [busy, setBusy] = useState(false);
   const [restoreTarget, setRestoreTarget] = useState<string | null>(null);
@@ -760,7 +706,7 @@ function BackupSection() {
   useEffect(() => void load(), [load]);
 
   if (!vault || !s) return null;
-  const iv = splitInterval(s.intervalMinutes);
+  const every = s.intervalMinutes / UNIT_MINUTES[unit];
 
   const save = (next: BackupSettings) => {
     setS(next);
@@ -828,16 +774,24 @@ function BackupSection() {
             type="number"
             min={0}
             className="narrow"
-            value={iv.n}
-            onChange={(e) => save({ ...s, intervalMinutes: Math.max(0, Number(e.target.value) || 0) * UNIT_MIN[iv.unit] })}
+            value={every}
+            aria-label={tl("Fréquence des sauvegardes")}
+            onChange={(e) => save({ ...s, intervalMinutes: Math.max(0, Math.round(Number(e.target.value)) || 0) * UNIT_MINUTES[unit] })}
           />
           <select
-            value={iv.unit}
-            onChange={(e) => save({ ...s, intervalMinutes: iv.n * UNIT_MIN[e.target.value as Unit] })}
+            value={unit}
+            aria-label={tl("Unité de la fréquence")}
+            onChange={(e) => {
+              const u = e.target.value as BackupUnit;
+              setUnit(u);
+              save({ ...s, intervalMinutes: every * UNIT_MINUTES[u] });
+            }}
           >
-            <option value="minutes">{tl("minutes")}</option>
-            <option value="heures">{tl("heures")}</option>
-            <option value="jours">{tl("jours")}</option>
+            {BACKUP_UNITS.map((u) => (
+              <option key={u} value={u}>
+                {tl(u)}
+              </option>
+            ))}
           </select>
           <span className="muted small">{tl("(0 = désactivé)")}</span>
         </div>

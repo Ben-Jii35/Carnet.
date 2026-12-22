@@ -1,9 +1,10 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
 /**
- * Intégration de la fenêtre au système : la barre de titre native suit le thème
- * de Carnet (Windows, GTK sous Linux, macOS) et, sous macOS, la barre est fondue
- * dans l'interface (feux tricolores au-dessus de la barre latérale).
+ * Intégration de la fenêtre : aucune barre de titre système. Sous Windows et
+ * Linux, la fenêtre est sans décor (`decorations: false`) et Carnet dessine ses
+ * boutons (voir `TitleBar`) ; sous macOS, les feux tricolores natifs se posent
+ * au-dessus de la barre latérale.
  */
 const inTauri = () => typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
@@ -21,6 +22,9 @@ export function initWindowChrome() {
   root.dataset.platform = detectPlatform();
   if (inTauri()) root.dataset.desktop = "";
 }
+
+/** Boutons de fenêtre dessinés par Carnet (partout sauf macOS). */
+export const hasCustomTitleBar = () => inTauri() && detectPlatform() !== "mac";
 
 const BG = { light: "#fbfaf7", dark: "#1d1e21" } as const;
 let last = "";

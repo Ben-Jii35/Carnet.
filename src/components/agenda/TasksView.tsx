@@ -12,6 +12,9 @@ import { addDays, dueLabel, GROUP_LABELS, hasTime, nextMonday, parseQuickTask, r
 import { ContextMenu, type MenuItem } from "../common/ContextMenu";
 import { t as tl } from "../../i18n";
 
+/** Préférence locale : montrer aussi les cases à cocher des pages. */
+const SHOW_ALL_KEY = "carnet.tasks.showAll";
+
 const GROUP_ORDER: TaskGroup[] = ["overdue", "today", "tomorrow", "week", "later", "none"];
 export const PRIORITY_LABELS = [tl("Aucune"), tl("Basse"), tl("Moyenne"), tl("Haute")];
 
@@ -49,14 +52,15 @@ export function taskMenuItems(task: Task): MenuItem[] {
   const { updateTask, deleteTask } = useAgenda.getState();
   const today = new Date();
   return [
-    { label: tl("Aujourd'hui"), onClick: () => void updateTask(task.id, { due: rescheduleDue(task.due, today) }) },
-    { label: tl("Demain"), onClick: () => void updateTask(task.id, { due: rescheduleDue(task.due, addDays(today, 1)) }) },
-    { label: tl("Lundi prochain"), onClick: () => void updateTask(task.id, { due: rescheduleDue(task.due, nextMonday(today)) }) },
-    ...(task.due ? [{ label: tl("Retirer l'échéance"), onClick: () => void updateTask(task.id, { due: null }) }] : []),
+    { icon: "sun", label: tl("Aujourd'hui"), onClick: () => void updateTask(task.id, { due: rescheduleDue(task.due, today) }) },
+    { icon: "arrowRight", label: tl("Demain"), onClick: () => void updateTask(task.id, { due: rescheduleDue(task.due, addDays(today, 1)) }) },
+    { icon: "calendar", label: tl("Lundi prochain"), onClick: () => void updateTask(task.id, { due: rescheduleDue(task.due, nextMonday(today)) }) },
+    ...(task.due ? [{ icon: "close" as const, label: tl("Retirer l'échéance"), onClick: () => void updateTask(task.id, { due: null }) }] : []),
     task.priority === 3
-      ? { label: tl("Retirer la priorité"), onClick: () => void updateTask(task.id, { priority: 0 }) }
-      : { label: tl("Priorité haute"), onClick: () => void updateTask(task.id, { priority: 3 }) },
+      ? { icon: "flag", label: tl("Retirer la priorité"), onClick: () => void updateTask(task.id, { priority: 0 }) }
+      : { icon: "flag", label: tl("Priorité haute"), onClick: () => void updateTask(task.id, { priority: 3 }) },
     {
+      icon: "copy",
       label: tl("Dupliquer"),
       onClick: () =>
         void useAgenda
@@ -65,9 +69,9 @@ export function taskMenuItems(task: Task): MenuItem[] {
           .then((t) => t && useApp.getState().toast(tl("Tâche dupliquée"))),
     },
     ...(task.pageId && useApp.getState().pages.some((p) => p.id === task.pageId && p.trashedAt === null)
-      ? [{ label: tl("Ouvrir la page liée"), onClick: () => useApp.getState().openPage(task.pageId!) }]
+      ? [{ icon: "page" as const, label: tl("Ouvrir la page liée"), onClick: () => useApp.getState().openPage(task.pageId!) }]
       : []),
-    { label: tl("Supprimer"), danger: true, onClick: () => void deleteTask(task.id) },
+    { icon: "trash", label: tl("Supprimer"), danger: true, onClick: () => void deleteTask(task.id) },
   ];
 }
 
@@ -346,6 +350,10 @@ export function TasksView() {
   const [filter, setFilter] = useState<string | null>(null);
   const tasks = filter ? allTasks.filter((t) => (byType.task[t.id] ?? []).includes(filter)) : allTasks;
   const [tab, setTab] = useState<"todo" | "done">("todo");
+  const [showAll, setShowAll] = useState(() => localStorage.getItem(SHOW_ALL_KEY) === "1");
+  const [boxCount, setBoxCount] = useState(0);
+  // Les cases des pages n'ont pas de catégorie : elles sortent de la liste dès qu'on filtre.
+  const withBoxes = showAll && !filter;
   const [selected, setSelected] = useState<string | null>(null);
   const [, tick] = useState(0);
   const ref = useRef<HTMLDivElement>(null);
@@ -427,7 +435,7 @@ export function TasksView() {
           <h1>{tl("Tâches")}</h1>
           <div className="segmented">
             <button className={tab === "todo" ? "on" : ""} onClick={() => setTab("todo")}>
-              {tl("À faire")} <span className="count">{todo.length}</span>
+              {tl("À faire")} <span className="count">{todo.length + (withBoxes ? boxCount : 0)}</span>
             </button>
             <button className={tab === "done" ? "on" : ""} onClick={() => setTab("done")}>
               {tl("Terminées")} <span className="count">{done.length}</span>
@@ -449,7 +457,22 @@ export function TasksView() {
         {tab === "todo" ? (
           <>
             <QuickAdd autoFocus categoryId={filter ?? undefined} />
-            {groups.length === 0 && <p className="muted pad">{tl("Rien à faire pour l'instant.")}</p>}
+            {!filter && (
+              <label className="switch-row" title={tl("Ajoute les cases à cocher écrites dans tes pages")}>
+                {tl("Afficher toutes les tâches")}
+                <input
+                  type="checkbox"
+                  role="switch"
+                  className="switch"
+                  checked={showAll}
+                  onChange={(e) => {
+                    localStorage.setItem(SHOW_ALL_KEY, e.target.checked ? "1" : "0");
+                    setShowAll(e.target.checked);
+                  }}
+                />
+              </label>
+            )}
+            {groups.length === 0 && !(withBoxes && boxCount > 0) && <p className="muted pad">{tl("Rien à faire pour l'instant.")}</p>}
             {groups.map(({ g, items }) => (
               <section key={g} className="task-group">
                 <h4 className={`side-heading${g === "overdue" ? " late" : ""}`}>
@@ -470,7 +493,7 @@ export function TasksView() {
                 ))}
               </section>
             ))}
-            {!filter && <PageCheckboxes />}
+            {withBoxes && <PageCheckboxes onCount={setBoxCount} />}
           </>
         ) : (
           <>

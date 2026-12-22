@@ -63,6 +63,9 @@
     if (i % 10 === 0) parent = p.id;
     content.set(p.id, { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: `Note ${i} sur les abeilles et le jardin.` }] }] });
   }
+  const events = [...(seed.events || [])];
+  const assign = { page: {}, task: {}, event: { ...seed.assign?.event } };
+  for (const p of pages.values()) if (seed.assign?.page?.[p.title]) assign.page[p.id] = seed.assign.page[p.title];
   const touch = (pid, patch) => {
     const p = pages.get(pid);
     if (!p) throw `page ${pid} introuvable`;
@@ -126,13 +129,30 @@
     },
     trash_list: () => ({ pages: [...pages.values()].filter((p) => p.trashedAt), files: [] }),
     tasks_list: () => tasks,
+    page_checkboxes: () => window.__CARNET_SEED__?.checkboxes ?? [],
     task_create: ({ task }) => {
       const t = { id: id(), parentId: null, position: tasks.length, createdAt: now(), updatedAt: now(), doneAt: null, ...task };
       tasks.push(t);
       return t;
     },
+    backup_settings_set: ({ settings }) => {
+      current.settings.backup = settings;
+      return current;
+    },
     lock_status: () => ({ unlocked: [], autoLockMinutes: 10 }),
     lock_hint: () => null,
+    task_update: ({ id: tid, task }) => Object.assign(tasks.find((t) => t.id === tid), task),
+    // `seed.categories`, `seed.events`, `seed.calendars`, `seed.assign` ({ page: { titre: [ids] }, event: { id: [ids] } }).
+    categories_list: () => seed.categories || [],
+    calendars_list: () => seed.calendars || [],
+    categories_assignments: ({ itemType }) => assign[itemType],
+    item_categories_set: ({ itemType, itemId, ids }) => void (assign[itemType][itemId] = ids),
+    event_get: ({ id: eid }) => events.find((e) => e.id === eid),
+    event_create: ({ event }) => {
+      const e = { id: id(), uid: id(), recurrenceId: "", exdates: [], ...event };
+      events.push(e);
+      return e;
+    },
     // `seed.aiReplies` : réponses successives du modèle ; les requêtes reçues sont dans `__carnetAi`.
     ai_providers: () =>
       seed.aiReplies
@@ -142,7 +162,6 @@
       (window.__carnetAi ||= []).push(request);
       return seed.aiReplies.shift() ?? "";
     },
-    categories_assignments: () => ({}),
     page_property_values: () => ({}),
     clipper_status: () => false,
     "plugin:event|listen": ({ event, handler }) => {
@@ -154,7 +173,7 @@
     "plugin:dialog|save": () => null,
     "plugin:notification|is_permission_granted": () => false,
   };
-  const LISTS = new Set("pages_list page_backlinks page_unlinked_mentions page_checkboxes page_links_all versions_list ai_models tasks_list calendars_list agenda_range categories_list page_properties_list search backup_list".split(" "));
+  const LISTS = new Set("pages_list page_backlinks page_unlinked_mentions page_links_all versions_list ai_models tasks_list calendars_list agenda_range categories_list page_properties_list search backup_list".split(" "));
   const calls = [];
   window.__carnetCalls = calls;
   window.__TAURI_INTERNALS__ = {
