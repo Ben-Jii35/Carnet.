@@ -37,19 +37,20 @@ Carnet garde tout sur ton ordinateur : pas de compte, pas de cloud, pas d'abonne
 - **Tes modèles**, avec aperçu, plus la note du jour et la revue de la semaine.
 
 **S'organiser**
-- **Accueil** : capture rapide en langage naturel (« Appeler Léa demain 14h », « Sport tous les lundis »), agenda, note du jour.
-- **Tâches et calendrier** : sous-tâches, répétitions, rappels, fichiers `.ics`. Carnet peut rester actif en arrière-plan pour les rappels.
-- **Bases de données** : tableau, kanban, liste, galerie, calendrier. Colonnes réglables et déplaçables, sélection multiple, `Ctrl Z`, recherche, import et export CSV.
+- **Accueil** : capture rapide en langage naturel (« Appeler Léa demain 14h », « Sport tous les lundis »), agenda de la semaine, aperçu de la note du jour.
+- **Tâches et calendrier** : sous-tâches, répétitions, rappels, fichiers `.ics`.
+- **Bases de données** : tableau, kanban, liste, galerie, calendrier. Formules simples (`[Prix] * [Quantité]`), totaux par colonne, colonnes redimensionnables, sélection de plusieurs lignes, `Ctrl Z`, import et export CSV. `Ctrl K` cherche aussi dans leurs colonnes.
 - **Cartes mentales et dessins** (Excalidraw).
 
 **Garder la main**
 - **Pages verrouillées**, chiffrées sur le disque (Argon2id + XChaCha20-Poly1305). Le titre et l'icône restent visibles, et les sauvegardes faites avant le verrouillage gardent la version en clair.
-- **Sauvegardes** automatiques, de toutes les heures à tous les X mois.
+- **Sauvegardes** automatiques, de toutes les heures à tous les X mois, avec une alerte si l'une échoue.
 - **Import** Notion, Obsidian, Markdown, CSV ; **export** Markdown, HTML, PDF, CSV.
 - **[Web clipper](clipper/README.md)** pour Firefox, Chrome, Edge et Brave : l'article part droit dans Carnet, sans passer par internet.
 - **Tout au clavier** avec `Ctrl K`, raccourcis personnalisables, thème sombre, interface en français ou en anglais.
 - **Assistant IA** optionnel (Anthropic, OpenAI, Mistral ou modèle local) : discute avec lui, il modifie la page, même si tu passes à autre chose pendant qu'il travaille. Les pages verrouillées ne lui sont jamais envoyées.
-- Carnet te prévient quand une nouvelle version est disponible.
+- **Toujours là** : fermer la fenêtre laisse Carnet actif, avec une icône près de l'horloge. Les rappels sonnent, les sauvegardes et l'IA continuent. On peut revenir à une vraie fermeture dans Paramètres → Général.
+- Les nouvelles versions sont signalées dans la barre latérale (vérification désactivable, rien de tes notes n'est envoyé).
 
 <table>
   <tr>
@@ -59,6 +60,10 @@ Carnet garde tout sur ton ordinateur : pas de compte, pas de cloud, pas d'abonne
   <tr>
     <td><img src="docs/screenshots/10-base-kanban.jpg" alt="Base de données en kanban"></td>
     <td><img src="docs/screenshots/11-carte-mentale.jpg" alt="Carte mentale"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/04-note-du-jour.jpg" alt="Note du jour"></td>
+    <td><img src="docs/screenshots/02-accueil-sombre.jpg" alt="Accueil en thème sombre"></td>
   </tr>
 </table>
 
