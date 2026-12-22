@@ -13,12 +13,22 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ### Ajouté
 
+- **`Ctrl Z` dans les bases de données** (`Ctrl Maj Z` pour rétablir) : valeurs, noms, lignes, propriétés, filtres et vues, y compris une propriété supprimée avec ses valeurs. L'historique dure jusqu'à la fermeture de Carnet.
+- **Sélection de plusieurs lignes** dans un tableau : cases à gauche des noms, `Maj` + clic pour une plage. Change une propriété sur toutes d'un coup, ou mets-les à la corbeille (`Suppr`).
+- **Colonnes redimensionnables** : glisse le bord d'un en-tête. Un double-clic revient à la largeur automatique. Les largeurs sont gardées par vue.
+- Alerte quand une sauvegarde automatique échoue, avec la raison et un bouton « Réessayer ». Elle reste jusqu'à la prochaine sauvegarde réussie. Un échec à la fermeture s'affiche au lancement suivant.
+- `Ctrl K` cherche aussi dans les colonnes des bases de données : textes, nombres, dates, liens, choix et pages liées.
 - **L'IA continue en arrière-plan** : changer de page, fermer le panneau ou réduire la fenêtre n'interrompt plus une demande. Un repère en bas de la fenêtre montre qu'elle tourne, permet de l'arrêter, puis ramène à la réponse d'un clic. Les modifications vont toujours dans la page d'où part la demande, sans toucher à ce que tu y as écrit entre-temps. Quitter Carnet ou changer de coffre arrête les demandes en cours.
 - **Icônes au trait pour les pages**, en plus des emojis, avec la couleur de ton choix. Elles s'affichent partout où la page apparaît.
 - Sélecteur d'icônes : environ 250 icônes au lieu de 48, rangées par groupe, avec une recherche. Il est commun aux pages, aux catégories et aux propriétés.
 - Environ 1 500 emojis au lieu de 120, avec recherche en français et en anglais.
 - Deux fois plus de couleurs pour les catégories, les propriétés et les calendriers, et une couleur libre.
 - Menu « / » : un aperçu montre le bloc choisi, tel qu'il apparaîtra dans la page.
+- **Blocs côte à côte** : « / » puis « 2 colonnes » ou « 3 colonnes », ou glisser un bloc au bord droit d'un autre (4 colonnes au plus). La largeur se règle en tirant l'espace entre deux colonnes. Les exports Markdown et HTML gardent les colonnes. Dans une fenêtre étroite, elles s'empilent. Une version plus ancienne de Carnet ne connaît pas ces blocs : n'y ouvre pas une page qui en contient.
+- **Formules plus simples** dans les bases de données : écris `[Prix] * [Quantité]`, `si(…)`, `arrondi(…)`, `joursEntre(…)`. L'éditeur propose des exemples faits avec tes colonnes, les propriétés à cliquer, et montre le résultat pendant la saisie. L'ancienne écriture (`prop("Prix")`) marche toujours.
+- **Totaux** au bas des colonnes d'un tableau (« Calculer ») : somme, moyenne, médiane, minimum, maximum, cases cochées, cellules remplies… avec un sous-total par groupe. Ils suivent les filtres et la recherche.
+- Résultat d'une formule en euros ou en pourcentage, et filtres adaptés à ce résultat (nombre, date, case).
+- « + » au bout des colonnes demande le type de la propriété et ouvre ses réglages.
 
 ### Amélioré
 
@@ -29,9 +39,19 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ### Corrigé
 
+- Un même coffre ne peut plus être ouvert deux fois en même temps. Relancer Carnet ramène la fenêtre déjà ouverte.
+- Un dossier de sauvegarde introuvable (clé USB retirée) est signalé au lieu d'être recréé ailleurs.
 - Menu « / » : « Sous-page » manquait dans la liste.
 - Menu « / » : une souris immobile ne change plus le bloc choisi au clavier.
+- Accueil : « Rechercher » et « Note du jour » n'y sont plus en double. Leurs boutons ne reviennent que si la barre latérale est repliée ou les masque.
+- Paramètres : les champs des sauvegardes sont alignés avec celui de la corbeille.
+- Graphe : les icônes au trait et leur couleur s'affichent devant les titres, comme les emojis.
+- Correcteur : le menu des corrections ne cache plus la ligne du mot souligné.
 - Paramètres : les libellés ne passent plus sur deux lignes contre leur champ (« Vider automatiquement »), et les champs sont alignés d'une carte à l'autre. En fenêtre étroite, le libellé passe au-dessus du champ et les boutons ne débordent plus de la carte.
+- Renommer une propriété ne casse plus les formules qui l'utilisent.
+- Une formule fausse affiche « Erreur » et sa raison au survol, au lieu d'une cellule vide.
+- `today()` donne la date locale, même juste après minuit.
+- L'assistant IA connaît les formules et les totaux des bases, et explique comment s'en servir.
 
 ## [1.2.0] — 2026-12-22
 

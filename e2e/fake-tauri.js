@@ -19,6 +19,8 @@
   const config = seed.firstRun
     ? { vaults: [], lastVault: null, theme: "light" }
     : { vaults: [{ path: vault.path, name: vault.name, lastOpened: now() }], lastVault: vault.path, theme: "light" };
+  if (seed.backupFailure) config.backupFailure = { vaultPath: vault.path, message: seed.backupFailure, at: 1 };
+  if (seed.backupFailure) vault.settings.backup.enabled = true;
   let current = seed.firstRun ? null : vault;
   const known = (v) => {
     config.vaults = [{ path: v.path, name: v.name, lastOpened: now() }, ...config.vaults.filter((k) => k.path !== v.path)];
@@ -70,6 +72,7 @@
   const values = {};
   const assign = { page: {}, task: {}, event: { ...seed.assign?.event } };
   for (const p of pages.values()) if (seed.assign?.page?.[p.title]) assign.page[p.id] = seed.assign.page[p.title];
+  for (const p of pages.values()) if (seed.icons?.[p.title]) p.icon = seed.icons[p.title];
   const touch = (pid, patch) => {
     const p = pages.get(pid);
     if (!p) throw `page ${pid} introuvable`;
@@ -138,6 +141,10 @@
       const t = { id: id(), parentId: null, position: tasks.length, createdAt: now(), updatedAt: now(), doneAt: null, ...task };
       tasks.push(t);
       return t;
+    },
+    backup_now: () => {
+      config.backupFailure = null;
+      return { fileName: "carnet.zip", path: "/tmp/carnet.zip", size: 1, createdAt: now() };
     },
     backup_settings_set: ({ settings }) => {
       current.settings.backup = settings;
@@ -208,7 +215,19 @@
       databases.set(page.id, { page, properties: [status], views: [{ id: id(), databaseId: page.id, name: "Tableau", type: "table", config: {}, position: 1 }], rows: [] });
       return databases.get(page.id);
     },
-    db_get: ({ id: did }) => databases.get(did),
+    db_get: ({ id: did }) => {
+      const d = databases.get(did);
+      return { ...d, rows: d.rows.filter((r) => pages.get(r.page.id).trashedAt === null).map((r) => ({ ...r, page: pages.get(r.page.id) })) };
+    },
+    db_add_property: ({ databaseId, name, kind, options }) => {
+      const d = databases.get(databaseId);
+      const p = { id: id(), databaseId, name, type: kind, options, position: d.properties.length + 1 };
+      d.properties.push(p);
+      return p;
+    },
+    db_update_property: ({ id: pid, name, kind, options }) => {
+      for (const d of databases.values()) for (const p of d.properties) if (p.id === pid) Object.assign(p, { name, type: kind, options });
+    },
     db_add_view: ({ databaseId, name, kind, config: c }) => {
       const v = { id: id(), databaseId, name, type: kind, config: c, position: 2 };
       databases.get(databaseId).views.push(v);
@@ -224,6 +243,21 @@
     },
     db_set_value: ({ pageId, propertyId, value }) => {
       for (const d of databases.values()) for (const r of d.rows) if (r.page.id === pageId) r.values[propertyId] = value;
+    },
+    db_set_values: ({ propertyId, values }) => {
+      for (const d of databases.values()) for (const r of d.rows) if (r.page.id in values) r.values[propertyId] = values[r.page.id] ?? undefined;
+    },
+    db_delete_property: ({ id: pid }) => {
+      for (const d of databases.values()) {
+        if (!d.properties.some((p) => p.id === pid)) continue;
+        d.properties = d.properties.filter((p) => p.id !== pid);
+        for (const r of d.rows) delete r.values[pid];
+      }
+    },
+    db_restore_property: ({ property: p, values }) => {
+      const d = databases.get(p.databaseId);
+      d.properties = [...d.properties.filter((x) => x.id !== p.id), p].sort((a, b) => a.position - b.position);
+      for (const r of d.rows) r.values[p.id] = values[r.page.id];
     },
     db_row_of: ({ pageId }) => {
       for (const d of databases.values()) for (const row of d.rows) if (row.page.id === pageId) return { properties: d.properties, row };

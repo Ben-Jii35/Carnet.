@@ -3,7 +3,7 @@
 
 use crate::db;
 use crate::error::{AppError, Result};
-use crate::vault::{Vault, CONFIG_FILE, DB_FILE, FILES_DIR};
+use crate::vault::{Vault, BACKUPS_DIR, CONFIG_FILE, DB_FILE, FILES_DIR};
 use rusqlite::backup::Backup;
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
@@ -56,6 +56,10 @@ pub fn snapshot_db(conn: &Connection, dest: &Path) -> Result<()> {
 /// Crée une sauvegarde puis applique la rotation. Renvoie l'archive créée.
 pub fn create(vault: &Vault) -> Result<BackupEntry> {
     let dir = vault.backup_dir();
+    // Dossier choisi mais absent (clé USB retirée) : ne pas le recréer ailleurs en silence.
+    if dir != vault.root.join(BACKUPS_DIR) && !dir.is_dir() {
+        return Err(AppError::Invalid(format!("Le dossier des sauvegardes est introuvable : {}", dir.display())));
+    }
     fs::create_dir_all(&dir)?;
     let now = chrono::Local::now();
     let mut name = format!("{}{}.zip", prefix(vault), now.format("%Y%m%d-%H%M%S"));

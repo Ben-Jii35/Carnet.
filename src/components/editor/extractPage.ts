@@ -1,5 +1,6 @@
 import type { Editor, JSONContent } from "@tiptap/core";
 import { api } from "../../api";
+import { unwrapSingleColumns } from "./extensions/Columns";
 import { useApp } from "../../stores/app";
 import { t as tl } from "../../i18n";
 
@@ -28,7 +29,7 @@ export async function extractSelectionToPage(editor: Editor, pageId: string) {
   const { from, to, empty } = state.selection;
   if (empty) return;
   const title = extractTitle(state.doc.textBetween(from, to, "\n")) || tl("Sans titre");
-  const content = dropTitleBlock(state.selection.content().content.toJSON() as JSONContent[], title);
+  const content = dropTitleBlock(unwrapSingleColumns(state.selection.content().content.toJSON() as JSONContent[]), title);
   const app = useApp.getState();
   try {
     const page = await api.pageCreate(pageId, title);

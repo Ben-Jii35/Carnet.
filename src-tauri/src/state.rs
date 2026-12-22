@@ -1,6 +1,6 @@
 //! État partagé de l'application et planificateur de sauvegardes.
 
-use crate::app_config::AppConfig;
+use crate::app_config::{AppConfig, BackupFailure};
 use crate::backup;
 use crate::error::{AppError, Result};
 use crate::vault::Vault;
@@ -47,6 +47,30 @@ impl AppState {
     }
 }
 
+/// Note le résultat d'une sauvegarde du coffre `path`. Renvoie vrai si l'état a changé
+/// (premier échec, autre message ou retour à la normale) : l'interface est alors prévenue.
+pub fn note_backup(state: &AppState, path: &str, error: Option<String>) -> bool {
+    let Ok(mut c) = state.config.lock() else { return false };
+    let known = c.backup_failure.as_ref().filter(|f| f.vault_path == path).map(|f| f.message.clone());
+    if known == error {
+        return false;
+    }
+    c.backup_failure =
+        error.map(|message| BackupFailure { vault_path: path.into(), message, at: crate::util::now_ms() });
+    drop(c);
+    if let Err(e) = state.save_config() {
+        log::error!("État des sauvegardes non enregistré : {e}");
+    }
+    true
+}
+
+/// Envoie à l'interface l'échec en cours, ou `null` quand tout va bien.
+pub fn emit_backup(state: &AppState, app: &tauri::AppHandle) {
+    use tauri::Emitter;
+    let failure = state.config.lock().ok().and_then(|c| c.backup_failure.clone());
+    let _ = app.emit("backup-status", failure);
+}
+
 /// Vrai si l'intervalle est écoulé, sans sauvegarde connue, ou si l'horloge a reculé.
 fn is_due(last: Option<i64>, now: i64, interval_minutes: u64) -> bool {
     let interval_ms = i64::try_from(interval_minutes).unwrap_or(i64::MAX).saturating_mul(60_000);
@@ -76,15 +100,26 @@ pub fn backup_if_due(state: &AppState) -> Result<bool> {
 }
 
 /// Thread de fond qui vérifie chaque minute si une sauvegarde est due.
-pub fn spawn_scheduler(state: Arc<AppState>) {
+pub fn spawn_scheduler(state: Arc<AppState>, app: tauri::AppHandle) {
     std::thread::Builder::new()
         .name("carnet-backup".into())
         .spawn(move || loop {
             std::thread::sleep(Duration::from_secs(60));
-            match backup_if_due(&state) {
-                Ok(true) => log::info!("Sauvegarde automatique effectuée"),
-                Ok(false) | Err(AppError::NoVault) => {}
-                Err(e) => log::error!("Sauvegarde automatique échouée : {e}"),
+            let Ok(path) = state.with_vault(|v| Ok(v.info().path)) else { continue };
+            let changed = match backup_if_due(&state) {
+                Ok(true) => {
+                    log::info!("Sauvegarde automatique effectuée");
+                    note_backup(&state, &path, None)
+                }
+                Ok(false) | Err(AppError::NoVault) => false,
+                // Nouvel essai à la minute suivante : la date de dernière sauvegarde n'a pas bougé.
+                Err(e) => {
+                    log::error!("Sauvegarde automatique échouée : {e}");
+                    note_backup(&state, &path, Some(e.to_string()))
+                }
+            };
+            if changed {
+                emit_backup(&state, &app);
             }
         })
         .expect("thread de sauvegarde");

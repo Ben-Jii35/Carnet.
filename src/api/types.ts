@@ -56,6 +56,14 @@ export interface AppConfig {
   askOnStart?: boolean;
   /** Dictionnaire personnel du correcteur. */
   spellWords?: string[];
+  /** Dernière sauvegarde automatique manquée ; effacée à la prochaine réussie. */
+  backupFailure?: BackupFailure | null;
+}
+
+export interface BackupFailure {
+  vaultPath: string;
+  message: string;
+  at: number;
 }
 
 export interface Bootstrap {
@@ -126,7 +134,7 @@ export interface PropertyOptions {
   choices?: Choice[];
   databaseId?: string; // relation
   expression?: string; // formule
-  format?: "number" | "percent" | "euro";
+  format?: "number" | "percent" | "euro"; // nombre et formule
 }
 
 export interface Property {
@@ -159,6 +167,10 @@ export interface ViewConfig {
   hidden?: string[];
   /** Ordre des colonnes du kanban, par propriété de regroupement (clés de `Group`). */
   columnOrder?: Record<string, string[]>;
+  /** Largeur des colonnes du tableau en pixels, par propriété (« title » pour le nom). Absente : automatique. */
+  widths?: Record<string, number>;
+  /** Calcul affiché au bas de chaque colonne du tableau, par propriété (`TotalKind`). */
+  totals?: Record<string, string>;
 }
 
 export interface DbView {
