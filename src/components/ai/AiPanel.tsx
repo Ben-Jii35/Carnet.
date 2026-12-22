@@ -8,6 +8,7 @@ import { Icon } from "../common/Icon";
 import { flush } from "../editor/autosave";
 import { markdownToDoc } from "../editor/markdown";
 import { outlineToMindmap } from "../mindmap/model";
+import { AiChat } from "./AiChat";
 import { t } from "../../i18n";
 
 const LANGUAGES = ["anglais", "espagnol", "allemand", "italien", "portugais", "français"];
@@ -30,10 +31,12 @@ export function AiPanel({
   page,
   editor,
   onClose,
+  onRename,
 }: {
   page: PageMeta;
   editor: CoreEditor | null;
   onClose: () => void;
+  onRename: (title: string) => void;
 }) {
   const { setView, upsertPage, openPage, toast, fail } = useApp();
   const [providers, setProviders] = useState<AiProviders | null>(null);
@@ -47,6 +50,9 @@ export function AiPanel({
   const [lastAction, setLastAction] = useState<Action | null>(null);
   const outRef = useRef<HTMLDivElement>(null);
   const locked = page.isLocked;
+  // La conversation modifie le texte de la page : pages de texte seulement.
+  const canChat = !locked && page.kind === "document";
+  const [tab, setTab] = useState<"chat" | "tools">("chat");
   const pageActionsAllowed = !locked && page.kind !== "database" && page.kind !== "folder";
 
   useEffect(() => {
@@ -163,6 +169,19 @@ export function AiPanel({
         </div>
       ) : (
         <>
+          {canChat && (
+            <div className="ai-tabs" role="group" aria-label={t("Assistant IA")}>
+              {(["chat", "tools"] as const).map((k) => (
+                <button key={k} className={`chip${tab === k ? " on" : ""}`} aria-pressed={tab === k} onClick={() => setTab(k)}>
+                  {k === "chat" ? t("Discuter") : t("Outils")}
+                </button>
+              ))}
+            </div>
+          )}
+          {canChat && tab === "chat" ? (
+            <AiChat page={page} editor={editor} provider={active} onRename={onRename} />
+          ) : (
+        <>
           {locked && (
             <p className="ai-locked">
               <Icon name="lock" size={13} /> {t("Cette page est verrouillée : son contenu n'est jamais envoyé à l'IA.")}
@@ -255,6 +274,8 @@ export function AiPanel({
                 {t("Copier")}
               </button>
             </div>
+          )}
+        </>
           )}
         </>
       )}

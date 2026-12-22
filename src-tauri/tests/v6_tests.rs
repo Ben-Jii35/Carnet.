@@ -1,6 +1,6 @@
 //! Tests V6 : assistant IA. Point central : une page verrouillée n'est jamais envoyée.
 
-use carnet_lib::ai::{self, client, AiRequest, Provider, ProviderKind, Task};
+use carnet_lib::ai::{self, client, AiRequest, Provider, ProviderKind, Role, Task, Turn};
 use carnet_lib::crypto::KdfParams;
 use carnet_lib::{locked, pages, vault::Vault};
 use serde_json::json;
@@ -21,6 +21,10 @@ fn doc(text: &str) -> serde_json::Value {
 
 fn req(task: Task, page: Option<&str>, selection: Option<&str>) -> AiRequest {
     AiRequest { task, page_id: page.map(String::from), selection: selection.map(String::from) }
+}
+
+fn chat(turns: &[(Role, &str)], blocks: Option<(usize, usize)>) -> Task {
+    Task::Chat { messages: turns.iter().map(|(role, t)| Turn { role: *role, text: t.to_string() }).collect(), blocks }
 }
 
 #[test]
@@ -44,7 +48,7 @@ fn locked_pages_are_never_sent() {
     pages::save_content(&mut v.conn, &p.id, &doc("secret médical")).unwrap();
     locked::enable(&mut v, &p.id, "mot de passe long", None, FAST).unwrap();
     // Même déverrouillée pour la session, la page est refusée.
-    for task in [Task::Summarize, Task::Continue, Task::Mindmap, Task::Ask { question: "?".into() }] {
+    for task in [Task::Summarize, Task::Continue, Task::Mindmap, Task::Ask { question: "?".into() }, chat(&[(Role::User, "?")], None)] {
         let e = ai::build_prompt(&v.conn, &req(task, Some(&p.id), None)).unwrap_err();
         assert_eq!(e.to_string(), "Les pages verrouillées ne sont jamais envoyées à l'IA.");
     }
@@ -114,7 +118,7 @@ async fn streams_from_a_local_openai_compatible_server() {
         "data: {\"choices\":[{\"delta\":{\"role\":\"assistant\"}}]}\n\ndata: {\"choices\":[{\"delta\":{\"content\":\"Bon\"}}]}\n\ndata: {\"choices\":[{\"delta\":{\"content\":\"jour\"}}]}\n\ndata: [DONE]\n\n",
     );
     let p = Provider { id: "x".into(), kind: ProviderKind::Ollama, name: "Ollama".into(), base_url: url, model: "llama3.2".into() };
-    let prompt = ai::Prompt { system: "sys".into(), user: "salut".into() };
+    let prompt = ai::Prompt { system: "sys".into(), user: "salut".into(), ..Default::default() };
     let mut chunks = Vec::new();
     let out = client::stream(&p, None, &prompt, |d| chunks.push(d.to_string())).await.unwrap();
     assert_eq!(out, "Bonjour");
@@ -128,7 +132,7 @@ async fn streams_from_a_local_openai_compatible_server() {
 #[tokio::test(flavor = "current_thread")]
 async fn online_providers_require_a_key() {
     let p = Provider { id: "y".into(), kind: ProviderKind::Openai, name: "OpenAI".into(), base_url: "https://api.openai.com/v1".into(), model: "m".into() };
-    let prompt = ai::Prompt { system: String::new(), user: String::new() };
+    let prompt = ai::Prompt { system: String::new(), user: String::new(), ..Default::default() };
     assert!(client::stream(&p, None, &prompt, |_| {}).await.unwrap_err().contains("Clé API manquante"));
 }
 
@@ -145,7 +149,7 @@ async fn streams_through_the_anthropic_sdk() {
     ));
     let base = url.trim_end_matches("/v1").to_string();
     let p = Provider { id: "a".into(), kind: ProviderKind::Anthropic, name: "Anthropic".into(), base_url: base, model: "claude-opus-5-5".into() };
-    let prompt = ai::Prompt { system: "sys".into(), user: "texte".into() };
+    let prompt = ai::Prompt { system: "sys".into(), user: "texte".into(), ..Default::default() };
     let out = client::stream(&p, Some("sk-test".into()), &prompt, |_| {}).await.unwrap();
     assert_eq!(out, "Résumé court");
     let raw = h.join().unwrap().to_ascii_lowercase();
@@ -153,4 +157,56 @@ async fn streams_through_the_anthropic_sdk() {
     // Le SDK officiel envoie la clé en `authorization: Bearer`.
     assert!(raw.contains("authorization: bearer sk-test"));
     assert!(raw.contains("server-side-fallback-2026-07-01"));
+}
+
+#[test]
+fn chat_sends_numbered_blocks_and_history() {
+    let (_d, mut v) = new_vault();
+    let p = pages::create(&v.conn, None, "Courses", "document").unwrap();
+    let content = json!({ "type": "doc", "content": [
+        { "type": "heading", "attrs": { "level": 1 }, "content": [{ "type": "text", "text": "Samedi" }] },
+        { "type": "paragraph", "content": [{ "type": "text", "text": "Acheter du pain" }] },
+    ] });
+    pages::save_content(&mut v.conn, &p.id, &content).unwrap();
+    let turns = [(Role::Assistant, "orpheline"), (Role::User, "Bonjour"), (Role::Assistant, "Salut"), (Role::User, "Ajoute du lait")];
+    let pr = ai::build_prompt(&v.conn, &req(chat(&turns, Some((2, 2))), Some(&p.id), Some("du pain"))).unwrap();
+    assert!(pr.user.contains("[1] # Samedi\n\n[2] Acheter du pain"));
+    assert!(pr.user.contains("blocs 2 à 2 : « du pain »") && pr.user.ends_with("Demande : Ajoute du lait"));
+    assert_eq!(pr.history.iter().map(|m| m.text.as_str()).collect::<Vec<_>>(), ["Bonjour", "Salut"]);
+    // Une sélection absente de la page n'est jamais envoyée.
+    let pr = ai::build_prompt(&v.conn, &req(chat(&turns, Some((2, 2))), Some(&p.id), Some("texte inventé"))).unwrap();
+    assert!(!pr.user.contains("inventé"));
+    // La demande vient toujours de l'utilisateur, et seules les pages de texte sont modifiables.
+    assert!(ai::build_prompt(&v.conn, &req(chat(&turns[..3], None), Some(&p.id), None)).is_err());
+    let m = pages::create(&v.conn, None, "Carte", "mindmap").unwrap();
+    assert!(ai::build_prompt(&v.conn, &req(chat(&turns, None), Some(&m.id), None)).is_err());
+}
+
+#[test]
+fn chat_request_matches_the_interface() {
+    let r: AiRequest = serde_json::from_value(json!({
+        "task": { "kind": "chat", "messages": [{ "role": "user", "content": "Salut" }], "blocks": [1, 3] },
+        "pageId": "p", "selection": null,
+    }))
+    .unwrap();
+    assert!(matches!(r.task, Task::Chat { blocks: Some((1, 3)), ref messages } if messages[0].text == "Salut"));
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn history_is_sent_to_both_kinds_of_providers() {
+    let prompt = ai::Prompt {
+        system: "sys".into(),
+        history: vec![Turn { role: Role::User, text: "premier".into() }, Turn { role: Role::Assistant, text: "second".into() }],
+        user: "troisieme".into(),
+    };
+    for kind in [ProviderKind::Ollama, ProviderKind::Anthropic] {
+        let (url, h) = fake_server("data: [DONE]\n\n");
+        let base = if kind == ProviderKind::Anthropic { url.trim_end_matches("/v1").to_string() } else { url };
+        let p = Provider { id: "x".into(), kind, name: "x".into(), base_url: base, model: "claude-opus-5-5".into() };
+        let _ = client::stream(&p, Some("k".into()), &prompt, |_| {}).await;
+        let raw = h.join().unwrap();
+        let body: serde_json::Value = serde_json::from_str(raw.split_once("\r\n\r\n").unwrap().1).unwrap();
+        let roles: Vec<&str> = body["messages"].as_array().unwrap().iter().map(|m| m["role"].as_str().unwrap()).filter(|r| *r != "system").collect();
+        assert_eq!(roles, ["user", "assistant", "user"]);
+    }
 }
