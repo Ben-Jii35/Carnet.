@@ -14,7 +14,7 @@ import { CodeBlock } from "./CodeBlock";
 import { Embed } from "./Embed";
 import { FileBlock } from "./FileBlock";
 import { PdfBlock } from "./PdfBlock";
-import { BlockMove } from "./BlockMove";
+import { EditorShortcuts } from "./EditorShortcuts";
 import { EmojiSuggest } from "./EmojiSuggest";
 import { FrenchTypography } from "./FrenchTypography";
 import { usePrefs } from "../../../stores/prefs";
@@ -71,7 +71,7 @@ export function buildExtensions(hooks?: EditorHooks) {
   return [
     ...base,
     FindReplace,
-    BlockMove,
+    EditorShortcuts,
     HeadingFold,
     EmojiSuggest,
     FrenchTypography.configure({ enabled: () => usePrefs.getState().typography }),

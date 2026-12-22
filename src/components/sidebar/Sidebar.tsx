@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type DragEvent, type MouseEvent, type ReactNode } from "react";
 import { moduleDef, moveModule, toggleModule, usePrefs, zoneModules, type SidebarModuleId, type SidebarZone } from "../../stores/prefs";
+import { shortcutLabel } from "../../stores/shortcutKeys";
 import { useAgenda } from "../../stores/agenda";
 import { useCategories } from "../../stores/categories";
 import { taskGroup } from "../agenda/dates";
@@ -105,7 +106,7 @@ export function Sidebar() {
   const render = (id: SidebarModuleId): ReactNode => {
     switch (id) {
       case "search":
-        return navBtn(id, false, () => setSearchOpen(true), <kbd>Ctrl K</kbd>);
+        return navBtn(id, false, () => setSearchOpen(true), shortcutLabel("search") && <kbd>{shortcutLabel("search")}</kbd>);
       case "new":
         return (
           <div key={id} className="side-split" onContextMenu={ctx(id)}>
