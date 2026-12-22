@@ -344,3 +344,30 @@ fn snapshot_is_consistent_while_open() {
     let n: i64 = c.query_row("SELECT COUNT(*) FROM pages", [], |r| r.get(0)).unwrap();
     assert_eq!(n, 50);
 }
+
+#[test]
+fn close_backup_only_when_something_changed() {
+    use carnet_lib::state::{backup_on_close, AppState};
+    let (dir, v) = new_vault();
+    let state = AppState::new(dir.path().join("config.json"));
+    backup_on_close(&state).unwrap(); // aucun coffre ouvert
+    *state.vault.lock().unwrap() = Some(v);
+    let count = || state.with_vault(|v| backup::list(v)).unwrap().len();
+
+    backup_on_close(&state).unwrap();
+    assert_eq!(count(), 1);
+    // Fenêtre rouverte puis refermée, ou Carnet quitté, sans rien modifier.
+    backup_on_close(&state).unwrap();
+    assert_eq!(count(), 1);
+
+    state.with_vault(|v| pages::create(&v.conn, None, "Page", "document").map(|_| ())).unwrap();
+    backup_on_close(&state).unwrap();
+    assert_eq!(count(), 2);
+
+    state.with_vault(|v| {
+        v.config.settings.backup.on_close = false;
+        pages::create(&v.conn, None, "Autre", "document").map(|_| ())
+    }).unwrap();
+    backup_on_close(&state).unwrap();
+    assert_eq!(count(), 2);
+}

@@ -28,7 +28,7 @@
   };
   const pages = new Map();
   const content = new Map();
-  const tasks = [];
+  const tasks = (seed.tasks || []).map((t) => ({ id: id(), notes: "", done: false, priority: 0, parentId: null, pageId: null, rrule: null, position: 0, createdAt: now(), updatedAt: now(), ...t }));
   const databases = new Map();
   const emptyDoc = (kind) =>
     kind === "drawing" ? { elements: [], appState: {}, files: {} } : kind === "mindmap" ? { root: { id: "root", text: "", children: [] } } : { type: "doc", content: [{ type: "paragraph" }] };
@@ -265,6 +265,7 @@
     },
     page_property_values: ({ pageId }) => values[pageId] ?? {},
     clipper_status: () => false,
+    update_check: () => seed.update ?? null,
     // Mini-dictionnaire : seuls ces mots sont faux.
     spell_check: ({ words }) => words.filter((w) => ["collones", "propiété"].includes(w) && !(config.spellWords || []).includes(w)),
     spell_suggest: ({ word }) => (word === "collones" ? ["colonnes", "collines"] : []),

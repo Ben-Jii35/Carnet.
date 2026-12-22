@@ -1,6 +1,4 @@
-import { getCurrentWindow } from "@tauri-apps/api/window";
 import { lazy, Suspense, useEffect } from "react";
-import { flushAll } from "./components/editor/autosave";
 import { PageView } from "./components/editor/PageView";
 import { Onboarding } from "./components/onboarding/Onboarding";
 import { SearchPalette } from "./components/search/SearchPalette";
@@ -34,6 +32,8 @@ import { startReminders } from "./stores/reminders";
 import { startGlobalShortcut } from "./stores/globalShortcut";
 import { useShortcuts, withShortcut } from "./stores/shortcutKeys";
 import { platform } from "./stores/shortcuts";
+import { startBackground, useToday } from "./stores/background";
+import { startUpdates } from "./stores/updates";
 import { startClipper } from "./stores/clipper";
 import { useReadOnly } from "./stores/readOnly";
 import { getTrashAuto, runTrashAuto } from "./stores/trashAuto";
@@ -70,7 +70,7 @@ export default function App() {
   const { ready, vault, view, searchOpen, init, setSearchOpen, createPage, sidebarPinned, sidebarPeek, toggleSidebar, setSidebarPeek, focusMode } =
     useApp();
 
-  // Rappels (tâches à leur heure, événements quelques minutes avant), tant qu'un coffre est ouvert.
+  const today = useToday();
   useEffect(() => {
     if (!vault) return;
     void runTrashAuto(vault.id).then((n) => {
@@ -79,6 +79,12 @@ export default function App() {
         void useApp.getState().refreshPages();
       }
     });
+  }, [vault?.id, today]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Rappels (tâches à leur heure, événements quelques minutes avant), tant qu'un coffre est ouvert,
+  // fenêtre affichée ou non.
+  useEffect(() => {
+    if (!vault) return;
     const agenda = useAgenda.getState();
     if (!agenda.tasks.length) void agenda.loadTasks();
     return startReminders({
@@ -97,16 +103,9 @@ export default function App() {
 
   useEffect(() => {
     init();
-    // Avant fermeture : on enregistre ce qui est encore en attente.
-    // Jamais bloquant : une erreur ou une sauvegarde qui traîne ne doit pas
-    // empêcher la fenêtre de se fermer (2 s au plus).
-    const un = getCurrentWindow().onCloseRequested(async () => {
-      await Promise.race([flushAll().catch(() => {}), new Promise((r) => setTimeout(r, 2000))]);
-    });
-    return () => {
-      un.then((f) => f());
-    };
   }, [init]);
+  useEffect(() => startBackground(), []);
+  useEffect(() => startUpdates(), []);
 
   useShortcuts(
     vault
@@ -187,7 +186,7 @@ export default function App() {
             <Sidebar />
           </div>
           <main className="main">
-            <ErrorBoundary key={view.kind === "page" ? view.id : view.kind} onHome={() => useApp.getState().setView({ kind: "home" })}>
+            <ErrorBoundary key={view.kind === "page" ? view.id : view.kind === "home" || view.kind === "tasks" ? `${view.kind}-${today}` : view.kind} onHome={() => useApp.getState().setView({ kind: "home" })}>
               <Suspense fallback={null}>
               {view.kind === "page" && <PageView id={view.id} />}
               {view.kind === "trash" && <TrashView />}

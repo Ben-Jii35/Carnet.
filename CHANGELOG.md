@@ -13,12 +13,14 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ### Ajouté
 
-- **`Ctrl Z` dans les bases de données** (`Ctrl Maj Z` pour rétablir) : valeurs, noms, lignes, propriétés, filtres et vues, y compris une propriété supprimée avec ses valeurs. L'historique dure jusqu'à la fermeture de Carnet.
+- **Carnet reste actif quand tu fermes la fenêtre** : les rappels sonnent, les sauvegardes et l'IA continuent. Une icône près de l'horloge rouvre Carnet ou le quitte vraiment. Paramètres → Général → « En fermant la fenêtre » permet de revenir à une fermeture complète.
+- **Nouvelles versions signalées** dans la barre latérale. Carnet lit la liste des versions sur GitHub au lancement puis une fois par jour, sans rien envoyer de tes notes ni rien installer. Ça se coupe dans Paramètres → À propos.
+- **`Ctrl Z` dans les bases de données** (`Ctrl Maj Z` pour rétablir) : valeurs, noms, lignes, propriétés, filtres et vues, y compris une propriété supprimée avec ses valeurs. L'historique dure jusqu'à ce que tu quittes Carnet.
 - **Sélection de plusieurs lignes** dans un tableau : cases à gauche des noms, `Maj` + clic pour une plage. Change une propriété sur toutes d'un coup, ou mets-les à la corbeille (`Suppr`).
 - **Colonnes redimensionnables** : glisse le bord d'un en-tête. Un double-clic revient à la largeur automatique. Les largeurs sont gardées par vue.
 - Alerte quand une sauvegarde automatique échoue, avec la raison et un bouton « Réessayer ». Elle reste jusqu'à la prochaine sauvegarde réussie. Un échec à la fermeture s'affiche au lancement suivant.
 - `Ctrl K` cherche aussi dans les colonnes des bases de données : textes, nombres, dates, liens, choix et pages liées.
-- **L'IA continue en arrière-plan** : changer de page, fermer le panneau ou réduire la fenêtre n'interrompt plus une demande. Un repère en bas de la fenêtre montre qu'elle tourne, permet de l'arrêter, puis ramène à la réponse d'un clic. Les modifications vont toujours dans la page d'où part la demande, sans toucher à ce que tu y as écrit entre-temps. Quitter Carnet ou changer de coffre arrête les demandes en cours.
+- **L'IA continue en arrière-plan** : changer de page, fermer le panneau, réduire ou fermer la fenêtre n'interrompt plus une demande. Un repère en bas de la fenêtre montre qu'elle tourne, permet de l'arrêter, puis ramène à la réponse d'un clic. Les modifications vont toujours dans la page d'où part la demande, sans toucher à ce que tu y as écrit entre-temps. Quitter Carnet ou changer de coffre arrête les demandes en cours.
 - **Icônes au trait pour les pages**, en plus des emojis, avec la couleur de ton choix. Elles s'affichent partout où la page apparaît.
 - Sélecteur d'icônes : environ 250 icônes au lieu de 48, rangées par groupe, avec une recherche. Il est commun aux pages, aux catégories et aux propriétés.
 - Environ 1 500 emojis au lieu de 120, avec recherche en français et en anglais.
@@ -39,6 +41,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ### Corrigé
 
+- La sauvegarde « à la fermeture » se fait dès que la fenêtre se ferme, et seulement si quelque chose a changé.
 - Un même coffre ne peut plus être ouvert deux fois en même temps. Relancer Carnet ramène la fenêtre déjà ouverte.
 - Un dossier de sauvegarde introuvable (clé USB retirée) est signalé au lieu d'être recréé ailleurs.
 - Menu « / » : « Sous-page » manquait dans la liste.

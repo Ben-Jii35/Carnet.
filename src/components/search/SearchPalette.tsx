@@ -1,3 +1,4 @@
+import { quitApp } from "../../stores/background";
 import { PageIcon } from "../common/PageIcon";
 import { shortcutLabel } from "../../stores/shortcutKeys";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -212,6 +213,7 @@ function actions(): Action[] {
     ...(s.unlocked.size > 0
       ? [{ label: tl("Reverrouiller toutes les pages"), icon: "lock" as IconName, run: () => void s.relockAll().catch(s.fail) }]
       : []),
+    { label: tl("Quitter Carnet"), icon: "close", run: () => void quitApp() },
     { label: tl("Paramètres"), icon: "settings", hint: shortcutLabel("settings"), run: () => s.setView({ kind: "settings" }) },
     settings("general", tl("Apparence et démarrage"), "settings"),
     settings("sidebar", tl("Barre latérale"), "panelLeft"),

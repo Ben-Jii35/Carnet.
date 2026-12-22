@@ -18,6 +18,7 @@
         "minWidth": 720,
         "minHeight": 480,
         "dragDropEnabled": false,
+        "backgroundThrottling": "disabled",
         "decorations": false
       }
     ],

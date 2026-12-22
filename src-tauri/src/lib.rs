@@ -3,6 +3,7 @@
 pub mod agenda;
 pub mod ai;
 pub mod app_config;
+pub mod background;
 pub mod backup;
 pub mod categories;
 pub mod checklist;
@@ -22,6 +23,7 @@ pub mod search;
 pub mod spell;
 pub mod state;
 pub mod trash;
+pub mod update;
 pub mod util;
 pub mod vault;
 pub mod versions;
@@ -72,13 +74,7 @@ fn serve_file(state: &AppState, path: &str) -> Response<Vec<u8>> {
 pub fn run() {
     tauri::Builder::default()
         // En premier : relancer Carnet ramène la fenêtre déjà ouverte au lieu d'en créer une seconde.
-        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
-            if let Some(w) = app.get_webview_window("main") {
-                let _ = w.show();
-                let _ = w.unminimize();
-                let _ = w.set_focus();
-            }
-        }))
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| background::show_window(app)))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
@@ -89,6 +85,7 @@ pub fn run() {
             state::spawn_scheduler(state.clone(), app.handle().clone());
             state::spawn_auto_lock(state.clone(), app.handle().clone());
             app.manage(state);
+            background::spawn_tick(app.handle().clone());
             Ok(())
         })
         .register_uri_scheme_protocol("carnet", |ctx, request| {
@@ -223,13 +220,21 @@ pub fn run() {
             commands::page_property_delete,
             commands::page_property_values,
             commands::page_property_set,
+            background::tray_set,
+            background::window_hide,
+            background::app_quit,
+            update::update_check,
         ])
         .build(tauri::generate_context!())
         .expect("erreur au démarrage de Carnet")
-        .run(|app, event| {
-            if let tauri::RunEvent::Exit = event {
+        .run(|app, event| match event {
+            tauri::RunEvent::Exit => {
                 let state = app.state::<Arc<AppState>>();
                 commands::on_exit(&state);
             }
+            // Clic sur l'icône du Dock alors que la fenêtre est cachée.
+            #[cfg(target_os = "macos")]
+            tauri::RunEvent::Reopen { has_visible_windows: false, .. } => background::show_window(app),
+            _ => {}
         });
 }

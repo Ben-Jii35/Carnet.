@@ -1,10 +1,72 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { openApp } from "./helpers";
 
-test("fermer la fenêtre : la fenêtre est bien détruite", async ({ page }) => {
+type Fake = { __carnetEmit: (e: string, payload?: unknown) => void; __carnetCalls: string[] };
+const emit = (page: Page, event: string) => page.evaluate((e) => (window as unknown as Fake).__carnetEmit(e), event);
+const calls = (page: Page) => page.evaluate(() => (window as unknown as Fake).__carnetCalls);
+
+test("fermer la fenêtre : Carnet reste actif, la frappe en attente est enregistrée", async ({ page }) => {
+  await openApp(page, { pages: 1 });
+  await expect.poll(() => calls(page)).toContain("tray_set");
+  await page.locator(".sidebar").getByText("Page 0", { exact: true }).click();
+  await page.locator(".ProseMirror").click();
+  await page.keyboard.type("Bonjour");
+  await emit(page, "tauri://close-requested");
+  await expect.poll(() => calls(page)).toContain("window_hide");
+  const done = await calls(page);
+  expect(done.indexOf("page_save_content")).toBeGreaterThan(-1);
+  expect(done.indexOf("page_save_content")).toBeLessThan(done.indexOf("window_hide"));
+  expect(done).not.toContain("plugin:window|destroy");
+});
+
+test("fermer la fenêtre : réglage « Quitter Carnet », ou aucun coffre ouvert", async ({ page, context }) => {
   await openApp(page);
-  await page.evaluate(() => (window as unknown as { __carnetEmit: (e: string) => void }).__carnetEmit("tauri://close-requested"));
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __carnetCalls: string[] }).__carnetCalls.includes("plugin:window|destroy"))).toBe(true);
+  await page.keyboard.press("Control+,");
+  const closing = page.locator(".card", { hasText: "En fermant la fenêtre" });
+  await closing.getByRole("button", { name: "Quitter Carnet" }).click();
+  await emit(page, "tauri://close-requested");
+  await expect.poll(() => calls(page)).toContain("plugin:window|destroy");
+  expect(await calls(page)).not.toContain("window_hide");
+
+  const fresh = await context.newPage();
+  await openApp(fresh, { firstRun: true });
+  await emit(fresh, "tauri://close-requested");
+  await expect.poll(() => calls(fresh)).toContain("plugin:window|destroy");
+});
+
+test("quitter depuis l'icône : enregistre puis quitte", async ({ page }) => {
+  await openApp(page);
+  await emit(page, "quit-requested");
+  await expect.poll(() => calls(page)).toContain("app_quit");
+});
+
+test("rappel : sonne au réveil envoyé par le cœur, une seule fois", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-12-22T13:59:50+01:00") });
+  await openApp(page, { tasks: [{ title: "Appeler Léa", due: "2026-12-22T14:00:00" }] });
+  // L'horloge avance sans que les minuteurs de la page tournent, comme fenêtre cachée.
+  await page.clock.setFixedTime(new Date("2026-12-22T14:00:05+01:00"));
+  await emit(page, "background-tick");
+  await emit(page, "background-tick");
+  await expect(page.locator(".toast", { hasText: "Appeler Léa" })).toHaveCount(1);
+});
+
+test("nouvelle version : annoncée, masquable, et vérification désactivable", async ({ page }) => {
+  await page.clock.install();
+  await openApp(page, { update: "9.9.9" });
+  await page.clock.runFor(6000);
+  const notice = page.locator(".update-notice");
+  await expect(notice).toContainText("Version 9.9.9 disponible");
+  await notice.getByRole("button", { name: "Version 9.9.9 disponible" }).click();
+  await expect(page.getByText("La version 9.9.9 est disponible.")).toBeVisible();
+  await notice.getByRole("button", { name: "Masquer" }).click();
+  await expect(notice).toHaveCount(0);
+});
+
+test("vérification des mises à jour coupée : aucune requête", async ({ page }) => {
+  await page.clock.install();
+  await openApp(page, { update: "9.9.9", prefs: { checkUpdates: false } });
+  await page.clock.runFor(60_000);
+  expect(await calls(page)).not.toContain("update_check");
 });
 
 test("menu contextuel de la barre latérale : entièrement visible", async ({ page }) => {
