@@ -33,7 +33,7 @@ Carnet garde tout sur ton ordinateur : pas de compte, pas de cloud, pas d'abonne
 - **Pages verrouillées**, chiffrées sur le disque.
 - **Import** Notion, Obsidian, Markdown ; **export** Markdown, HTML, PDF.
 - **Tout au clavier** avec `Ctrl K`, mode focus, thème sombre.
-- Assistant IA optionnel (Anthropic, OpenAI, Mistral ou modèle local).
+- Assistant IA optionnel (Anthropic, OpenAI, Mistral ou modèle local) : discute avec lui, il modifie la page.
 
 <table>
   <tr>

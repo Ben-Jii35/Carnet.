@@ -167,7 +167,7 @@ const KEY_LABELS: Record<string, string> = {
   Backspace: t("Retour arrière"),
   Delete: t("Suppr"),
   Insert: t("Inser"),
-  Home: t("Début"),
+  Home: t("Origine"),
   End: t("Fin"),
   PageUp: t("Page préc."),
   PageDown: t("Page suiv."),

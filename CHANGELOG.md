@@ -7,6 +7,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 ### Ajouté
 
 - Raccourcis clavier personnalisables (Paramètres → Raccourcis clavier), y compris ceux de l'éditeur et le raccourci global.
+- **Assistant IA** : une conversation qui modifie la page ouverte (`Ctrl J`). Demande de corriger un mot, de réécrire un passage, une section, un tableau ou un nouveau titre ; un clic ou `Ctrl Z` annule tout.
 
 ## [1.0.1] — 2026-12-20
 
