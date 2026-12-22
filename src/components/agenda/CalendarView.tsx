@@ -1,3 +1,4 @@
+import { ColorDots } from "../common/ColorDots";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import { api } from "../../api";
@@ -30,7 +31,6 @@ import { TaskCheck, TaskDetail } from "./TasksView";
 import { journalTitles } from "../home/format";
 import { t as tl } from "../../i18n";
 
-const COLORS = ["#d9730d", "#2f7fc1", "#448361", "#9065b0", "#c14c8a", "#787774", "#c94335", "#c29a0c"];
 const HOUR_PX = 44;
 const DRAG = "application/x-carnet-agenda";
 const REFRESH_AFTER_MS = 60 * 60 * 1000;
@@ -431,18 +431,7 @@ function CalendarsPanel({ showTasks, setShowTasks }: { showTasks: boolean; setSh
           </div>
           {colorFor === c.id && (
             <div className="swatches">
-              {COLORS.map((col) => (
-                <button
-                  key={col}
-                  className={`cal-swatch big${col === c.color ? " on" : ""}`}
-                  style={{ ["--cal" as string]: col }}
-                  aria-label={tl("Couleur {0}", col)}
-                  onClick={() => {
-                    setColorFor(null);
-                    update(c, { color: col });
-                  }}
-                />
-              ))}
+              <ColorDots color={c.color} onColor={(color) => update(c, { color })} />
             </div>
           )}
           {c.source === "subscription" && c.url && <p className="cal-url" title={c.url}>{c.url.replace(/^https?:\/\//, "")}</p>}

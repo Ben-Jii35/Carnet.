@@ -1,3 +1,4 @@
+import { InlinePageIcon, PageIcon } from "../common/PageIcon";
 import { useShortcuts, withShortcut } from "../../stores/shortcutKeys";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import type { Editor as CoreEditor } from "@tiptap/core";
@@ -9,7 +10,7 @@ import { ancestors, displayTitle } from "../../stores/tree";
 import { ContextMenu, type MenuItem } from "../common/ContextMenu";
 import { DatabaseView } from "../database/DatabaseView";
 import { RowProperties } from "../database/RowProperties";
-import { Icon } from "../common/Icon";
+import { Icon, kindIcon } from "../common/Icon";
 import { flush, schedule } from "./autosave";
 import { openContent, registerTitle } from "./livePages";
 import { useAi } from "../../stores/ai";
@@ -196,7 +197,7 @@ export function PageView({ id }: { id: string }) {
       el.style.height = "auto";
       el.style.height = `${el.scrollHeight}px`;
     }
-  }, [title, id, page?.kind]);
+  }, [title, id, page?.kind, page?.icon]);
 
   // Titre changé par l'assistant : passe par le champ affiché.
   const onTitleRef = useRef<(t: string) => void>(() => {});
@@ -213,8 +214,8 @@ export function PageView({ id }: { id: string }) {
 
   onTitleRef.current = onTitle;
 
-  const setIcon = (icon: string | null) => {
-    setEmojiOpen(false);
+  const setIcon = (icon: string | null, keepOpen = false) => {
+    if (!keepOpen) setEmojiOpen(false);
     api.pageSetIcon(id, icon).then(upsertPage).catch(fail);
   };
 
@@ -490,7 +491,7 @@ export function PageView({ id }: { id: string }) {
           {crumbs.map((c) => (
             <span key={c.id}>
               <button className="crumb" onClick={() => openPage(c.id)}>
-                {c.icon ? `${c.icon} ` : ""}
+                <InlinePageIcon icon={c.icon} />
                 {displayTitle(c)}
               </button>
               <span className="crumb-sep">/</span>
@@ -595,29 +596,31 @@ export function PageView({ id }: { id: string }) {
               </button>
             )}
           </div>
-          <div className="icon-slot">
-            {page.icon && (
-              <button className="page-icon" data-emoji-toggle onClick={() => setEmojiOpen((o) => !o)}>
-                {page.icon}
-              </button>
-            )}
-            {emojiOpen && <EmojiPicker onPick={setIcon} onRemove={page.icon ? () => setIcon(null) : undefined} onClose={() => setEmojiOpen(false)} />}
+          <div className="page-title-row">
+            <div className="icon-slot">
+              {page.icon && (
+                <button className="page-icon" data-emoji-toggle title={tl("Changer l'icône")} onClick={() => setEmojiOpen((o) => !o)}>
+                  <PageIcon icon={page.icon} fallback={kindIcon(page.kind)} size={canvas ? 24 : 36} />
+                </button>
+              )}
+              {emojiOpen && <EmojiPicker value={page.icon} onPick={setIcon} onRemove={page.icon ? () => setIcon(null) : undefined} onClose={() => setEmojiOpen(false)} />}
+            </div>
+            <textarea
+              ref={titleRef}
+              className="page-title"
+              rows={1}
+              placeholder={tl("Sans titre")}
+              value={title}
+              readOnly={readOnly && isDoc}
+              onChange={(e) => onTitle(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === "ArrowDown") {
+                  e.preventDefault();
+                  (editor ?? editorRef.current)?.commands.focus("start");
+                }
+              }}
+            />
           </div>
-          <textarea
-            ref={titleRef}
-            className="page-title"
-            rows={1}
-            placeholder={tl("Sans titre")}
-            value={title}
-            readOnly={readOnly && isDoc}
-            onChange={(e) => onTitle(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === "ArrowDown") {
-                e.preventDefault();
-                (editor ?? editorRef.current)?.commands.focus("start");
-              }
-            }}
-          />
         </div>
         {page.kind === "document" && !locked && <RowProperties key={`rp-${id}`} pageId={id} />}
         {!page.isTemplate && <PageProps key={`pp-${id}`} page={page} locked={locked || page.isLocked} request={propRequest?.pageId === id ? propRequest : null} onRequest={(r) => setPropRequest(r && { ...r, pageId: id })} />}

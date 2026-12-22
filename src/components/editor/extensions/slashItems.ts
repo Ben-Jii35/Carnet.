@@ -1,12 +1,19 @@
 import type { Editor, Range } from "@tiptap/core";
 import { askText } from "../../common/prompt";
+import type { IconName } from "../../common/Icon";
 import type { EditorHooks } from "./index";
 import { locale, t } from "../../../i18n";
 
+/** Identifiant d'un bloc du menu ; sert aussi à choisir son aperçu (SlashPreview). */
+export type SlashId =
+  | "text" | "h1" | "h2" | "h3" | "bullets" | "numbers" | "tasks" | "toggle" | "callout" | "quote" | "code" | "table"
+  | "toc" | "divider" | "pageLink" | "subpage" | "date" | "time" | "image" | "file" | "math" | "inlineMath" | "embed";
+
 export interface SlashItem {
+  id: SlashId;
   title: string;
   hint: string;
-  icon: string;
+  icon: IconName;
   keywords: string[];
   run: (editor: Editor, range: Range) => void;
 }
@@ -37,72 +44,77 @@ export function longDate(d: Date): string {
   return d.toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 }
 
+/** Heure courte, ex. « 14:05 ». */
+export function shortTime(d: Date): string {
+  return d.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" });
+}
+
 /** Catalogue des blocs insérables avec « / ». */
 export function slashItems(hooks: EditorHooks): SlashItem[] {
   const chain = (e: Editor, r: Range) => e.chain().focus().deleteRange(r);
   return [
-    { title: t("Texte"), hint: t("Paragraphe simple"), icon: "¶", keywords: ["texte", "paragraphe", "text"],
+    { id: "text", title: t("Texte"), hint: t("Paragraphe simple"), icon: "text", keywords: ["texte", "paragraphe", "text"],
       run: (e, r) => chain(e, r).setParagraph().run() },
-    { title: t("Titre 1"), hint: t("Grand titre  ( # )"), icon: "H1", keywords: ["titre", "h1", "heading"],
+    { id: "h1", title: t("Titre 1"), hint: t("Grand titre  ( # )"), icon: "heading1", keywords: ["titre", "h1", "heading"],
       run: (e, r) => chain(e, r).setHeading({ level: 1 }).run() },
-    { title: t("Titre 2"), hint: t("Titre moyen  ( ## )"), icon: "H2", keywords: ["titre", "h2", "heading"],
+    { id: "h2", title: t("Titre 2"), hint: t("Titre moyen  ( ## )"), icon: "heading2", keywords: ["titre", "h2", "heading"],
       run: (e, r) => chain(e, r).setHeading({ level: 2 }).run() },
-    { title: t("Titre 3"), hint: t("Petit titre  ( ### )"), icon: "H3", keywords: ["titre", "h3", "heading"],
+    { id: "h3", title: t("Titre 3"), hint: t("Petit titre  ( ### )"), icon: "heading3", keywords: ["titre", "h3", "heading"],
       run: (e, r) => chain(e, r).setHeading({ level: 3 }).run() },
-    { title: t("Liste à puces"), hint: "( - )", icon: "•", keywords: ["liste", "puces", "bullet", "ul"],
+    { id: "bullets", title: t("Liste à puces"), hint: "( - )", icon: "list", keywords: ["liste", "puces", "bullet", "ul"],
       run: (e, r) => chain(e, r).toggleBulletList().run() },
-    { title: t("Liste numérotée"), hint: "( 1. )", icon: "1.", keywords: ["liste", "numero", "ordered", "ol"],
+    { id: "numbers", title: t("Liste numérotée"), hint: "( 1. )", icon: "listOrdered", keywords: ["liste", "numero", "ordered", "ol"],
       run: (e, r) => chain(e, r).toggleOrderedList().run() },
-    { title: t("Cases à cocher"), hint: t("Liste de tâches  ( [ ] )"), icon: "☐", keywords: ["tache", "case", "todo", "check"],
+    { id: "tasks", title: t("Cases à cocher"), hint: t("Liste de tâches  ( [ ] )"), icon: "checkbox", keywords: ["tache", "case", "todo", "check"],
       run: (e, r) => chain(e, r).toggleTaskList().run() },
-    { title: t("Bloc dépliable"), hint: t("Contenu masqué sous un titre"), icon: "▸", keywords: ["toggle", "deplier", "details", "replier"],
+    { id: "toggle", title: t("Bloc dépliable"), hint: t("Contenu masqué sous un titre"), icon: "toggle", keywords: ["toggle", "deplier", "details", "replier"],
       run: (e, r) => chain(e, r).setDetails().updateAttributes("details", { open: true }).run() },
-    { title: t("Encadré"), hint: t("Note, conseil, attention"), icon: "!", keywords: ["callout", "encadre", "note", "alerte"],
+    { id: "callout", title: t("Encadré"), hint: t("Note, conseil, attention"), icon: "info", keywords: ["callout", "encadre", "note", "alerte"],
       run: (e, r) => chain(e, r).setCallout().run() },
-    { title: t("Citation"), hint: "( > )", icon: "“", keywords: ["citation", "quote"],
+    { id: "quote", title: t("Citation"), hint: "( > )", icon: "quote", keywords: ["citation", "quote"],
       run: (e, r) => chain(e, r).toggleBlockquote().run() },
-    { title: t("Code"), hint: t("Bloc de code coloré  ( ``` )"), icon: "{}", keywords: ["code", "programme"],
+    { id: "code", title: t("Code"), hint: t("Bloc de code coloré  ( ``` )"), icon: "code", keywords: ["code", "programme"],
       run: (e, r) => chain(e, r).toggleCodeBlock().run() },
-    { title: t("Tableau"), hint: t("3 × 3 avec en-tête"), icon: "▦", keywords: ["tableau", "table", "grille"],
+    { id: "table", title: t("Tableau"), hint: t("3 × 3 avec en-tête"), icon: "table", keywords: ["tableau", "table", "grille"],
       run: (e, r) => chain(e, r).insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run() },
-    { title: t("Table des matières"), hint: t("Titres de la page, cliquables"), icon: "≡", keywords: ["table", "matieres", "sommaire", "toc", "plan"],
+    { id: "toc", title: t("Table des matières"), hint: t("Titres de la page, cliquables"), icon: "outline", keywords: ["table", "matieres", "sommaire", "toc", "plan"],
       run: (e, r) => chain(e, r).insertTableOfContents().run() },
-    { title: t("Séparateur"), hint: "( --- )", icon: "—", keywords: ["separateur", "ligne", "hr", "divider"],
+    { id: "divider", title: t("Séparateur"), hint: "( --- )", icon: "divider", keywords: ["separateur", "ligne", "hr", "divider"],
       run: (e, r) => chain(e, r).setHorizontalRule().run() },
-    { title: t("Lien vers une page"), hint: t("( @ ou [[ )"), icon: "↗", keywords: ["lien", "page", "mention", "link"],
+    { id: "pageLink", title: t("Lien vers une page"), hint: t("( @ ou [[ )"), icon: "link", keywords: ["lien", "page", "mention", "link"],
       run: (e, r) => chain(e, r).insertContent("@").run() },
     ...(hooks.newSubpage
-      ? [{ title: t("Sous-page"), hint: t("Nouvelle page rangée dans celle-ci"), icon: "⊞", keywords: ["sous", "page", "enfant", "subpage", "nouvelle"],
+      ? [{ id: "subpage" as const, title: t("Sous-page"), hint: t("Nouvelle page rangée dans celle-ci"), icon: "subpage" as const, keywords: ["sous", "page", "enfant", "subpage", "nouvelle"],
           run: (e: Editor, r: Range) => {
             chain(e, r).run();
             hooks.newSubpage?.(e);
           } }]
       : []),
-    { title: t("Date du jour"), hint: t("Ex. « samedi 20 décembre »"), icon: "📅", keywords: ["date", "aujourd'hui", "jour", "today"],
+    { id: "date", title: t("Date du jour"), hint: t("Ex. « samedi 20 décembre »"), icon: "calendar", keywords: ["date", "aujourd'hui", "jour", "today"],
       run: (e, r) => chain(e, r).insertContent(longDate(new Date()) + " ").run() },
-    { title: t("Heure"), hint: t("Heure actuelle"), icon: "🕒", keywords: ["heure", "maintenant", "time", "now"],
-      run: (e, r) => chain(e, r).insertContent(new Date().toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" }) + " ").run() },
-    { title: t("Image"), hint: t("Depuis un fichier"), icon: "▣", keywords: ["image", "photo", "img"],
+    { id: "time", title: t("Heure"), hint: t("Heure actuelle"), icon: "clock", keywords: ["heure", "maintenant", "time", "now"],
+      run: (e, r) => chain(e, r).insertContent(shortTime(new Date()) + " ").run() },
+    { id: "image", title: t("Image"), hint: t("Depuis un fichier"), icon: "image", keywords: ["image", "photo", "img"],
       run: (e, r) => {
         chain(e, r).run();
         hooks.pickImage(e);
       } },
-    { title: t("Fichier"), hint: t("Pièce jointe"), icon: "⎘", keywords: ["fichier", "piece", "jointe", "pdf", "document"],
+    { id: "file", title: t("Fichier"), hint: t("Pièce jointe"), icon: "file", keywords: ["fichier", "piece", "jointe", "pdf", "document"],
       run: (e, r) => {
         chain(e, r).run();
         hooks.pickFile(e);
       } },
-    { title: t("Équation"), hint: t("Bloc LaTeX  ( $$ )"), icon: "∑", keywords: ["equation", "math", "latex", "formule"],
+    { id: "math", title: t("Équation"), hint: t("Bloc LaTeX  ( $$ )"), icon: "sigma", keywords: ["equation", "math", "latex", "formule"],
       run: (e, r) => {
         chain(e, r).run();
         void askMath(e, true);
       } },
-    { title: t("Équation en ligne"), hint: t("LaTeX dans le texte  ( $ )"), icon: "x²", keywords: ["equation", "math", "latex", "inline"],
+    { id: "inlineMath", title: t("Équation en ligne"), hint: t("LaTeX dans le texte  ( $ )"), icon: "superscript", keywords: ["equation", "math", "latex", "inline"],
       run: (e, r) => {
         chain(e, r).run();
         void askMath(e, false);
       } },
-    { title: t("Intégration"), hint: t("Vidéo, carte, page web"), icon: "◫", keywords: ["integration", "embed", "video", "youtube", "iframe"],
+    { id: "embed", title: t("Intégration"), hint: t("Vidéo, carte, page web"), icon: "globe", keywords: ["integration", "embed", "video", "youtube", "iframe"],
       run: (e, r) => {
         chain(e, r).run();
         void askEmbed(e);

@@ -4,10 +4,6 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
-### Ajouté
-
-- **L'IA continue en arrière-plan** : changer de page, fermer le panneau ou réduire la fenêtre n'interrompt plus une demande. Un repère en bas de la fenêtre montre qu'elle tourne, permet de l'arrêter, puis ramène à la réponse d'un clic. Les modifications vont toujours dans la page d'où part la demande, sans toucher à ce que tu y as écrit entre-temps. Quitter Carnet ou changer de coffre arrête les demandes en cours.
-
 ### Modifié
 
 - Rien ne s'affiche plus par défaut sous le titre d'une page. « Ajouter une catégorie » et « Ajouter une propriété » apparaissent au survol du titre et dans le menu « … ». Ce qui est déjà rempli reste visible.
@@ -15,10 +11,27 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 - Verrouillage : le long texte explicatif est retiré de la fenêtre.
 - Indice du mot de passe : il peut maintenant partager des mots avec le mot de passe. Seul un indice qui le contient en entier est refusé, y compris quand on change de mot de passe.
 
+### Ajouté
+
+- **L'IA continue en arrière-plan** : changer de page, fermer le panneau ou réduire la fenêtre n'interrompt plus une demande. Un repère en bas de la fenêtre montre qu'elle tourne, permet de l'arrêter, puis ramène à la réponse d'un clic. Les modifications vont toujours dans la page d'où part la demande, sans toucher à ce que tu y as écrit entre-temps. Quitter Carnet ou changer de coffre arrête les demandes en cours.
+- **Icônes au trait pour les pages**, en plus des emojis, avec la couleur de ton choix. Elles s'affichent partout où la page apparaît.
+- Sélecteur d'icônes : environ 250 icônes au lieu de 48, rangées par groupe, avec une recherche. Il est commun aux pages, aux catégories et aux propriétés.
+- Environ 1 500 emojis au lieu de 120, avec recherche en français et en anglais.
+- Deux fois plus de couleurs pour les catégories, les propriétés et les calendriers, et une couleur libre.
+- Menu « / » : un aperçu montre le bloc choisi, tel qu'il apparaîtra dans la page.
+
 ### Amélioré
 
+- L'icône d'une page est à gauche de son titre, et non plus au-dessus.
 - Barre latérale : plus de flèche devant une page qui n'a pas de sous-page.
 - Les boutons « … » et « + » de la barre latérale sont bien plus visibles, et restent affichés sur la page ouverte.
+- Menu « / » : des icônes au trait, dans le même style que les autres menus.
+
+### Corrigé
+
+- Menu « / » : « Sous-page » manquait dans la liste.
+- Menu « / » : une souris immobile ne change plus le bloc choisi au clavier.
+- Paramètres : les libellés ne passent plus sur deux lignes contre leur champ (« Vider automatiquement »), et les champs sont alignés d'une carte à l'autre. En fenêtre étroite, le libellé passe au-dessus du champ et les boutons ne débordent plus de la carte.
 
 ## [1.2.0] — 2026-12-22
 

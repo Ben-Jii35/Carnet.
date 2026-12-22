@@ -1,3 +1,4 @@
+import { PageIcon } from "../common/PageIcon";
 import { useEffect, useMemo, useState, type DragEvent, type MouseEvent, type ReactNode } from "react";
 import { moduleDef, moveModule, toggleModule, usePrefs, zoneModules, type SidebarModuleId, type SidebarZone } from "../../stores/prefs";
 import { shortcutLabel } from "../../stores/shortcutKeys";
@@ -161,7 +162,7 @@ export function Sidebar() {
                   onClick={() => openPage(p.id)}
                   style={{ paddingLeft: 12 }}
                 >
-                  <span className="tree-icon">{p.icon ?? <Icon name="star" size={14} />}</span>
+                  <span className="tree-icon"><PageIcon icon={p.icon} fallback="star" size={14} /></span>
                   <span className="tree-title">{displayTitle(p)}</span>
                 </button>
               ))}
@@ -182,7 +183,7 @@ export function Sidebar() {
                   onClick={() => openPage(p.id)}
                   style={{ paddingLeft: 12 }}
                 >
-                  <span className="tree-icon">{p.icon ?? <Icon name={kindIcon(p.kind)} size={14} />}</span>
+                  <span className="tree-icon"><PageIcon icon={p.icon} fallback={kindIcon(p.kind)} size={14} /></span>
                   <span className="tree-title">{displayTitle(p)}</span>
                 </button>
               ))}
@@ -494,7 +495,7 @@ function TreeItem(props: {
         ) : (
           <span className="twisty-space" />
         )}
-        <span className="tree-icon">{p.icon ?? <Icon name={kindIcon(p.kind)} size={15} />}</span>
+        <span className="tree-icon"><PageIcon icon={p.icon} fallback={kindIcon(p.kind)} size={15} /></span>
         {renaming === p.id ? (
           <input
             className="tree-rename"

@@ -1,3 +1,4 @@
+import { InlinePageIcon, PageIcon } from "../common/PageIcon";
 import { useMemo, useState, type DragEvent } from "react";
 import { fileUrl } from "../../api";
 import type { Database, DbView, Property, Row, ViewConfig } from "../../api/types";
@@ -48,7 +49,7 @@ function RowTitle({ row, onRename }: { row: Row; onRename: (t: string) => void }
   return (
     <span className="row-title">
       <button className="row-open" onClick={() => openPage(row.page.id)} title={tl("Ouvrir la page")}>
-        {row.page.icon ? `${row.page.icon} ` : ""}
+        <InlinePageIcon icon={row.page.icon} />
         {displayTitle(row.page)}
       </button>
       <button className="row-rename" title={tl("Renommer")} onClick={() => setEditing(true)}>
@@ -279,7 +280,7 @@ export function BoardView(props: ViewProps) {
               onClick={() => openPage(r.page.id)}
             >
               <div className="card-title">
-                {r.page.icon ? `${r.page.icon} ` : ""}
+                <InlinePageIcon icon={r.page.icon} />
                 {displayTitle(r.page)}
               </div>
               <CardProps r={r} props={props} skip={prop.id} />
@@ -302,7 +303,7 @@ export function ListView(props: ViewProps) {
       {props.rows.map((r) => (
         <div key={r.page.id} className="db-list-row" onClick={() => openPage(r.page.id)}>
           <span className="card-title">
-            {r.page.icon ? `${r.page.icon} ` : ""}
+            <InlinePageIcon icon={r.page.icon} />
             {displayTitle(r.page)}
           </span>
           <CardProps r={r} props={props} />
@@ -321,7 +322,7 @@ export function GalleryView(props: ViewProps) {
     <div className="gallery">
       {props.rows.map((r) => (
         <div key={r.page.id} className="gallery-card" onClick={() => openPage(r.page.id)}>
-          <div className="gallery-cover">{r.page.coverFile ? <img src={fileUrl(r.page.coverFile)} alt="" /> : <span>{r.page.icon ?? ""}</span>}</div>
+          <div className="gallery-cover">{r.page.coverFile ? <img src={fileUrl(r.page.coverFile)} alt="" /> : <span><PageIcon icon={r.page.icon} size={36} /></span>}</div>
           <div className="gallery-body">
             <div className="card-title">{displayTitle(r.page)}</div>
             <CardProps r={r} props={props} />

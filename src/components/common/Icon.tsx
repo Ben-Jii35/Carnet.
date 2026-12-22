@@ -1,4 +1,6 @@
 // Icônes au trait (24×24, style Lucide, MIT), dessinées en SVG pour rester nettes et sobres.
+import { MORE_PATHS } from "./morePaths";
+
 const PATHS = {
   search: "M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm10 2-4.35-4.35",
   plus: "M12 5v14M5 12h14",
@@ -98,6 +100,17 @@ const PATHS = {
   film: "M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM8 4v16M16 4v16M3 8.5h5M3 12h18M3 15.5h5M16 8.5h5M16 15.5h5",
   camera: "M4 7h3.5L9 4.5h6L16.5 7H20a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1ZM12 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z",
   gamepad: "M8 7h8a5 5 0 0 1 5 4.5l.5 4.5a2.300 2.300 0 0 1-4.200 1.5L16 15.5H8l-1.300 2A2.300 2.300 0 0 1 2.5 16l.5-4.5A5 5 0 0 1 8 7ZM8 10v3M6.5 11.5h3M15 10.5h.01M17 12.5h.01",
+  ...MORE_PATHS,
+  heading1: "M4 12h8M4 18V6M12 18V6M17 12l3-2v8",
+  heading2: "M4 12h8M4 18V6M12 18V6M21 18h-4c0-4 4-3 4-6 0-1.5-2-2.5-4-1",
+  heading3: "M4 12h8M4 18V6M12 18V6M17.5 10.5c1.7-1 3.5 0 3.5 1.5a2 2 0 0 1-2 2M17 17.5c2 1.5 4 .3 4-1.5a2 2 0 0 0-2-2",
+  listOrdered: "M10 6h11M10 12h11M10 18h11M4 6h1v4M4 10h2M6 18H4c0-1 2-2 2-3s-1-1.5-2-1",
+  toggle: "M4 5v6l4-3-4-3ZM12 8h9M12 13h9M12 18h9",
+  quote: "M4 5v14M9 7h11M9 12h11M9 17h7",
+  divider: "M3 12h18M7 6h10M7 18h10",
+  subpage: "M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Zm0 0v5h5M12 11.5v6M9 14.5h6",
+  sigma: "M18 7V5a1 1 0 0 0-1-1H6l6 8-6 8h11a1 1 0 0 0 1-1v-2",
+  superscript: "M4 19l8-10M12 19 4 9M20 11h-4c0-1.5 4-2.2 4-4.2 0-2-3-2.3-4-.6",
 } as const;
 
 export type IconName = keyof typeof PATHS;
