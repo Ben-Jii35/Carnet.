@@ -450,7 +450,7 @@ export function PageView({ id }: { id: string }) {
   const shiftDay = (n: number) => journalDay && void openJournal(new Date(journalDay.getFullYear(), journalDay.getMonth(), journalDay.getDate() + n));
 
   return (
-    <div className={`page${canvas ? tl(" canvas-page") : ""}`}>
+    <div className={`page${canvas ? tl(" canvas-page") : ""}${aiOpen && isDoc ? " ai-open" : ""}`}>
       <header className="page-topbar">
         <nav className="crumbs">
           {page.isTemplate && <span className="badge">{tl("Modèle")}</span>}
@@ -626,7 +626,7 @@ export function PageView({ id }: { id: string }) {
       )}
       {focusMode && isDoc && <FocusCount editor={editor} pageId={id} />}
       {outlineOpen && isDoc && !aiOpen && <Outline key={`ol-${id}`} editor={editor} onClose={() => toggleOutline(false)} />}
-      {aiOpen && !folder && <AiPanel key={id} page={page} editor={editor ?? editorRef.current} onClose={() => setAiOpen(false)} />}
+      {aiOpen && !folder && <AiPanel key={id} page={page} editor={editor ?? editorRef.current} onClose={() => setAiOpen(false)} onRename={onTitle} />}
       {historyOpen && <HistoryDialog page={page} onClose={() => setHistoryOpen(false)} onRestored={() => setReload((r) => r + 1)} />}
       {lockDialog === "enable" && <EnableLockDialog page={page} onClose={() => setLockDialog(null)} />}
       {lockDialog === "change" && <ChangePasswordDialog page={page} onClose={() => setLockDialog(null)} />}
