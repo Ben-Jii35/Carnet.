@@ -56,6 +56,9 @@
 .slash-preview .sp-play { width: 40px; height: 40px; border-radius: 50%; background: var(--accent-strong); display: grid; place-items: center; }
 .slash-preview .sp-play::after { content: ""; margin-left: 3px; border-left: 12px solid var(--accent-fg); border-top: 7px solid transparent; border-bottom: 7px solid transparent; }
 @media (max-width: 620px) { .slash-preview { display: none; } }
+.slash-preview .sp-columns { display: flex; gap: 16px; }
+.slash-preview .sp-columns > div { flex: 1; min-width: 0; }
+.slash-preview .sp-columns h3 { margin-top: 0; }
 
 /* Coloration syntaxique (lowlight / highlight.js) */
 .hljs-comment, .hljs-quote { color: #8a8780; font-style: italic; }
@@ -84,6 +87,28 @@
 .callout-label { flex-shrink: 0; font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--callout-fg); padding: 2px 0; margin-top: 2px; }
 .callout-body { flex: 1; min-width: 0; }
 .callout-body > div > * + * { margin-top: 0.35em; }
+
+/* Colonnes : l'espace entre deux colonnes sert à les redimensionner. La poignée du bloc survolé en occupe la droite, le trait est donc à gauche. */
+.drag-grip.in-column { width: 16px; }
+.editor .columns-block { position: relative; margin: 0.5em 0; }
+.editor .columns-content > div { display: grid; grid-template-columns: var(--cols); gap: 32px; cursor: col-resize; }
+.editor div[data-type="column"] { position: relative; min-width: 0; cursor: auto; }
+.editor div[data-type="column"] > * + * { margin-top: 0.35em; }
+.editor div[data-type="column"] > :first-child { margin-top: 0; }
+.editor div[data-type="column"] + div[data-type="column"]::before { content: ""; position: absolute; left: -25px; top: 0; bottom: 0; width: 2px; border-radius: 1px; background: var(--border); opacity: 0; pointer-events: none; transition: opacity 0.12s; }
+.editor .columns-block:hover div[data-type="column"]::before, .editor .columns-block.resizing div[data-type="column"]::before { opacity: 1; }
+.columns-tools { position: absolute; right: 0; bottom: 100%; z-index: 3; display: flex; gap: 1px; padding: 2px; background: var(--bg-elev); border: 1px solid var(--border); border-radius: 7px; box-shadow: var(--shadow); opacity: 0; pointer-events: none; transition: opacity 0.12s; }
+.columns-block:hover > .columns-tools, .columns-tools:focus-within { opacity: 1; pointer-events: auto; }
+.columns-tools button { width: 24px; height: 22px; display: grid; place-items: center; border-radius: 5px; color: var(--fg-muted); }
+.columns-tools button:hover:not(:disabled) { background: var(--bg-hover); color: var(--fg); }
+.columns-tools button:disabled { opacity: 0.4; }
+.side-drop-bar { position: fixed; z-index: 60; width: 3px; border-radius: 2px; background: var(--accent); pointer-events: none; }
+.editor:has(.side-drop) .prosemirror-dropcursor-block, .editor:has(.side-drop) .prosemirror-dropcursor-inline { display: none; }
+@media screen and (max-width: 620px) {
+  .editor .columns-content > div { grid-template-columns: minmax(0, 1fr); gap: 0.35em; cursor: auto; }
+  .editor div[data-type="column"] + div[data-type="column"]::before { display: none; }
+}
+@media print { .columns-tools { display: none; } }
 
 .editor div[data-type="details"] { display: flex; gap: 4px; margin: 0.3em 0; }
 .editor div[data-type="details"] > button { width: 22px; height: 24px; flex-shrink: 0; border-radius: 4px; display: grid; place-items: center; color: var(--fg-muted); }

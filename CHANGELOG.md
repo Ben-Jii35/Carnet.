@@ -19,6 +19,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 - Environ 1 500 emojis au lieu de 120, avec recherche en français et en anglais.
 - Deux fois plus de couleurs pour les catégories, les propriétés et les calendriers, et une couleur libre.
 - Menu « / » : un aperçu montre le bloc choisi, tel qu'il apparaîtra dans la page.
+- **Blocs côte à côte** : « / » puis « 2 colonnes » ou « 3 colonnes », ou glisser un bloc au bord droit d'un autre (4 colonnes au plus). La largeur se règle en tirant l'espace entre deux colonnes. Les exports Markdown et HTML gardent les colonnes. Dans une fenêtre étroite, elles s'empilent.
 
 ### Amélioré
 

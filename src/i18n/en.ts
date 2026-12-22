@@ -1294,4 +1294,12 @@ export const EN: Record<string, string> = {
   "Départ à": "Leaving at",
   "L'aire vaut": "The area is",
   "Insérer un bloc": "Insert a block",
+  "2 colonnes": "2 columns",
+  "3 colonnes": "3 columns",
+  "Blocs côte à côte": "Blocks side by side",
+  "Écris, ou « / »": "Write, or “/”",
+  "Ajouter une colonne": "Add a column",
+  "Colonnes de même largeur": "Equal column widths",
+  "Remettre les blocs les uns sous les autres": "Stack the blocks again",
+  "Glisser pour déplacer les colonnes": "Drag to move the columns",
 };

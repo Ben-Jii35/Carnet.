@@ -103,7 +103,7 @@ export function parseReply(raw: string): Reply {
 }
 
 /** Blocs sans équivalent Markdown : les réécrire les perdrait. Même liste que `page_blocks.rs`. */
-const PROTECTED = new Set(["image", "fileBlock", "pdfBlock", "embed", "details", "tableOfContents"]);
+const PROTECTED = new Set(["image", "fileBlock", "pdfBlock", "embed", "details", "tableOfContents", "columns"]);
 
 function isProtected(node: PMNode): boolean {
   let found = PROTECTED.has(node.type.name);

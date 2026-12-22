@@ -6,7 +6,7 @@ import { locale, t } from "../../../i18n";
 
 /** Identifiant d'un bloc du menu ; sert aussi à choisir son aperçu (SlashPreview). */
 export type SlashId =
-  | "text" | "h1" | "h2" | "h3" | "bullets" | "numbers" | "tasks" | "toggle" | "callout" | "quote" | "code" | "table"
+  | "text" | "h1" | "h2" | "h3" | "bullets" | "numbers" | "tasks" | "toggle" | "callout" | "quote" | "code" | "table" | "cols2" | "cols3"
   | "toc" | "divider" | "pageLink" | "subpage" | "date" | "time" | "image" | "file" | "math" | "inlineMath" | "embed";
 
 export interface SlashItem {
@@ -15,6 +15,8 @@ export interface SlashItem {
   hint: string;
   icon: IconName;
   keywords: string[];
+  /** Proposé seulement là où le bloc a un sens. */
+  when?: (editor: Editor) => boolean;
   run: (editor: Editor, range: Range) => void;
 }
 
@@ -77,6 +79,10 @@ export function slashItems(hooks: EditorHooks): SlashItem[] {
       run: (e, r) => chain(e, r).toggleCodeBlock().run() },
     { id: "table", title: t("Tableau"), hint: t("3 × 3 avec en-tête"), icon: "table", keywords: ["tableau", "table", "grille"],
       run: (e, r) => chain(e, r).insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run() },
+    { id: "cols2", title: t("2 colonnes"), hint: t("Blocs côte à côte"), icon: "columns", keywords: ["colonnes", "cote", "columns", "deux"],
+      when: (e) => e.can().setColumns(2), run: (e, r) => chain(e, r).setColumns(2).run() },
+    { id: "cols3", title: t("3 colonnes"), hint: t("Blocs côte à côte"), icon: "columns3", keywords: ["colonnes", "cote", "columns", "trois"],
+      when: (e) => e.can().setColumns(3), run: (e, r) => chain(e, r).setColumns(3).run() },
     { id: "toc", title: t("Table des matières"), hint: t("Titres de la page, cliquables"), icon: "outline", keywords: ["table", "matieres", "sommaire", "toc", "plan"],
       run: (e, r) => chain(e, r).insertTableOfContents().run() },
     { id: "divider", title: t("Séparateur"), hint: "( --- )", icon: "divider", keywords: ["separateur", "ligne", "hr", "divider"],
