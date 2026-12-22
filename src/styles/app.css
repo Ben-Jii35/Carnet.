@@ -302,6 +302,8 @@ fieldset:disabled { opacity: 0.5; }
 label.picker-row { justify-content: flex-start; }
 .check-mark { color: var(--accent-strong); }
 .prop-menu { display: flex; flex-direction: column; gap: 10px; padding: 10px; }
+.prop-menu-row { display: flex; gap: 10px; }
+.prop-menu-row > .field { flex: 1; min-width: 0; }
 .prop-menu .picker-input { margin: 0; }
 .field.compact { gap: 4px; }
 .field.compact > span, .field-label { font-size: 12px; font-weight: 600; color: var(--fg-muted); }
@@ -350,10 +352,25 @@ label.picker-row { justify-content: flex-start; }
 .add-col { width: 36px; }
 .th-btn { width: 100%; height: 34px; padding: 0 8px; text-align: left; color: inherit; }
 .th-btn:hover { background: var(--bg-hover); }
+.db-table tfoot td { border-bottom: 0; }
+.total-btn, .total-value { display: block; width: 100%; min-height: 34px; padding: 6px 8px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.total-btn:hover { background: var(--bg-hover); }
+.total-btn.unset { color: var(--fg-muted); font-size: 13px; opacity: 0; }
+.db-table:hover .total-btn.unset, .total-btn.unset:focus-visible { opacity: 1; }
+@media (hover: none) { .total-btn.unset { opacity: 1; } }
 .group-row td { padding: 14px 8px 6px; border-right: 0; }
 .cell-text, .cell-btn { display: flex; align-items: center; width: 100%; min-height: 34px; padding: 4px 8px; text-align: left; cursor: text; }
 .cell-btn { cursor: pointer; }
 .cell-text:hover, .cell-btn:hover { background: var(--bg-hover); }
+.cell-text.formula, .cell-text.formula-error { cursor: default; }
+.cell-text.formula:hover, .cell-text.formula-error:hover { background: none; }
+.formula-error { color: var(--danger); font-size: 13px; }
+.formula-editor { display: flex; flex-direction: column; gap: 10px; }
+.formula-preview { margin: 0; overflow-wrap: anywhere; }
+.formula-preview.error { color: var(--danger); }
+.formula-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.formula-chips .field-label { width: 100%; }
+.formula-chips .chip { font-size: 12.5px; padding: 2px 8px; }
 .cell-text.num, .muted-num { justify-content: flex-end; font-variant-numeric: tabular-nums; }
 .cell-text .placeholder, .cell-btn .placeholder { color: var(--fg-muted); opacity: 0.45; font-size: 13px; }
 .cell-input { width: 100%; height: 34px; border: 0 !important; border-radius: 0 !important; outline: 2px solid var(--accent) !important; background: var(--bg-elev); padding: 0 8px; }

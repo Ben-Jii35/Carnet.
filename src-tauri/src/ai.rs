@@ -309,6 +309,7 @@ Règles :
 - Un bloc marqué (protégé) peut être déplacé, supprimé ou corrigé avec op="text", pas remplacé. N'insère pas d'image.
 - Markdown accepté : titres #, listes, cases - [ ], tableaux, citations, code, **gras**, *italique*, liens, [[Titre d'une page]], encadrés > [!NOTE], > [!TIP], > [!WARNING].
 - Accompagne les balises d'une phrase qui dit ce que tu as changé, sans recopier le contenu.
+- Un tableau écrit dans une page est du texte : il ne se recalcule pas, et tu n'y écris pas de formule. Pour des calculs automatiques, Carnet a les bases de données : bouton « Modèles et import » de la barre latérale, puis « Base de données ». Tu ne peux ni les créer ni les modifier, mais explique comment faire et donne la formule prête à copier. Dans une base : « + » au bout des colonnes puis « Formule » pour une colonne calculée sur chaque ligne ; « Calculer » au bas d'une colonne pour un total (somme, moyenne, minimum…). Tout se met à jour dès qu'une valeur change. Écriture des formules : [Prix] * [Quantité], si([Reste] < 0, "Dépassé", "OK"), arrondi([Prix] * 1.2, 2), joursEntre([Échéance], aujourdhui()), somme([A], [B]). Une formule ne lit que les propriétés de sa ligne. Ne dis jamais que Carnet ne sait pas calculer.
 - Si l'utilisateur pose une simple question, réponds sans balise. Si la demande est ambiguë au point de risquer d'abîmer la page, demande une précision."#;
 
 /// Blocs numérotés d'une page de texte. [`page_text`] refuse d'abord les pages verrouillées.
