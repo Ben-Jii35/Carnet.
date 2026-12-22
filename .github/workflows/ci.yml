@@ -160,10 +160,12 @@ jobs:
           path: src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
           if-no-files-found: error
 
+  # Linux et Windows sont publiés sans attendre macOS (machines GitHub parfois
+  # indisponibles) ; le .dmg est ajouté à la release par « Publication macOS ».
   release:
     name: Publication
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [bundle, macos]
+    needs: bundle
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -171,6 +173,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
+          pattern: carnet-{linux,windows,clipper}
           path: dist
           merge-multiple: true
       - name: Notes de version (CHANGELOG)
@@ -186,7 +189,7 @@ jobs:
             echo
             echo "### Télécharger"
             echo
-            echo "Linux \`.AppImage\` \`.deb\` \`.rpm\` · Windows \`.exe\` \`.msi\` · macOS \`.dmg\` (non signé : clic droit → Ouvrir). Extension web clipper : \`carnet-clipper.zip\`."
+            echo "Linux \`.AppImage\` \`.deb\` \`.rpm\` · Windows \`.exe\` \`.msi\` · macOS \`.dmg\` (ajouté dès qu'il est construit ; non signé : clic droit → Ouvrir). Extension web clipper : \`carnet-clipper.zip\`."
           } >> notes.md
           ls -l dist
       - name: Release GitHub
@@ -194,6 +197,26 @@ jobs:
         with:
           name: Carnet ${{ github.ref_name }}${{ contains(github.ref_name, '-') && ' (version de test)' || '' }}
           body_path: notes.md
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          make_latest: ${{ !contains(github.ref_name, '-') }}
+          fail_on_unmatched_files: true
+          files: dist/**/*
+
+  release-macos:
+    name: Publication macOS
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [release, macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: carnet-macos
+          path: dist
+      - name: Ajout du .dmg à la release
+        uses: softprops/action-gh-release@v2
+        with:
           prerelease: ${{ contains(github.ref_name, '-') }}
           make_latest: ${{ !contains(github.ref_name, '-') }}
           fail_on_unmatched_files: true
