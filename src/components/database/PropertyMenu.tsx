@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { Choice, Database, Property, PropertyType } from "../../api/types";
 import { useApp } from "../../stores/app";
 import { displayTitle } from "../../stores/tree";
+import { FormulaEditor } from "./FormulaEditor";
 import { COLORS, TYPE_LABELS } from "./logic";
 import { t as tl } from "../../i18n";
 
@@ -9,8 +10,8 @@ const TYPES = Object.keys(TYPE_LABELS) as PropertyType[];
 
 /** Réglages d'une propriété : nom, type, options, suppression. */
 export function PropertyMenu({
-  db, prop, onSave, onDelete,
-}: { db: Database; prop: Property; onSave: (p: Property) => void; onDelete: () => void }) {
+  db, prop, titles, onSave, onDelete,
+}: { db: Database; prop: Property; titles: Map<string, string>; onSave: (p: Property) => void; onDelete: () => void }) {
   const pages = useApp((s) => s.pages);
   const [name, setName] = useState(prop.name);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -25,33 +26,36 @@ export function PropertyMenu({
         className="picker-input"
         value={name}
         autoFocus
+        onFocus={(e) => e.target.select()}
         onChange={(e) => setName(e.target.value)}
         onBlur={() => name.trim() && name !== prop.name && save({})}
         onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
       />
-      <label className="field compact">
-        <span>{tl("Type")}</span>
-        <select value={prop.type} onChange={(e) => save({ type: e.target.value as PropertyType })}>
-          {TYPES.map((t) => (
-            <option key={t} value={t}>
-              {TYPE_LABELS[t]}
-            </option>
-          ))}
-        </select>
-      </label>
-      {prop.type === "number" && (
+      <div className="prop-menu-row">
         <label className="field compact">
-          <span>{tl("Format")}</span>
-          <select
-            value={prop.options.format ?? "number"}
-            onChange={(e) => save({ options: { ...prop.options, format: e.target.value as "number" } })}
-          >
-            <option value="number">{tl("Nombre")}</option>
-            <option value="percent">{tl("Pourcentage")}</option>
-            <option value="euro">{tl("Euros")}</option>
+          <span>{tl("Type")}</span>
+          <select value={prop.type} onChange={(e) => save({ type: e.target.value as PropertyType })}>
+            {TYPES.map((t) => (
+              <option key={t} value={t}>
+                {TYPE_LABELS[t]}
+              </option>
+            ))}
           </select>
         </label>
-      )}
+        {(prop.type === "number" || prop.type === "formula") && (
+          <label className="field compact">
+            <span>{tl("Format")}</span>
+            <select
+              value={prop.options.format ?? "number"}
+              onChange={(e) => save({ options: { ...prop.options, format: e.target.value as "number" } })}
+            >
+              <option value="number">{tl("Nombre")}</option>
+              <option value="percent">{tl("Pourcentage")}</option>
+              <option value="euro">{tl("Euros")}</option>
+            </select>
+          </label>
+        )}
+      </div>
       {prop.type === "relation" && (
         <label className="field compact">
           <span>{tl("Base liée")}</span>
@@ -69,19 +73,7 @@ export function PropertyMenu({
         </label>
       )}
       {prop.type === "formula" && (
-        <label className="field compact">
-          <span>{tl("Formule")}</span>
-          <textarea
-            className="textarea mono"
-            rows={3}
-            defaultValue={prop.options.expression ?? ""}
-            placeholder={tl("prop(\"Prix\") * prop(\"Quantité\")")}
-            onBlur={(e) => save({ options: { ...prop.options, expression: e.target.value } })}
-          />
-          <span className="muted small">
-            {tl("Fonctions : prop, if, concat, round, abs, min, max, length, upper, lower, contains, today, now, dateBetween, dateAdd, year, month.")}
-          </span>
-        </label>
+        <FormulaEditor db={db} prop={prop} titles={titles} onSave={(expression) => save({ options: { ...prop.options, expression } })} />
       )}
       {(prop.type === "select" || prop.type === "multi_select") && (
         <div className="choices">

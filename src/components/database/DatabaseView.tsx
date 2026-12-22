@@ -1,14 +1,15 @@
 import { save } from "@tauri-apps/plugin-dialog";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "../../api";
-import type { Database, DbView, Property, Row, ViewConfig, ViewType } from "../../api/types";
+import type { Database, DbView, Property, PropertyType, Row, ViewConfig, ViewType } from "../../api/types";
 import { useApp } from "../../stores/app";
 import { displayTitle } from "../../stores/tree";
 import { ContextMenu, type MenuItem } from "../common/ContextMenu";
 import type { IconName } from "../common/Icon";
 import { askText } from "../common/prompt";
 import { saveValue } from "./Cells";
-import { applyView, groupable, searchRows, toCsv } from "./logic";
+import { renameRefs } from "./formula";
+import { applyView, findProperty, groupable, searchRows, toCsv, TYPE_LABELS } from "./logic";
 import { Toolbar } from "./Toolbar";
 
 const safeFileName = (s: string) => s.replace(/[<>:"/\\|?*\u0000-\u001f]/g, "_").trim() || "base";
@@ -32,6 +33,7 @@ export function DatabaseView({ pageId }: { pageId: string }) {
   const [activeId, setActiveId] = useState<string | null>(() => localStorage.getItem(`carnet.view.${pageId}`));
   const [viewMenu, setViewMenu] = useState<{ x: number; y: number; view?: DbView } | null>(null);
   const [query, setQuery] = useState("");
+  const [newProperty, setNewProperty] = useState<string | null>(null);
 
   const reload = useCallback(() => api.dbGet(pageId).then(setDb).catch(fail), [pageId, fail]);
   useEffect(() => void reload(), [reload]);
@@ -63,7 +65,16 @@ export function DatabaseView({ pageId }: { pageId: string }) {
 
   const saveProperty = (p: Property) => {
     const old = liveDb.properties.find((x) => x.id === p.id);
-    setDb({ ...liveDb, properties: liveDb.properties.map((x) => (x.id === p.id ? p : x)) });
+    // Un nom changé suit dans les formules qui l'utilisent.
+    const updated =
+      !old || old.name === p.name
+        ? []
+        : liveDb.properties
+            .filter((x) => x.type === "formula" && x.id !== p.id)
+            .map((x) => ({ ...x, options: { ...x.options, expression: renameRefs(x.options.expression ?? "", (n) => findProperty(liveDb, n)?.id === p.id, p.name) } }))
+            .filter((x) => x.options.expression !== (liveDb.properties.find((y) => y.id === x.id)?.options.expression ?? ""));
+    setDb({ ...liveDb, properties: liveDb.properties.map((x) => (x.id === p.id ? p : (updated.find((u) => u.id === x.id) ?? x))) });
+    for (const u of updated) api.dbUpdateProperty(u.id, u.name, u.type, u.options).catch(fail);
     api
       .dbUpdateProperty(p.id, p.name, p.type, p.options)
       .then(() => {
@@ -98,9 +109,15 @@ export function DatabaseView({ pageId }: { pageId: string }) {
       setDb({ ...liveDb, properties: liveDb.properties.filter((p) => p.id !== id) });
       api.dbDeleteProperty(id).catch(fail);
     },
-    addProperty: async () => {
+    newProperty,
+    onPropertyOpened: () => setNewProperty(null),
+    addProperty: async (type: PropertyType) => {
       try {
-        const p = await api.dbAddProperty(pageId, tl("Propriété {0}", liveDb.properties.length + 1), "text");
+        // Nom unique : c'est lui que les formules citent.
+        let name = TYPE_LABELS[type];
+        for (let i = 2; findProperty(liveDb, name); i++) name = `${TYPE_LABELS[type]} ${i}`;
+        const p = await api.dbAddProperty(pageId, name, type);
+        setNewProperty(p.id);
         setDb((d) => (d ? { ...d, properties: [...d.properties, p] } : d));
       } catch (e) {
         fail(e);

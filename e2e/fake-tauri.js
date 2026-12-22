@@ -215,6 +215,15 @@
       return databases.get(page.id);
     },
     db_get: ({ id: did }) => databases.get(did),
+    db_add_property: ({ databaseId, name, kind, options }) => {
+      const d = databases.get(databaseId);
+      const p = { id: id(), databaseId, name, type: kind, options, position: d.properties.length + 1 };
+      d.properties.push(p);
+      return p;
+    },
+    db_update_property: ({ id: pid, name, kind, options }) => {
+      for (const d of databases.values()) for (const p of d.properties) if (p.id === pid) Object.assign(p, { name, type: kind, options });
+    },
     db_add_view: ({ databaseId, name, kind, config: c }) => {
       const v = { id: id(), databaseId, name, type: kind, config: c, position: 2 };
       databases.get(databaseId).views.push(v);

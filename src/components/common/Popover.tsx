@@ -8,9 +8,10 @@ export function Popover({
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ left: anchor.left, top: anchor.bottom + 4 });
   useLayoutEffect(() => {
+    // 40 px en haut : les boutons de la fenêtre restent dégagés.
     const place = () => {
       const h = ref.current?.offsetHeight ?? 200;
-      const top = anchor.bottom + 4 + h > window.innerHeight ? Math.max(8, anchor.top - h - 4) : anchor.bottom + 4;
+      const top = anchor.bottom + 4 + h > window.innerHeight ? Math.max(40, anchor.top - h - 4) : anchor.bottom + 4;
       setPos({ left: Math.max(8, Math.min(anchor.left, window.innerWidth - width - 8)), top });
     };
     place();
