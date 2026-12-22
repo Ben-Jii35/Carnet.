@@ -23,6 +23,7 @@ import {
   type TextSize,
 } from "../../stores/prefs";
 import { testReminder } from "../../stores/reminders";
+import { BACKUP_UNITS, type BackupUnit, bestUnit, UNIT_MINUTES } from "../../stores/backupInterval";
 import { getTrashAuto, setTrashAuto, TRASH_AUTO_CHOICES } from "../../stores/trashAuto";
 import { Icon, type IconName } from "../common/Icon";
 import { AiSettings } from "./AiSettings";
@@ -36,15 +37,6 @@ import { Confirm } from "../common/Modal";
 import { shortcutLabel, withShortcut } from "../../stores/shortcutKeys";
 import { ShortcutsSettings } from "./ShortcutsSettings";
 import { type LangPref, langPref, locale, setLangPref, t as tl } from "../../i18n";
-
-type Unit = "minutes" | "heures" | "jours";
-const UNIT_MIN: Record<Unit, number> = { minutes: 1, heures: 60, jours: 1440 };
-
-function splitInterval(min: number): { n: number; unit: Unit } {
-  if (min > 0 && min % 1440 === 0) return { n: min / 1440, unit: "jours" };
-  if (min > 0 && min % 60 === 0) return { n: min / 60, unit: "heures" };
-  return { n: min, unit: "minutes" };
-}
 
 const fmtDate = (ms: number) => new Date(ms).toLocaleString(locale());
 const fmtSize = (n: number) => (n < 1024 * 1024 ? `${Math.ceil(n / 1024)} Ko` : `${(n / 1024 / 1024).toFixed(1)} Mo`);
@@ -704,6 +696,8 @@ function PortabilitySection() {
 function BackupSection() {
   const { vault, setVault, fail, toast } = useApp();
   const [s, setS] = useState<BackupSettings | null>(vault?.settings.backup ?? null);
+  // Unité gardée à part : elle ne doit pas changer pendant la saisie du nombre.
+  const [unit, setUnit] = useState<BackupUnit>(() => bestUnit(s?.intervalMinutes ?? 0));
   const [list, setList] = useState<BackupEntry[]>([]);
   const [busy, setBusy] = useState(false);
   const [restoreTarget, setRestoreTarget] = useState<string | null>(null);
@@ -712,7 +706,7 @@ function BackupSection() {
   useEffect(() => void load(), [load]);
 
   if (!vault || !s) return null;
-  const iv = splitInterval(s.intervalMinutes);
+  const every = s.intervalMinutes / UNIT_MINUTES[unit];
 
   const save = (next: BackupSettings) => {
     setS(next);
@@ -780,16 +774,24 @@ function BackupSection() {
             type="number"
             min={0}
             className="narrow"
-            value={iv.n}
-            onChange={(e) => save({ ...s, intervalMinutes: Math.max(0, Number(e.target.value) || 0) * UNIT_MIN[iv.unit] })}
+            value={every}
+            aria-label={tl("Fréquence des sauvegardes")}
+            onChange={(e) => save({ ...s, intervalMinutes: Math.max(0, Math.round(Number(e.target.value)) || 0) * UNIT_MINUTES[unit] })}
           />
           <select
-            value={iv.unit}
-            onChange={(e) => save({ ...s, intervalMinutes: iv.n * UNIT_MIN[e.target.value as Unit] })}
+            value={unit}
+            aria-label={tl("Unité de la fréquence")}
+            onChange={(e) => {
+              const u = e.target.value as BackupUnit;
+              setUnit(u);
+              save({ ...s, intervalMinutes: every * UNIT_MINUTES[u] });
+            }}
           >
-            <option value="minutes">{tl("minutes")}</option>
-            <option value="heures">{tl("heures")}</option>
-            <option value="jours">{tl("jours")}</option>
+            {BACKUP_UNITS.map((u) => (
+              <option key={u} value={u}>
+                {tl(u)}
+              </option>
+            ))}
           </select>
           <span className="muted small">{tl("(0 = désactivé)")}</span>
         </div>

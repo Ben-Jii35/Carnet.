@@ -134,6 +134,10 @@
       tasks.push(t);
       return t;
     },
+    backup_settings_set: ({ settings }) => {
+      current.settings.backup = settings;
+      return current;
+    },
     lock_status: () => ({ unlocked: [], autoLockMinutes: 10 }),
     lock_hint: () => null,
     task_update: ({ id: tid, task }) => Object.assign(tasks.find((t) => t.id === tid), task),
