@@ -4,6 +4,19 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Ajouté
+
+- Menu « / » : un aperçu montre le bloc choisi, tel qu'il apparaîtra dans la page.
+
+### Amélioré
+
+- Menu « / » : des icônes au trait, dans le même style que les autres menus.
+
+### Corrigé
+
+- Menu « / » : « Sous-page » manquait dans la liste.
+- Menu « / » : une souris immobile ne change plus le bloc choisi au clavier.
+
 ## [1.2.0] — 2026-12-22
 
 ### Modifié
