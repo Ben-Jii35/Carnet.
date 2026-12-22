@@ -175,13 +175,13 @@ input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color:
 .tree-row.drop-after::after { bottom: 0; }
 .twisty { width: 18px; height: 20px; color: var(--fg-muted); font-size: 11px; border-radius: 4px; flex-shrink: 0; }
 .twisty:hover { background: var(--bg-active); }
-.twisty.empty { opacity: 0.35; }
+.twisty-space { width: 18px; flex-shrink: 0; }
 .tree-icon { width: 22px; display: grid; place-items: center; flex-shrink: 0; color: var(--fg-muted); }
 .tree-title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tree-rename { flex: 1; height: 24px; padding: 0 6px !important; }
 .tree-actions { display: none; gap: 2px; }
-.tree-row:hover .tree-actions { display: flex; }
-.tree-actions button { width: 22px; height: 22px; border-radius: 4px; color: var(--fg-muted); }
+.tree-row:hover .tree-actions, .tree-row.active .tree-actions, .tree-row:focus-within .tree-actions { display: flex; }
+.tree-actions button { width: 22px; height: 22px; border-radius: 4px; color: var(--fg); }
 .tree-actions button:hover { background: var(--bg-active); color: var(--fg); }
 .root-drop { height: 6px; border-radius: 3px; }
 .root-drop.over { background: var(--accent); }
@@ -266,8 +266,8 @@ fieldset:disabled { opacity: 0.5; }
 .cover-actions { position: absolute; right: 16px; bottom: 12px; display: none; gap: 6px; }
 .cover:hover .cover-actions { display: flex; }
 .page-body.with-cover { padding-top: 20px; }
-.page-head-actions { display: flex; gap: 4px; height: 26px; opacity: 0; transition: opacity 0.15s; }
-.page-head:hover .page-head-actions { opacity: 1; }
+.page-head-actions { display: flex; flex-wrap: wrap; gap: 4px; min-height: 26px; opacity: 0; transition: opacity 0.15s; }
+.page-head:hover .page-head-actions, .page-head-actions:focus-within { opacity: 1; }
 .ghost-action { font-size: 13px; color: var(--fg-muted); padding: 2px 8px; border-radius: 5px; }
 .ghost-action:hover { background: var(--bg-hover); color: var(--fg); }
 .side-split { display: flex; gap: 2px; }
@@ -720,7 +720,13 @@ input[type="date"].input, input[type="time"].input { padding: 5px 8px; color-sch
 .page-prop { display: grid; grid-template-columns: 150px 1fr; align-items: center; gap: 8px; min-height: 32px; }
 .page-prop .row-prop-name { display: flex; align-items: center; gap: 6px; color: var(--fg-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .page-prop .row-prop-value { display: flex; align-items: center; gap: 6px; min-width: 0; }
+/* Fiche d'une base : ses propriétés et celles ajoutées à la page forment une seule liste. */
+.row-props:has(+ .page-props) { margin-bottom: 2px; padding-bottom: 0; border-bottom: 0; }
+.row-props + .page-props { margin-top: 0; padding-bottom: 14px; border-bottom: 1px solid var(--border); }
+.row-props + .page-props .page-prop { grid-template-columns: 160px 1fr; min-height: 34px; }
+.row-props + .page-props .look-tile { display: none; }
 .prop-input { border-color: transparent !important; background: transparent !important; padding: 4px 6px !important; flex: 1; min-width: 0; max-width: 420px; }
+.page-prop .prop-input, .page-prop .prop-select { margin-left: -6px; }
 .prop-input:hover { background: var(--bg-hover) !important; }
 .prop-input:focus { border-color: var(--accent) !important; background: var(--bg-elev) !important; }
 .prop-remove { opacity: 0; }

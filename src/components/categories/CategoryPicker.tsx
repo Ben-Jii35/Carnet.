@@ -54,9 +54,22 @@ export function CategoryChips({ itemType, itemId, max = 3 }: { itemType: ItemTyp
 }
 
 /** Choix des catégories d'un élément : puces + menu pour en ajouter ou en créer. */
-export function CategoryPicker({ itemType, itemId, disabled, label = t("Catégorie") }: { itemType: ItemType; itemId: string; disabled?: boolean; label?: string }) {
+export function CategoryPicker({
+  itemType, itemId, disabled, label = t("Catégorie"), openAt, onOpenAt,
+}: {
+  itemType: ItemType;
+  itemId: string;
+  disabled?: boolean;
+  label?: string;
+  /** Emplacement du menu quand le parent le pilote (ouverture depuis un autre bouton). */
+  openAt?: DOMRect | null;
+  onOpenAt?: (anchor: DOMRect | null) => void;
+}) {
   const { categories, byType, setItem, create } = useCategories();
   const pop = usePopover();
+  const anchor = onOpenAt ? openAt : pop.anchor;
+  const open = (e: { currentTarget: Element }) => (onOpenAt ? onOpenAt(e.currentTarget.getBoundingClientRect()) : pop.open(e));
+  const close = () => (onOpenAt ? onOpenAt(null) : pop.close());
   const [q, setQ] = useState("");
   // Formulaire ouvert dans le panneau : une catégorie à modifier, ou « new ».
   const [form, setForm] = useState<Category | "new" | null>(null);
@@ -75,12 +88,12 @@ export function CategoryPicker({ itemType, itemId, disabled, label = t("Catégor
         <CategoryChip key={c.id} c={c} onRemove={disabled ? undefined : () => toggle(c.id)} />
       ))}
       {!disabled && (
-        <button className="ghost-action cat-add" onClick={pop.open}>
+        <button className="ghost-action cat-add" onClick={open}>
           <Icon name="plus" size={12} /> {selected.length ? "" : label}
         </button>
       )}
-      {pop.anchor && (
-        <Popover anchor={pop.anchor} onClose={() => { pop.close(); setQ(""); setForm(null); }} width={270} className="cat-pop">
+      {anchor && (
+        <Popover anchor={anchor} onClose={() => { close(); setQ(""); setForm(null); }} width={270} className="cat-pop">
           {form ? (
             <CategoryForm
               key={form === "new" ? "new" : form.id}

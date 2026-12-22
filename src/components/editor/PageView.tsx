@@ -17,7 +17,8 @@ import { ChangePasswordDialog, DisableLockDialog, EnableLockDialog, LockScreen }
 import type { DrawingHandle } from "../drawing/DrawingView";
 import { MindMapView, type MindMapHandle } from "../mindmap/MindMapView";
 import { FolderView } from "../folder/FolderView";
-import { PageProps } from "../categories/PageProps";
+import { useCategories } from "../../stores/categories";
+import { PageProps, type PropRequest } from "../categories/PageProps";
 import { Outline } from "../outline/Outline";
 import { Backlinks } from "./Backlinks";
 import { EmojiPicker } from "../common/EmojiPicker";
@@ -114,6 +115,8 @@ export function PageView({ id }: { id: string }) {
   const [lockDialog, setLockDialog] = useState<"enable" | "change" | "disable" | null>(null);
   const [content, setContent] = useState<PageContent | null>(null);
   const [title, setTitle] = useState(page?.title ?? "");
+  const [propRequest, setPropRequest] = useState<(PropRequest & { pageId: string }) | null>(null);
+  const hasCategories = useCategories((s) => (s.byType.page[id] ?? []).length > 0);
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const titleRef = useRef<HTMLTextAreaElement>(null);
@@ -354,10 +357,24 @@ export function PageView({ id }: { id: string }) {
   const full = !canvas && isFullWidth(widthChoices, page);
   const folder = page.kind === "folder";
   const isDoc = page.kind === "document" && !locked;
+  // Catégorie ou propriété à ajouter : le menu de choix s'ouvre sous le titre ou sous le bouton cliqué.
+  const askProp = (kind: PropRequest["kind"], from?: Element) => {
+    const el = from ?? titleRef.current;
+    if (!el) return;
+    if (!from) el.scrollIntoView({ block: "nearest" });
+    setPropRequest({ pageId: id, kind, anchor: el.getBoundingClientRect() });
+  };
+  const propItems: MenuItem[] = page.isTemplate
+    ? []
+    : [
+        { icon: "tag", label: tl("Ajouter une catégorie…"), onClick: () => askProp("category") },
+        ...(page.isLocked ? [] : [{ icon: "list" as const, label: tl("Ajouter une propriété…"), onClick: () => askProp("property") }]),
+      ];
   const items: MenuItem[] = folder
     ? [
         { icon: "page", label: tl("Nouvelle page dans le dossier"), onClick: () => createPage(id) },
         { icon: "folder", label: tl("Nouveau sous-dossier"), onClick: () => createPage(id, "folder") },
+        ...propItems,
       ]
     : locked
     ? [
@@ -442,6 +459,7 @@ export function PageView({ id }: { id: string }) {
     ...(canvas || page.isLocked
       ? []
       : [{ icon: "image" as const, label: page.coverFile ? tl("Changer la couverture…") : tl("Ajouter une couverture…"), onClick: pickCover }]),
+    ...propItems,
   ];
 
   const crumbs = ancestors(pages, id);
@@ -556,6 +574,16 @@ export function PageView({ id }: { id: string }) {
                 {tl("Ajouter une couverture")}
               </button>
             )}
+            {!page.isTemplate && !hasCategories && (
+              <button className="ghost-action" onClick={(e) => askProp("category", e.currentTarget)}>
+                {tl("Ajouter une catégorie")}
+              </button>
+            )}
+            {!page.isTemplate && !page.isLocked && (
+              <button className="ghost-action" onClick={(e) => askProp("property", e.currentTarget)}>
+                {tl("Ajouter une propriété")}
+              </button>
+            )}
           </div>
           <div className="icon-slot">
             {page.icon && (
@@ -582,7 +610,7 @@ export function PageView({ id }: { id: string }) {
           />
         </div>
         {page.kind === "document" && !locked && <RowProperties key={`rp-${id}`} pageId={id} />}
-        {!page.isTemplate && <PageProps key={`pp-${id}`} page={page} locked={locked || page.isLocked} />}
+        {!page.isTemplate && <PageProps key={`pp-${id}`} page={page} locked={locked || page.isLocked} request={propRequest?.pageId === id ? propRequest : null} onRequest={(r) => setPropRequest(r && { ...r, pageId: id })} />}
         {journalDay && !locked && <DayAgenda day={journalDay} />}
         {journalDay && isDoc && !readOnly && editor && <CarryOver pageId={id} day={journalDay} editor={editor} />}
         {locked ? (
