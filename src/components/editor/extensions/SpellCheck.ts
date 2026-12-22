@@ -13,8 +13,8 @@ export interface SpellWord {
 
 export const spellKey = new PluginKey<DecorationSet>("spellCheck");
 
-/** Mot mal orthographié sur lequel on vient de faire un clic droit. */
-export const useSpellMenu = create<{ target: (SpellWord & { x: number; y: number; view: EditorView }) | null }>(() => ({ target: null }));
+/** Mot mal orthographié sur lequel on vient de faire un clic droit ; `top` et `bottom` bornent sa ligne à l'écran. */
+export const useSpellMenu = create<{ target: (SpellWord & { x: number; top: number; bottom: number; view: EditorView }) | null }>(() => ({ target: null }));
 
 const DELAY = 300;
 const WORD = /[\p{L}\p{M}]+(?:['’\u2011-][\p{L}\p{M}]+)*/gu;
@@ -78,7 +78,8 @@ export const SpellCheck = Extension.create({
               if (!hit) return false;
               event.preventDefault();
               const word = view.state.doc.textBetween(hit.from, hit.to);
-              useSpellMenu.setState({ target: { from: hit.from, to: hit.to, word, x: event.clientX, y: event.clientY, view } });
+              const { top, bottom } = view.coordsAtPos(pos!);
+              useSpellMenu.setState({ target: { from: hit.from, to: hit.to, word, x: event.clientX, top, bottom, view } });
               return true;
             },
           },

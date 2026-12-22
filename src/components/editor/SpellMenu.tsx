@@ -44,5 +44,5 @@ export function SpellMenu({ editor }: { editor: Editor }) {
     { icon: "plus", label: t("Ajouter « {0} » au dictionnaire", word), onClick: () => void addWord(word) },
     { icon: "eyeOff", label: t("Ignorer pour cette session"), onClick: () => ignoreWord(word) },
   ];
-  return <ContextMenu x={target.x} y={target.y} items={items} onClose={close} />;
+  return <ContextMenu x={target.x} y={target.bottom + 6} above={target.top - 6} items={items} onClose={close} />;
 }
