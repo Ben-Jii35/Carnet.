@@ -20,6 +20,7 @@ import { openImportDialog } from "../common/ImportDialog";
 import { askText } from "../common/prompt";
 import { clipUrl } from "../../stores/webClip";
 import { openJournal } from "../../stores/journal";
+import { useUpdates } from "../../stores/updates";
 import { findJournal } from "../home/format";
 import { t as tl } from "../../i18n";
 
@@ -274,6 +275,7 @@ export function Sidebar() {
 
       <div className="sidebar-scroll">{visible("middle").map(render)}</div>
 
+      <UpdateNotice />
       <nav className="sidebar-footer">
         {visible("bottom").map(render)}
         <button
@@ -299,6 +301,24 @@ export function Sidebar() {
         />
       )}
     </aside>
+  );
+}
+
+/** Annonce discrète d'une nouvelle version, masquable jusqu'à la suivante. */
+function UpdateNotice() {
+  const { latest, dismissed, dismiss } = useUpdates();
+  const on = usePrefs((s) => s.checkUpdates);
+  const setView = useApp((s) => s.setView);
+  if (!on || !latest || latest === dismissed) return null;
+  return (
+    <div className="update-notice" role="status">
+      <button className="side-btn grow" onClick={() => setView({ kind: "settings", tab: "about" })}>
+        <Icon name="download" className="ico" /> {tl("Version {0} disponible", latest)}
+      </button>
+      <button className="icon-btn tiny" title={tl("Masquer")} aria-label={tl("Masquer")} onClick={dismiss}>
+        <Icon name="close" size={13} />
+      </button>
+    </div>
   );
 }
 

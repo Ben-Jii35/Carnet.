@@ -250,6 +250,14 @@ clé de page ──XChaCha20-Poly1305──▶ contenu (page_content.format = 'e
 - Une page verrouillée n'a pas d'historique : ses versions en clair sont effacées dans la transaction du verrouillage.
 - Préférences d'interface (barre latérale, accueil, apparence, démarrage) : `localStorage`, propres à l'ordinateur (`src/stores/prefs.ts`).
 
+### Arrière-plan et mises à jour
+
+- Fermer la fenêtre la cache (`window_hide`) si la préférence `keepRunning` est active et qu'un coffre est ouvert ; sinon elle est détruite et Carnet quitte. L'interface (`src/stores/background.ts`) enregistre d'abord ce qui est en attente, puis reverrouille les pages.
+- `src-tauri/src/background.rs` : icône près de l'horloge (sous Linux en D-Bus pur, feature `linux-ksni`). « Quitter » envoie `quit-requested` à l'interface, qui enregistre puis appelle `app_quit` ; sans réponse, Carnet quitte au bout de 4 s. Sur un bureau sans zone d'icônes, relancer Carnet rouvre la fenêtre.
+- Les minuteurs d'une fenêtre cachée sont ralentis par le système : le cœur émet `background-tick` toutes les 30 s pour les rappels et la vérification des versions.
+- `state::backup_on_close` sert à la fermeture de la fenêtre et à la sortie ; il compare `total_changes` de SQLite pour ne pas refaire une sauvegarde identique.
+- `update_check` lit la dernière release publiée sur GitHub (pré-versions exclues) et compare les numéros. Rien n'est téléchargé.
+
 ### Tâches, liens et graphe (V9)
 
 - Migration 8 : `tasks.parent_id` (sous-tâches, un seul niveau, vérifié dans `agenda::check_parent`) et `tasks.rrule` (`FREQ=DAILY|WEEKLY|MONTHLY|YEARLY`, ou jours ouvrés). Pas de clé étrangère : la suppression en cascade est faite dans le code. Cocher une tâche répétée avance son échéance (`agenda::next_due`) et décoche ses sous-tâches.

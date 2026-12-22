@@ -20,7 +20,7 @@
   <img src="docs/screenshots/01-accueil.jpg" alt="Page d'accueil de Carnet">
 </p>
 
-Carnet garde tout sur ton ordinateur : pas de compte, pas de cloud, pas d'abonnement. Tes notes vivent dans un simple dossier (SQLite + fichiers), sauvegardé automatiquement.
+Carnet garde tout sur ton ordinateur : pas de compte, pas de cloud, pas d'abonnement. Tes notes vivent dans un simple dossier (SQLite + fichiers), sauvegardé automatiquement. Seule connexion faite d'office : regarder sur GitHub, au lancement puis une fois par jour, si une nouvelle version existe (désactivable dans Paramètres → À propos).
 
 ## Ce qu'on y trouve
 

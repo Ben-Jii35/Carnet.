@@ -1,5 +1,6 @@
 // Rappels : notification du système quand une tâche datée arrive à son heure,
 // ou quelques minutes avant un événement. Rien n'est envoyé hors de la machine.
+import { onBackgroundTick } from "./backgroundTick";
 import { withShortcut } from "./shortcutKeys";
 import type { Occurrence, Task } from "../api/types";
 import { hasTime, parseLocal, timeLabel } from "../components/agenda/dates";
@@ -106,5 +107,10 @@ export function startReminders(deps: {
     since = now;
   };
   const id = setInterval(() => void tick(), TICK);
-  return () => clearInterval(id);
+  // Fenêtre cachée, le système ralentit les minuteurs : le cœur prend le relais.
+  const un = onBackgroundTick(() => void tick());
+  return () => {
+    clearInterval(id);
+    un();
+  };
 }
