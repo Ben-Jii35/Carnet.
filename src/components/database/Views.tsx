@@ -1,7 +1,7 @@
 import { InlinePageIcon, PageIcon } from "../common/PageIcon";
-import { useMemo, useState, type DragEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import { fileUrl } from "../../api";
-import type { Database, DbView, Property, Row, ViewConfig } from "../../api/types";
+import type { Database, DbView, Property, PropertyType, Row, ViewConfig } from "../../api/types";
 import { useApp } from "../../stores/app";
 import { displayTitle } from "../../stores/tree";
 import { ContextMenu, type MenuItem } from "../common/ContextMenu";
@@ -10,7 +10,8 @@ import { Popover, usePopover } from "../common/Popover";
 import { Cell } from "./Cells";
 import { groupRows, moveKey, orderGroups, scalar, TITLE, TYPE_LABELS, type Group } from "./logic";
 import { PropertyMenu } from "./PropertyMenu";
-import { locale, t as tl } from "../../i18n";
+import { computeTotal, TOTAL_LABELS, totalKinds, type TotalKind } from "./totals";
+import { locale, plural, t as tl } from "../../i18n";
 
 export interface ViewProps {
   db: Database;
@@ -22,7 +23,10 @@ export interface ViewProps {
   saveConfig: (config: ViewConfig) => void;
   saveProperty: (p: Property) => void;
   deleteProperty: (id: string) => void;
-  addProperty: () => void;
+  addProperty: (type: PropertyType) => void;
+  /** Propriété tout juste créée : ses réglages s'ouvrent. */
+  newProperty: string | null;
+  onPropertyOpened: () => void;
   addRow: (values?: Record<string, unknown>) => void;
   renameRow: (row: Row, title: string) => void;
 }
@@ -61,16 +65,25 @@ function RowTitle({ row, onRename }: { row: Row; onRename: (t: string) => void }
 
 function HeaderCell({ p, props }: { p: Property; props: ViewProps }) {
   const pop = usePopover();
+  const button = useRef<HTMLButtonElement>(null);
+  const isNew = props.newProperty === p.id;
+  useEffect(() => {
+    if (!isNew || !button.current) return;
+    button.current.scrollIntoView({ block: "nearest", inline: "nearest" });
+    pop.open({ currentTarget: button.current });
+    props.onPropertyOpened();
+  }, [isNew]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <th>
-      <button className="th-btn" onClick={pop.open} title={TYPE_LABELS[p.type]}>
+      <button ref={button} className="th-btn" onClick={pop.open} title={TYPE_LABELS[p.type]}>
         {p.name}
       </button>
       {pop.anchor && (
-        <Popover anchor={pop.anchor} onClose={pop.close} width={300}>
+        <Popover anchor={pop.anchor} onClose={pop.close} width={p.type === "formula" ? 380 : 300}>
           <PropertyMenu
             db={props.db}
             prop={p}
+            titles={props.titles}
             onSave={props.saveProperty}
             onDelete={() => {
               pop.close();
@@ -103,6 +116,82 @@ function TableBody({ rows, props }: { rows: Row[]; props: ViewProps }) {
   );
 }
 
+function AddProperty({ onAdd }: { onAdd: (type: PropertyType) => void }) {
+  const pop = usePopover();
+  return (
+    <th className="add-col">
+      <button className="th-btn" title={tl("Ajouter une propriété")} onClick={pop.open}>
+        +
+      </button>
+      {pop.anchor && (
+        <Popover anchor={pop.anchor} onClose={pop.close} width={220}>
+          <div className="picker">
+            {(Object.keys(TYPE_LABELS) as PropertyType[]).map((type) => (
+              <button
+                key={type}
+                className="picker-row"
+                onClick={() => {
+                  pop.close();
+                  onAdd(type);
+                }}
+              >
+                {TYPE_LABELS[type]}
+              </button>
+            ))}
+          </div>
+        </Popover>
+      )}
+    </th>
+  );
+}
+
+/** Calcul choisi pour une colonne, s'il a encore un sens (le type a pu changer). */
+const chosenTotal = (props: ViewProps, p: Property): TotalKind | undefined =>
+  totalKinds(props.db, p, props.titles).find((k) => k === props.view.config.totals?.[p.id]);
+
+function TotalValue({ p, kind, rows, props }: { p: Property; kind: TotalKind; rows: Row[]; props: ViewProps }) {
+  return (
+    <>
+      <span className="muted small">{TOTAL_LABELS[kind].short}</span> <strong>{computeTotal(props.db, rows, p, kind, props.titles) || "—"}</strong>
+    </>
+  );
+}
+
+function TotalCell({ p, props }: { p: Property; props: ViewProps }) {
+  const pop = usePopover();
+  const { config } = props.view;
+  const kind = chosenTotal(props, p);
+  const choose = (k: TotalKind | null) => {
+    pop.close();
+    const totals = { ...config.totals };
+    if (k) totals[p.id] = k;
+    else delete totals[p.id];
+    props.saveConfig({ ...config, totals });
+  };
+  return (
+    <td>
+      <button className={`total-btn${kind ? "" : " unset"}`} aria-label={kind ? undefined : tl("Calculer {0}", p.name)} onClick={pop.open}>
+        {kind ? <TotalValue p={p} kind={kind} rows={props.rows} props={props} /> : tl("Calculer")}
+      </button>
+      {pop.anchor && (
+        <Popover anchor={pop.anchor} onClose={pop.close} width={240}>
+          <div className="picker">
+            <button className={`picker-row${kind ? "" : " on"}`} onClick={() => choose(null)}>
+              {tl("Aucun calcul")}
+            </button>
+            {totalKinds(props.db, p, props.titles).map((k) => (
+              <button key={k} className={`picker-row${k === kind ? " on" : ""}`} onClick={() => choose(k)}>
+                {TOTAL_LABELS[k].label}
+                {k === kind && <span className="check-mark">✓</span>}
+              </button>
+            ))}
+          </div>
+        </Popover>
+      )}
+    </td>
+  );
+}
+
 export function TableView(props: ViewProps) {
   const groups: Group[] = props.view.config.groupBy ? groupRows(props.db, props.rows, props.view.config.groupBy) : [{ key: "*", label: "", rows: props.rows }];
   return (
@@ -114,11 +203,7 @@ export function TableView(props: ViewProps) {
             {props.visible.map((p) => (
               <HeaderCell key={p.id} p={p} props={props} />
             ))}
-            <th className="add-col">
-              <button className="th-btn" title={tl("Ajouter une propriété")} onClick={props.addProperty}>
-                +
-              </button>
-            </th>
+            <AddProperty onAdd={props.addProperty} />
           </tr>
         </thead>
         <tbody>
@@ -126,6 +211,15 @@ export function TableView(props: ViewProps) {
             <GroupRows key={g.key} g={g} props={props} grouped={groups.length > 1 || g.key !== "*"} />
           ))}
         </tbody>
+        <tfoot>
+          <tr>
+            <td className="title-cell muted small">{plural(props.rows.length, "{0} ligne", "{0} lignes")}</td>
+            {props.visible.map((p) => (
+              <TotalCell key={p.id} p={p} props={props} />
+            ))}
+            <td />
+          </tr>
+        </tfoot>
       </table>
       <button className="db-add-row" onClick={() => props.addRow()}>
         {tl("+ Nouvelle ligne")}
@@ -146,6 +240,16 @@ function GroupRows({ g, props, grouped }: { g: Group; props: ViewProps; grouped:
         </td>
       </tr>
       <TableBody rows={g.rows} props={props} />
+      {props.visible.some((p) => chosenTotal(props, p)) && (
+        <tr className="subtotal-row">
+          <td className="title-cell muted small">{tl("Sous-total")}</td>
+          {props.visible.map((p) => {
+            const kind = chosenTotal(props, p);
+            return <td key={p.id}>{kind && <span className="total-value"><TotalValue p={p} kind={kind} rows={g.rows} props={props} /></span>}</td>;
+          })}
+          <td />
+        </tr>
+      )}
     </>
   );
 }

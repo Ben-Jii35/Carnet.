@@ -126,7 +126,7 @@ export interface PropertyOptions {
   choices?: Choice[];
   databaseId?: string; // relation
   expression?: string; // formule
-  format?: "number" | "percent" | "euro";
+  format?: "number" | "percent" | "euro"; // nombre et formule
 }
 
 export interface Property {
@@ -159,6 +159,8 @@ export interface ViewConfig {
   hidden?: string[];
   /** Ordre des colonnes du kanban, par propriété de regroupement (clés de `Group`). */
   columnOrder?: Record<string, string[]>;
+  /** Calcul affiché au bas de chaque colonne du tableau, par propriété (`TotalKind`). */
+  totals?: Record<string, string>;
 }
 
 export interface DbView {
