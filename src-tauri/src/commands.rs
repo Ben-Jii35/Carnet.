@@ -936,18 +936,34 @@ pub fn categories_list(state: St) -> Result<Vec<Category>> {
 }
 
 #[tauri::command]
-pub fn category_create(state: St, name: String, color: Option<String>) -> Result<Category> {
-    state.with_vault(|v| categories::create(&v.conn, &name, color.as_deref()))
+pub fn category_create(state: St, name: String, color: Option<String>, icon: Option<String>) -> Result<Category> {
+    state.with_vault(|v| categories::create(&v.conn, &name, color.as_deref(), icon.as_deref()))
 }
 
 #[tauri::command]
-pub fn category_update(state: St, id: String, name: String, color: String) -> Result<Category> {
-    state.with_vault(|v| categories::update(&v.conn, &id, &name, &color))
+pub fn category_update(state: St, id: String, name: String, color: String, icon: Option<String>) -> Result<Category> {
+    state.with_vault(|v| categories::update(&v.conn, &id, &name, &color, icon.as_deref()))
 }
 
 #[tauri::command]
 pub fn category_delete(state: St, id: String) -> Result<()> {
     state.with_vault(|v| categories::delete(&v.conn, &id))
+}
+
+/// Ajoute les catégories et propriétés classiques. Sans `force`, une seule fois par coffre.
+#[tauri::command]
+pub fn classics_add(state: St, classics: categories::Classics, force: bool) -> Result<usize> {
+    state.with_vault(|v| {
+        if v.config.classics_added && !force {
+            return Ok(0);
+        }
+        let added = categories::add_classics(&mut v.conn, &classics, force)?;
+        if !v.config.classics_added {
+            v.config.classics_added = true;
+            v.save_config()?;
+        }
+        Ok(added)
+    })
 }
 
 #[tauri::command]

@@ -7,7 +7,12 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::HashMap;
 
-const COLORS: [&str; 8] = ["#d9730d", "#2f7fc1", "#448361", "#9065b0", "#c14c8a", "#c94335", "#c29a0c", "#787774"];
+// Même palette que `LOOK_COLORS` (src/components/categories/look.ts).
+const COLORS: [&str; 12] = [
+    "#d9730d", "#2f7fc1", "#448361", "#9065b0", "#c14c8a", "#c94335", "#c29a0c", "#1f8f8f", "#5b64c8", "#9a6b4f", "#6f8a2b", "#787774",
+];
+/// À partir de ce nombre de catégories, le coffre a déjà son classement : on n'en ajoute pas d'office.
+const OWN_CATEGORIES: i64 = 3;
 pub const PROPERTY_TYPES: [&str; 6] = ["text", "number", "date", "checkbox", "url", "select"];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -41,6 +46,8 @@ pub struct Category {
     pub id: String,
     pub name: String,
     pub color: String,
+    /// `None` : icône déduite du nom par l'interface.
+    pub icon: Option<String>,
     pub pages: i64,
     pub tasks: i64,
     pub events: i64,
@@ -49,6 +56,20 @@ pub struct Category {
 fn check_color(c: &str) -> Result<()> {
     let ok = c.len() == 7 && c.starts_with('#') && c[1..].chars().all(|x| x.is_ascii_hexdigit());
     if ok { Ok(()) } else { Err(AppError::Invalid("Couleur invalide.".into())) }
+}
+
+/// L'icône est un nom de la liste de l'interface ; on vérifie seulement sa forme.
+fn check_icon(icon: Option<&str>) -> Result<()> {
+    let ok = icon.is_none_or(|i| !i.is_empty() && i.len() <= 40 && i.chars().all(|c| c.is_ascii_alphanumeric()));
+    if ok { Ok(()) } else { Err(AppError::Invalid("Icône invalide.".into())) }
+}
+
+/// Couleur automatique : la moins utilisée de la palette, dans l'ordre.
+fn auto_color(conn: &Connection) -> Result<String> {
+    let mut st = conn.prepare("SELECT color FROM categories")?;
+    let used = st.query_map([], |r| r.get(0))?.collect::<rusqlite::Result<Vec<String>>>()?;
+    let count = |c: &str| used.iter().filter(|u| u.eq_ignore_ascii_case(c)).count();
+    Ok(COLORS.iter().min_by_key(|c| count(c)).unwrap_or(&COLORS[0]).to_string())
 }
 
 fn clean_name(name: &str) -> Result<String> {
@@ -74,7 +95,7 @@ fn name_taken(e: rusqlite::Error, what: &str) -> AppError {
 pub fn list(conn: &Connection) -> Result<Vec<Category>> {
     // Les pages à la corbeille ne comptent pas.
     let mut st = conn.prepare(
-        "SELECT c.id, c.name, c.color,
+        "SELECT c.id, c.name, c.color, c.icon,
            (SELECT COUNT(*) FROM item_categories i JOIN pages p ON p.id = i.item_id
               WHERE i.category_id = c.id AND i.item_type = 'page' AND p.trashed_at IS NULL),
            (SELECT COUNT(*) FROM item_categories i WHERE i.category_id = c.id AND i.item_type = 'task'),
@@ -83,7 +104,7 @@ pub fn list(conn: &Connection) -> Result<Vec<Category>> {
     )?;
     let rows = st
         .query_map([], |r| {
-            Ok(Category { id: r.get(0)?, name: r.get(1)?, color: r.get(2)?, pages: r.get(3)?, tasks: r.get(4)?, events: r.get(5)? })
+            Ok(Category { id: r.get(0)?, name: r.get(1)?, color: r.get(2)?, icon: r.get(3)?, pages: r.get(4)?, tasks: r.get(5)?, events: r.get(6)? })
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     Ok(rows)
@@ -93,16 +114,19 @@ pub fn get(conn: &Connection, id: &str) -> Result<Category> {
     list(conn)?.into_iter().find(|c| c.id == id).ok_or_else(|| AppError::NotFound("catégorie".into()))
 }
 
-pub fn create(conn: &Connection, name: &str, color: Option<&str>) -> Result<Category> {
+pub fn create(conn: &Connection, name: &str, color: Option<&str>, icon: Option<&str>) -> Result<Category> {
     let name = clean_name(name)?;
-    let n: i64 = conn.query_row("SELECT COUNT(*) FROM categories", [], |r| r.get(0))?;
-    let color = color.map(str::to_string).unwrap_or_else(|| COLORS[n as usize % COLORS.len()].to_string());
+    let color = match color {
+        Some(c) => c.to_string(),
+        None => auto_color(conn)?,
+    };
     check_color(&color)?;
+    check_icon(icon)?;
     let id = new_id();
     conn.execute(
-        "INSERT INTO categories (id, name, color, position, created_at)
-         VALUES (?1, ?2, ?3, (SELECT COALESCE(MAX(position), 0) + 1 FROM categories), ?4)",
-        params![id, name, color, now_ms()],
+        "INSERT INTO categories (id, name, color, icon, position, created_at)
+         VALUES (?1, ?2, ?3, ?4, (SELECT COALESCE(MAX(position), 0) + 1 FROM categories), ?5)",
+        params![id, name, color, icon, now_ms()],
     )
     .map_err(|e| name_taken(e, "Une catégorie"))?;
     get(conn, &id)
@@ -117,14 +141,15 @@ pub fn ensure(conn: &Connection, name: &str) -> Result<String> {
     {
         return Ok(id);
     }
-    Ok(create(conn, &name, None)?.id)
+    Ok(create(conn, &name, None, None)?.id)
 }
 
-pub fn update(conn: &Connection, id: &str, name: &str, color: &str) -> Result<Category> {
+pub fn update(conn: &Connection, id: &str, name: &str, color: &str, icon: Option<&str>) -> Result<Category> {
     let name = clean_name(name)?;
     check_color(color)?;
+    check_icon(icon)?;
     let n = conn
-        .execute("UPDATE categories SET name = ?2, color = ?3 WHERE id = ?1", params![id, name, color])
+        .execute("UPDATE categories SET name = ?2, color = ?3, icon = ?4 WHERE id = ?1", params![id, name, color, icon])
         .map_err(|e| name_taken(e, "Une catégorie"))?;
     if n == 0 {
         return Err(AppError::NotFound("catégorie".into()));
@@ -376,4 +401,58 @@ pub fn set_page_value(conn: &Connection, page_id: &str, property_id: &str, value
         params![page_id, property_id, v.to_string()],
     )?;
     Ok(())
+}
+
+// ---------------------------------------------------------------------------
+// Catégories et propriétés classiques (statut, priorité…)
+
+/// Les classiques, dans la langue de l'interface qui les envoie.
+#[derive(Debug, Clone, Deserialize)]
+pub struct Classics {
+    pub categories: Vec<ClassicCategory>,
+    pub properties: Vec<ClassicProperty>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct ClassicCategory {
+    pub name: String,
+    pub color: String,
+    pub icon: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct ClassicProperty {
+    pub name: String,
+    #[serde(rename = "type")]
+    pub kind: String,
+    pub options: Value,
+}
+
+/// Ajoute les classiques absents, sans modifier ce qui porte déjà le même nom.
+/// Hors demande explicite (`force`), un coffre déjà classé ne reçoit que les propriétés.
+/// Renvoie le nombre d'ajouts.
+pub fn add_classics(conn: &mut Connection, classics: &Classics, force: bool) -> Result<usize> {
+    let tx = conn.transaction()?;
+    let exists = |table: &str, name: &str| -> Result<bool> {
+        let sql = format!("SELECT 1 FROM {table} WHERE name = ?1 COLLATE NOCASE");
+        Ok(tx.query_row(&sql, [name.trim()], |_| Ok(())).optional()?.is_some())
+    };
+    let own: i64 = tx.query_row("SELECT COUNT(*) FROM categories", [], |r| r.get(0))?;
+    let mut added = 0;
+    if force || own < OWN_CATEGORIES {
+        for c in &classics.categories {
+            if !exists("categories", &c.name)? {
+                create(&tx, &c.name, Some(&c.color), c.icon.as_deref())?;
+                added += 1;
+            }
+        }
+    }
+    for p in &classics.properties {
+        if !exists("page_properties", &p.name)? {
+            property_create(&tx, &p.name, &p.kind, &p.options)?;
+            added += 1;
+        }
+    }
+    tx.commit()?;
+    Ok(added)
 }

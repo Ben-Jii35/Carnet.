@@ -33,11 +33,11 @@ fn v7_vault_migrates() {
 #[test]
 fn categories_on_pages_tasks_events() {
     let (_dir, mut v) = new_vault();
-    let work = categories::create(&v.conn, "Travail", None).unwrap();
-    let home = categories::create(&v.conn, "Maison", Some("#448361")).unwrap();
-    assert!(categories::create(&v.conn, "travail", None).unwrap_err().to_string().contains("existe déjà"));
-    assert!(categories::create(&v.conn, "  ", None).is_err());
-    assert!(categories::update(&v.conn, &home.id, "Maison", "rouge").is_err());
+    let work = categories::create(&v.conn, "Travail", None, None).unwrap();
+    let home = categories::create(&v.conn, "Maison", Some("#448361"), None).unwrap();
+    assert!(categories::create(&v.conn, "travail", None, None).unwrap_err().to_string().contains("existe déjà"));
+    assert!(categories::create(&v.conn, "  ", None, None).is_err());
+    assert!(categories::update(&v.conn, &home.id, "Maison", "rouge", None).is_err());
 
     let p = pages::create(&v.conn, None, "Projet", "document").unwrap();
     let t = agenda::task_create(&v.conn, &TaskInput { title: "Appeler".into(), notes: String::new(), done: false, priority: 0, due: None, page_id: None, parent_id: None, rrule: None }).unwrap();
@@ -72,7 +72,7 @@ fn categories_on_pages_tasks_events() {
 fn ics_categories_roundtrip() {
     let (_dir, mut v) = new_vault();
     let ics = "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:a\r\nSUMMARY:Match\r\nDTSTART;VALUE=DATE:20261220\r\nCATEGORIES:Sport,Famille\r\nEND:VEVENT\r\nBEGIN:VTODO\r\nUID:t\r\nSUMMARY:Courses\r\nCATEGORIES:maison\r\nEND:VTODO\r\nEND:VCALENDAR\r\n";
-    categories::create(&v.conn, "Maison", None).unwrap();
+    categories::create(&v.conn, "Maison", None, None).unwrap();
     let rep = agenda::import_ics(&mut v.conn, ics, "x").unwrap();
     let names: Vec<String> = categories::list(&v.conn).unwrap().into_iter().map(|c| c.name).collect();
     assert_eq!(names, vec!["Maison", "Sport", "Famille"], "« maison » réutilise « Maison »");
@@ -119,4 +119,48 @@ fn page_properties_values_and_types() {
 
     categories::property_delete(&v.conn, &note.id).unwrap();
     assert!(!categories::page_values(&v.conn, &p.id).unwrap().contains_key(&note.id));
+}
+
+#[test]
+fn icons_and_auto_colors() {
+    let (_dir, v) = new_vault();
+    let a = categories::create(&v.conn, "A", None, None).unwrap();
+    let b = categories::create(&v.conn, "B", None, Some("briefcase")).unwrap();
+    assert_eq!((a.icon.as_deref(), b.icon.as_deref()), (None, Some("briefcase")));
+    assert_ne!(a.color, b.color);
+    // La couleur libérée est reprise en premier.
+    categories::delete(&v.conn, &a.id).unwrap();
+    assert_eq!(categories::create(&v.conn, "C", None, None).unwrap().color, a.color);
+    let b = categories::update(&v.conn, &b.id, "B", &b.color, None).unwrap();
+    assert_eq!(b.icon, None, "retour à l'icône automatique");
+    assert!(categories::update(&v.conn, &b.id, "B", &b.color, Some("<svg>")).is_err());
+}
+
+#[test]
+fn classics_keep_existing_data() {
+    let (_dir, mut v) = new_vault();
+    let classics: categories::Classics = serde_json::from_value(json!({
+        "categories": [{"name": "Travail", "color": "#2f7fc1", "icon": "briefcase"}, {"name": "Perso", "color": "#448361", "icon": null}],
+        "properties": [
+            {"name": "Statut", "type": "select", "options": {"choices": [{"id": "x", "name": "À faire", "color": "gray"}]}},
+            {"name": "Échéance", "type": "date", "options": {}}
+        ]
+    })).unwrap();
+    let mine = categories::property_create(&v.conn, "statut", "text", &json!({})).unwrap();
+    let work = categories::create(&v.conn, "travail", Some("#c94335"), None).unwrap();
+    assert_eq!(categories::add_classics(&mut v.conn, &classics, false).unwrap(), 2);
+    assert_eq!(categories::get(&v.conn, &work.id).unwrap().color, "#c94335");
+    let props = categories::properties(&v.conn).unwrap();
+    assert_eq!(props.len(), 2);
+    assert_eq!(props.iter().find(|p| p.id == mine.id).unwrap().kind, "text");
+    assert_eq!(categories::add_classics(&mut v.conn, &classics, true).unwrap(), 0, "rien en double");
+
+    // Un coffre déjà classé garde ses catégories, sauf demande explicite.
+    for n in ["A", "B"] {
+        categories::create(&v.conn, n, None, None).unwrap();
+    }
+    let perso = categories::list(&v.conn).unwrap().into_iter().find(|c| c.name == "Perso").unwrap();
+    categories::delete(&v.conn, &perso.id).unwrap();
+    assert_eq!(categories::add_classics(&mut v.conn, &classics, false).unwrap(), 0);
+    assert_eq!(categories::add_classics(&mut v.conn, &classics, true).unwrap(), 1);
 }

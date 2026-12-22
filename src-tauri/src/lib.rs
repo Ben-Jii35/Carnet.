@@ -203,6 +203,7 @@ pub fn run() {
             commands::category_create,
             commands::category_update,
             commands::category_delete,
+            commands::classics_add,
             commands::item_categories_set,
             commands::categories_assignments,
             commands::page_properties_list,

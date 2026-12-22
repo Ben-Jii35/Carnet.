@@ -13,6 +13,13 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 - **Dictionnaire du correcteur au choix** (Paramètres → Général → Écriture) : français, anglais (US ou UK) ou espagnol, avec une deuxième langue en même temps si tu veux. Un clic droit sur un mot souligné propose des corrections, l'ajoute à ton dictionnaire ou l'ignore. Par défaut, le correcteur du système reste en service.
 - Bouton « Utiliser toute la largeur » en haut des pages, retenu page par page. Les bases de données l'utilisent par défaut.
 - Kanban : les colonnes se déplacent en glissant leur titre, ou par leur menu « … ». L'ordre est gardé dans la vue.
+- Une icône pour chaque catégorie et chaque propriété de page, déduite du nom ou choisie dans une liste.
+- Une couleur pour chaque propriété. Couleur et icône se règlent à la création ou plus tard, ou restent automatiques.
+- Les classiques sont créés dans chaque coffre, une seule fois : catégories Travail, Perso, Projets, Idées, Famille, Finances ; propriétés Statut, Priorité, Échéance, Type, Responsable, Lien. Rien d'existant n'est modifié, et un coffre qui a déjà 3 catégories ou plus ne reçoit que les propriétés. Paramètres → Catégories et propriétés ajoute ce qui manque.
+
+### Amélioré
+
+- Propriétés à choix : l'étiquette de couleur s'affiche dans la page, et les choix se modifient sur place.
 
 ### Corrigé
 

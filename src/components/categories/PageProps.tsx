@@ -1,26 +1,65 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "../../api";
-import type { PageMeta, PageProperty, PagePropertyType } from "../../api/types";
+import type { PageMeta, PageProperty } from "../../api/types";
 import { useApp } from "../../stores/app";
 import { useCategories } from "../../stores/categories";
-import { ContextMenu, type MenuItem } from "../common/ContextMenu";
-import { Icon, type IconName } from "../common/Icon";
-import { askText } from "../common/prompt";
+import { Icon } from "../common/Icon";
+import { Popover, usePopover } from "../common/Popover";
 import { CategoryPicker } from "./CategoryPicker";
+import { PROPERTY_TYPE_LABELS, PropertyForm } from "./forms";
+import { propertyColor, propertyIcon } from "./look";
+import { LookTile } from "./LookPicker";
 import { t as tl } from "../../i18n";
 
-export const PROPERTY_TYPE_LABELS: Record<PagePropertyType, string> = {
-  text: tl("Texte"),
-  number: tl("Nombre"),
-  date: "Date",
-  checkbox: tl("Case à cocher"),
-  url: tl("Lien"),
-  select: tl("Choix"),
-};
+/** Valeur d'une propriété à choix : étiquette de couleur, liste au clic. */
+function SelectValue({ prop, value, onChange, autoOpen }: { prop: PageProperty; value: unknown; onChange: (v: unknown) => void; autoOpen: boolean }) {
+  const pop = usePopover();
+  const btn = useRef<HTMLButtonElement>(null);
+  const [editing, setEditing] = useState(false);
+  const choices = prop.options.choices ?? [];
+  const current = choices.find((c) => c.id === value);
+  useEffect(() => {
+    if (autoOpen && btn.current) pop.open({ currentTarget: btn.current });
+  }, [autoOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+  const close = () => {
+    pop.close();
+    setEditing(false);
+  };
+  const pick = (id: string | null) => {
+    close();
+    onChange(id);
+  };
+  return (
+    <>
+      <button ref={btn} className="prop-select" aria-haspopup="listbox" aria-label={`${prop.name} : ${current?.name ?? tl("Vide")}`} onClick={pop.open}>
+        {current ? <span className={`tag tag-${current.color}`}>{current.name}</span> : <span className="muted">{tl("Vide")}</span>}
+      </button>
+      {pop.anchor && (
+        <Popover anchor={pop.anchor} onClose={close} width={editing ? 270 : 220} className="cat-pop">
+          {editing ? (
+            <PropertyForm property={prop} onBack={() => setEditing(false)} onDone={() => setEditing(false)} />
+          ) : (
+            <>
+              <div role="listbox" aria-label={prop.name} className="cat-options">
+                {choices.map((c) => (
+                  <button key={c.id} role="option" aria-selected={c.id === value} className="picker-row" onClick={() => pick(c.id)}>
+                    <span className={`tag tag-${c.color}`}>{c.name}</span>
+                    {c.id === value && <Icon name="check" size={13} className="check-mark" />}
+                  </button>
+                ))}
+              </div>
+              <button className="cat-create muted" onClick={() => setEditing(true)}>
+                <Icon name="pen" size={12} /> {tl("Modifier les choix…")}
+              </button>
+            </>
+          )}
+        </Popover>
+      )}
+    </>
+  );
+}
 
-const PROPERTY_TYPE_ICONS: Record<PagePropertyType, IconName> = { text: "text", number: "hash", date: "calendar", checkbox: "checkbox", url: "link", select: "tag" };
-
-function ValueEditor({ prop, value, onChange }: { prop: PageProperty; value: unknown; onChange: (v: unknown) => void }) {
+function ValueEditor({ prop, value, onChange, autoOpen }: { prop: PageProperty; value: unknown; onChange: (v: unknown) => void; autoOpen?: boolean }) {
   const [draft, setDraft] = useState(value == null ? "" : String(value));
   useEffect(() => setDraft(value == null ? "" : String(value)), [value]);
   const commit = () => {
@@ -41,16 +80,7 @@ function ValueEditor({ prop, value, onChange }: { prop: PageProperty; value: unk
     case "date":
       return <input type="date" className="input prop-input" value={typeof value === "string" ? value : ""} onChange={(e) => onChange(e.target.value || null)} aria-label={prop.name} />;
     case "select":
-      return (
-        <select className="input prop-input" value={typeof value === "string" ? value : ""} onChange={(e) => onChange(e.target.value || null)} aria-label={prop.name}>
-          <option value="">—</option>
-          {(prop.options.choices ?? []).map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
-      );
+      return <SelectValue prop={prop} value={value} onChange={onChange} autoOpen={!!autoOpen} />;
     case "url":
       return (
         <span className="row grow">
@@ -83,7 +113,11 @@ export function PageProps({ page, locked }: { page: PageMeta; locked: boolean })
   const { properties, loadProperties } = useCategories();
   const fail = useApp((s) => s.fail);
   const [values, setValues] = useState<Record<string, unknown>>({});
-  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const add = usePopover();
+  const look = usePopover();
+  const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [justAdded, setJustAdded] = useState<string | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -113,35 +147,26 @@ export function PageProps({ page, locked }: { page: PageMeta; locked: boolean })
   const initial = (p: PageProperty): unknown =>
     p.type === "checkbox" ? false : p.type === "date" ? new Date().toISOString().slice(0, 10) : p.type === "number" ? 0 : p.type === "select" ? (p.options.choices?.[0]?.id ?? null) : "";
 
-  const newProperty = async (type: PagePropertyType) => {
-    const name = await askText({ title: tl("Nouvelle propriété ({0})", PROPERTY_TYPE_LABELS[type].toLowerCase()), label: tl("Nom"), confirmLabel: tl("Créer") });
-    if (!name?.trim()) return;
-    let options = {};
-    if (type === "select") {
-      const raw = await askText({ title: tl("Choix possibles"), label: tl("Séparés par des virgules"), placeholder: tl("À lire, En cours, Lu"), confirmLabel: tl("Valider") });
-      const names = (raw ?? "").split(",").map((s) => s.trim()).filter(Boolean);
-      options = { choices: names.map((n, i) => ({ id: crypto.randomUUID(), name: n, color: ["gray", "blue", "green", "orange", "purple", "pink", "red", "yellow"][i % 8] })) };
-    }
-    try {
-      const p = await api.pagePropertyCreate(name.trim(), type, options);
-      await loadProperties();
-      if (type !== "text") await set(p.id, initial(p));
-      else setValues((v) => ({ ...v, [p.id]: "" }));
-    } catch (e) {
-      fail(e);
-    }
+  const closeAdd = () => {
+    add.close();
+    setCreating(false);
   };
-
-  const items: MenuItem[] = [
-    ...available.map((p) => ({ icon: PROPERTY_TYPE_ICONS[p.type], label: `${p.name} · ${PROPERTY_TYPE_LABELS[p.type].toLowerCase()}`, onClick: () => (p.type === "text" || p.type === "url" ? setValues((v) => ({ ...v, [p.id]: "" })) : set(p.id, initial(p))) })),
-    ...(Object.keys(PROPERTY_TYPE_LABELS) as PagePropertyType[]).map((t) => ({ icon: PROPERTY_TYPE_ICONS[t], label: tl("Nouvelle propriété : {0}…", PROPERTY_TYPE_LABELS[t].toLowerCase()), onClick: () => newProperty(t) })),
-  ];
+  /** Ajoute une propriété à la page ; une liste de choix s'ouvre tout de suite. */
+  const addToPage = (p: PageProperty) => {
+    closeAdd();
+    setJustAdded(p.id);
+    const v = initial(p);
+    if (v === "" || v === null) setValues((x) => ({ ...x, [p.id]: "" }));
+    else set(p.id, v);
+  };
+  const edited = properties.find((p) => p.id === editing);
 
   return (
     <div className="page-props">
       <div className="page-prop">
         <span className="row-prop-name">
-          <Icon name="tag" size={13} /> {tl("Catégories")}
+          <LookTile icon="tag" color="var(--fg-muted)" />
+          <span className="ellipsis">{tl("Catégories")}</span>
         </span>
         <span className="row-prop-value">
           <CategoryPicker itemType="page" itemId={page.id} label={tl("Ajouter")} />
@@ -150,12 +175,19 @@ export function PageProps({ page, locked }: { page: PageMeta; locked: boolean })
       {!locked &&
         shown.map((p) => (
           <div key={p.id} className="page-prop">
-            <span className="row-prop-name" title={PROPERTY_TYPE_LABELS[p.type]}>
-              <Icon name={p.type === "date" ? "calendar" : p.type === "checkbox" ? "check" : p.type === "url" ? "link" : p.type === "select" ? "chevronDown" : "page"} size={13} />
-              {p.name}
-            </span>
+            <button
+              className="row-prop-name prop-name-btn"
+              title={`${PROPERTY_TYPE_LABELS[p.type]} · ${tl("couleur et icône")}`}
+              onClick={(e) => {
+                setEditing(p.id);
+                look.open(e);
+              }}
+            >
+              <LookTile icon={propertyIcon(p)} color={propertyColor(p)} />
+              <span className="ellipsis">{p.name}</span>
+            </button>
             <span className="row-prop-value">
-              <ValueEditor prop={p} value={values[p.id] === "" ? null : values[p.id]} onChange={(v) => {
+              <ValueEditor prop={p} autoOpen={justAdded === p.id} value={values[p.id] === "" ? null : values[p.id]} onChange={(v) => {
                   // Vider un champ texte garde la ligne affichée ; la valeur est retirée du coffre.
                   if (v === null && ["text", "url", "number"].includes(p.type)) {
                     setValues((x) => ({ ...x, [p.id]: "" }));
@@ -169,11 +201,37 @@ export function PageProps({ page, locked }: { page: PageMeta; locked: boolean })
           </div>
         ))}
       {!locked && (
-        <button className="ghost-action prop-add" onClick={(e) => setMenu({ x: e.clientX, y: e.clientY + 8 })}>
+        <button className="ghost-action prop-add" onClick={add.open}>
           <Icon name="plus" size={12} /> {tl("Propriété")}
         </button>
       )}
-      {menu && <ContextMenu x={menu.x} y={menu.y} items={items} onClose={() => setMenu(null)} />}
+      {add.anchor && (
+        <Popover anchor={add.anchor} onClose={closeAdd} width={270} className="cat-pop">
+          {creating ? (
+            <PropertyForm onBack={() => setCreating(false)} onDone={addToPage} />
+          ) : (
+            <>
+              <div className="cat-options">
+                {available.map((p) => (
+                  <button key={p.id} className="picker-row prop-option" onClick={() => addToPage(p)}>
+                    <LookTile icon={propertyIcon(p)} color={propertyColor(p)} />
+                    <span className="ellipsis grow">{p.name}</span>
+                    <span className="muted small">{PROPERTY_TYPE_LABELS[p.type]}</span>
+                  </button>
+                ))}
+              </div>
+              <button className="cat-create" onClick={() => setCreating(true)}>
+                <Icon name="plus" size={12} /> {tl("Nouvelle propriété…")}
+              </button>
+            </>
+          )}
+        </Popover>
+      )}
+      {look.anchor && edited && (
+        <Popover anchor={look.anchor} onClose={look.close} width={270} className="cat-pop">
+          <PropertyForm key={edited.id} property={edited} onDone={look.close} />
+        </Popover>
+      )}
     </div>
   );
 }

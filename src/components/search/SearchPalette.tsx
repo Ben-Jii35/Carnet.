@@ -5,6 +5,7 @@ import type { PageKind, SearchHit } from "../../api/types";
 import { useApp, type SettingsTab } from "../../stores/app";
 import { appendToJournal, openJournal } from "../../stores/journal";
 import { useAgenda } from "../../stores/agenda";
+import { CategoryIcon } from "../categories/CategoryPicker";
 import { useCategories } from "../../stores/categories";
 import { dueLabel, parseQuickTask } from "../agenda/dates";
 import { exportVault, importFolder } from "../../stores/vaultExport";
@@ -286,7 +287,7 @@ export function SearchPalette() {
           key: `k:${c.id}`,
           section: "Catégories" as const,
           label: c.name,
-          icon: <span className="cat-dot" style={{ ["--cat" as string]: c.color }} />,
+          icon: <CategoryIcon c={c} />,
           hint: `${c.pages + c.tasks + c.events}`,
           run: close(() => useApp.getState().setView({ kind: "category", id: c.id })),
         }));

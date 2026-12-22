@@ -332,6 +332,8 @@ export interface Category {
   id: string;
   name: string;
   color: string;
+  /** Nom d'icône ; `null` : déduite du nom de la catégorie. */
+  icon: string | null;
   pages: number;
   tasks: number;
   events: number;
@@ -349,7 +351,8 @@ export interface PageProperty {
   id: string;
   name: string;
   type: PagePropertyType;
-  options: { choices?: PagePropertyChoice[] };
+  /** `icon` absente : déduite du nom ou du type. */
+  options: { choices?: PagePropertyChoice[]; icon?: string; color?: string };
   used: number;
 }
 
