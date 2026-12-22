@@ -6,7 +6,7 @@ const FAKE = readFileSync(join(import.meta.dirname, "fake-tauri.js"), "utf8");
 const NEWS_ID = /NEWS_ID = "([^"]+)"/.exec(readFileSync(join(import.meta.dirname, "../src/components/common/WhatsNew.tsx"), "utf8"))![1];
 
 /** Ouvre Carnet avec le faux cœur ; `seed.pages` crée un coffre de N pages. */
-export async function openApp(page: Page, seed: { pages?: number; prefs?: object; firstRun?: boolean; categories?: object[]; calendars?: object[]; events?: object[]; assign?: object } = {}) {
+export async function openApp(page: Page, seed: { pages?: number; prefs?: object; firstRun?: boolean; aiReplies?: string[]; categories?: object[]; calendars?: object[]; events?: object[]; assign?: object } = {}) {
   await page.addInitScript(
     ([fake, s, news]) => {
       const { prefs, ...rest } = s as { prefs?: object };

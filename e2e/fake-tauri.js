@@ -136,7 +136,6 @@
     },
     lock_status: () => ({ unlocked: [], autoLockMinutes: 10 }),
     lock_hint: () => null,
-    ai_providers: () => ({ providers: [], active: null }),
     task_update: ({ id: tid, task }) => Object.assign(tasks.find((t) => t.id === tid), task),
     // `seed.categories`, `seed.events`, `seed.calendars`, `seed.assign` ({ page: { titre: [ids] }, event: { id: [ids] } }).
     categories_list: () => seed.categories || [],
@@ -148,6 +147,15 @@
       const e = { id: id(), uid: id(), recurrenceId: "", exdates: [], ...event };
       events.push(e);
       return e;
+    },
+    // `seed.aiReplies` : réponses successives du modèle ; les requêtes reçues sont dans `__carnetAi`.
+    ai_providers: () =>
+      seed.aiReplies
+        ? { providers: [{ id: "p", kind: "ollama", name: "Ollama", baseUrl: "", model: "test", hasKey: false, needsKey: false, local: true }], active: "p" }
+        : { providers: [], active: null },
+    ai_run: ({ request }) => {
+      (window.__carnetAi ||= []).push(request);
+      return seed.aiReplies.shift() ?? "";
     },
     page_property_values: () => ({}),
     clipper_status: () => false,
