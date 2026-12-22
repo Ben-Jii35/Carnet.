@@ -42,7 +42,7 @@ test("colonne calculée et total : tout suit quand une valeur ou un nom change",
   await expect(page.locator(".formula-preview")).toHaveText("Propriété inconnue : Rien");
   await page.locator(".prop-menu textarea").fill("[Prix] * [Quantité]");
   await page.keyboard.press("Escape");
-  const totals = page.locator(".db-table tbody td.cell-formula");
+  const totals = page.locator(".db-table tbody td.col-formula");
   await expect(totals).toHaveText(["6", "10"]);
 
   await page.getByRole("button", { name: "Calculer Total" }).click();

@@ -35,7 +35,7 @@ const HOUR_PX = 44;
 const DRAG = "application/x-carnet-agenda";
 const REFRESH_AFTER_MS = 60 * 60 * 1000;
 
-type Mode = "month" | "week";
+type Mode = "month" | "week" | "day";
 interface Item {
   key: string;
   occ?: Occurrence;
@@ -193,16 +193,18 @@ function MonthView(props: {
   );
 }
 
+/** Grille horaire : sept jours, ou un seul avec `single`. */
 function WeekView(props: {
   anchor: Date;
+  single?: boolean;
   items: Item[];
   onOpen: (it: Item) => void;
   onNewAt: (start: Date, allDay: boolean) => void;
   onDrop: (e: DragEvent, day: Date, minutes: number | null) => void;
+  onShowDay?: (day: Date) => void;
 }) {
-  const { anchor, items, onOpen, onNewAt, onDrop } = props;
-  const monday = startOfWeek(anchor);
-  const days = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
+  const { anchor, single, items, onOpen, onNewAt, onDrop, onShowDay } = props;
+  const days = single ? [anchor] : Array.from({ length: 7 }, (_, i) => addDays(startOfWeek(anchor), i));
   const scroller = useRef<HTMLDivElement>(null);
   const [now, setNow] = useState(new Date());
   useLayoutEffect(() => {
@@ -219,12 +221,20 @@ function WeekView(props: {
   };
 
   return (
-    <div className="cal-week">
+    <div className="cal-week" style={{ ["--days" as string]: days.length }}>
       <div className="cal-week-head">
         <div className="cal-gutter" />
         {days.map((d) => (
           <div key={d.toISOString()} className={`cal-week-day${sameDay(d, now) ? " today" : ""}`}>
-            <span>{WEEKDAYS_SHORT[(d.getDay() + 6) % 7]}</span> <strong>{d.getDate()}</strong>
+            {onShowDay ? (
+              <button title={dayLabel(d)} onClick={() => onShowDay(d)}>
+                {WEEKDAYS_SHORT[(d.getDay() + 6) % 7]} <strong>{d.getDate()}</strong>
+              </button>
+            ) : (
+              <>
+                {WEEKDAYS_SHORT[(d.getDay() + 6) % 7]} <strong>{d.getDate()}</strong>
+              </>
+            )}
           </div>
         ))}
       </div>
@@ -506,6 +516,7 @@ export function CalendarView() {
   }, [mode]);
 
   const [from, to] = useMemo(() => {
+    if (mode === "day") return [anchor, addDays(anchor, 1)];
     if (mode === "week") {
       const m = startOfWeek(anchor);
       return [m, addDays(m, 7)];
@@ -544,9 +555,9 @@ export function CalendarView() {
   const items = useMemo(() => itemsFor(occs, showTasks ? tasks : []), [occs, tasks, showTasks]);
 
   const move = (dir: number) =>
-    setAnchor((a) => (mode === "week" ? addDays(a, 7 * dir) : new Date(a.getFullYear(), a.getMonth() + dir, 1)));
+    setAnchor((a) => (mode === "day" ? addDays(a, dir) : mode === "week" ? addDays(a, 7 * dir) : new Date(a.getFullYear(), a.getMonth() + dir, 1)));
 
-  // Clavier : ← → pour changer de période, A pour aujourd'hui, M / S pour le mois ou la semaine, N pour un événement.
+  // Clavier : ← → pour changer de période, A pour aujourd'hui, M / S / J pour le mois, la semaine ou le jour, N pour un événement.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
@@ -559,6 +570,7 @@ export function CalendarView() {
       else if (k === "a") setAnchor(startOfDay(new Date()));
       else if (k === "m") setMode("month");
       else if (k === "s") setMode("week");
+      else if (k === "j") setMode("day");
       else if (k === "n") {
         const d = new Date();
         d.setMinutes(0, 0, 0);
@@ -660,7 +672,7 @@ export function CalendarView() {
               <button className="icon-btn" title={tl("Suivant (→)")} onClick={() => move(1)}>
                 <Icon name="chevronRight" size={16} />
               </button>
-              <h2 className="cal-title">{mode === "week" ? weekLabel(startOfWeek(anchor)) : monthLabel(anchor.getFullYear(), anchor.getMonth())}</h2>
+              <h2 className="cal-title">{mode === "day" ? `${dayLabel(anchor)} ${anchor.getFullYear()}` : mode === "week" ? weekLabel(startOfWeek(anchor)) : monthLabel(anchor.getFullYear(), anchor.getMonth())}</h2>
             </div>
             <div className="row">
               <div className="segmented">
@@ -669,6 +681,9 @@ export function CalendarView() {
                 </button>
                 <button className={mode === "week" ? "on" : ""} title={tl("Semaine (S)")} onClick={() => setMode("week")}>
                   {tl("Semaine")}
+                </button>
+                <button className={mode === "day" ? "on" : ""} title={tl("Jour (J)")} onClick={() => setMode("day")}>
+                  {tl("Jour")}
                 </button>
               </div>
               <button
@@ -697,7 +712,23 @@ export function CalendarView() {
               }}
             />
           ) : (
-            <WeekView anchor={anchor} items={items} onOpen={openItem} onNewAt={newAt} onDrop={onDrop} />
+            <WeekView
+              key={mode}
+              anchor={anchor}
+              single={mode === "day"}
+              items={items}
+              onOpen={openItem}
+              onNewAt={newAt}
+              onDrop={onDrop}
+              onShowDay={
+                mode === "week"
+                  ? (d) => {
+                      setAnchor(d);
+                      setMode("day");
+                    }
+                  : undefined
+              }
+            />
           )}
         </div>
         <CalendarsPanel showTasks={showTasks} setShowTasks={setShowTasks} />

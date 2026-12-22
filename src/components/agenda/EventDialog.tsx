@@ -68,7 +68,7 @@ function fromForm(f: Form): EventInput {
 /** `categoryId` : catégorie donnée d'office à un nouvel événement. */
 export function EventDialog({ target, categoryId, onClose }: { target: EventTarget; categoryId?: string; onClose: () => void }) {
   const { calendars, bumpEvents } = useAgenda();
-  const { pages, fail, openPage, upsertPage } = useApp();
+  const { pages, fail, toast, openPage, upsertPage } = useApp();
   const [event, setEvent] = useState<AgendaEvent | null>(null);
   const [form, setForm] = useState<Form | null>(null);
   const writable = calendars.filter((c) => !c.readOnly);
@@ -125,10 +125,15 @@ export function EventDialog({ target, categoryId, onClose }: { target: EventTarg
   const remove = async (onlyThis: boolean) => {
     if (!event) return;
     try {
+      const categories = (await api.categoriesAssignments("event"))[event.id] ?? [];
       if (onlyThis && target.mode === "edit") await api.eventSkipOccurrence(event.id, target.occurrence);
       else await api.eventDelete(event.id);
       bumpEvents();
       onClose();
+      toast(onlyThis ? t("Occurrence supprimée") : recurring ? t("Série supprimée") : t("Événement supprimé"), "info", {
+        label: t("Annuler"),
+        run: () => void api.eventRestore(event, categories).then(bumpEvents).catch(fail),
+      });
     } catch (e) {
       fail(e);
     }

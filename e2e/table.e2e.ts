@@ -3,7 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { openApp } from "./helpers";
 
 const titles = (page: Page) => page.locator(".db-table tbody .row-open");
-const statuses = (page: Page) => page.locator(".db-table tbody td.cell-select");
+const statuses = (page: Page) => page.locator(".db-table tbody td.col-select");
 const check = (page: Page, name: string) => page.getByRole("checkbox", { name: `Sélectionner ${name}` });
 
 async function createTable(page: Page, names: string[]) {

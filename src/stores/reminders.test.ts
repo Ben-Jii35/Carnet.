@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Occurrence, Task } from "../api/types";
-import { dueReminders } from "./reminders";
+import { dueReminders, summarize } from "./reminders";
 
 const task = (id: string, due: string | null, done = false) => ({ id, title: `T${id}`, due, done }) as unknown as Task;
 const ev = (id: string, start: string, allDay = false) => ({ eventId: id, title: `E${id}`, start, allDay, location: "" }) as unknown as Occurrence;
@@ -32,5 +32,23 @@ describe("rappel de la note du jour", () => {
     expect(dueReminders([], [], at - 30_000, at, opts, false).map((r) => r.title)).toEqual(["Note du jour"]);
     expect(dueReminders([], [], at - 30_000, at, opts, true)).toEqual([]);
     expect(dueReminders([], [], at, at + 30_000, opts, false)).toEqual([]);
+  });
+});
+
+describe("rappels manqués", () => {
+  it("disent quand c'était prévu", () => {
+    const r = dueReminders([task("1", "2026-12-19T14:00:00")], [ev("a", "2026-12-20T08:00:00"), ev("b", "2026-12-20T09:20:00")], t(0, 0) - 86_400_000, t(9, 15), opts);
+    expect(r.map((x) => x.title)).toEqual(["T1", "Ea", "Eb"]);
+    expect(r[0].body).toBe("Rappel manqué : prévu hier 14:00");
+    expect(r[1].body).toContain("manqué");
+    // Pas encore commencé : le temps qui reste vraiment, pas celui du réglage.
+    expect(r[2].body).toBe("À 09:20 (dans 5 min)");
+  });
+  it("une longue liste devient une seule notification", () => {
+    const list = ["A", "B", "C", "D", "E"].map((title) => ({ key: title, title, body: "" }));
+    expect(summarize(list.slice(0, 3))).toHaveLength(3);
+    const [one, ...rest] = summarize(list);
+    expect(rest).toEqual([]);
+    expect(one).toMatchObject({ title: "5 rappels pendant ton absence", body: "A, B, C et 2 autres" });
   });
 });

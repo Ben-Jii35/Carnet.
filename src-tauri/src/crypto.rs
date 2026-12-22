@@ -41,7 +41,7 @@ impl Key {
         Key(k)
     }
 
-    fn from_slice(b: &[u8]) -> Result<Self> {
+    pub fn from_slice(b: &[u8]) -> Result<Self> {
         if b.len() != KEY_LEN {
             return Err(AppError::Invalid("Clé de page invalide".into()));
         }

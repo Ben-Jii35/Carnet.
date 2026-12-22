@@ -86,7 +86,7 @@ pub fn hint(conn: &Connection, page_id: &str) -> Result<Option<String>> {
         .flatten())
 }
 
-fn check_password(p: &str) -> Result<()> {
+pub(crate) fn check_password(p: &str) -> Result<()> {
     if p.chars().count() < MIN_PASSWORD_LEN {
         return Err(AppError::Invalid(format!("Le mot de passe doit faire au moins {MIN_PASSWORD_LEN} caractères")));
     }

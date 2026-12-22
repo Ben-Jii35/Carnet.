@@ -153,6 +153,7 @@ Une base est une page `kind = 'database'` ; chaque ligne est une page enfant (on
 - **Enregistrement continu** : l'éditeur envoie le document 500 ms après la dernière frappe (debounce) et à la perte de focus / fermeture. Écriture dans une transaction unique (contenu + tables dérivées + FTS). SQLite en mode WAL.
 - **Sauvegarde** : réglages dans `vault.json` (actif, intervalle en minutes, à la fermeture, dossier, nombre conservé). Un thread Rust planifie les sauvegardes. Chaque sauvegarde : `rusqlite::backup` vers un fichier temporaire → ZIP horodaté avec `vault.db`, `vault.json`, `files/` → rotation.
 - **Restauration** : vérification de l'archive → sauvegarde de sécurité de l'état actuel → fermeture de la base → remplacement de `vault.db` et `files/` → réouverture (et migrations si l'archive est plus ancienne).
+- **Mot de passe** (`backup_lock.rs`, facultatif) : le ZIP est préparé dans le coffre puis chiffré par blocs (XChaCha20-Poly1305) dans un fichier `.carnet`. La clé aléatoire est en tête du fichier, chiffrée par le mot de passe (Argon2id), et aussi dans `vault.json` pour les sauvegardes automatiques : la protection vaut pour les copies rangées ailleurs, pas pour le coffre.
 
 ## 5 bis. Tests
 
@@ -263,3 +264,9 @@ clé de page ──XChaCha20-Poly1305──▶ contenu (page_content.format = 'e
 - Migration 8 : `tasks.parent_id` (sous-tâches, un seul niveau, vérifié dans `agenda::check_parent`) et `tasks.rrule` (`FREQ=DAILY|WEEKLY|MONTHLY|YEARLY`, ou jours ouvrés). Pas de clé étrangère : la suppression en cascade est faite dans le code. Cocher une tâche répétée avance son échéance (`agenda::next_due`) et décoche ses sous-tâches.
 - `page_links_all` alimente la vue graphe (disposition par forces côté interface, `src/components/graph/layout.ts`, déterministe).
 - `page_unlinked_mentions` cherche le titre exact dans l'index plein texte, hors pages qui ont déjà un lien ; `page_link_mention` remplace la première mention (hors code et liens) par un `pageLink` et réenregistre la page (donc historique et index à jour).
+
+### Grandes bases, sélection de pages, rappels manqués (V12)
+
+- Tableaux : au-delà de 120 lignes, `virtual.tsx` les découpe en `<tbody>` de 40 qui n'existent que près de l'écran (`IntersectionObserver`), ou tous avant une impression. Des lignes invisibles portent le contenu le plus long de chaque colonne : la largeur automatique ne bouge pas au défilement.
+- Rappels : l'instant du dernier passage est gardé par coffre dans `localStorage` ; au démarrage, la première vérification couvre l'intervalle (7 jours au plus).
+- `event_restore` remet un événement tel qu'il était (même identifiant, dates exclues, catégories) ; il sert au bouton « Annuler ».

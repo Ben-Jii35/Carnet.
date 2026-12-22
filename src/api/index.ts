@@ -147,6 +147,8 @@ export const api = {
   eventCreate: (event: T.EventInput) => invoke<T.AgendaEvent>("event_create", { event }),
   eventUpdate: (id: string, event: T.EventInput) => invoke<T.AgendaEvent>("event_update", { id, event }),
   eventDelete: (id: string) => invoke<void>("event_delete", { id }),
+  /** « Annuler » : remet l'événement tel qu'il était, supprimé ou modifié depuis. */
+  eventRestore: (event: T.AgendaEvent, categories: string[]) => invoke<T.AgendaEvent>("event_restore", { event, categories }),
   eventSkipOccurrence: (id: string, occurrence: string) =>
     invoke<T.AgendaEvent>("event_skip_occurrence", { id, occurrence }),
   agendaRange: (from: string, to: string) => invoke<T.Occurrence[]>("agenda_range", { from, to }),
@@ -174,12 +176,15 @@ export const api = {
   icsExport: (path: string, calendarIds: string[], includeTasks: boolean) =>
     invoke<void>("ics_export", { path, calendarIds, includeTasks }),
 
-  search: (query: string) => invoke<T.SearchHit[]>("search", { query }),
+  search: (query: string, filters?: T.SearchFilters) => invoke<T.SearchHit[]>("search", { query, filters }),
 
   backupSettingsSet: (settings: T.BackupSettings) => invoke<T.VaultInfo>("backup_settings_set", { settings }),
   backupNow: () => invoke<T.BackupEntry>("backup_now"),
   backupList: () => invoke<T.BackupEntry[]>("backup_list"),
-  backupRestore: (path: string) => invoke<T.VaultInfo>("backup_restore", { path }),
+  /** Mot de passe des prochaines sauvegardes ; `null` retire la protection. */
+  backupProtect: (password: string | null) => invoke<T.VaultInfo>("backup_protect", { password }),
+  backupNeedsPassword: (path: string) => invoke<boolean>("backup_needs_password", { path }),
+  backupRestore: (path: string, password?: string) => invoke<T.VaultInfo>("backup_restore", { path, password }),
 };
 
 /** URL servie par le schéma `carnet://` pour un fichier du coffre. */

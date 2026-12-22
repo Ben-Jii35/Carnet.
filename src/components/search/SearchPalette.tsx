@@ -3,7 +3,7 @@ import { PageIcon } from "../common/PageIcon";
 import { shortcutLabel } from "../../stores/shortcutKeys";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api } from "../../api";
-import type { PageKind, SearchHit } from "../../api/types";
+import type { PageKind, SearchFilters, SearchHit } from "../../api/types";
 import { useApp, type SettingsTab } from "../../stores/app";
 import { appendToJournal, openJournal } from "../../stores/journal";
 import { useAgenda } from "../../stores/agenda";
@@ -20,6 +20,7 @@ import { createDatabase } from "../sidebar/Sidebar";
 import { importCsv } from "../database/importCsv";
 import { repeatLabel } from "../agenda/TasksView";
 import { matchScore } from "./match";
+import { matchesFilters, periodStart, PERIODS, type Period } from "./filters";
 import { askMove } from "../common/MoveDialog";
 import { setPendingFind } from "../editor/FindBar";
 import { openWhatsNew } from "../common/WhatsNew";
@@ -226,11 +227,79 @@ function actions(): Action[] {
   ];
 }
 
+const KINDS: [PageKind, string][] = [
+  ["document", tl("Pages")],
+  ["database", tl("Bases de données")],
+  ["drawing", tl("Dessins")],
+  ["mindmap", tl("Cartes mentales")],
+  ["folder", tl("Dossiers")],
+];
+
+function Filters({ kind, setKind, category, setCategory, period, setPeriod }: {
+  kind: PageKind | "";
+  setKind: (v: PageKind | "") => void;
+  category: string;
+  setCategory: (v: string) => void;
+  period: Period | "";
+  setPeriod: (v: Period | "") => void;
+}) {
+  const categories = useCategories((s) => s.categories);
+  return (
+    <div className="palette-filters">
+      <select aria-label={tl("Type de page")} className={kind ? "on" : ""} value={kind} onChange={(e) => setKind(e.target.value as PageKind | "")}>
+        <option value="">{tl("Tous les types")}</option>
+        {KINDS.map(([v, l]) => (
+          <option key={v} value={v}>
+            {l}
+          </option>
+        ))}
+      </select>
+      <select aria-label={tl("Catégorie")} className={category ? "on" : ""} value={category} onChange={(e) => setCategory(e.target.value)}>
+        <option value="">{tl("Toutes les catégories")}</option>
+        {categories.map((c) => (
+          <option key={c.id} value={c.id}>
+            {c.name}
+          </option>
+        ))}
+      </select>
+      <select aria-label={tl("Date de modification")} className={period ? "on" : ""} value={period} onChange={(e) => setPeriod(e.target.value as Period | "")}>
+        <option value="">{tl("Toutes les dates")}</option>
+        {PERIODS.map(([v, l]) => (
+          <option key={v} value={v}>
+            {l}
+          </option>
+        ))}
+      </select>
+      {(kind || category || period) && (
+        <button
+          className="link-btn"
+          onClick={() => {
+            setKind("");
+            setCategory("");
+            setPeriod("");
+          }}
+        >
+          {tl("Effacer les filtres")}
+        </button>
+      )}
+    </div>
+  );
+}
+
 export function SearchPalette() {
   const { setSearchOpen, openPage, pages, fail } = useApp();
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<SearchHit[]>([]);
   const [sel, setSel] = useState(0);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [kind, setKind] = useState<PageKind | "">("");
+  const [category, setCategory] = useState("");
+  const [period, setPeriod] = useState<Period | "">("");
+  const assigned = useCategories((s) => s.byType.page);
+  const filters = useMemo<SearchFilters | null>(
+    () => (kind || category || period ? { kind: kind || undefined, category: category || undefined, since: period ? periodStart(period) : undefined } : null),
+    [kind, category, period],
+  );
   const reqId = useRef(0);
   const listRef = useRef<HTMLDivElement>(null);
   const commandsOnly = q.startsWith(">");
@@ -244,12 +313,12 @@ export function SearchPalette() {
     }
     const t = setTimeout(() => {
       api
-        .search(query)
+        .search(query, filters ?? undefined)
         .then((h) => id === reqId.current && setHits(h))
         .catch(fail);
     }, 120);
     return () => clearTimeout(t);
-  }, [query, commandsOnly, fail]);
+  }, [query, commandsOnly, filters, fail]);
 
   const items = useMemo<Item[]>(() => {
     const close = (f: () => void) => () => {
@@ -269,7 +338,7 @@ export function SearchPalette() {
         hint: a.hint,
         run: close(a.run),
       }));
-    const live = pages.filter((p) => p.trashedAt === null);
+    const live = pages.filter((p) => p.trashedAt === null && (!filters || (!p.isTemplate && matchesFilters(p, filters, assigned))));
     const pageItem = (p: (typeof live)[number], section: Item["section"]): Item => ({
       key: `p:${p.id}`,
       section,
@@ -295,6 +364,8 @@ export function SearchPalette() {
           run: close(() => useApp.getState().setView({ kind: "category", id: c.id })),
         }));
     }
+    // Filtres sans texte : toutes les pages qui correspondent, les dernières modifiées d'abord.
+    if (!query.trim() && filters) return [...live].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 50).map((p) => pageItem(p, "Pages"));
     if (!query.trim()) {
       const recent = [...live].filter((p) => p.kind !== "folder").sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 5);
       return [...recent.map((p) => pageItem(p, "Récentes")), ...actItems(6)];
@@ -318,6 +389,7 @@ export function SearchPalette() {
           openPage(h.pageId);
         },
       }));
+    if (filters) return [...titled.map((x) => pageItem(x.p, "Pages")), ...content];
     // Saisie libre : créer directement une page, une tâche ou une ligne dans la note du jour.
     const text = query.trim();
     const quick = parseQuickTask(text);
@@ -367,9 +439,9 @@ export function SearchPalette() {
       },
     ];
     return [...titled.map((x) => pageItem(x.p, "Pages")), ...actItems(4), ...content, ...create];
-  }, [query, commandsOnly, pages, hits, openPage, setSearchOpen]);
+  }, [query, commandsOnly, pages, hits, filters, assigned, openPage, setSearchOpen]);
 
-  useEffect(() => setSel(0), [q]);
+  useEffect(() => setSel(0), [q, filters]);
   useEffect(() => {
     listRef.current?.querySelector(".hit.selected")?.scrollIntoView({ block: "nearest" });
   }, [sel]);
@@ -399,9 +471,19 @@ export function SearchPalette() {
               if (e.key === "Enter") items[sel]?.run();
             }}
           />
+          <button
+            className={`icon-btn${filters ? " on" : ""}`}
+            title={tl("Filtrer par type, catégorie ou date")}
+            aria-label={tl("Filtrer par type, catégorie ou date")}
+            aria-expanded={filtersOpen}
+            onClick={() => setFiltersOpen(!filtersOpen)}
+          >
+            <Icon name="filter" size={16} />
+          </button>
         </div>
+        {filtersOpen && <Filters kind={kind} setKind={setKind} category={category} setCategory={setCategory} period={period} setPeriod={setPeriod} />}
         <div className="palette-results" ref={listRef}>
-          {query.trim() && items.length === 0 && <p className="muted pad">{tl("Aucun résultat.")}</p>}
+          {(query.trim() || filters) && items.length === 0 && <p className="muted pad">{tl("Aucun résultat.")}</p>}
           {items.map((it, i) => (
             <div key={it.key}>
               {(i === 0 || items[i - 1].section !== it.section) && <div className="palette-section">{tl(it.section)}</div>}

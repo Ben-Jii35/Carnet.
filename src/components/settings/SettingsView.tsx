@@ -33,13 +33,13 @@ import { BACKUP_UNITS, type BackupUnit, bestUnit, UNIT_MINUTES } from "../../sto
 import { getTrashAuto, setTrashAuto, TRASH_AUTO_CHOICES } from "../../stores/trashAuto";
 import { Icon, type IconName } from "../common/Icon";
 import { AiSettings } from "./AiSettings";
+import { BackupLock, RestoreDialog } from "./BackupLock";
 import { ClipperSettings } from "./ClipperSettings";
 import { CategoriesSettings } from "../categories/CategoriesSettings";
 import { flushAll } from "../editor/autosave";
 import { exportVault } from "../../stores/vaultExport";
 import { openImportDialog } from "../common/ImportDialog";
 import { getJournalTemplate, setJournalTemplate } from "../../stores/journal";
-import { Confirm } from "../common/Modal";
 import { shortcutLabel, withShortcut } from "../../stores/shortcutKeys";
 import { ShortcutsSettings } from "./ShortcutsSettings";
 import { type LangPref, langPref, locale, setLangPref, t as tl } from "../../i18n";
@@ -838,7 +838,7 @@ function BackupSection() {
   const [unit, setUnit] = useState<BackupUnit>(() => bestUnit(s?.intervalMinutes ?? 0));
   const [list, setList] = useState<BackupEntry[]>([]);
   const [busy, setBusy] = useState(false);
-  const [restoreTarget, setRestoreTarget] = useState<string | null>(null);
+  const [restoreTarget, setRestoreTarget] = useState<{ path: string; locked: boolean } | null>(null);
 
   const load = useCallback(() => api.backupList().then(setList).catch(fail), [fail]);
   useEffect(() => void load(), [load]);
@@ -871,26 +871,23 @@ function BackupSection() {
     }
   };
 
-  const restore = async () => {
-    const path = restoreTarget;
-    setRestoreTarget(null);
-    if (!path) return;
-    setBusy(true);
-    try {
-      await flushAll();
-      const v = await api.backupRestore(path);
-      await setVault(v);
-      toast(tl("Sauvegarde restaurée. L'état précédent a été sauvegardé juste avant."));
-    } catch (e) {
-      fail(e);
-    } finally {
-      setBusy(false);
-    }
+  const askRestore = (path: string) =>
+    api
+      .backupNeedsPassword(path)
+      .then((locked) => setRestoreTarget({ path, locked }))
+      .catch(fail);
+
+  const restore = async (password?: string) => {
+    if (!restoreTarget) return;
+    await flushAll();
+    const v = await api.backupRestore(restoreTarget.path, password);
+    await setVault(v);
+    toast(tl("Sauvegarde restaurée. L'état précédent a été sauvegardé juste avant."));
   };
 
   const pickArchive = async () => {
-    const f = await open({ title: tl("Restaurer une sauvegarde"), filters: [{ name: tl("Sauvegarde Carnet"), extensions: ["zip"] }] });
-    if (typeof f === "string") setRestoreTarget(f);
+    const f = await open({ title: tl("Restaurer une sauvegarde"), filters: [{ name: tl("Sauvegarde Carnet"), extensions: ["zip", "carnet"] }] });
+    if (typeof f === "string") await askRestore(f);
   };
 
   const pickDir = async () => {
@@ -969,6 +966,7 @@ function BackupSection() {
           )}
         </div>
       </div>
+      <BackupLock />
       <div className="row">
         <button className="btn primary" onClick={now} disabled={busy}>
           {tl("Sauvegarder maintenant")}
@@ -983,27 +981,20 @@ function BackupSection() {
             <li key={b.path} className="list-row">
               <span>
                 {fmtDate(b.createdAt)} <span className="muted small">· {fmtSize(b.size)}</span>
+                {b.protected && (
+                  <span className="backup-lock" title={tl("Protégée par un mot de passe")}>
+                    <Icon name="lock" size={12} />
+                  </span>
+                )}
               </span>
-              <button className="btn small" disabled={busy} onClick={() => setRestoreTarget(b.path)}>
+              <button className="btn small" disabled={busy} onClick={() => void askRestore(b.path)}>
                 {tl("Restaurer")}
               </button>
             </li>
           ))}
         </ul>
       )}
-      {restoreTarget && (
-        <Confirm
-          title={tl("Restaurer cette sauvegarde ?")}
-          message={
-            <p>
-              {tl("Le contenu actuel du coffre (pages et fichiers) sera remplacé par celui de la sauvegarde. Une sauvegarde de sécurité de l'état actuel est créée juste avant.")}
-            </p>
-          }
-          confirmLabel={tl("Restaurer")}
-          onConfirm={restore}
-          onCancel={() => setRestoreTarget(null)}
-        />
-      )}
+      {restoreTarget && <RestoreDialog locked={restoreTarget.locked} onRestore={restore} onClose={() => setRestoreTarget(null)} />}
     </section>
   );
 }

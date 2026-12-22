@@ -70,7 +70,7 @@ export function LockScreen({ page }: { page: PageMeta }) {
   );
 }
 
-function PasswordFields({
+export function PasswordFields({
   password, confirm, onPassword, onConfirm, label = t("Mot de passe"),
 }: { password: string; confirm: string; onPassword: (v: string) => void; onConfirm: (v: string) => void; label?: string }) {
   return (
@@ -88,7 +88,7 @@ function PasswordFields({
   );
 }
 
-function check(password: string, confirm: string, hint: string): string | null {
+export function checkPassword(password: string, confirm: string, hint = ""): string | null {
   if ([...password].length < MIN) return t("Le mot de passe doit faire au moins {0} caractères.", MIN);
   if (password !== confirm) return t("Les deux mots de passe ne correspondent pas.");
   if (hintRevealsPassword(hint, password)) return t("L'indice ne doit pas contenir le mot de passe.");
@@ -107,7 +107,7 @@ export function EnableLockDialog({ page, onClose }: { page: PageMeta; onClose: (
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    const problem = check(password, confirm, hint);
+    const problem = checkPassword(password, confirm, hint);
     if (problem) return setError(problem);
     setBusy(true);
     setError(null);
@@ -166,7 +166,7 @@ export function ChangePasswordDialog({ page, onClose }: { page: PageMeta; onClos
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    const problem = check(password, confirm, hint);
+    const problem = checkPassword(password, confirm, hint);
     if (problem) return setError(problem);
     setBusy(true);
     setError(null);

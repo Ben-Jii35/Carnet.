@@ -347,7 +347,7 @@ pub fn calendar_delete(conn: &Connection, id: &str) -> Result<()> {
 // ---------------------------------------------------------------------------
 // Événements
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Event {
     pub id: String,
@@ -514,6 +514,54 @@ pub fn event_delete(conn: &Connection, id: &str) -> Result<()> {
     writable_calendar(conn, &old.calendar_id)?;
     conn.execute("DELETE FROM events WHERE id = ?1", [id])?;
     Ok(())
+}
+
+/// Remet un événement dans un état antérieur (« Annuler ») : supprimé, il revient avec le même
+/// identifiant ; modifié, il reprend ses anciennes valeurs, dates exclues comprises.
+pub fn event_restore(conn: &mut Connection, e: &Event, categories: &[String]) -> Result<Event> {
+    writable_calendar(conn, &e.calendar_id)?;
+    validate_event(
+        conn,
+        &EventInput {
+            calendar_id: e.calendar_id.clone(),
+            title: e.title.clone(),
+            description: e.description.clone(),
+            location: e.location.clone(),
+            start: e.start.clone(),
+            end: e.end.clone(),
+            all_day: e.all_day,
+            rrule: e.rrule.clone(),
+            page_id: e.page_id.clone(),
+        },
+    )?;
+    let tx = conn.transaction()?;
+    tx.execute(
+        "INSERT INTO events (id, calendar_id, uid, recurrence_id, title, description, location, start, end, all_day, rrule, exdates, page_id, created_at, updated_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, (SELECT id FROM pages WHERE id = ?13), ?14, ?14)
+         ON CONFLICT(id) DO UPDATE SET
+           calendar_id = excluded.calendar_id, title = excluded.title, description = excluded.description,
+           location = excluded.location, start = excluded.start, end = excluded.end, all_day = excluded.all_day,
+           rrule = excluded.rrule, exdates = excluded.exdates, page_id = excluded.page_id, updated_at = excluded.updated_at",
+        params![
+            e.id,
+            e.calendar_id,
+            e.uid,
+            e.recurrence_id,
+            e.title,
+            e.description,
+            e.location,
+            e.start,
+            e.end,
+            e.all_day as i64,
+            e.rrule,
+            serde_json::to_string(&e.exdates)?,
+            e.page_id,
+            now_ms()
+        ],
+    )?;
+    crate::categories::set_item_in(&tx, crate::categories::ItemType::Event, &e.id, categories)?;
+    tx.commit()?;
+    event_get(conn, &e.id)
 }
 
 /// Retire une seule occurrence d'une série (ajoute une date d'exclusion).

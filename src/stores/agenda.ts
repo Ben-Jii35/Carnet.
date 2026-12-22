@@ -78,7 +78,9 @@ export const useAgenda = create<AgendaStore>((set, get) => ({
   deleteTask: async (id) => {
     const gone = get().tasks.filter((t) => t.id === id || t.parentId === id);
     set({ tasks: get().tasks.filter((t) => t.id !== id && t.parentId !== id) });
+    let categories: Record<string, string[]> = {};
     try {
+      categories = await api.categoriesAssignments("task");
       await api.taskDelete(id);
     } catch (e) {
       useApp.getState().fail(e);
@@ -92,8 +94,13 @@ export const useAgenda = create<AgendaStore>((set, get) => ({
       run: () =>
         void (async () => {
           try {
-            const back = await api.taskCreate(taskInput(main));
-            for (const c of gone.filter((t) => t.parentId === id)) await api.taskCreate({ ...taskInput(c), parentId: back.id });
+            const recreate = async (old: Task, parentId = old.parentId) => {
+              const back = await api.taskCreate({ ...taskInput(old), parentId });
+              if (categories[old.id]?.length) await api.itemCategoriesSet("task", back.id, categories[old.id]);
+              return back;
+            };
+            const back = await recreate(main);
+            for (const c of gone.filter((t) => t.parentId === id)) await recreate(c, back.id);
             await get().loadTasks();
           } catch (e) {
             useApp.getState().fail(e);

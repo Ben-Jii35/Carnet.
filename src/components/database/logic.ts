@@ -298,11 +298,14 @@ export function toCsv(db: Database, rows: Row[], props: Property[], titles?: Map
 }
 
 /** Recherche rapide : garde les lignes dont le nom ou une valeur contient tous les mots (sans souci d'accents). */
-export function searchRows(db: Database, rows: Row[], query: string, titles?: Map<string, string>): Row[] {
+/** Texte de chaque ligne où chercher : à garder d'une frappe à l'autre. */
+export function searchIndex(db: Database, rows: Row[], titles?: Map<string, string>): string[] {
+  return rows.map((row) => fold([displayTitle(row.page), ...db.properties.map((p) => String(scalar(db, row, p, titles) ?? ""))].join(" ")));
+}
+
+export function searchRows(db: Database, rows: Row[], query: string, titles?: Map<string, string>, index?: string[]): Row[] {
   const words = fold(query).split(/\s+/).filter(Boolean);
   if (!words.length) return rows;
-  return rows.filter((row) => {
-    const hay = fold([displayTitle(row.page), ...db.properties.map((p) => String(scalar(db, row, p, titles) ?? ""))].join(" "));
-    return words.every((w) => hay.includes(w));
-  });
+  const texts = index ?? searchIndex(db, rows, titles);
+  return rows.filter((_, i) => words.every((w) => texts[i].includes(w)));
 }
