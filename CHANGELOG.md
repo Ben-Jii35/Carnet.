@@ -4,6 +4,13 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+## [1.3.0] — 2026-12-22
+
+### À savoir avant de mettre à jour
+
+- Quitte Carnet avant d'installer une mise à jour par-dessus une version restée en arrière-plan (icône près de l'horloge → Quitter).
+- Une page avec des colonnes ne doit pas être rouverte dans une ancienne version de Carnet.
+
 ### Modifié
 
 - Rien ne s'affiche plus par défaut sous le titre d'une page. « Ajouter une catégorie » et « Ajouter une propriété » apparaissent au survol du titre et dans le menu « … ». Ce qui est déjà rempli reste visible.
