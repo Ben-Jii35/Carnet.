@@ -1229,4 +1229,10 @@ export const EN: Record<string, string> = {
   "Nouvelle conversation": "New conversation",
   "Discuter": "Chat",
   "Outils": "Tools",
+  "Déplacer à gauche": "Move left",
+  "Déplacer à droite": "Move right",
+  "Déplacer la colonne": "Move column",
+  "Glisser pour déplacer la colonne": "Drag to move the column",
+  "Utiliser toute la largeur": "Use full width",
+  "Revenir à la largeur normale": "Back to normal width",
 };

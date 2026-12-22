@@ -1,11 +1,13 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type DragEvent } from "react";
 import { fileUrl } from "../../api";
-import type { Database, DbView, Property, Row } from "../../api/types";
+import type { Database, DbView, Property, Row, ViewConfig } from "../../api/types";
 import { useApp } from "../../stores/app";
 import { displayTitle } from "../../stores/tree";
+import { ContextMenu, type MenuItem } from "../common/ContextMenu";
+import { Icon } from "../common/Icon";
 import { Popover, usePopover } from "../common/Popover";
 import { Cell } from "./Cells";
-import { groupRows, scalar, TITLE, TYPE_LABELS, type Group } from "./logic";
+import { groupRows, moveKey, orderGroups, scalar, TITLE, TYPE_LABELS, type Group } from "./logic";
 import { PropertyMenu } from "./PropertyMenu";
 import { locale, t as tl } from "../../i18n";
 
@@ -16,6 +18,7 @@ export interface ViewProps {
   titles: Map<string, string>;
   visible: Property[];
   setValue: (row: Row, prop: Property, value: unknown) => void;
+  saveConfig: (config: ViewConfig) => void;
   saveProperty: (p: Property) => void;
   deleteProperty: (id: string) => void;
   addProperty: () => void;
@@ -164,43 +167,115 @@ function CardProps({ r, props, skip }: { r: Row; props: ViewProps; skip?: string
   );
 }
 
+const ROW_DRAG = "text/x-carnet-row";
+const COLUMN_DRAG = "text/x-carnet-column";
+
 export function BoardView(props: ViewProps) {
-  const groupBy = props.view.config.groupBy;
-  const prop = props.db.properties.find((p) => p.id === groupBy);
+  const { config } = props.view;
+  const prop = props.db.properties.find((p) => p.id === config.groupBy);
   const [over, setOver] = useState<string | null>(null);
+  const [dragged, setDragged] = useState<string | null>(null);
+  const [slot, setSlot] = useState<{ key: string; after: boolean } | null>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number; key: string; alignRight?: boolean } | null>(null);
   const openPage = useApp((s) => s.openPage);
   if (!prop) return <p className="muted pad">{tl("Choisis la propriété des colonnes (bouton « Colonnes »). Il faut une propriété Sélection.")}</p>;
-  const groups = groupRows(props.db, props.rows, prop.id);
+  const groups = orderGroups(groupRows(props.db, props.rows, prop.id), config.columnOrder?.[prop.id]);
+  const keys = groups.map((g) => g.key);
   const valueFor = (key: string): unknown =>
     prop.type === "checkbox" ? key === "true" || null : key === "" ? null : prop.type === "multi_select" ? [key] : key;
+  const move = (key: string, target: string, after: boolean) => {
+    const next = moveKey(keys, key, target, after);
+    if (next.some((k, i) => k !== keys[i])) props.saveConfig({ ...config, columnOrder: { ...config.columnOrder, [prop.id]: next } });
+  };
+  const isAfter = (e: DragEvent<HTMLElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    return e.clientX > r.left + r.width / 2;
+  };
+  const menuItems = (key: string): MenuItem[] => {
+    const i = keys.indexOf(key);
+    return [
+      ...(i > 0 ? [{ icon: "arrowLeft" as const, label: tl("Déplacer à gauche"), onClick: () => move(key, keys[i - 1], false) }] : []),
+      ...(i < keys.length - 1 ? [{ icon: "arrowRight" as const, label: tl("Déplacer à droite"), onClick: () => move(key, keys[i + 1], true) }] : []),
+    ];
+  };
   return (
     <div className="board">
       {groups.map((g) => (
         <div
           key={g.key}
-          className={`board-col${over === g.key ? " over" : ""}`}
+          className={`board-col${over === g.key ? " over" : ""}${dragged === g.key ? " dragged" : ""}${slot?.key === g.key ? (slot.after ? " slot-after" : " slot-before") : ""}`}
           onDragOver={(e) => {
-            e.preventDefault();
-            setOver(g.key);
+            if (e.dataTransfer.types.includes(COLUMN_DRAG)) {
+              e.preventDefault();
+              setSlot({ key: g.key, after: isAfter(e) });
+            } else if (e.dataTransfer.types.includes(ROW_DRAG)) {
+              e.preventDefault();
+              setOver(g.key);
+            }
           }}
-          onDragLeave={() => setOver(null)}
-          onDrop={(e) => {
+          onDragLeave={(e) => {
+            if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
             setOver(null);
-            const id = e.dataTransfer.getData("text/x-carnet-row");
+            setSlot(null);
+          }}
+          onDrop={(e) => {
+            e.preventDefault();
+            setOver(null);
+            setSlot(null);
+            if (e.dataTransfer.types.includes(COLUMN_DRAG)) {
+              move(e.dataTransfer.getData(COLUMN_DRAG), g.key, isAfter(e));
+              return;
+            }
+            const id = e.dataTransfer.getData(ROW_DRAG);
             const row = props.rows.find((r) => r.page.id === id);
             if (row) props.setValue(row, prop, valueFor(g.key));
           }}
         >
-          <div className="board-head">
-            {g.color ? <span className={`tag tag-${g.color}`}>{g.label}</span> : <span className="muted">{g.label}</span>}
+          <div
+            className="board-head"
+            draggable
+            title={tl("Glisser pour déplacer la colonne")}
+            onDragStart={(e) => {
+              e.dataTransfer.setData(COLUMN_DRAG, g.key);
+              e.dataTransfer.effectAllowed = "move";
+              const col = e.currentTarget.parentElement!;
+              const r = col.getBoundingClientRect();
+              e.dataTransfer.setDragImage(col, e.clientX - r.left, e.clientY - r.top);
+              setDragged(g.key);
+            }}
+            onDragEnd={() => {
+              setDragged(null);
+              setSlot(null);
+            }}
+            onContextMenu={(e) => {
+              if (keys.length < 2) return;
+              e.preventDefault();
+              setMenu({ x: e.clientX, y: e.clientY, key: g.key });
+            }}
+          >
+            {g.color ? <span className={`tag tag-${g.color}`}>{g.label}</span> : <span className="muted board-none">{g.label}</span>}
             <span className="muted small">{g.rows.length}</span>
+            {keys.length > 1 && (
+              <button
+                className="icon-btn small board-menu"
+                title={tl("Déplacer la colonne")}
+                aria-label={`${tl("Déplacer la colonne")} ${g.label}`}
+                onClick={(e) => {
+                  const r = e.currentTarget.getBoundingClientRect();
+                  setMenu({ x: r.right, y: r.bottom + 4, key: g.key, alignRight: true });
+                }}
+              >
+                <Icon name="more" size={15} />
+              </button>
+            )}
           </div>
           {g.rows.map((r) => (
             <div
               key={r.page.id}
               className="board-card"
               draggable
-              onDragStart={(e) => e.dataTransfer.setData("text/x-carnet-row", r.page.id)}
+              onDragStart={(e) => e.dataTransfer.setData(ROW_DRAG, r.page.id)}
+              onDragEnd={() => setOver(null)}
               onClick={() => openPage(r.page.id)}
             >
               <div className="card-title">
@@ -215,6 +290,7 @@ export function BoardView(props: ViewProps) {
           </button>
         </div>
       ))}
+      {menu && <ContextMenu x={menu.x} y={menu.y} alignRight={menu.alignRight} items={menuItems(menu.key)} onClose={() => setMenu(null)} />}
     </div>
   );
 }
