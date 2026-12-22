@@ -39,7 +39,6 @@ export function VaultSwitcher() {
           setMenu({ x: r.left + 8, y: r.bottom + 4 });
         }}
       >
-        <span className="vault-badge">{vault.name.slice(0, 1).toUpperCase()}</span>
         <span className="vault-name">{vault.name}</span>
         <Icon name="chevronDown" size={14} className="muted" />
       </button>
