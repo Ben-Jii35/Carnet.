@@ -21,8 +21,18 @@ export function Popover({
     return () => ro.disconnect();
   }, [anchor, width]);
   useEffect(() => {
-    const down = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && onClose();
-    const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    // Un panneau ouvert depuis celui-ci vient après lui dans la page : y cliquer ne ferme pas son parent,
+    // et Échap ne ferme que le dernier ouvert.
+    const nested = () => [...document.querySelectorAll(".popover")].filter((el) => ref.current && ref.current.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING);
+    const down = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (!ref.current?.contains(target) && !nested().some((el) => el.contains(target))) onClose();
+    };
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented || nested().length) return;
+      e.preventDefault(); // marque la touche comme utilisée : le panneau parent reste ouvert
+      onClose();
+    };
     const t = setTimeout(() => window.addEventListener("mousedown", down), 0);
     window.addEventListener("keydown", key);
     return () => {

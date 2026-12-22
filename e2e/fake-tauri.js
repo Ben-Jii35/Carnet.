@@ -215,7 +215,10 @@
       databases.set(page.id, { page, properties: [status], views: [{ id: id(), databaseId: page.id, name: "Tableau", type: "table", config: {}, position: 1 }], rows: [] });
       return databases.get(page.id);
     },
-    db_get: ({ id: did }) => databases.get(did),
+    db_get: ({ id: did }) => {
+      const d = databases.get(did);
+      return { ...d, rows: d.rows.filter((r) => pages.get(r.page.id).trashedAt === null).map((r) => ({ ...r, page: pages.get(r.page.id) })) };
+    },
     db_add_property: ({ databaseId, name, kind, options }) => {
       const d = databases.get(databaseId);
       const p = { id: id(), databaseId, name, type: kind, options, position: d.properties.length + 1 };
@@ -240,6 +243,21 @@
     },
     db_set_value: ({ pageId, propertyId, value }) => {
       for (const d of databases.values()) for (const r of d.rows) if (r.page.id === pageId) r.values[propertyId] = value;
+    },
+    db_set_values: ({ propertyId, values }) => {
+      for (const d of databases.values()) for (const r of d.rows) if (r.page.id in values) r.values[propertyId] = values[r.page.id] ?? undefined;
+    },
+    db_delete_property: ({ id: pid }) => {
+      for (const d of databases.values()) {
+        if (!d.properties.some((p) => p.id === pid)) continue;
+        d.properties = d.properties.filter((p) => p.id !== pid);
+        for (const r of d.rows) delete r.values[pid];
+      }
+    },
+    db_restore_property: ({ property: p, values }) => {
+      const d = databases.get(p.databaseId);
+      d.properties = [...d.properties.filter((x) => x.id !== p.id), p].sort((a, b) => a.position - b.position);
+      for (const r of d.rows) r.values[p.id] = values[r.page.id];
     },
     db_row_of: ({ pageId }) => {
       for (const d of databases.values()) for (const row of d.rows) if (row.page.id === pageId) return { properties: d.properties, row };

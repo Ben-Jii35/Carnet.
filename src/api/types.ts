@@ -167,6 +167,8 @@ export interface ViewConfig {
   hidden?: string[];
   /** Ordre des colonnes du kanban, par propriété de regroupement (clés de `Group`). */
   columnOrder?: Record<string, string[]>;
+  /** Largeur des colonnes du tableau en pixels, par propriété (« title » pour le nom). Absente : automatique. */
+  widths?: Record<string, number>;
   /** Calcul affiché au bas de chaque colonne du tableau, par propriété (`TotalKind`). */
   totals?: Record<string, string>;
 }

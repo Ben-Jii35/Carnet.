@@ -85,3 +85,52 @@ fn row_of_returns_properties_for_rows_only() {
     assert_eq!(props.len(), 2);
     assert_eq!(row.page.id, r.page.id);
 }
+
+#[test]
+fn annuler_remet_propriete_vue_et_valeurs() {
+    let (_d, mut v) = new_vault();
+    let db = databases::create(&mut v.conn, None, "Budget").unwrap();
+    let id = db.page.id.clone();
+    let prix = databases::add_property(&v.conn, &id, "Prix", "number", &json!({ "format": "euro" })).unwrap();
+    let a = databases::add_row(&mut v.conn, &id, "A", &HashMap::new()).unwrap().page.id;
+    let b = databases::add_row(&mut v.conn, &id, "B", &HashMap::new()).unwrap().page.id;
+
+    // Plusieurs lignes d'un coup : tout ou rien.
+    let vals = HashMap::from([(a.clone(), json!(2)), (b.clone(), json!(3))]);
+    databases::set_values(&mut v.conn, &prix.id, &vals).unwrap();
+    let bad = HashMap::from([(a.clone(), json!(9)), ("inconnue".to_string(), json!(9))]);
+    assert!(databases::set_values(&mut v.conn, &prix.id, &bad).is_err());
+    let value = |v: &Vault, page: &str| databases::row_of(&v.conn, page).unwrap().unwrap().1.values.get(&prix.id).cloned();
+    assert_eq!(value(&v, &a), Some(json!(2)));
+
+    // Propriété supprimée, puis remise : même identifiant, mêmes valeurs, lignes disparues ignorées.
+    databases::delete_property(&v.conn, &prix.id).unwrap();
+    assert_eq!(value(&v, &a), None);
+    let mut saved = vals.clone();
+    saved.insert("disparue".into(), json!(1));
+    databases::restore_property(&mut v.conn, &prix, &saved).unwrap();
+    assert!(databases::properties(&v.conn, &id).unwrap().contains(&prix));
+    assert_eq!(value(&v, &b), Some(json!(3)));
+
+    // Changement de type annulé : les valeurs effacées reviennent.
+    databases::update_property(&v.conn, &prix.id, "Prix", "text", &json!({})).unwrap();
+    assert_eq!(value(&v, &a), None);
+    databases::restore_property(&mut v.conn, &prix, &vals).unwrap();
+    assert_eq!(value(&v, &a), Some(json!(2)));
+
+    // La recherche suit : texte introuvable une fois la propriété supprimée, retrouvé après annulation.
+    let note = databases::add_property(&v.conn, &id, "Note", "text", &json!({})).unwrap();
+    let notes = HashMap::from([(a.clone(), json!("mirabelle"))]);
+    databases::set_values(&mut v.conn, &note.id, &notes).unwrap();
+    let found = |v: &Vault| carnet_lib::search::search(&v.conn, "mirabelle", 10).unwrap().len();
+    assert_eq!(found(&v), 1);
+    databases::delete_property(&v.conn, &note.id).unwrap();
+    assert_eq!(found(&v), 0);
+    databases::restore_property(&mut v.conn, &note, &notes).unwrap();
+    assert_eq!(found(&v), 1);
+
+    let vue = databases::add_view(&v.conn, &id, "Kanban", "board", &json!({ "groupBy": null })).unwrap();
+    databases::delete_view(&v.conn, &vue.id).unwrap();
+    databases::restore_view(&v.conn, &vue).unwrap();
+    assert!(databases::views(&v.conn, &id).unwrap().contains(&vue));
+}
