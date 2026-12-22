@@ -65,15 +65,15 @@ export function Sidebar() {
   const [renaming, setRenaming] = useState<string | null>(null);
   const [newMenu, setNewMenu] = useState<{ x: number; y: number } | null>(null);
   const newItems: MenuItem[] = [
-    { label: tl("Page vide"), onClick: () => createPage(null) },
-    { label: tl("Dossier"), onClick: () => createPage(null, "folder") },
-    { label: tl("Base de données"), onClick: () => createDatabase(null) },
-    { label: tl("Dessin"), onClick: () => createPage(null, "drawing") },
-    { label: tl("Carte mentale"), onClick: () => createPage(null, "mindmap") },
-    { label: tl("Depuis un modèle…"), onClick: openTemplatePicker },
-    { label: tl("Revue de la semaine"), onClick: () => void openWeeklyReview() },
-    { label: tl("Page web (adresse)…"), onClick: () => void askClipUrl() },
-    { label: tl("Importer (Notion, Obsidian, Markdown, CSV)…"), onClick: openImportDialog },
+    { icon: "page", label: tl("Page vide"), onClick: () => createPage(null) },
+    { icon: "folder", label: tl("Dossier"), onClick: () => createPage(null, "folder") },
+    { icon: "table", label: tl("Base de données"), onClick: () => createDatabase(null) },
+    { icon: "pen", label: tl("Dessin"), onClick: () => createPage(null, "drawing") },
+    { icon: "mindmap", label: tl("Carte mentale"), onClick: () => createPage(null, "mindmap") },
+    { icon: "template", label: tl("Depuis un modèle…"), onClick: openTemplatePicker },
+    { icon: "calendar", label: tl("Revue de la semaine"), onClick: () => void openWeeklyReview() },
+    { icon: "globe", label: tl("Page web (adresse)…"), onClick: () => void askClipUrl() },
+    { icon: "download", label: tl("Importer (Notion, Obsidian, Markdown, CSV)…"), onClick: openImportDialog },
   ];
 
   const toggle = (id: string, force?: boolean) =>
@@ -251,16 +251,16 @@ export function Sidebar() {
   const top = visible("top");
   const modItems: MenuItem[] = modMenu
     ? [
-        { label: tl("Masquer « {0} »", moduleDef(modMenu.id).label), onClick: () => setSidebar(toggleModule(layout, modMenu.id, false)) },
-        { label: tl("Monter"), onClick: () => setSidebar(moveModule(layout, modMenu.id, -1)) },
-        { label: tl("Descendre"), onClick: () => setSidebar(moveModule(layout, modMenu.id, 1)) },
+        { icon: "eyeOff", label: tl("Masquer « {0} »", moduleDef(modMenu.id).label), onClick: () => setSidebar(toggleModule(layout, modMenu.id, false)) },
+        { icon: "arrowUp", label: tl("Monter"), onClick: () => setSidebar(moveModule(layout, modMenu.id, -1)) },
+        { icon: "arrowDown", label: tl("Descendre"), onClick: () => setSidebar(moveModule(layout, modMenu.id, 1)) },
         ...(modMenu.id === "pages"
           ? [
-              { label: tl("Trier les pages de A à Z"), onClick: () => void sortChildren(null) },
-              ...(expanded.size ? [{ label: tl("Tout replier"), onClick: () => setExpanded(new Set()) }] : []),
+              { icon: "sort" as const, label: tl("Trier les pages de A à Z"), onClick: () => void sortChildren(null) },
+              ...(expanded.size ? [{ icon: "collapse" as const, label: tl("Tout replier"), onClick: () => setExpanded(new Set()) }] : []),
             ]
           : []),
-        { label: tl("Personnaliser la barre latérale…"), onClick: () => setView({ kind: "settings", tab: "sidebar" }) },
+        { icon: "settings", label: tl("Personnaliser la barre latérale…"), onClick: () => setView({ kind: "settings", tab: "sidebar" }) },
       ]
     : [];
 
@@ -308,20 +308,21 @@ function PageMenu({
     ...(page.kind !== "document" && page.kind !== "folder"
       ? []
       : [
-          { label: page.kind === "folder" ? tl("Nouvelle page dans le dossier") : tl("Nouvelle sous-page"), onClick: () => createPage(page.id).then(onChildCreated) },
-          { label: tl("Nouveau dossier ici"), onClick: () => createPage(page.id, "folder").then(onChildCreated) },
-          { label: tl("Nouvelle base de données ici"), onClick: () => createDatabase(page.id).then(onChildCreated) },
-          { label: tl("Nouveau dessin ici"), onClick: () => createPage(page.id, "drawing").then(onChildCreated) },
-          { label: tl("Nouvelle carte mentale ici"), onClick: () => createPage(page.id, "mindmap").then(onChildCreated) },
+          { icon: "page" as const, label: page.kind === "folder" ? tl("Nouvelle page dans le dossier") : tl("Nouvelle sous-page"), onClick: () => createPage(page.id).then(onChildCreated) },
+          { icon: "folder" as const, label: tl("Nouveau dossier ici"), onClick: () => createPage(page.id, "folder").then(onChildCreated) },
+          { icon: "table" as const, label: tl("Nouvelle base de données ici"), onClick: () => createDatabase(page.id).then(onChildCreated) },
+          { icon: "pen" as const, label: tl("Nouveau dessin ici"), onClick: () => createPage(page.id, "drawing").then(onChildCreated) },
+          { icon: "mindmap" as const, label: tl("Nouvelle carte mentale ici"), onClick: () => createPage(page.id, "mindmap").then(onChildCreated) },
         ]),
-    { label: tl("Renommer"), onClick: onRename },
-    { label: tl("Déplacer vers…"), onClick: () => askMove(page.id) },
-    ...(childCount > 1 ? [{ label: tl("Trier les sous-pages de A à Z"), onClick: () => void sortChildren(page.id) }] : []),
+    { icon: "rename", label: tl("Renommer"), onClick: onRename },
+    { icon: "move", label: tl("Déplacer vers…"), onClick: () => askMove(page.id) },
+    ...(childCount > 1 ? [{ icon: "sort" as const, label: tl("Trier les sous-pages de A à Z"), onClick: () => void sortChildren(page.id) }] : []),
     {
+      icon: "star",
       label: page.isFavorite ? tl("Retirer des favoris") : tl("Ajouter aux favoris"),
       onClick: () => api.pageSetFavorite(page.id, !page.isFavorite).then(upsertPage).catch(fail),
     },
-    { label: tl("Mettre à la corbeille"), danger: true, onClick: () => trashPage(page.id) },
+    { icon: "trash", label: tl("Mettre à la corbeille"), danger: true, onClick: () => trashPage(page.id) },
   ];
   return <ContextMenu x={x} y={y} items={items} onClose={onClose} />;
 }

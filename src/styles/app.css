@@ -187,8 +187,11 @@ input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color:
 .root-drop.over { background: var(--accent); }
 
 /* Menus, modales, toasts */
-.menu { position: fixed; z-index: 1000; min-width: 200px; max-width: min(320px, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow-y: auto; background: var(--bg-elev); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow); padding: 4px; }
-.menu-item { display: block; width: 100%; text-align: left; padding: 6px 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-radius: 5px; font-size: 14px; }
+.menu { position: fixed; z-index: 1000; min-width: 200px; max-width: min(380px, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow-y: auto; background: var(--bg-elev); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow); padding: 4px; }
+.menu-item { display: flex; align-items: center; gap: 9px; width: 100%; text-align: left; padding: 6px 10px; white-space: nowrap; border-radius: 5px; font-size: 14px; }
+.menu-item .icon { flex: none; color: var(--fg-muted); }
+.menu-item.danger .icon { color: inherit; }
+.menu-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .menu-item:hover { background: var(--bg-hover); }
 .menu-item.danger { color: var(--danger); }
 .modal-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.35); display: grid; place-items: center; z-index: 40; }

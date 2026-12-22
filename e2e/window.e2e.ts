@@ -33,3 +33,16 @@ test("barre repliée : le menu contextuel n'est pas coupé non plus", async ({ p
   const hit = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest(".menu-item")?.textContent ?? "", [box.x + box.width - 6, box.y + box.height / 2]);
   expect(hit).toBe(await item.textContent());
 });
+
+test("menus : une icône devant chaque entrée", async ({ page }) => {
+  await openApp(page, { pages: 3 });
+  const items = page.locator(".menu .menu-item");
+  const withIcon = page.locator(".menu .menu-item > svg.icon:first-child");
+  await page.locator(".side-split .narrow-btn").click();
+  await expect(items).toHaveCount(9);
+  await expect(withIcon).toHaveCount(9);
+  await page.keyboard.press("Escape");
+  await page.locator(".sidebar").getByText("Page 0", { exact: true }).click({ button: "right" });
+  await expect(items.first()).toBeVisible();
+  await expect(withIcon).toHaveCount(await items.count());
+});
