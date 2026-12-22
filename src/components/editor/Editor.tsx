@@ -1,9 +1,11 @@
 import { open } from "@tauri-apps/plugin-dialog";
 import type { Editor as CoreEditor } from "@tiptap/core";
+import type { NestedOptions } from "@tiptap/extension-drag-handle";
 import DragHandle from "@tiptap/extension-drag-handle-react";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
-import { useEffect, useMemo, useRef } from "react";
+import type { Node as PMNode } from "@tiptap/pm/model";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { NodeSelection } from "@tiptap/pm/state";
 import { api, fileUrl } from "../../api";
 import { importFile, importPath } from "../../api/importer";
@@ -26,6 +28,14 @@ import { usePrefs } from "../../stores/prefs";
 import { t as tl } from "../../i18n";
 
 const IMAGE_EXTENSIONS = ["png", "jpg", "jpeg", "gif", "webp", "svg", "bmp", "avif"];
+
+/** Seconde poignée : les blocs rangés dans une colonne (la première ne voit que le premier niveau). */
+const IN_COLUMN: NestedOptions = {
+  defaultRules: false,
+  edgeDetection: "none",
+  allowedContainers: ["column"],
+  rules: [{ id: "inColumn", evaluate: ({ parent }) => (parent?.type.name === "column" ? 0 : 1000) }],
+};
 
 async function pickImage(editor: CoreEditor) {
   const { fail } = useApp.getState();
@@ -231,11 +241,30 @@ export function Editor({ pageId, initial, onReady }: { pageId: string; initial: 
   // Quitter la page = enregistrer tout de suite ce qui est en attente.
   useEffect(() => () => void flush(pageId), [pageId]);
 
+  // Poignée des colonnes entières : décalée à gauche, pour laisser la place à celle du bloc survolé.
+  const outerPos = useRef(-1);
+  const [overColumns, setOverColumns] = useState(false);
+  const onOuterBlock = useCallback(({ node, pos }: { node: PMNode | null; pos: number }) => {
+    const columns = node?.type.name === "columns";
+    outerPos.current = columns ? pos : -1;
+    setOverColumns(columns);
+  }, []);
+  const outerRect = useCallback(() => {
+    const dom = outerPos.current < 0 ? null : editorRef.current?.view.nodeDOM(outerPos.current);
+    if (!(dom instanceof HTMLElement)) return null;
+    return { getBoundingClientRect: () => { const r = dom.getBoundingClientRect(); return new DOMRect(r.x - 20, r.y, r.width + 20, r.height); } };
+  }, []);
+
   if (!editor) return null;
   return (
     <>
-      <DragHandle editor={editor}>
-        <div className="drag-grip" title={tl("Glisser pour déplacer le bloc")}>
+      <DragHandle editor={editor} onNodeChange={onOuterBlock} getReferencedVirtualElement={outerRect}>
+        <div className="drag-grip" title={overColumns ? tl("Glisser pour déplacer les colonnes") : tl("Glisser pour déplacer le bloc")}>
+          <Icon name="grip" size={16} />
+        </div>
+      </DragHandle>
+      <DragHandle editor={editor} pluginKey="columnBlockHandle" nested={IN_COLUMN}>
+        <div className="drag-grip in-column" title={tl("Glisser pour déplacer le bloc")}>
           <Icon name="grip" size={16} />
         </div>
       </DragHandle>

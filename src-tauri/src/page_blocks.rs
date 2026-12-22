@@ -7,7 +7,7 @@ use serde_json::Value;
 
 /// Blocs que le Markdown ne sait pas représenter : le modèle peut les déplacer ou les
 /// supprimer, jamais les réécrire. La même liste existe côté interface (`pageEdits.ts`).
-const PROTECTED: &[&str] = &["image", "fileBlock", "pdfBlock", "embed", "details", "tableOfContents"];
+const PROTECTED: &[&str] = &["image", "fileBlock", "pdfBlock", "embed", "details", "tableOfContents", "columns"];
 
 fn ty(n: &Value) -> &str {
     n.get("type").and_then(Value::as_str).unwrap_or("")
@@ -148,7 +148,8 @@ fn block(n: &Value) -> String {
         "embed" => format!("Contenu intégré : {}", attr(n, "url")),
         "tableOfContents" => "Table des matières".into(),
         "details" => format!("Bloc dépliable : {}", blocks(n, "\n")),
-        "detailsContent" => blocks(n, "\n\n"),
+        "columns" => format!("Colonnes côte à côte :\n\n{}", blocks(n, "\n\n|||\n\n")),
+        "detailsContent" | "column" => blocks(n, "\n\n"),
         _ => inline(n),
     }
 }
@@ -198,5 +199,12 @@ mod tests {
         assert_eq!(b[0], "[1] **très** [[Budget]] [site](https://a.fr)");
         assert_eq!(b[1], "[2] | A\\|B | C |\n| --- | --- |\n| 1 | 2 |");
         assert!(b[2].starts_with("[3] (protégé) > [!WARNING]\n> Fragile"));
+    }
+
+    #[test]
+    fn keeps_columns_apart_and_protected() {
+        let col = |t: &str| json!({ "type": "column", "attrs": { "width": 1 }, "content": [p(t), p("fin")] });
+        let doc = json!({ "type": "doc", "content": [{ "type": "columns", "content": [col("Pour"), col("Contre")] }] });
+        assert_eq!(numbered(&doc), vec!["[1] (protégé) Colonnes côte à côte :\n\nPour\n\nfin\n\n|||\n\nContre\n\nfin"]);
     }
 }

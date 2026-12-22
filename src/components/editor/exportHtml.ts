@@ -18,6 +18,9 @@ ul[data-type="taskList"] li { display: flex; gap: 8px; } ul[data-type="taskList"
 ul[data-type="taskList"] li > div > p { margin: 0; }
 input[type="checkbox"] { accent-color: #e86f3d; opacity: 1; width: 15px; height: 15px; margin-top: 5px; }
 li[data-checked="true"] > div { text-decoration: line-through; color: #9a978f; }
+div[data-type="columns"] { display: grid; grid-template-columns: var(--cols); gap: 28px; margin: .6em 0; }
+div[data-type="column"] { min-width: 0; } div[data-type="column"] > :first-child { margin-top: 0; }
+@media screen and (max-width: 620px) { div[data-type="columns"] { grid-template-columns: minmax(0, 1fr); gap: 0; } }
 mark { border-radius: 3px; padding: 0 2px; }
 a { color: #c45a2b; }
 footer { margin-top: 48px; color: #9a978f; font-size: 12px; }

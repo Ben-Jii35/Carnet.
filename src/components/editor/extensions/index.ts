@@ -11,6 +11,7 @@ import StarterKit from "@tiptap/starter-kit";
 import { common, createLowlight } from "lowlight";
 import { Callout } from "./Callout";
 import { CodeBlock } from "./CodeBlock";
+import { Column, Columns, PageDocument } from "./Columns";
 import { Embed } from "./Embed";
 import { FileBlock } from "./FileBlock";
 import { PdfBlock } from "./PdfBlock";
@@ -43,12 +44,15 @@ export interface EditorHooks {
  */
 export function buildExtensions(hooks?: EditorHooks) {
   const base = [
-    StarterKit.configure({ codeBlock: false, link: { openOnClick: false, HTMLAttributes: { title: t("Ctrl + clic pour ouvrir") } } }),
+    PageDocument,
+    StarterKit.configure({ document: false, codeBlock: false, link: { openOnClick: false, HTMLAttributes: { title: t("Ctrl + clic pour ouvrir") } } }),
     CodeBlock.configure({ lowlight, defaultLanguage: null }),
     TaskList,
     TaskItem.configure({ nested: true }),
     VaultImage,
     Callout,
+    Columns,
+    Column,
     Details.configure({ persist: true }),
     DetailsSummary,
     DetailsContent,
@@ -79,9 +83,11 @@ export function buildExtensions(hooks?: EditorHooks) {
     FrenchTypography.configure({ enabled: () => usePrefs.getState().typography }),
     Placeholder.configure({
       includeChildren: true,
-      placeholder: ({ node }) => {
+      placeholder: ({ editor, node, pos }) => {
         if (node.type.name === "heading") return t("Titre");
         if (node.type.name === "detailsSummary") return t("Titre du bloc dépliable");
+        // Colonne étroite : un texte court, qui tient sur une ligne.
+        if (editor.state.doc.resolve(pos).node(1)?.type.name === "columns") return t("Écris, ou « / »");
         return t("Écris, ou tape « / » pour insérer un bloc…");
       },
     }),

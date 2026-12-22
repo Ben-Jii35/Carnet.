@@ -540,6 +540,21 @@ pub fn db_set_value(state: St, page_id: String, property_id: String, value: Valu
     state.with_vault(|v| databases::set_value(&v.conn, &page_id, &property_id, &value))
 }
 
+#[tauri::command]
+pub fn db_set_values(state: St, property_id: String, values: HashMap<String, Value>) -> Result<()> {
+    state.with_vault(|v| databases::set_values(&mut v.conn, &property_id, &values))
+}
+
+#[tauri::command]
+pub fn db_restore_property(state: St, property: Property, values: HashMap<String, Value>) -> Result<()> {
+    state.with_vault(|v| databases::restore_property(&mut v.conn, &property, &values))
+}
+
+#[tauri::command]
+pub fn db_restore_view(state: St, view: View) -> Result<()> {
+    state.with_vault(|v| databases::restore_view(&v.conn, &view))
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RowOf {

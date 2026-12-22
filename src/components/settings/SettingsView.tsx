@@ -906,60 +906,68 @@ function BackupSection() {
         {tl("Sauvegarde automatique")}
       </label>
       <fieldset disabled={!s.enabled} className="stack">
-        <div className="row wrap">
-          <span>{tl("Toutes les")}</span>
-          <input
-            type="number"
-            min={0}
-            className="narrow"
-            value={every}
-            aria-label={tl("Fréquence des sauvegardes")}
-            onChange={(e) => save({ ...s, intervalMinutes: Math.max(0, Math.round(Number(e.target.value)) || 0) * UNIT_MINUTES[unit] })}
-          />
-          <select
-            value={unit}
-            aria-label={tl("Unité de la fréquence")}
-            onChange={(e) => {
-              const u = e.target.value as BackupUnit;
-              setUnit(u);
-              save({ ...s, intervalMinutes: every * UNIT_MINUTES[u] });
-            }}
-          >
-            {BACKUP_UNITS.map((u) => (
-              <option key={u} value={u}>
-                {tl(u)}
-              </option>
-            ))}
-          </select>
-          <span className="muted small">{tl("(0 = désactivé)")}</span>
+        <div className="form-grid wide">
+          <label htmlFor="backup-every">{tl("Toutes les")}</label>
+          <div className="row wrap">
+            <div className="row form-field">
+              <input
+                id="backup-every"
+                type="number"
+                min={0}
+                className="narrow"
+                value={every}
+                aria-label={tl("Fréquence des sauvegardes")}
+                onChange={(e) => save({ ...s, intervalMinutes: Math.max(0, Math.round(Number(e.target.value)) || 0) * UNIT_MINUTES[unit] })}
+              />
+              <select
+                value={unit}
+                aria-label={tl("Unité de la fréquence")}
+                onChange={(e) => {
+                  const u = e.target.value as BackupUnit;
+                  setUnit(u);
+                  save({ ...s, intervalMinutes: every * UNIT_MINUTES[u] });
+                }}
+              >
+                {BACKUP_UNITS.map((u) => (
+                  <option key={u} value={u}>
+                    {tl(u)}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <span className="muted small">{tl("(0 = désactivé)")}</span>
+          </div>
         </div>
         <label className="check">
           <input type="checkbox" checked={s.onClose} onChange={(e) => save({ ...s, onClose: e.target.checked })} />
           {tl("Sauvegarder aussi à la fermeture de l'application")}
         </label>
       </fieldset>
-      <div className="row wrap">
-        <span>{tl("Conserver les")}</span>
-        <input
-          type="number"
-          min={1}
-          className="narrow"
-          value={s.keep}
-          onChange={(e) => save({ ...s, keep: Math.max(1, Number(e.target.value) || 1) })}
-        />
-        <span>{tl("dernières sauvegardes")}</span>
-      </div>
-      <div className="row wrap">
-        <span>{tl("Dossier :")}</span>
-        <code className="grow">{s.directory || `${vault.path}/backups`}</code>
-        <button className="btn small" onClick={pickDir}>
-          {tl("Changer…")}
-        </button>
-        {s.directory && (
-          <button className="btn small ghost" onClick={() => save({ ...s, directory: null })}>
-            {tl("Par défaut")}
+      <div className="form-grid wide">
+        <label htmlFor="backup-keep">{tl("Conserver les")}</label>
+        <div className="row wrap">
+          <input
+            id="backup-keep"
+            type="number"
+            min={1}
+            className="narrow"
+            value={s.keep}
+            onChange={(e) => save({ ...s, keep: Math.max(1, Number(e.target.value) || 1) })}
+          />
+          <span>{tl("dernières sauvegardes")}</span>
+        </div>
+        <span className="form-label">{tl("Dossier")}</span>
+        <div className="row wrap">
+          <code className="backup-dir">{s.directory || `${vault.path}/backups`}</code>
+          <button className="btn small" onClick={pickDir}>
+            {tl("Changer…")}
           </button>
-        )}
+          {s.directory && (
+            <button className="btn small ghost" onClick={() => save({ ...s, directory: null })}>
+              {tl("Par défaut")}
+            </button>
+          )}
+        </div>
       </div>
       <div className="row">
         <button className="btn primary" onClick={now} disabled={busy}>

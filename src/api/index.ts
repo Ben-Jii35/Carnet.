@@ -101,6 +101,9 @@ export const api = {
     invoke<T.Row>("db_add_row", { databaseId, title, values }),
   dbSetValue: (pageId: string, propertyId: string, value: unknown) =>
     invoke<void>("db_set_value", { pageId, propertyId, value: value ?? null }),
+  dbSetValues: (propertyId: string, values: Record<string, unknown>) => invoke<void>("db_set_values", { propertyId, values }),
+  dbRestoreProperty: (property: T.Property, values: Record<string, unknown>) => invoke<void>("db_restore_property", { property, values }),
+  dbRestoreView: (view: T.DbView) => invoke<void>("db_restore_view", { view }),
   dbRowOf: (pageId: string) => invoke<{ properties: T.Property[]; row: T.Row } | null>("db_row_of", { pageId }),
 
   lockEnable: (id: string, password: string, hint: string | null) =>

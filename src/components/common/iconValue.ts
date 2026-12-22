@@ -16,7 +16,7 @@ export function parsePageIcon(s: string | null | undefined): ParsedIcon | null {
 
 export const formatPageIcon = (name: IconName, color: string | null) => `icon:${name}${color ? `:${color}` : ""}`;
 
-/** Préfixe pour les endroits en texte seul (listes déroulantes, graphe) : l'emoji, ou rien. */
+/** Préfixe pour les endroits en texte seul (listes déroulantes) : l'emoji, ou rien. */
 export function iconText(s: string | null | undefined): string {
   const p = parsePageIcon(s);
   return p && "emoji" in p ? `${p.emoji} ` : "";

@@ -63,7 +63,7 @@ export type HomeBlockId = "capture" | "resume" | "quick" | "today" | "journal" |
 export const HOME_BLOCKS: { id: HomeBlockId; label: string }[] = [
   { id: "capture", label: t("Capture rapide (tâche, événement, note)") },
   { id: "resume", label: t("Reprendre la dernière page") },
-  { id: "quick", label: t("Création rapide et note du jour") },
+  { id: "quick", label: t("Création rapide") },
   { id: "today", label: t("Agenda de la semaine et mini-calendrier") },
   { id: "journal", label: t("Aperçu de la note du jour") },
   { id: "recent", label: t("Pages récentes") },
