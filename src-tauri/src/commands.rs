@@ -432,7 +432,7 @@ pub fn backup_settings_set(state: St, settings: BackupSettings) -> Result<VaultI
 #[tauri::command]
 pub fn backup_now(state: St) -> Result<BackupEntry> {
     let e = state.with_vault(|v| backup::create(v))?;
-    *state.last_backup.lock().map_err(|_| AppError::Invalid("verrou".into()))? = Some(std::time::Instant::now());
+    *state.last_backup.lock().map_err(|_| AppError::Invalid("verrou".into()))? = Some(crate::util::now_ms());
     Ok(e)
 }
 

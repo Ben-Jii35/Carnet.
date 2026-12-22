@@ -4,6 +4,15 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Ajouté
+
+- Sauvegarde automatique toutes les X semaines ou tous les X mois (un mois compte pour 30 jours).
+
+### Corrigé
+
+- Une sauvegarde espacée n'est plus retardée par la réouverture du coffre ou la mise en veille.
+- L'unité de fréquence ne change plus toute seule pendant la saisie.
+
 ## [1.0.1] — 2026-12-20
 
 ### Corrigé
