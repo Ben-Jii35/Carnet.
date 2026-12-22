@@ -14,6 +14,8 @@ import { linkWikiRefs } from "../../stores/importLinks";
 import { Icon } from "../common/Icon";
 import { askText } from "../common/prompt";
 import { flush, schedule } from "./autosave";
+import { SpellMenu } from "./SpellMenu";
+import { nativeSpellcheck } from "../../stores/spell";
 import { FormatMenu } from "./FormatMenu";
 import { looksLikeMarkdown, markdownToDoc } from "./markdown";
 import { buildExtensions, type EditorHooks } from "./extensions";
@@ -119,7 +121,7 @@ export function Editor({ pageId, initial, onReady }: { pageId: string; initial: 
       content: initial as object,
       autofocus: false,
       editorProps: {
-        attributes: () => ({ class: "prose", spellcheck: usePrefs.getState().spellcheck ? "true" : "false", role: "textbox", "aria-multiline": "true", "aria-label": tl("Contenu de la page") }),
+        attributes: () => ({ class: "prose", spellcheck: nativeSpellcheck(), role: "textbox", "aria-multiline": "true", "aria-label": tl("Contenu de la page") }),
         // Ctrl / Cmd + clic sur un lien : ouvrir dans le navigateur (un clic simple place le curseur).
         handleClick: (_view, _pos, event) => {
           if (!(event.ctrlKey || event.metaKey)) return false;
@@ -214,11 +216,11 @@ export function Editor({ pageId, initial, onReady }: { pageId: string; initial: 
     }
   }, [editor]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Correcteur activé ou coupé dans les paramètres : on rafraîchit les attributs de la vue.
+  // Correcteur activé, coupé ou changé dans les paramètres : on rafraîchit les attributs de la vue.
   useEffect(
     () =>
       usePrefs.subscribe((st, prev) => {
-        if (st.spellcheck !== prev.spellcheck && editor && !editor.isDestroyed) editor.view.dom.setAttribute("spellcheck", String(st.spellcheck));
+        if ((st.spellcheck !== prev.spellcheck || st.spellLangs !== prev.spellLangs) && editor && !editor.isDestroyed) editor.view.dom.setAttribute("spellcheck", nativeSpellcheck());
       }),
     [editor],
   );
@@ -271,6 +273,7 @@ export function Editor({ pageId, initial, onReady }: { pageId: string; initial: 
         </button>
       </BubbleMenu>
       <FormatMenu editor={editor} pageId={pageId} />
+      <SpellMenu editor={editor} />
       <EditorContent editor={editor} className="editor" />
     </>
   );

@@ -113,6 +113,15 @@ export interface Reminders {
 export const EVENT_REMINDER_CHOICES = [0, 5, 10, 15, 30, 60];
 export const JOURNAL_REMINDER_CHOICES = ["", "08:00", "12:00", "18:00", "20:00", "21:00", "22:00"];
 
+/** Dictionnaires livrés avec Carnet (`src-tauri/dictionaries`). */
+export const SPELL_LANGS = [
+  { id: "fr", label: "Français" },
+  { id: "en-US", label: "English (US)" },
+  { id: "en-GB", label: "English (UK)" },
+  { id: "es", label: "Español" },
+] as const;
+export type SpellLang = (typeof SPELL_LANGS)[number]["id"];
+
 export interface Prefs {
   sidebar: SidebarLayout;
   homeHidden: HomeBlockId[];
@@ -123,8 +132,10 @@ export interface Prefs {
   typography: boolean;
   /** Raccourci système (Ctrl Alt N par défaut) qui fait apparaître Carnet pour noter, même depuis une autre application. */
   globalShortcut: boolean;
-  /** Soulignement des fautes par le correcteur du système. */
+  /** Soulignement des fautes d'orthographe. */
   spellcheck: boolean;
+  /** Dictionnaires de Carnet utilisés dans les pages (deux au plus). Vide : correcteur du système. */
+  spellLangs: SpellLang[];
   /** Mode focus : la ligne en cours reste au milieu de l'écran (défilement « machine à écrire »). */
   typewriter: boolean;
   /** Réception des pages envoyées par l'extension de navigateur (serveur local, 127.0.0.1). */
@@ -147,6 +158,7 @@ export const DEFAULT_PREFS: Prefs = {
   typography: true,
   globalShortcut: false,
   spellcheck: true,
+  spellLangs: [],
   typewriter: false,
   clipper: false,
   shortcuts: {},
@@ -167,6 +179,7 @@ const HIDDEN_BY_DEFAULT: SidebarModuleId[] = ["recent"];
 
 const KEY = "carnet.prefs";
 const pick = <T extends string>(v: unknown, allowed: readonly T[], def: T): T => (allowed.includes(v as T) ? (v as T) : def);
+const isSpellLang = (x: unknown): x is SpellLang => SPELL_LANGS.some((l) => l.id === x);
 const isModule = (x: unknown): x is SidebarModuleId => SIDEBAR_MODULES.some((m) => m.id === x);
 
 /** Remet d'aplomb des préférences lues sur le disque (anciennes versions, valeurs inconnues). */
@@ -180,6 +193,7 @@ export function normalizePrefs(raw: unknown): Prefs {
     typography?: unknown;
     globalShortcut?: unknown;
     spellcheck?: unknown;
+    spellLangs?: unknown;
     typewriter?: unknown;
     clipper?: unknown;
     shortcuts?: unknown;
@@ -221,6 +235,7 @@ export function normalizePrefs(raw: unknown): Prefs {
     typography: r.typography !== false,
     globalShortcut: r.globalShortcut === true,
     spellcheck: r.spellcheck !== false,
+    spellLangs: Array.isArray(r.spellLangs) ? [...new Set(r.spellLangs.filter(isSpellLang))].slice(0, 2) : [],
     typewriter: r.typewriter === true,
     clipper: r.clipper === true,
     shortcuts: normalizeShortcuts(r.shortcuts),
@@ -272,6 +287,7 @@ interface PrefsStore extends Prefs {
   setTypography: (on: boolean) => void;
   setGlobalShortcut: (on: boolean) => void;
   setSpellcheck: (on: boolean) => void;
+  setSpellLangs: (langs: SpellLang[]) => void;
   setTypewriter: (on: boolean) => void;
   setClipper: (on: boolean) => void;
   setShortcuts: (s: ShortcutOverrides) => void;
@@ -280,9 +296,9 @@ interface PrefsStore extends Prefs {
 export const usePrefs = create<PrefsStore>((set, get) => {
   const save = (patch: Partial<Prefs>) => {
     set(patch);
-    const { sidebar, homeHidden, startView, appearance, reminders, typography, globalShortcut, spellcheck, typewriter, clipper, shortcuts } = get();
+    const { sidebar, homeHidden, startView, appearance, reminders, typography, globalShortcut, spellcheck, spellLangs, typewriter, clipper, shortcuts } = get();
     try {
-      localStorage.setItem(KEY, JSON.stringify({ sidebar, homeHidden, startView, appearance, reminders, typography, globalShortcut, spellcheck, typewriter, clipper, shortcuts }));
+      localStorage.setItem(KEY, JSON.stringify({ sidebar, homeHidden, startView, appearance, reminders, typography, globalShortcut, spellcheck, spellLangs, typewriter, clipper, shortcuts }));
     } catch {
       /* stockage plein ou indisponible : la préférence reste pour la session */
     }
@@ -307,6 +323,7 @@ export const usePrefs = create<PrefsStore>((set, get) => {
     setTypography: (typography) => save({ typography }),
     setGlobalShortcut: (globalShortcut) => save({ globalShortcut }),
     setSpellcheck: (spellcheck) => save({ spellcheck }),
+    setSpellLangs: (spellLangs) => save({ spellLangs }),
     setTypewriter: (typewriter) => save({ typewriter }),
     setClipper: (clipper) => save({ clipper }),
     setShortcuts: (shortcuts) => save({ shortcuts }),

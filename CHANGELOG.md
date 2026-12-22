@@ -10,6 +10,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ### Ajouté
 
+- **Dictionnaire du correcteur au choix** (Paramètres → Général → Écriture) : français, anglais (US ou UK) ou espagnol, avec une deuxième langue en même temps si tu veux. Un clic droit sur un mot souligné propose des corrections, l'ajoute à ton dictionnaire ou l'ignore. Par défaut, le correcteur du système reste en service.
 - Bouton « Utiliser toute la largeur » en haut des pages, retenu page par page. Les bases de données l'utilisent par défaut.
 - Kanban : les colonnes se déplacent en glissant leur titre, ou par leur menu « … ». L'ordre est gardé dans la vue.
 - Une icône pour chaque catégorie et chaque propriété de page, déduite du nom ou choisie dans une liste.

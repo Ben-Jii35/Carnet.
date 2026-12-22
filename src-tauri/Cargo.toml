@@ -41,6 +41,7 @@ keyring = { version = "3", features = ["apple-native", "windows-native", "async-
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "stream"] }
 futures-util = "0.3"
 tokio = { version = "1", features = ["rt", "macros"] }
+spellbook = "0.4"
 
 [dev-dependencies]
 tempfile = "3"
@@ -51,10 +52,12 @@ lto = true
 opt-level = "s"
 strip = true
 
-# Argon2 et ChaCha sont lents sans optimisation : même en debug, on les compile optimisés.
+# Argon2, ChaCha et le correcteur sont lents sans optimisation : même en debug, on les compile optimisés.
 [profile.dev.package.argon2]
 opt-level = 3
 [profile.dev.package.blake2]
 opt-level = 3
 [profile.dev.package.chacha20]
+opt-level = 3
+[profile.dev.package.spellbook]
 opt-level = 3

@@ -26,6 +26,8 @@ pub struct AppConfig {
     pub ask_on_start: bool,
     /// Fournisseurs d'IA (sans les clés, rangées dans le trousseau du système).
     pub ai: crate::ai::AiConfig,
+    /// Dictionnaire personnel du correcteur, commun à tous les coffres.
+    pub spell_words: Vec<String>,
 }
 
 impl AppConfig {

@@ -20,6 +20,7 @@ import { FrenchTypography } from "./FrenchTypography";
 import { usePrefs } from "../../../stores/prefs";
 import { FindReplace } from "./FindReplace";
 import { PageLink } from "./PageLink";
+import { SpellCheck } from "./SpellCheck";
 import { SlashCommand } from "./SlashCommand";
 import { VaultImage } from "./VaultImage";
 import { HeadingFold } from "./HeadingFold";
@@ -71,6 +72,7 @@ export function buildExtensions(hooks?: EditorHooks) {
   return [
     ...base,
     FindReplace,
+    SpellCheck,
     EditorShortcuts,
     HeadingFold,
     EmojiSuggest,

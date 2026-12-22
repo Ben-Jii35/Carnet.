@@ -54,6 +54,8 @@ export interface AppConfig {
   theme: Theme | null;
   /** Au démarrage, demander quel coffre ouvrir. */
   askOnStart?: boolean;
+  /** Dictionnaire personnel du correcteur. */
+  spellWords?: string[];
 }
 
 export interface Bootstrap {

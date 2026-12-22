@@ -1,0 +1,3 @@
+# Embarqués tels quels dans le binaire : jamais de conversion des fins de ligne sous Windows.
+src-tauri/dictionaries/** -text linguist-vendored
+src-tauri/dictionaries/*.md text -linguist-vendored

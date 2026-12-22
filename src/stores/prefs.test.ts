@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_PREFS, SIDEBAR_MODULES, moveModule, normalizePrefs, toggleModule, zoneModules } from "./prefs";
 
+describe("dictionnaires du correcteur", () => {
+  it("laisse le correcteur du système par défaut et écarte les langues inconnues", () => {
+    expect(normalizePrefs({ spellcheck: true }).spellLangs).toEqual([]);
+    expect(normalizePrefs({ spellLangs: "fr" }).spellLangs).toEqual([]);
+    expect(normalizePrefs({ spellLangs: ["fr", "xx", "fr", "en-US", "es"] }).spellLangs).toEqual(["fr", "en-US"]);
+  });
+});
+
 describe("préférences de la barre latérale", () => {
   it("donne la disposition par défaut sans données", () => {
     expect(normalizePrefs(null)).toEqual(DEFAULT_PREFS);
