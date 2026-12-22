@@ -253,7 +253,8 @@ pub fn vault_context(conn: &Connection, question: &str) -> Result<Vec<(String, S
     if terms.is_empty() {
         return Ok(vec![]);
     }
-    let q = terms.join(" OR ");
+    // Titre et contenu seulement : les valeurs des bases ne sont pas transmises à l'IA.
+    let q = format!("{{title text}} : ({})", terms.join(" OR "));
     let mut stmt = conn.prepare(
         "SELECT p.title, c.text FROM pages_fts f
          JOIN pages p ON p.id = f.page_id

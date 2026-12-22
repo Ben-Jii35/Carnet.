@@ -205,6 +205,9 @@ input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color:
 .toast { display: flex; align-items: center; gap: 12px; }
 .toast-action { pointer-events: auto; background: transparent; border: 0; color: inherit; font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; padding: 0; cursor: pointer; opacity: .9; }
 .toast-action:hover { opacity: 1; }
+.backup-alert { pointer-events: auto; max-width: min(620px, calc(100vw - 32px)); flex-wrap: wrap; background: var(--bg-elev); color: var(--fg); border: 1px solid var(--danger); }
+.backup-alert-text { flex: 1 1 260px; display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.backup-alert-text span { font-size: 13px; color: var(--fg-muted); }
 
 /* Recherche */
 .palette { width: min(640px, 92vw); background: var(--bg-elev); border-radius: 12px; box-shadow: var(--shadow); overflow: hidden; }

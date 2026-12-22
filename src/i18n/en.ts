@@ -1286,4 +1286,7 @@ export const EN: Record<string, string> = {
   "Départ à": "Leaving at",
   "L'aire vaut": "The area is",
   "Insérer un bloc": "Insert a block",
+  "La sauvegarde automatique a échoué": "Automatic backup failed",
+  "Sauvegarde réussie": "Backup complete",
+  "Réglages": "Settings",
 };

@@ -13,6 +13,8 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ### Ajouté
 
+- Alerte quand une sauvegarde automatique échoue, avec la raison et un bouton « Réessayer ». Elle reste jusqu'à la prochaine sauvegarde réussie. Un échec à la fermeture s'affiche au lancement suivant.
+- `Ctrl K` cherche aussi dans les colonnes des bases de données : textes, nombres, dates, liens, choix et pages liées.
 - **Icônes au trait pour les pages**, en plus des emojis, avec la couleur de ton choix. Elles s'affichent partout où la page apparaît.
 - Sélecteur d'icônes : environ 250 icônes au lieu de 48, rangées par groupe, avec une recherche. Il est commun aux pages, aux catégories et aux propriétés.
 - Environ 1 500 emojis au lieu de 120, avec recherche en français et en anglais.
@@ -28,6 +30,8 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ### Corrigé
 
+- Un même coffre ne peut plus être ouvert deux fois en même temps. Relancer Carnet ramène la fenêtre déjà ouverte.
+- Un dossier de sauvegarde introuvable (clé USB retirée) est signalé au lieu d'être recréé ailleurs.
 - Menu « / » : « Sous-page » manquait dans la liste.
 - Menu « / » : une souris immobile ne change plus le bloc choisi au clavier.
 - Paramètres : les libellés ne passent plus sur deux lignes contre leur champ (« Vider automatiquement »), et les champs sont alignés d'une carte à l'autre. En fenêtre étroite, le libellé passe au-dessus du champ et les boutons ne débordent plus de la carte.

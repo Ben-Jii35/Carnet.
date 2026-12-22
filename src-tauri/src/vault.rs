@@ -10,6 +10,8 @@ use std::path::{Path, PathBuf};
 
 pub const DB_FILE: &str = "vault.db";
 pub const CONFIG_FILE: &str = "vault.json";
+/// Fichier tenu verrouillé tant que le coffre est ouvert.
+pub const LOCK_FILE: &str = ".carnet.lock";
 pub const FILES_DIR: &str = "files";
 pub const BACKUPS_DIR: &str = "backups";
 /// Sous-dossiers de `files/`, un par catégorie de fichier.
@@ -74,6 +76,27 @@ pub struct Vault {
     pub conn: Connection,
     /// Clés des pages verrouillées ouvertes pendant la session (jamais écrites sur le disque).
     pub keys: crate::locked::KeyRing,
+    /// Verrou exclusif du coffre, rendu par le système à la fermeture (même après un plantage).
+    /// Déclaré après `conn` : la base se ferme avant que le verrou soit rendu.
+    _lock: Option<fs::File>,
+}
+
+/// Réserve le coffre pour cette instance. Deux Carnet sur la même base s'écraseraient l'un l'autre.
+/// `None` si le disque ne gère pas les verrous (certains partages réseau) : on ouvre quand même.
+fn acquire_lock(root: &Path) -> Result<Option<fs::File>> {
+    let Ok(f) = fs::OpenOptions::new().create(true).truncate(false).write(true).open(root.join(LOCK_FILE)) else {
+        return Ok(None);
+    };
+    match f.try_lock() {
+        Ok(()) => Ok(Some(f)),
+        Err(fs::TryLockError::WouldBlock) => {
+            Err(AppError::Invalid("Ce coffre est déjà ouvert dans une autre fenêtre de Carnet".into()))
+        }
+        Err(fs::TryLockError::Error(e)) => {
+            log::warn!("Verrou du coffre indisponible : {e}");
+            Ok(None)
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -123,6 +146,7 @@ impl Vault {
         }
         fs::create_dir_all(root.join(BACKUPS_DIR))?;
 
+        let lock = acquire_lock(&root)?;
         let conn = db::open(&root.join(DB_FILE))?;
         let config = VaultConfig {
             id: new_id(),
@@ -132,7 +156,7 @@ impl Vault {
             settings: VaultSettings::default(),
             classics_added: false,
         };
-        let vault = Vault { root, config, conn, keys: Default::default() };
+        let vault = Vault { root, config, conn, keys: Default::default(), _lock: lock };
         vault.save_config()?;
         Ok(vault)
     }
@@ -145,6 +169,7 @@ impl Vault {
                 root.display()
             )));
         }
+        let lock = acquire_lock(root)?;
         let raw = fs::read_to_string(root.join(CONFIG_FILE))?;
         let mut config: VaultConfig = serde_json::from_str(&raw)?;
         let conn = db::open(&root.join(DB_FILE))?;
@@ -155,7 +180,7 @@ impl Vault {
         let version = db::schema_version(&conn)?;
         let vault_changed = version != config.schema_version;
         config.schema_version = version;
-        let vault = Vault { root: root.to_path_buf(), config, conn, keys: Default::default() };
+        let vault = Vault { root: root.to_path_buf(), config, conn, keys: Default::default(), _lock: lock };
         if vault_changed {
             vault.save_config()?;
         }

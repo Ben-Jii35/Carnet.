@@ -20,6 +20,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("migrations/008_tasks_subtasks_repeat.sql"),
     include_str!("migrations/009_fts_rowid.sql"),
     include_str!("migrations/010_category_icons.sql"),
+    include_str!("migrations/011_fts_props.sql"),
 ];
 
 /// Version de schéma attendue par cette version de l'application.
