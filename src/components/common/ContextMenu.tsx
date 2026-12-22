@@ -12,8 +12,11 @@ export interface MenuItem {
 /**
  * Menu contextuel. Rendu dans `document.body` : un parent avec `overflow: hidden`
  * ou `transform` (barre latérale repliée) ne peut plus le couper.
+ * `alignRight` : `x` est le bord droit du menu, pour l'aligner sous un bouton.
  */
-export function ContextMenu({ x, y, items, onClose }: { x: number; y: number; items: MenuItem[]; onClose: () => void }) {
+export function ContextMenu({
+  x, y, items, onClose, alignRight = false,
+}: { x: number; y: number; items: MenuItem[]; onClose: () => void; alignRight?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ left: x, top: y });
   useLayoutEffect(() => {
@@ -21,10 +24,10 @@ export function ContextMenu({ x, y, items, onClose }: { x: number; y: number; it
     if (!el) return;
     const w = el.offsetWidth;
     const h = el.offsetHeight;
-    const left = x + w + 8 > window.innerWidth ? Math.max(8, x - w) : x;
+    const left = alignRight || x + w + 8 > window.innerWidth ? Math.max(8, Math.min(x, window.innerWidth - 8) - w) : x;
     const top = y + h + 8 > window.innerHeight ? Math.max(8, window.innerHeight - h - 8) : y;
     setPos({ left, top });
-  }, [x, y, items.length]);
+  }, [x, y, items.length, alignRight]);
   useEffect(() => {
     const close = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && onClose();
     const key = (e: KeyboardEvent) => {
