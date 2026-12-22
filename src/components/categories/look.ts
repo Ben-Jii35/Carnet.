@@ -6,16 +6,14 @@ import { isIconName, type IconName } from "../common/Icon";
 /** Même palette que `COLORS` (src-tauri/src/categories.rs). */
 export const LOOK_COLORS = ["#d9730d", "#2f7fc1", "#448361", "#9065b0", "#c14c8a", "#c94335", "#c29a0c", "#1f8f8f", "#5b64c8", "#9a6b4f", "#6f8a2b", "#787774"];
 
+/** Couleurs proposées : la palette automatique, puis des teintes en plus. */
+export const PICK_COLORS = [
+  ...LOOK_COLORS,
+  "#e8a33d", "#5aa9e6", "#3fae7a", "#b48ad6", "#e57fb0", "#e5695b", "#a8b820", "#35b5b0", "#7d86e8", "#6b4a35", "#1f4e79", "#33363b",
+];
+
 /** Couleurs des choix d'une propriété (classes `tag-*`). */
 export const CHOICE_COLORS = ["gray", "blue", "green", "orange", "purple", "pink", "red", "yellow", "brown"];
-
-/** Icônes proposées dans le sélecteur. */
-export const LOOK_ICONS: IconName[] = [
-  "tag", "star", "heart", "flag", "progress", "target", "bulb", "check", "bell", "clock", "calendar", "hash",
-  "briefcase", "folder", "archive", "list", "board", "rocket", "tool", "code", "book", "graduation", "pen", "text",
-  "user", "users", "home", "paw", "gift", "phone", "mail", "link", "globe", "pin", "plane", "car",
-  "wallet", "cart", "utensils", "coffee", "dumbbell", "health", "leaf", "sun", "music", "film", "camera", "gamepad",
-];
 
 const TYPE_ICONS: Record<PagePropertyType, IconName> = { text: "text", number: "hash", date: "calendar", checkbox: "checkbox", url: "link", select: "list" };
 

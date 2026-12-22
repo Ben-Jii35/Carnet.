@@ -10,7 +10,16 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 - Verrouillage : le long texte explicatif est retiré de la fenêtre.
 - Indice du mot de passe : il peut maintenant partager des mots avec le mot de passe. Seul un indice qui le contient en entier est refusé, y compris quand on change de mot de passe.
 
+### Ajouté
+
+- **Icônes au trait pour les pages**, en plus des emojis, avec la couleur de ton choix. Elles s'affichent partout où la page apparaît.
+- Sélecteur d'icônes : environ 250 icônes au lieu de 48, rangées par groupe, avec une recherche. Il est commun aux pages, aux catégories et aux propriétés.
+- Environ 1 500 emojis au lieu de 120, avec recherche en français et en anglais.
+- Deux fois plus de couleurs pour les catégories, les propriétés et les calendriers, et une couleur libre.
+
 ### Amélioré
+
+- L'icône d'une page est à gauche de son titre, et non plus au-dessus.
 
 - Barre latérale : plus de flèche devant une page qui n'a pas de sous-page.
 - Les boutons « … » et « + » de la barre latérale sont bien plus visibles, et restent affichés sur la page ouverte.

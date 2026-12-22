@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { autoColor, categoryIcon, classics, guessIcon, LOOK_COLORS, LOOK_ICONS, propertyColor, propertyIcon } from "./look";
+import { autoColor, categoryIcon, classics, guessIcon, LOOK_COLORS, propertyColor, propertyIcon } from "./look";
+import { ICON_GROUPS } from "../common/iconGroups";
 
 describe("apparence des catégories et propriétés", () => {
   it("devine l'icône d'après le nom, sans accents ni casse", () => {
@@ -27,7 +28,7 @@ describe("apparence des catégories et propriétés", () => {
   it("les classiques sont valides", () => {
     const c = classics();
     expect(c.properties.map((p) => p.name)).toEqual(expect.arrayContaining(["Statut", "Priorité", "Échéance"]));
-    for (const x of c.categories) expect(LOOK_COLORS.includes(x.color) && LOOK_ICONS.includes(x.icon)).toBe(true);
+    for (const x of c.categories) expect(LOOK_COLORS.includes(x.color) && ICON_GROUPS.some((g) => g.items.some(([i]) => i === x.icon))).toBe(true);
     for (const p of c.properties) expect(p.type !== "select" || p.options.choices!.length > 1).toBe(true);
   });
 });

@@ -1,3 +1,4 @@
+import { PageIcon } from "../common/PageIcon";
 import { withShortcut } from "../../stores/shortcutKeys";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../../api";
@@ -137,7 +138,7 @@ export function HomeView() {
           {show("resume") && last && (
             <button className="home-resume" onClick={() => openPage(last.id)} title={tl("Reprendre où j'en étais")}>
               <Icon name="clock" size={14} className="muted" />
-              <span className="tree-icon">{last.icon ?? <Icon name={kindIcon(last.kind)} size={15} />}</span>
+              <span className="tree-icon"><PageIcon icon={last.icon} fallback={kindIcon(last.kind)} size={15} /></span>
               <span className="ellipsis">{displayTitle(last)}</span>
               <Icon name="chevronRight" size={14} className="muted" />
             </button>
@@ -256,7 +257,7 @@ export function HomeView() {
               {recent.length === 0 && <p className="muted small">{tl("Aucune page pour l'instant.")}</p>}
               {recent.map((p) => (
                 <button key={p.id} className="home-page" onClick={() => openPage(p.id)}>
-                  <span className="tree-icon">{p.icon ?? <Icon name={kindIcon(p.kind)} size={15} />}</span>
+                  <span className="tree-icon"><PageIcon icon={p.icon} fallback={kindIcon(p.kind)} size={15} /></span>
                   <span className="grow ellipsis">{displayTitle(p)}</span>
                   {p.isLocked && <Icon name="lock" size={12} className="muted" />}
                   <span className="muted small">{relativeTime(p.updatedAt)}</span>
@@ -321,7 +322,7 @@ export function HomeView() {
               {favorites.length === 0 && <p className="muted small">{tl("Clic droit sur une page dans la barre latérale → Ajouter aux favoris.")}</p>}
               {favorites.map((p) => (
                 <button key={p.id} className="home-page" onClick={() => openPage(p.id)}>
-                  <span className="tree-icon">{p.icon ?? <Icon name={kindIcon(p.kind)} size={15} />}</span>
+                  <span className="tree-icon"><PageIcon icon={p.icon} fallback={kindIcon(p.kind)} size={15} /></span>
                   <span className="grow ellipsis">{displayTitle(p)}</span>
                 </button>
               ))}

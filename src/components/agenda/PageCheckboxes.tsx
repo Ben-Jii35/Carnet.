@@ -1,3 +1,4 @@
+import { InlinePageIcon } from "../common/PageIcon";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../../api";
 import type { PageCheckbox } from "../../api/types";
@@ -56,7 +57,7 @@ export function PageCheckboxes({ onCount }: { onCount: (n: number) => void }) {
       {[...byPage.values()].map((list) => (
         <div key={list[0].pageId} className="page-box-group">
           <button className="page-box-title" onClick={() => openPage(list[0].pageId)} title={t("Ouvrir la page")}>
-            {list[0].icon ? `${list[0].icon} ` : <Icon name="page" size={13} />}
+            {list[0].icon ? <InlinePageIcon icon={list[0].icon} /> : <Icon name="page" size={13} />}
             {list[0].title.trim() || t("Sans titre")}
           </button>
           {list.map((c) => {
