@@ -4,6 +4,10 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Ajouté
+
+- **Assistant IA** : une conversation qui modifie la page ouverte (`Ctrl J`). Demande de corriger un mot, de réécrire un passage, une section, un tableau ou un nouveau titre ; un clic ou `Ctrl Z` annule tout.
+
 ### Amélioré
 
 - Plus de barre de titre du système sous Windows et Linux : les boutons réduire, agrandir et fermer sont intégrés à l'interface. La bande du haut déplace la fenêtre, un double-clic l'agrandit.
