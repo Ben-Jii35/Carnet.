@@ -218,6 +218,10 @@
     db_set_value: ({ pageId, propertyId, value }) => {
       for (const d of databases.values()) for (const r of d.rows) if (r.page.id === pageId) r.values[propertyId] = value;
     },
+    db_row_of: ({ pageId }) => {
+      for (const d of databases.values()) for (const row of d.rows) if (row.page.id === pageId) return { properties: d.properties, row };
+      return null;
+    },
     page_property_values: ({ pageId }) => values[pageId] ?? {},
     clipper_status: () => false,
     // Mini-dictionnaire : seuls ces mots sont faux.
