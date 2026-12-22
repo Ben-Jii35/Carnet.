@@ -7,6 +7,7 @@ import { displayTitle } from "../../stores/tree";
 import { Modal } from "../common/Modal";
 import { CategoryPicker } from "../categories/CategoryPicker";
 import { addDays, parseLocal, toDateStr } from "./dates";
+import { detachWithUndo } from "./reschedule";
 import { t } from "../../i18n";
 
 const REPEATS: { label: string; rule: string | null }[] = [
@@ -65,13 +66,27 @@ function fromForm(f: Form): EventInput {
   };
 }
 
+/** Même événement, décalé de N jours. */
+const shifted = (f: Form, days: number): Form => ({
+  ...f,
+  startDate: toDateStr(addDays(parseLocal(f.startDate), days)),
+  endDate: toDateStr(addDays(parseLocal(f.endDate), days)),
+});
+
 /** `categoryId` : catégorie donnée d'office à un nouvel événement. */
 export function EventDialog({ target, categoryId, onClose }: { target: EventTarget; categoryId?: string; onClose: () => void }) {
   const { calendars, bumpEvents } = useAgenda();
   const { pages, fail, toast, openPage, upsertPage } = useApp();
   const [event, setEvent] = useState<AgendaEvent | null>(null);
   const [form, setForm] = useState<Form | null>(null);
+  // Événement répété : on modifie la date ouverte, ou toute la série.
+  const [scope, setScope] = useState<"one" | "all">("all");
   const writable = calendars.filter((c) => !c.readOnly);
+
+  const formOf = (e: AgendaEvent): Form => ({ calendarId: e.calendarId, title: e.title, location: e.location, description: e.description, rrule: e.rrule, pageId: e.pageId, ...toForm(e) });
+  /** Jours entre le début de la série et la date ouverte. */
+  const offset = (e: AgendaEvent) =>
+    target.mode === "edit" ? Math.round((parseLocal(target.occurrence.slice(0, 10)).getTime() - parseLocal(e.start.slice(0, 10)).getTime()) / 86_400_000) : 0;
 
   useEffect(() => {
     if (target.mode === "new") {
@@ -89,7 +104,9 @@ export function EventDialog({ target, categoryId, onClose }: { target: EventTarg
         .eventGet(target.eventId)
         .then((e) => {
           setEvent(e);
-          setForm({ calendarId: e.calendarId, title: e.title, location: e.location, description: e.description, rrule: e.rrule, pageId: e.pageId, ...toForm(e) });
+          const f = formOf(e);
+          setForm(e.rrule ? shifted(f, offset(e)) : f);
+          setScope(e.rrule ? "one" : "all");
         })
         .catch((e) => {
           fail(e);
@@ -102,15 +119,25 @@ export function EventDialog({ target, categoryId, onClose }: { target: EventTarg
   const cal = calendars.find((c) => c.id === form.calendarId);
   const readOnly = !!cal?.readOnly;
   const recurring = !!event?.rrule;
+  const onlyThis = recurring && scope === "one";
   const set = (patch: Partial<Form>) => setForm({ ...form, ...patch });
   const page = form.pageId ? pages.find((p) => p.id === form.pageId && p.trashedAt === null) : undefined;
   const knownRepeat = REPEATS.some((r) => r.rule === form.rrule);
+
+  const changeScope = (next: "one" | "all") => {
+    if (!event || next === scope) return;
+    setScope(next);
+    setForm(shifted(form, next === "one" ? offset(event) : -offset(event)));
+  };
 
   const save = async () => {
     if (!form.title.trim()) return;
     try {
       const input = fromForm(form);
-      if (event) await api.eventUpdate(event.id, input);
+      if (event && onlyThis && target.mode === "edit") {
+        // Rien de changé : la date reste dans la série.
+        if (JSON.stringify(input) !== JSON.stringify(fromForm(shifted(formOf(event), offset(event))))) await detachWithUndo(event, target.occurrence, input);
+      } else if (event) await api.eventUpdate(event.id, input);
       else {
         const created = await api.eventCreate(input);
         if (categoryId) await api.itemCategoriesSet("event", created.id, [categoryId]);
@@ -122,7 +149,7 @@ export function EventDialog({ target, categoryId, onClose }: { target: EventTarg
     }
   };
 
-  const remove = async (onlyThis: boolean) => {
+  const remove = async () => {
     if (!event) return;
     try {
       const categories = (await api.categoriesAssignments("event"))[event.id] ?? [];
@@ -146,7 +173,8 @@ export function EventDialog({ target, categoryId, onClose }: { target: EventTarg
       const next = { ...form, pageId: p.id };
       setForm(next);
       if (event) {
-        await api.eventUpdate(event.id, fromForm(next));
+        if (onlyThis && target.mode === "edit") await detachWithUndo(event, target.occurrence, fromForm(next));
+        else await api.eventUpdate(event.id, fromForm(next));
         bumpEvents();
       }
       return p.id;
@@ -173,6 +201,16 @@ export function EventDialog({ target, categoryId, onClose }: { target: EventTarg
           onChange={(e) => set({ title: e.target.value })}
         />
         {readOnly && <p className="muted small">{t("Abonnement «")} {cal?.name} {t("» : lecture seule. Les changements viennent de la source.")}</p>}
+        {recurring && !readOnly && (
+          <div className="segmented" role="group" aria-label={t("Modifier")}>
+            <button type="button" className={onlyThis ? "on" : ""} aria-pressed={onlyThis} onClick={() => changeScope("one")}>
+              {t("Seulement cette date")}
+            </button>
+            <button type="button" className={onlyThis ? "" : "on"} aria-pressed={!onlyThis} onClick={() => changeScope("all")}>
+              {t("Toute la série")}
+            </button>
+          </div>
+        )}
         <div className="form-grid">
           <label htmlFor="ev-cal">{t("Calendrier")}</label>
           <select id="ev-cal" className="input" value={form.calendarId} disabled={readOnly} onChange={(e) => set({ calendarId: e.target.value })}>
@@ -214,22 +252,26 @@ export function EventDialog({ target, categoryId, onClose }: { target: EventTarg
               <input type="time" className="input" aria-label={t("Heure de fin")} value={form.endTime} disabled={readOnly} onChange={(e) => set({ endTime: e.target.value })} />
             )}
           </div>
-          <label htmlFor="ev-repeat">{t("Répétition")}</label>
-          <select
-            id="ev-repeat"
-            className="input"
-            value={knownRepeat ? (form.rrule ?? "") : "custom"}
-            disabled={readOnly}
-            onChange={(e) => e.target.value !== "custom" && set({ rrule: e.target.value || null })}
-          >
-            {REPEATS.map((r) => (
-              <option key={r.label} value={r.rule ?? ""}>
-                {r.label}
-              </option>
-            ))}
-            {!knownRepeat && <option value="custom">{t("Personnalisée (")}{form.rrule})</option>}
-          </select>
-          {event && (
+          {!(onlyThis && !readOnly) && (
+            <>
+              <label htmlFor="ev-repeat">{t("Répétition")}</label>
+              <select
+                id="ev-repeat"
+                className="input"
+                value={knownRepeat ? (form.rrule ?? "") : "custom"}
+                disabled={readOnly}
+                onChange={(e) => e.target.value !== "custom" && set({ rrule: e.target.value || null })}
+              >
+                {REPEATS.map((r) => (
+                  <option key={r.label} value={r.rule ?? ""}>
+                    {r.label}
+                  </option>
+                ))}
+                {!knownRepeat && <option value="custom">{t("Personnalisée (")}{form.rrule})</option>}
+              </select>
+            </>
+          )}
+          {event && !(onlyThis && !readOnly) && (
             <>
               <label>{t("Catégories")}</label>
               <CategoryPicker itemType="event" itemId={event.id} label={t("Ajouter")} />
@@ -262,14 +304,9 @@ export function EventDialog({ target, categoryId, onClose }: { target: EventTarg
         />
         <div className="row spread">
           <div className="row">
-            {event && !readOnly && recurring && (
-              <button type="button" className="btn ghost danger-text" onClick={() => remove(true)}>
-                {t("Supprimer cette occurrence")}
-              </button>
-            )}
             {event && !readOnly && (
-              <button type="button" className="btn ghost danger-text" onClick={() => remove(false)}>
-                {recurring ? t("Supprimer la série") : t("Supprimer")}
+              <button type="button" className="btn ghost danger-text" onClick={remove}>
+                {onlyThis ? t("Supprimer cette occurrence") : recurring ? t("Supprimer la série") : t("Supprimer")}
               </button>
             )}
           </div>
@@ -284,7 +321,6 @@ export function EventDialog({ target, categoryId, onClose }: { target: EventTarg
             )}
           </div>
         </div>
-        {recurring && !readOnly && <p className="muted small">{t("Les modifications s'appliquent à toute la série.")}</p>}
       </form>
     </Modal>
   );

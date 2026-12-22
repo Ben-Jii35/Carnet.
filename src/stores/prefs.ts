@@ -109,8 +109,12 @@ export interface Reminders {
   eventsBefore: number;
   /** Heure « HH:MM » du rappel d'écrire la note du jour ("" = jamais). */
   journalAt: string;
+  /** Heure où annoncer les tâches du jour sans heure ; vide : jamais. */
+  dayTasksAt: string;
 }
 export const EVENT_REMINDER_CHOICES = [0, 5, 10, 15, 30, 60];
+/** Heure de la liste des tâches du jour sans heure ; vide : pas de rappel. */
+export const DAY_REMINDER_CHOICES = ["", "06:00", "07:00", "08:00", "09:00", "10:00", "12:00"];
 export const JOURNAL_REMINDER_CHOICES = ["", "08:00", "12:00", "18:00", "20:00", "21:00", "22:00"];
 
 /** Dictionnaires livrés avec Carnet (`src-tauri/dictionaries`). */
@@ -158,7 +162,7 @@ export const DEFAULT_PREFS: Prefs = {
   homeHidden: [],
   startView: "home",
   appearance: { accent: "orange", textSize: "normal", pageWidth: "normal", editorFont: "sans" },
-  reminders: { tasks: true, eventsBefore: 10, journalAt: "" },
+  reminders: { tasks: true, eventsBefore: 10, dayTasksAt: "09:00", journalAt: "" },
   typography: true,
   globalShortcut: false,
   spellcheck: true,
@@ -195,7 +199,7 @@ export function normalizePrefs(raw: unknown): Prefs {
     homeHidden?: unknown;
     startView?: unknown;
     appearance?: Partial<Record<keyof Appearance, unknown>>;
-    reminders?: { tasks?: unknown; eventsBefore?: unknown; journalAt?: unknown };
+    reminders?: { tasks?: unknown; eventsBefore?: unknown; dayTasksAt?: unknown; journalAt?: unknown };
     typography?: unknown;
     globalShortcut?: unknown;
     spellcheck?: unknown;
@@ -238,6 +242,7 @@ export function normalizePrefs(raw: unknown): Prefs {
     reminders: {
       tasks: r.reminders?.tasks !== false,
       eventsBefore: EVENT_REMINDER_CHOICES.includes(r.reminders?.eventsBefore as number) ? (r.reminders!.eventsBefore as number) : 10,
+      dayTasksAt: DAY_REMINDER_CHOICES.includes(r.reminders?.dayTasksAt as string) ? (r.reminders!.dayTasksAt as string) : "09:00",
       journalAt: JOURNAL_REMINDER_CHOICES.includes(r.reminders?.journalAt as string) ? (r.reminders!.journalAt as string) : "",
     },
     typography: r.typography !== false,

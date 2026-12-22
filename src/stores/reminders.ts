@@ -3,13 +3,28 @@
 import { onBackgroundTick } from "./backgroundTick";
 import { withShortcut } from "./shortcutKeys";
 import type { Occurrence, Task } from "../api/types";
-import { dueLabel, hasTime, parseLocal, timeLabel } from "../components/agenda/dates";
+import { dueLabel, hasTime, parseLocal, timeLabel, toDateStr } from "../components/agenda/dates";
 import { plural, t as tl } from "../i18n";
 
 export interface Reminder {
   key: string;
   title: string;
   body: string;
+}
+
+export interface ReminderOptions {
+  tasks: boolean;
+  eventsBefore: number;
+  /** Heure (« 09:00 ») où annoncer les tâches du jour sans heure ; vide : jamais. */
+  dayTasksAt?: string;
+  journalAt?: string;
+}
+
+/** Instant d'aujourd'hui à cette heure, s'il tombe dans ]since, now]. */
+function passedToday(hour: string, since: number, now: number): boolean {
+  const [h, m] = hour.split(":").map(Number);
+  const at = new Date(now).setHours(h, m, 0, 0);
+  return at > since && at <= now;
 }
 
 /** Au-delà de ce retard, le rappel dit quand c'était prévu au lieu de faire comme si c'était maintenant. */
@@ -28,15 +43,19 @@ export function dueReminders(
   events: Occurrence[],
   since: number,
   now: number,
-  opts: { tasks: boolean; eventsBefore: number; journalAt?: string },
+  opts: ReminderOptions,
   journalWritten = true,
 ): Reminder[] {
   const out: Reminder[] = [];
-  if (opts.journalAt && !journalWritten) {
-    const [h, m] = opts.journalAt.split(":").map(Number);
-    const d = new Date(now);
-    const at = new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, m).getTime();
-    if (at > since && at <= now) out.push({ key: `j:${d.toDateString()}`, title: tl("Note du jour"), body: withShortcut(tl("Un moment pour écrire ta note du jour ?"), "journal") });
+  const today = new Date(now);
+  if (opts.journalAt && !journalWritten && passedToday(opts.journalAt, since, now)) {
+    out.push({ key: `j:${today.toDateString()}`, title: tl("Note du jour"), body: withShortcut(tl("Un moment pour écrire ta note du jour ?"), "journal") });
+  }
+  if (opts.dayTasksAt && passedToday(opts.dayTasksAt, since, now)) {
+    const day = toDateStr(today);
+    const list = tasks.filter((t) => !t.done && t.due === day);
+    if (list.length === 1) out.push({ key: `d:${day}`, title: list[0].title, body: tl("À faire aujourd'hui") });
+    else if (list.length) out.push({ key: `d:${day}`, title: plural(list.length, "{0} tâche pour aujourd'hui", "{0} tâches pour aujourd'hui"), body: names(list) });
   }
   if (opts.tasks) {
     for (const t of tasks) {
@@ -61,12 +80,17 @@ export function dueReminders(
   return out;
 }
 
+/** Les premiers titres, puis « et N autres ». */
+function names(list: { title: string }[]): string {
+  const more = list.length - MAX_SEPARATE;
+  const first = list.slice(0, MAX_SEPARATE).map((r) => r.title).join(", ");
+  return more > 0 ? `${first} ${plural(more, "et {0} autre", "et {0} autres")}` : first;
+}
+
 /** Au retour, une longue liste devient une seule notification. */
 export function summarize(list: Reminder[]): Reminder[] {
   if (list.length <= MAX_SEPARATE) return list;
-  const names = list.slice(0, MAX_SEPARATE).map((r) => r.title).join(", ");
-  const more = list.length - MAX_SEPARATE;
-  return [{ key: list.map((r) => r.key).join("|"), title: tl("{0} rappels pendant ton absence", list.length), body: `${names} ${plural(more, "et {0} autre", "et {0} autres")}` }];
+  return [{ key: list.map((r) => r.key).join("|"), title: tl("{0} rappels pendant ton absence", list.length), body: names(list) }];
 }
 
 const TICK = 30_000;
@@ -96,7 +120,7 @@ export function startReminders(deps: {
   ready: Promise<unknown>;
   tasks: () => Task[];
   events: (from: string, to: string) => Promise<Occurrence[]>;
-  options: () => { tasks: boolean; eventsBefore: number; journalAt?: string };
+  options: () => ReminderOptions;
   toast: (text: string) => void;
   /** Vrai si la note du jour existe déjà. */
   journalWritten?: () => boolean;

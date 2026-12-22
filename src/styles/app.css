@@ -324,6 +324,7 @@ label.picker-row { justify-content: flex-start; }
 .icon-btn.small { width: 22px; height: 22px; }
 .prop-menu-footer { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--border); padding-top: 8px; }
 .filter-row { display: flex; gap: 6px; align-items: center; }
+.filter-match { align-self: flex-start; padding: 4px 8px; }
 .filter-row select, .filter-row input { padding: 4px 8px; min-width: 0; flex: 1; }
 
 .page-body.wide { max-width: 1100px; }
@@ -711,6 +712,9 @@ input[type="date"].input, input[type="time"].input { padding: 5px 8px; color-sch
 .cal-block:hover { background: color-mix(in srgb, var(--cal) 28%, var(--bg-elev)); }
 .cal-block.task { flex-direction: row; align-items: center; gap: 5px; border-left-style: dashed; }
 .cal-block.task .task-check { width: 13px; height: 13px; }
+.cal-resize { position: absolute; left: 0; right: 0; bottom: 0; height: 7px; cursor: ns-resize; touch-action: none; }
+.cal-resize::after { content: ""; position: absolute; left: 50%; bottom: 2px; width: 18px; height: 2px; margin-left: -9px; border-radius: 1px; background: var(--fg-muted); opacity: 0; }
+.cal-block:hover .cal-resize::after { opacity: 0.7; }
 .cal-block-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cal-block-time { color: var(--fg-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cal-now { position: absolute; left: 0; right: 0; height: 2px; background: var(--accent); pointer-events: none; }
@@ -736,7 +740,7 @@ input[type="date"].input, input[type="time"].input { padding: 5px 8px; color-sch
 .event-form { display: flex; flex-direction: column; gap: 12px; }
 .modal:has(.event-form) { width: min(560px, 94vw); max-height: 92vh; overflow: auto; }
 .event-form .form-grid { grid-template-columns: 90px 1fr; }
-@media (max-width: 900px) { .cal-layout { grid-template-columns: 1fr; } .cal-side { display: none; } .folder-item { grid-template-columns: 22px 1fr auto; } .folder-item .folder-meta:last-child { display: none; } }
+@media (max-width: 900px) { .cal-layout { grid-template-columns: 1fr; } .cal-side { display: none; } .cal-month .cal-time { display: none; } .cal-month .cal-chip { padding: 1px 4px; gap: 4px; } .cal-cell { padding: 3px 2px; } .folder-item { grid-template-columns: 22px 1fr auto; } .folder-item .folder-meta:last-child { display: none; } }
 @media (min-width: 1000px) { .agenda-page.with-panel .agenda-body { margin-right: 360px; margin-left: max(24px, calc(50vw - 760px)); } }
 
 /* --- V8 : catégories et propriétés --- */

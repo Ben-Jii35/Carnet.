@@ -66,11 +66,21 @@ function Toasts() {
   );
 }
 
+/** En dessous, la barre latérale se replie d'elle-même (même seuil que dans `app.css`). */
+const NARROW = "(max-width: 900px)";
+
 export default function App() {
   const { ready, vault, view, searchOpen, init, setSearchOpen, createPage, sidebarPinned, sidebarPeek, toggleSidebar, setSidebarPeek, focusMode } =
     useApp();
 
   const today = useToday();
+  useEffect(() => {
+    const q = window.matchMedia(NARROW);
+    const sync = () => useApp.getState().setNarrow(q.matches);
+    sync();
+    q.addEventListener("change", sync);
+    return () => q.removeEventListener("change", sync);
+  }, []);
   useEffect(() => {
     if (!vault) return;
     void runTrashAuto(vault.id).then((n) => {
@@ -177,7 +187,8 @@ export default function App() {
           )}
           {!sidebarPinned && !focusMode && (
             <>
-              <div className="sidebar-hotzone" onMouseEnter={() => setSidebarPeek(true)} />
+              {/* Un vrai mouvement : la zone peut apparaître sous une souris immobile (fenêtre rétrécie). */}
+              <div className="sidebar-hotzone" onMouseMove={(e) => (e.movementX || e.movementY) && setSidebarPeek(true)} />
               <button className="sidebar-open" title={withShortcut(tl("Afficher la barre latérale"), "sidebar")} onClick={toggleSidebar}>
                 <Icon name="panelLeft" size={16} />
               </button>
@@ -186,7 +197,7 @@ export default function App() {
           <div className="sidebar-shell" data-tauri-drag-region onMouseLeave={() => setSidebarPeek(false)}>
             <Sidebar />
           </div>
-          <main className="main">
+          <main className="main" onPointerDown={() => sidebarPeek && setSidebarPeek(false)}>
             <ErrorBoundary key={view.kind === "page" ? view.id : view.kind === "home" || view.kind === "tasks" ? `${view.kind}-${today}` : view.kind} onHome={() => useApp.getState().setView({ kind: "home" })}>
               <Suspense fallback={null}>
               {view.kind === "page" && <PageView id={view.id} />}

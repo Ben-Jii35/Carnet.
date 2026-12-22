@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
-import { exportToSvg } from "@excalidraw/excalidraw";
 import { useApp } from "../../stores/app";
-import { loadFiles, type DrawingScene } from "./DrawingView";
+import type { DrawingScene } from "./DrawingView";
+import { sceneToSvg } from "./svg";
 
 /** Image d'un dessin enregistré, sans pouvoir le modifier (historique des versions). */
 export default function DrawingPreview({ scene }: { scene: Partial<DrawingScene> }) {
@@ -9,15 +9,7 @@ export default function DrawingPreview({ scene }: { scene: Partial<DrawingScene>
   const fail = useApp((s) => s.fail);
   useEffect(() => {
     let alive = true;
-    loadFiles(scene.files ?? {})
-      .then((files) =>
-        exportToSvg({
-          elements: (scene.elements ?? []).filter((e) => !e.isDeleted) as never,
-          appState: { ...scene.appState, exportBackground: true, exportWithDarkMode: false } as never,
-          files: files as never,
-          exportPadding: 16,
-        }),
-      )
+    sceneToSvg(scene)
       .then((svg) => alive && box.current?.replaceChildren(svg))
       .catch((e) => alive && fail(e));
     return () => {

@@ -87,7 +87,7 @@ fn migration_indexes_existing_columns() {
              DROP TABLE pages_fts;
              CREATE VIRTUAL TABLE pages_fts USING fts5(title, text, page_id UNINDEXED, tokenize = 'unicode61 remove_diacritics 2');
              INSERT INTO pages_fts (rowid, title, text, page_id) SELECT * FROM k; DROP TABLE k;
-             PRAGMA user_version = 10;",
+             ALTER TABLE page_versions DROP COLUMN files; PRAGMA user_version = 10;",
         )
         .unwrap();
     assert!(found(&v.conn, "zola").is_empty());

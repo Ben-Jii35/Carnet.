@@ -235,6 +235,8 @@ clé de page ──XChaCha20-Poly1305──▶ contenu (page_content.format = 'e
 - Migration 5 : tables `tasks`, `calendars`, `events`. Les dates sont en heure locale « flottante » (`AAAA-MM-JJ` ou `AAAA-MM-JJTHH:MM:SS`) ; la fin d'une journée entière est exclusive, comme en iCalendar. Un lien vers une page passe à `NULL` quand la page est supprimée définitivement.
 - `src-tauri/src/ical.rs` : lecture / écriture iCalendar (dépliage des lignes, échappements, `TZID` via `chrono-tz`, `DURATION`, `EXDATE`, `RECURRENCE-ID`) et calcul des répétitions (`FREQ` jour/semaine/mois/année, `INTERVAL`, `COUNT`, `UNTIL`, `BYDAY`, `BYMONTHDAY`, `BYMONTH`, `BYSETPOS`).
 - `src-tauri/src/agenda.rs` : stockage, occurrences d'une plage (`agenda_range`), import, abonnement (lecture seule, remplacé en bloc à l'actualisation, un échec ne vide rien), export. Le téléchargement d'un abonnement n'envoie que l'adresse saisie (http/https uniquement, 20 Mio max).
+- Modifier une seule date d'une série (`event_detach`) l'exclut de la série (`exdates`) et crée un événement à part ; les exclusions suivent la série quand elle change d'heure.
+- `page_versions.files` (migration 012) liste les fichiers de chaque version : `files::list_orphans` ne propose à l'effacement que ceux qu'aucune page ni version n'utilise.
 
 ### Catégories et propriétés (V8)
 

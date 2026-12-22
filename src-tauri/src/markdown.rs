@@ -75,12 +75,13 @@ pub fn export(vault: &Vault, markdown: &str, dest: &Path) -> Result<usize> {
     Ok(copied)
 }
 
-/// Une page à écrire lors de l'export du coffre : chemin relatif (`Dossier/Page.md`) et contenu.
+/// Un fichier à écrire lors de l'export du coffre : chemin relatif (`Dossier/Page.md`, `Base.csv`,
+/// `Dessin.svg`) et contenu. Seul le Markdown voit ses liens d'images réécrits.
 #[derive(Debug, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ExportEntry {
     pub path: String,
-    pub markdown: String,
+    pub content: String,
 }
 
 /// Chemin relatif sûr : pas d'absolu, pas de `..`, composants nettoyés.
@@ -103,8 +104,8 @@ pub fn safe_relative(path: &str) -> Option<PathBuf> {
     (!out.as_os_str().is_empty()).then_some(out)
 }
 
-/// Exporte plusieurs pages dans `dir`, en gardant l'arborescence ; les images vont dans `dir/assets`.
-/// Renvoie le nombre de fichiers Markdown écrits.
+/// Écrit plusieurs fichiers dans `dir`, en gardant l'arborescence ; les images vont dans `dir/assets`.
+/// Renvoie le nombre de fichiers écrits, images non comprises.
 pub fn export_many(vault: &Vault, dir: &Path, entries: &[ExportEntry]) -> Result<usize> {
     fs::create_dir_all(dir)?;
     let mut written = 0;
@@ -114,12 +115,17 @@ pub fn export_many(vault: &Vault, dir: &Path, entries: &[ExportEntry]) -> Result
         if let Some(parent) = dest.parent() {
             fs::create_dir_all(parent)?;
         }
+        if !has_ext(&rel, &["md"]) {
+            fs::write(&dest, &e.content)?;
+            written += 1;
+            continue;
+        }
         // Les images sont partagées à la racine : lien relatif depuis le sous-dossier de la page.
         let depth = rel.components().count().saturating_sub(1);
         let prefix = "../".repeat(depth);
         let assets = dir.join("assets");
         let mut err = None;
-        let out = rewrite_image_targets(&e.markdown, |target| {
+        let out = rewrite_image_targets(&e.content, |target| {
             let id = target.strip_prefix(SCHEME)?;
             let f = files::get(&vault.conn, id).ok().flatten()?;
             let name = format!("{}.{}", &f.id[..16], f.ext);

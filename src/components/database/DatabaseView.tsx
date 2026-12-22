@@ -3,6 +3,7 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useState } from "rea
 import { api } from "../../api";
 import type { Database, DbView, Property, PropertyType, Row, ViewConfig, ViewType } from "../../api/types";
 import { useApp } from "../../stores/app";
+import { useToday } from "../../stores/background";
 import { displayTitle } from "../../stores/tree";
 import { ContextMenu, type MenuItem } from "../common/ContextMenu";
 import type { IconName } from "../common/Icon";
@@ -83,7 +84,9 @@ export function DatabaseView({ pageId }: { pageId: string }) {
   const searching = !!wanted.trim();
   const view = liveDb && (liveDb.views.find((v) => v.id === activeId) ?? liveDb.views[0]);
   const config = view?.config;
-  const viewRows = useMemo(() => (liveDb && config ? applyView(liveDb, config, titles) : []), [liveDb, config, titles]);
+  const today = useToday();
+  // `today` : un filtre « cette semaine » se recalcule quand le jour change.
+  const viewRows = useMemo(() => (liveDb && config ? applyView(liveDb, config, titles) : []), [liveDb, config, titles, today]); // eslint-disable-line react-hooks/exhaustive-deps
   const index = useMemo(() => (liveDb && searching ? searchIndex(liveDb, viewRows, titles) : undefined), [liveDb, viewRows, titles, searching]);
   const rows = useMemo(() => (liveDb && index ? searchRows(liveDb, viewRows, wanted, titles, index) : viewRows), [liveDb, viewRows, wanted, titles, index]);
 

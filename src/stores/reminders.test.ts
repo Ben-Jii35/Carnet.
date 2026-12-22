@@ -52,3 +52,18 @@ describe("rappels manqués", () => {
     expect(one).toMatchObject({ title: "5 rappels pendant ton absence", body: "A, B, C et 2 autres" });
   });
 });
+
+describe("tâches du jour sans heure", () => {
+  const morning = { tasks: false, eventsBefore: 0, dayTasksAt: "09:00" };
+  const today = [task("1", "2026-12-20"), task("2", "2026-12-20T14:00:00"), task("3", "2026-12-19"), task("4", "2026-12-20", true)];
+  it("une seule notification, à l'heure choisie", () => {
+    expect(dueReminders(today, [], t(8, 59), t(9, 0), morning)).toMatchObject([{ title: "T1", body: "À faire aujourd'hui" }]);
+    expect(dueReminders(today, [], t(9, 0), t(9, 1), morning)).toEqual([]);
+    const many = ["a", "b", "c", "d"].map((id) => task(id, "2026-12-20"));
+    expect(dueReminders(many, [], t(8, 0), t(11, 0), morning)).toMatchObject([{ title: "4 tâches pour aujourd'hui", body: "Ta, Tb, Tc et 1 autre" }]);
+  });
+  it("rien si aucune tâche ou si le rappel est coupé", () => {
+    expect(dueReminders([task("3", "2026-12-19")], [], t(8, 0), t(11, 0), morning)).toEqual([]);
+    expect(dueReminders(today, [], t(8, 0), t(11, 0), { ...morning, dayTasksAt: "" })).toEqual([]);
+  });
+});

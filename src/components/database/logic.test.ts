@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Database, PageMeta, Property, Row } from "../../api/types";
 import { runFormula } from "./formula";
-import { applyView, groupRows, moveKey, orderGroups, scalar, searchRows, toCsv } from "./logic";
+import { applyView, groupRows, moveKey, orderGroups, periodBounds, scalar, searchRows, toCsv } from "./logic";
 
 const page = (id: string, title: string, position: number): PageMeta => ({
   id, title, position, parentId: "db", kind: "document", icon: null, isFavorite: false, isLocked: false,
@@ -94,5 +94,39 @@ describe("searchRows", () => {
     expect(searchRows(db, db.rows, "ete").map((r) => r.page.title)).toEqual(["Été"]);
     expect(searchRows(db, db.rows, "urgent abri").map((r) => r.page.title)).toEqual(["abricots"]);
     expect(searchRows(db, db.rows, "  ")).toHaveLength(3);
+  });
+});
+
+describe("filtres de date et « ou »", () => {
+  const now = new Date(2026, 11, 23, 15); // un mercredi
+  it("les périodes partent d'aujourd'hui, semaine du lundi au dimanche", () => {
+    expect(periodBounds("this_week", now)).toEqual(["2026-12-21", "2026-12-27"]);
+    expect(periodBounds("next_week", now)).toEqual(["2026-12-28", "2027-01-03"]);
+    expect(periodBounds("past", now)).toEqual([null, "2026-12-22"]);
+    expect(periodBounds("next_7", now)).toEqual(["2026-12-23", "2026-12-29"]);
+    expect(periodBounds("last_7", now)).toEqual(["2026-12-17", "2026-12-23"]);
+    expect(periodBounds("next_month", now)).toEqual(["2027-01-01", "2027-01-31"]);
+    expect(periodBounds("inconnue", now)).toBeNull();
+  });
+  const day = (n: number) => {
+    const d = new Date();
+    d.setDate(d.getDate() + n);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  };
+  const dated: Database = { ...db, properties: [...db.properties, prop("dt", "Échéance", "date")], rows: [row("1", "Hier", 1, { dt: day(-1), st: "a" }), row("2", "Jour", 2, { dt: day(0) }), row("3", "Sans date", 3, { st: "b" })] };
+  const names = (config: object) => applyView(dated, config).map((r) => r.page.title);
+  it("filtre par période, les lignes sans date restent dehors", () => {
+    expect(names({ filters: [{ propertyId: "dt", op: "within", value: "past" }] })).toEqual(["Hier"]);
+    expect(names({ filters: [{ propertyId: "dt", op: "within", value: "future" }] })).toEqual(["Jour"]);
+  });
+  it("tous les filtres, ou au moins un", () => {
+    const filters = [{ propertyId: "dt", op: "within", value: "today" }, { propertyId: "st", op: "is", value: "b" }];
+    expect(names({ filters })).toEqual([]);
+    expect(names({ filters, match: "any" })).toEqual(["Jour", "Sans date"]);
+  });
+  it("un filtre incomplet ne compte pas", () => {
+    const blank = { propertyId: "title", op: "contains", value: "" };
+    expect(names({ filters: [blank, { propertyId: "st", op: "is" }] })).toHaveLength(3);
+    expect(names({ filters: [blank, { propertyId: "st", op: "is", value: "b" }], match: "any" })).toEqual(["Sans date"]);
   });
 });

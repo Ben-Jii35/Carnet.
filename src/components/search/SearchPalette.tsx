@@ -189,7 +189,7 @@ function actions(): Action[] {
         else s.toast(tl("Aucune page à ouvrir"));
       },
     },
-    { label: tl("Exporter tout le coffre en Markdown"), icon: "download", run: () => void exportVault() },
+    { label: tl("Exporter tout le coffre"), icon: "download", run: () => void exportVault() },
     {
       label: tl("Enregistrer une page web…"),
       icon: "link",

@@ -4,6 +4,25 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Ajouté
+
+- **Modifier une seule date d'un événement répété** : en ouvrant l'événement, choisis « Seulement cette date » ou « Toute la série ». Glisser une date dans le calendrier ne déplace qu'elle. Une date modifiée s'annule d'un clic.
+- **Durée à la souris** : tire le bord du bas d'un événement dans les vues Semaine et Jour.
+- **Tâches sans heure** : une notification le matin avec les tâches du jour, à 9 h par défaut. L'heure se change, ou le rappel se coupe, dans Paramètres → Rappels.
+- **Filtres des bases** : périodes comptées depuis aujourd'hui (« cette semaine », « avant aujourd'hui »…), et choix entre « tous les filtres » et « au moins un ».
+- **Export du coffre complet** : les bases de données sortent en CSV, leurs fiches avec leurs valeurs en tête, et les dessins en SVG.
+
+### Modifié
+
+- Fenêtre étroite : la barre latérale se replie d'elle-même et revient quand il y a la place. Ouverte, elle passe par-dessus la page.
+- Calendrier du mois en fenêtre étroite : les titres ont toute la place, sans l'heure.
+- Un filtre dont la valeur n'est pas encore choisie ne cache plus les lignes.
+
+### Corrigé
+
+- Une image retirée d'une page puis effacée avec la corbeille manquait dans les anciennes versions de la page. Elle est maintenant gardée tant qu'une version de l'historique l'utilise.
+- Changer l'heure d'un événement répété ne fait plus revenir les dates supprimées de la série.
+
 ## [1.4.0] — 2026-12-22
 
 _La 1.3.0 n'a pas été publiée : ses nouveautés sont incluses ici._
