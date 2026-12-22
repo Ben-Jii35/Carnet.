@@ -4,7 +4,7 @@ import { findJournal, journalTitle } from "../components/home/format";
 export { journalDateOf } from "../components/home/format";
 import { flushAll } from "../components/editor/autosave";
 import { useApp } from "./app";
-import { BUILTIN_TEMPLATES, fillDoc, templateVars } from "./templates";
+import { DEFAULT_JOURNAL, fillDoc, templateVars } from "./templates";
 import { t as tl } from "../i18n";
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -39,8 +39,7 @@ async function journalDoc(date = new Date()): Promise<{ doc: unknown; icon: stri
       /* modèle illisible : on retombe sur le modèle intégré */
     }
   }
-  const b = BUILTIN_TEMPLATES.find((t) => t.key === "journal")!;
-  return { doc: b.doc(), icon: b.icon };
+  return { doc: DEFAULT_JOURNAL.doc(), icon: DEFAULT_JOURNAL.icon };
 }
 
 /** Trouve ou crée la note d'un jour (dans le dossier « Journal »), sans l'ouvrir. */
