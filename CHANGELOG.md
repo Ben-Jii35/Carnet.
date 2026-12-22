@@ -4,6 +4,10 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Amélioré
+
+- Tâches : un interrupteur « Afficher toutes les tâches » ajoute les cases à cocher des pages à la liste. Il est désactivé par défaut, et ton choix est retenu.
+
 ## [1.0.1] — 2026-12-20
 
 ### Corrigé

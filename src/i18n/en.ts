@@ -50,6 +50,8 @@ export const EN: Record<string, string> = {
   "Afficher la barre latérale (Ctrl \\\\)": "Show sidebar (Ctrl \\\\)",
   "Afficher les pages sans aucun lien": "Show pages with no links",
   "Afficher les tâches": "Show tasks",
+  "Afficher toutes les tâches": "Show all tasks",
+  "Ajoute les cases à cocher écrites dans tes pages": "Adds the checkboxes written in your pages",
   "Afficher ou replier la barre latérale": "Show or collapse the sidebar",
   "Agenda de la semaine et mini-calendrier": "Week agenda and mini calendar",
   "Agenda mois, semaine et jour": "Month, week and day agenda",
