@@ -75,6 +75,29 @@ pub fn backup_if_due(state: &AppState) -> Result<bool> {
     })
 }
 
+/// Sauvegarde « à la fermeture », quand la fenêtre se ferme puis quand Carnet quitte.
+/// Renvoie faux si le réglage est coupé ou si rien n'a changé depuis la précédente :
+/// fermer et rouvrir la fenêtre ne doit pas chasser les anciennes sauvegardes.
+pub fn backup_on_close(state: &AppState) -> Result<bool> {
+    let mut last = state.last_backup.lock().map_err(|_| AppError::Invalid("verrou".into()))?;
+    let done = state.with_vault(|v| {
+        let s = &v.config.settings.backup;
+        let changes = v.conn.total_changes();
+        if !s.enabled || !s.on_close || v.closed_at == Some(changes) {
+            return Ok(false);
+        }
+        backup::create(v)?;
+        v.closed_at = Some(changes);
+        Ok(true)
+    });
+    match done {
+        Ok(true) => *last = Some(crate::util::now_ms()),
+        Err(AppError::NoVault) => return Ok(false),
+        _ => {}
+    }
+    done
+}
+
 /// Thread de fond qui vérifie chaque minute si une sauvegarde est due.
 pub fn spawn_scheduler(state: Arc<AppState>) {
     std::thread::Builder::new()

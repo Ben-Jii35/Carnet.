@@ -14,6 +14,12 @@ export const api = {
   vaultIsValid: (path: string) => invoke<boolean>("vault_is_valid", { path }),
   vaultRename: (name: string) => invoke<T.VaultInfo>("vault_rename", { name }),
   setAskOnStart: (ask: boolean) => invoke<void>("set_ask_on_start", { ask }),
+  /** Icône près de l'horloge ; `null` la retire. */
+  traySet: (labels: { open: string; quit: string } | null) => invoke<void>("tray_set", { labels }),
+  windowHide: () => invoke<void>("window_hide"),
+  appQuit: () => invoke<void>("app_quit"),
+  /** Numéro de la nouvelle version, `null` si Carnet est à jour. */
+  updateCheck: () => invoke<string | null>("update_check"),
   setTheme: (theme: T.Theme) => invoke<void>("set_theme", { theme }),
 
   pagesList: () => invoke<T.PageMeta[]>("pages_list"),

@@ -154,6 +154,9 @@ input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color:
 .pin-btn:hover { background: var(--bg-hover); color: var(--fg); }
 .sidebar-scroll { flex: 1; overflow: auto; padding: 4px 6px; }
 .sidebar-actions, .sidebar-footer { padding: 4px 6px; display: flex; flex-direction: column; }
+.update-notice { display: flex; align-items: center; margin: 6px; border-radius: 8px; background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.update-notice .side-btn { min-width: 0; color: var(--fg); }
+.update-notice .icon-btn { margin-right: 4px; }
 .sidebar-footer { border-top: 1px solid var(--border); }
 .vault-switcher { display: flex; align-items: center; gap: 8px; margin: 8px 6px 4px; padding: 6px 8px; border-radius: 6px; text-align: left; }
 .vault-switcher:hover { background: var(--bg-hover); }

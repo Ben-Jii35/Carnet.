@@ -74,6 +74,8 @@ pub struct Vault {
     pub conn: Connection,
     /// Clés des pages verrouillées ouvertes pendant la session (jamais écrites sur le disque).
     pub keys: crate::locked::KeyRing,
+    /// Nombre de changements en base lors de la dernière sauvegarde « à la fermeture ».
+    pub closed_at: Option<u64>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -132,7 +134,7 @@ impl Vault {
             settings: VaultSettings::default(),
             classics_added: false,
         };
-        let vault = Vault { root, config, conn, keys: Default::default() };
+        let vault = Vault { root, config, conn, keys: Default::default(), closed_at: None };
         vault.save_config()?;
         Ok(vault)
     }
@@ -155,7 +157,7 @@ impl Vault {
         let version = db::schema_version(&conn)?;
         let vault_changed = version != config.schema_version;
         config.schema_version = version;
-        let vault = Vault { root: root.to_path_buf(), config, conn, keys: Default::default() };
+        let vault = Vault { root: root.to_path_buf(), config, conn, keys: Default::default(), closed_at: None };
         if vault_changed {
             vault.save_config()?;
         }

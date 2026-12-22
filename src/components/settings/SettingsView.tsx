@@ -25,6 +25,8 @@ import {
   type SpellLang,
   type TextSize,
 } from "../../stores/prefs";
+import { quitApp } from "../../stores/background";
+import { RELEASES_URL, useUpdates } from "../../stores/updates";
 import { removeWord } from "../../stores/spell";
 import { testReminder } from "../../stores/reminders";
 import { BACKUP_UNITS, type BackupUnit, bestUnit, UNIT_MINUTES } from "../../stores/backupInterval";
@@ -125,12 +127,13 @@ const SECTIONS: Section[] = [
     icon: "settings",
     group: "Application",
     description: tl("Thème, couleur, taille du texte, police, écriture et démarrage."),
-    keywords: tl("typographie guillemets ecriture apparence theme clair sombre systeme couleur accent taille texte police largeur demarrage ouverture derniere page raccourci global capture rapide orthographe correcteur fautes dictionnaire langue machine a ecrire focus defilement"),
+    keywords: tl("typographie guillemets ecriture apparence theme clair sombre systeme couleur accent taille texte police largeur demarrage ouverture derniere page raccourci global capture rapide orthographe correcteur fautes dictionnaire langue machine a ecrire focus defilement fermer fermeture quitter arriere-plan horloge"),
     Component: () => (
       <>
         <Appearance />
         <Writing />
         <Startup />
+        <Closing />
       </>
     ),
   },
@@ -234,8 +237,8 @@ const SECTIONS: Section[] = [
     label: tl("À propos"),
     icon: "info",
     group: "Avancé",
-    description: tl("Version, licence et code source."),
-    keywords: tl("version licence github open source statistiques chiffres"),
+    description: tl("Version, mises à jour, licence et code source."),
+    keywords: tl("version mise a jour nouvelle licence github open source statistiques chiffres"),
     Component: About,
   },
 ];
@@ -359,6 +362,35 @@ function Startup() {
   );
 }
 
+function Closing() {
+  const { keepRunning, setKeepRunning } = usePrefs();
+  return (
+    <section className="card">
+      <h3>{tl("En fermant la fenêtre")}</h3>
+      <div className="segmented">
+        <button className={keepRunning ? "on" : ""} aria-pressed={keepRunning} onClick={() => setKeepRunning(true)}>
+          {tl("Garder Carnet actif")}
+        </button>
+        <button className={keepRunning ? "" : "on"} aria-pressed={!keepRunning} onClick={() => setKeepRunning(false)}>
+          {tl("Quitter Carnet")}
+        </button>
+      </div>
+      <p className="muted small">
+        {keepRunning
+          ? tl("Les rappels, les sauvegardes et l'IA continuent. Rouvre Carnet avec son icône près de l'horloge, ou en le relançant. Les pages verrouillées se referment.")
+          : tl("Plus de rappels tant que Carnet n'est pas relancé.")}
+      </p>
+      {keepRunning && (
+        <div className="row">
+          <button className="btn small" onClick={() => void quitApp()}>
+            {tl("Quitter maintenant")}
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}
+
 function RemindersSettings() {
   const { reminders, setReminders } = usePrefs();
   return (
@@ -386,7 +418,7 @@ function RemindersSettings() {
           ))}
         </select>
       </div>
-      <p className="muted small">{tl("Notifications du système, envoyées seulement quand Carnet est ouvert. Seules les tâches avec une heure sont rappelées.")}</p>
+      <p className="muted small">{tl("Notifications du système, même fenêtre fermée si Carnet reste actif (Paramètres → Général). Seules les tâches avec une heure sont rappelées.")}</p>
       <div className="row">
         <button className="btn small" onClick={() => void testReminder((t) => useApp.getState().toast(t))}>
           {tl("Envoyer une notification d'essai")}
@@ -542,8 +574,51 @@ function About() {
         </button>
       </div>
     </section>
+    <UpdatesSection />
     <VaultStats />
     </>
+  );
+}
+
+function UpdatesSection() {
+  const { checkUpdates, setCheckUpdates } = usePrefs();
+  const { latest, check } = useUpdates();
+  const { toast, fail } = useApp();
+  const [busy, setBusy] = useState(false);
+  const now = async () => {
+    setBusy(true);
+    try {
+      if (!(await check())) toast(tl("Carnet est à jour."));
+    } catch (e) {
+      fail(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section className="card">
+      <h3>{tl("Mises à jour")}</h3>
+      {latest && (
+        <p>
+          <strong>{tl("La version {0} est disponible.", latest)}</strong> {tl("Quitte Carnet avant de l'installer.")}
+        </p>
+      )}
+      <label className="check">
+        <input type="checkbox" checked={checkUpdates} onChange={(e) => setCheckUpdates(e.target.checked)} />
+        {tl("Me prévenir quand une nouvelle version existe")}
+      </label>
+      <p className="muted small">{tl("Carnet lit la liste des versions sur GitHub au lancement, puis une fois par jour. Il n'envoie rien de tes notes et n'installe rien tout seul.")}</p>
+      <div className="row">
+        {latest && (
+          <button className="btn primary" onClick={() => openUrl(RELEASES_URL).catch(fail)}>
+            {tl("Télécharger")}
+          </button>
+        )}
+        <button className="btn" disabled={busy} onClick={() => void now()}>
+          {tl("Vérifier maintenant")}
+        </button>
+      </div>
+    </section>
   );
 }
 

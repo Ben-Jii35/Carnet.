@@ -463,12 +463,9 @@ pub fn backup_restore(state: St, path: String) -> Result<VaultInfo> {
 
 /// Appelé à la fermeture de la fenêtre.
 pub fn on_exit(state: &AppState) {
-    let _ = state.with_vault(|v| {
-        if v.config.settings.backup.enabled && v.config.settings.backup.on_close {
-            backup::create(v)?;
-        }
-        Ok(())
-    });
+    if let Err(e) = crate::state::backup_on_close(state) {
+        log::error!("Sauvegarde à la fermeture échouée : {e}");
+    }
 }
 
 // ---------- Bases de données ----------

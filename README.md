@@ -20,14 +20,14 @@
   <img src="docs/screenshots/01-accueil.jpg" alt="Page d'accueil de Carnet">
 </p>
 
-Carnet garde tout sur ton ordinateur : pas de compte, pas de cloud, pas d'abonnement. Tes notes vivent dans un simple dossier (SQLite + fichiers), sauvegardé automatiquement.
+Carnet garde tout sur ton ordinateur : pas de compte, pas de cloud, pas d'abonnement. Tes notes vivent dans un simple dossier (SQLite + fichiers), sauvegardé automatiquement. Seule connexion faite d'office : regarder sur GitHub, au lancement puis une fois par jour, si une nouvelle version existe (désactivable dans Paramètres → À propos).
 
 ## Ce qu'on y trouve
 
 - **Éditeur par blocs** : menu `/`, Markdown à la frappe, tableaux, code, équations, images, PDF annotables.
 - **Pages reliées** : liens `@` ou `[[…]]`, rétroliens, graphe des pages.
 - **Note du jour**, revue de la semaine et modèles.
-- **Tâches et calendrier** : saisie en langage naturel (« Appeler Léa demain 14h »), rappels, `.ics`.
+- **Tâches et calendrier** : saisie en langage naturel (« Appeler Léa demain 14h »), rappels même fenêtre fermée, `.ics`.
 - **Bases de données** : tableau, kanban, liste, galerie, calendrier, import et export CSV.
 - **Cartes mentales et dessins** (Excalidraw).
 - **Pages verrouillées**, chiffrées sur le disque (Argon2id + XChaCha20-Poly1305). Le titre et l'icône restent visibles, et les sauvegardes faites avant le verrouillage gardent la version en clair.

@@ -140,6 +140,10 @@ export interface Prefs {
   typewriter: boolean;
   /** Réception des pages envoyées par l'extension de navigateur (serveur local, 127.0.0.1). */
   clipper: boolean;
+  /** Fermer la fenêtre laisse Carnet actif en arrière-plan, avec une icône près de l'horloge. */
+  keepRunning: boolean;
+  /** Regarder sur GitHub si une nouvelle version existe. */
+  checkUpdates: boolean;
   /** Raccourcis clavier modifiés (Paramètres → Raccourcis clavier). */
   shortcuts: ShortcutOverrides;
 }
@@ -161,6 +165,8 @@ export const DEFAULT_PREFS: Prefs = {
   spellLangs: [],
   typewriter: false,
   clipper: false,
+  keepRunning: true,
+  checkUpdates: true,
   shortcuts: {},
 };
 
@@ -196,6 +202,8 @@ export function normalizePrefs(raw: unknown): Prefs {
     spellLangs?: unknown;
     typewriter?: unknown;
     clipper?: unknown;
+    keepRunning?: unknown;
+    checkUpdates?: unknown;
     shortcuts?: unknown;
   };
   const r = (raw && typeof raw === "object" ? raw : {}) as Loose;
@@ -238,6 +246,8 @@ export function normalizePrefs(raw: unknown): Prefs {
     spellLangs: Array.isArray(r.spellLangs) ? [...new Set(r.spellLangs.filter(isSpellLang))].slice(0, 2) : [],
     typewriter: r.typewriter === true,
     clipper: r.clipper === true,
+    keepRunning: r.keepRunning !== false,
+    checkUpdates: r.checkUpdates !== false,
     shortcuts: normalizeShortcuts(r.shortcuts),
   };
 }
@@ -290,15 +300,17 @@ interface PrefsStore extends Prefs {
   setSpellLangs: (langs: SpellLang[]) => void;
   setTypewriter: (on: boolean) => void;
   setClipper: (on: boolean) => void;
+  setKeepRunning: (on: boolean) => void;
+  setCheckUpdates: (on: boolean) => void;
   setShortcuts: (s: ShortcutOverrides) => void;
 }
 
 export const usePrefs = create<PrefsStore>((set, get) => {
   const save = (patch: Partial<Prefs>) => {
     set(patch);
-    const { sidebar, homeHidden, startView, appearance, reminders, typography, globalShortcut, spellcheck, spellLangs, typewriter, clipper, shortcuts } = get();
+    const { sidebar, homeHidden, startView, appearance, reminders, typography, globalShortcut, spellcheck, spellLangs, typewriter, clipper, keepRunning, checkUpdates, shortcuts } = get();
     try {
-      localStorage.setItem(KEY, JSON.stringify({ sidebar, homeHidden, startView, appearance, reminders, typography, globalShortcut, spellcheck, spellLangs, typewriter, clipper, shortcuts }));
+      localStorage.setItem(KEY, JSON.stringify({ sidebar, homeHidden, startView, appearance, reminders, typography, globalShortcut, spellcheck, spellLangs, typewriter, clipper, keepRunning, checkUpdates, shortcuts }));
     } catch {
       /* stockage plein ou indisponible : la préférence reste pour la session */
     }
@@ -326,6 +338,8 @@ export const usePrefs = create<PrefsStore>((set, get) => {
     setSpellLangs: (spellLangs) => save({ spellLangs }),
     setTypewriter: (typewriter) => save({ typewriter }),
     setClipper: (clipper) => save({ clipper }),
+    setKeepRunning: (keepRunning) => save({ keepRunning }),
+    setCheckUpdates: (checkUpdates) => save({ checkUpdates }),
     setShortcuts: (shortcuts) => save({ shortcuts }),
   };
 });
