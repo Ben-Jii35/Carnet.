@@ -1,11 +1,18 @@
 // @vitest-environment jsdom
 import { Editor } from "@tiptap/core";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { buildExtensions } from "../editor/extensions";
 import { docToMarkdown, markdownToDoc } from "../editor/markdown";
 import { applyEdits, parseReply, selectedBlocks } from "./pageEdits";
 
-const make = (md: string) => new Editor({ extensions: buildExtensions(), content: markdownToDoc(md) });
+// Un éditeur encore ouvert garde un minuteur de ProseMirror, qui échoue si jsdom est démonté avant lui.
+const editors: Editor[] = [];
+afterEach(() => editors.splice(0).forEach((ed) => ed.destroy()));
+const make = (md: string) => {
+  const ed = new Editor({ extensions: buildExtensions(), content: markdownToDoc(md) });
+  editors.push(ed);
+  return ed;
+};
 const md = (ed: Editor) => docToMarkdown(ed.getJSON()).trim();
 const run = (ed: Editor, reply: string, seen = ed.state.doc) => applyEdits(ed, seen, parseReply(reply).edits);
 
