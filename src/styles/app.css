@@ -536,10 +536,10 @@ input[type="date"].input, input[type="time"].input { padding: 5px 8px; color-sch
 .input.notes { width: 100%; resize: vertical; line-height: 1.5; }
 .form-grid { display: grid; grid-template-columns: 96px 1fr; gap: 8px 12px; align-items: center; font-size: 13.5px; }
 /* Paramètres : libellé sur une ligne, champs alignés d'une carte à l'autre. */
-.settings-content .form-grid { grid-template-columns: minmax(160px, max-content) minmax(0, 280px); }
+.settings-content .form-grid { grid-template-columns: 180px minmax(0, 280px); }
 .settings-content .form-grid > label { white-space: nowrap; }
 /* Même colonne de libellés, mais une aide ou des boutons peuvent suivre le champ. */
-.settings-content .form-grid.wide { grid-template-columns: minmax(160px, max-content) minmax(0, 1fr); }
+.settings-content .form-grid.wide { grid-template-columns: 180px minmax(0, 1fr); }
 .form-field { width: 280px; max-width: 100%; }
 .form-field > select { flex: 1; min-width: 0; }
 .backup-dir { overflow-wrap: anywhere; }

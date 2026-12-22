@@ -23,6 +23,8 @@ for (const width of [1280, 800]) {
 
 test("Paramètres : les champs des sauvegardes et de la corbeille ont les mêmes bords", async ({ page }) => {
   await openApp(page);
+  // Police large, celle de beaucoup de systèmes Linux : le libellé le plus long ne doit pas décaler sa carte.
+  await page.addStyleTag({ content: '* { font-family: "DejaVu Sans", sans-serif !important; }' });
   await page.keyboard.press("Control+,");
   await page.locator(".settings-nav").getByRole("button", { name: "Coffre et sauvegardes", exact: true }).click();
   const trash = (await page.getByLabel("Vider automatiquement").boundingBox())!;
