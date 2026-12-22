@@ -70,6 +70,7 @@
   const values = {};
   const assign = { page: {}, task: {}, event: { ...seed.assign?.event } };
   for (const p of pages.values()) if (seed.assign?.page?.[p.title]) assign.page[p.id] = seed.assign.page[p.title];
+  for (const p of pages.values()) if (seed.icons?.[p.title]) p.icon = seed.icons[p.title];
   const touch = (pid, patch) => {
     const p = pages.get(pid);
     if (!p) throw `page ${pid} introuvable`;

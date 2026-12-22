@@ -5,7 +5,7 @@ import { api } from "../../api";
 import type { Occurrence, PageKind, Task } from "../../api/types";
 import { useAgenda } from "../../stores/agenda";
 import { useApp } from "../../stores/app";
-import { HOME_BLOCKS, lastPageKey, usePrefs, type HomeBlockId } from "../../stores/prefs";
+import { HOME_BLOCKS, lastPageKey, usePrefs, type HomeBlockId, type SidebarModuleId } from "../../stores/prefs";
 import { displayTitle } from "../../stores/tree";
 import { addDays, dayLabel, dueLabel, monthGrid, monthLabel, parseLocal, parseQuickTask, sameDay, startOfDay, timeLabel, toDateStr, toDateTimeStr, WEEKDAYS_SHORT } from "../agenda/dates";
 import { EventDialog, type EventTarget } from "../agenda/EventDialog";
@@ -34,6 +34,8 @@ export function HomeView() {
   const { vault, pages, openPage, createPage, setView, setSearchOpen } = useApp();
   const { tasks, calendars, loadTasks, loadCalendars, updateTask, deleteTask, eventsVersion } = useAgenda();
   const homeHidden = usePrefs((s) => s.homeHidden);
+  const sidebarHidden = usePrefs((s) => s.sidebar.hidden);
+  const sidebarPinned = useApp((s) => s.sidebarPinned);
   const [events, setEvents] = useState<Occurrence[]>([]);
   const [monthEvents, setMonthEvents] = useState<Occurrence[]>([]);
   const [from, setFrom] = useState(() => startOfDay(new Date()));
@@ -41,6 +43,8 @@ export function HomeView() {
   const [dialog, setDialog] = useState<EventTarget | null>(null);
   const [undatedOpen, setUndatedOpen] = useState(false);
   const show = (id: HomeBlockId) => !homeHidden.includes(id);
+  // Pas de bouton en double : l'accueil ne reprend que ce que la barre latérale ne montre pas.
+  const inSidebar = (id: SidebarModuleId) => sidebarPinned && !sidebarHidden.includes(id);
 
   useEffect(() => {
     loadTasks();
@@ -122,9 +126,11 @@ export function HomeView() {
           </div>
         </div>
         <div className="row">
-          <button className="btn small ghost" onClick={() => setSearchOpen(true)} title={withShortcut(tl("Rechercher"), "search")}>
-            <Icon name="search" size={14} /> {tl("Rechercher")}
-          </button>
+          {!inSidebar("search") && (
+            <button className="btn small ghost" onClick={() => setSearchOpen(true)} title={withShortcut(tl("Rechercher"), "search")}>
+              <Icon name="search" size={14} /> {tl("Rechercher")}
+            </button>
+          )}
           <button className="btn small ghost" title={tl("Personnaliser l'accueil")} onClick={() => setView({ kind: "settings", tab: "home" })}>
             <Icon name="settings" size={14} />
           </button>
@@ -154,9 +160,11 @@ export function HomeView() {
               <button className="quick-chip" onClick={openTemplatePicker} title={tl("Créer depuis un modèle")}>
                 <Icon name="template" size={14} /> {tl("Modèle")}
               </button>
-              <button className="quick-chip accent" onClick={() => void openJournal()} title={journalTitle(now)}>
-                <Icon name="pen" size={14} /> {tl("Note du jour")}
-              </button>
+              {!show("journal") && !inSidebar("journal") && (
+                <button className="quick-chip accent" onClick={() => void openJournal()} title={journalTitle(now)}>
+                  <Icon name="pen" size={14} /> {tl("Note du jour")}
+                </button>
+              )}
               {[0, 5, 6].includes(now.getDay()) && (
                 <button className="quick-chip" onClick={() => void openWeeklyReview()} title={tl("Bilan des 7 derniers jours")}>
                   <Icon name="calendar" size={14} /> {tl("Revue de la semaine")}

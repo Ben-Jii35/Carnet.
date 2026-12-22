@@ -55,3 +55,24 @@ test("sans dictionnaire choisi, le correcteur du système reste en service", asy
   await page.waitForTimeout(600);
   await expect(page.locator(".spell-error")).toHaveCount(0);
 });
+
+test("le menu des corrections ne cache pas la ligne du mot, même en bas de la fenêtre", async ({ page }) => {
+  await openApp(page, { prefs: { spellLangs: ["fr"] } });
+  await write(page, "Mes collones ici");
+  const error = page.locator(".ProseMirror .spell-error");
+  const menu = page.getByRole("menu");
+  const check = async (side: "dessous" | "dessus") => {
+    await error.click({ button: "right" });
+    await expect(menu).toBeVisible();
+    const word = (await error.boundingBox())!;
+    const box = (await menu.boundingBox())!;
+    if (side === "dessous") expect(box.y).toBeGreaterThanOrEqual(word.y + word.height);
+    else expect(box.y + box.height).toBeLessThanOrEqual(word.y);
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeHidden();
+  };
+  await check("dessous");
+  const { y } = (await error.boundingBox())!;
+  await page.setViewportSize({ width: 1280, height: Math.round(y) + 60 });
+  await check("dessus");
+});

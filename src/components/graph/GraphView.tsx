@@ -1,11 +1,11 @@
-import { iconText } from "../common/iconValue";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { iconText, parsePageIcon } from "../common/iconValue";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { api } from "../../api";
 import { useApp } from "../../stores/app";
 import { useCategories } from "../../stores/categories";
 import { displayTitle } from "../../stores/tree";
 import { fold } from "../search/match";
-import { Icon } from "../common/Icon";
+import { Icon, type IconName } from "../common/Icon";
 import { buildGraph, initNodes, neighbors, nodeRadius, step, type GNode } from "./layout";
 import { t as tl } from "../../i18n";
 
@@ -29,6 +29,39 @@ interface Cam {
   x: number;
   y: number;
   k: number;
+}
+
+/** Taille de l'icône d'un titre et espace qui la suit, en pixels à l'écran. */
+const ICON = 13;
+const ICON_GAP = 4;
+
+/** Titre d'un nœud, précédé de l'icône au trait de la page si elle en a une ; l'ensemble est centré sous le nœud. */
+function NodeLabel({ text, icon, y, k }: { text: string; icon: { name: IconName; color: string | null } | null; y: number; k: number }) {
+  const ref = useRef<SVGTextElement>(null);
+  const [width, setWidth] = useState(0);
+  const hasIcon = !!icon;
+  // Largeur ramenée à l'écran : elle ne dépend pas du zoom, inutile de la remesurer à chaque image.
+  useLayoutEffect(() => {
+    if (hasIcon && ref.current) setWidth(ref.current.getComputedTextLength() * k);
+  }, [text, hasIcon]); // eslint-disable-line react-hooks/exhaustive-deps
+  const shift = hasIcon ? (ICON + ICON_GAP) / 2 : 0;
+  return (
+    <>
+      {icon && (
+        <g
+          className="graph-icon"
+          transform={`translate(${(-width / 2 - shift) / k} ${y - 11 / k}) scale(${1 / k})`}
+          style={icon.color ? { ["--cat" as string]: icon.color } : undefined}
+        >
+          <rect x={-1} y={-1} width={ICON + 2} height={ICON + 2} rx={3} />
+          <Icon name={icon.name} size={ICON} />
+        </g>
+      )}
+      <text ref={ref} x={shift / k} y={y} fontSize={12 / k}>
+        {text}
+      </text>
+    </>
+  );
 }
 
 /** Vue graphe : les pages et leurs liens, disposés par forces. Clic = ouvrir, glisser = déplacer. */
@@ -182,6 +215,10 @@ export function GraphView({ focus }: { focus?: string }) {
     return c ? catColor.get(c) : undefined;
   };
   const forced = (n: GNode) => n.id === active || (matches?.has(n.id) ?? false) || (near?.has(n.id) ?? false);
+  const lineIcon = (n: GNode) => {
+    const p = parsePageIcon(byId.get(n.id)?.icon);
+    return p && "name" in p ? p : null;
+  };
   const labelText = (n: GNode) => {
     const p = byId.get(n.id);
     const t = displayTitle(p);
@@ -201,7 +238,7 @@ export function GraphView({ focus }: { focus?: string }) {
       const top = (n.y + r - cam.y) * cam.k + 2;
       // Hors de l'écran : pas de titre (et pas de calcul de chevauchement).
       if (!forced(n) && (Math.abs(cx) > w / 2 + 120 || Math.abs(top) > h / 2 + 40)) continue;
-      const half = (labelText(n).length * 6.6) / 2 + 3;
+      const half = (labelText(n).length * 6.6 + (lineIcon(n) ? ICON + ICON_GAP : 0)) / 2 + 3;
       const box: [number, number, number, number] = [cx - half, top, cx + half, top + 15];
       const hit = boxes.some((b) => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1]);
       if (hit && !forced(n)) continue;
@@ -277,11 +314,7 @@ export function GraphView({ focus }: { focus?: string }) {
                 >
                   <title>{displayTitle(byId.get(n.id))}</title>
                   <circle r={r} style={colorOf(n.id) && n.id !== active && n.id !== focus ? { fill: colorOf(n.id) } : undefined} />
-                  {showLabel(n) && (
-                    <text y={r + 13 / cam.k} fontSize={12 / cam.k}>
-                      {labelText(n)}
-                    </text>
-                  )}
+                  {showLabel(n) && <NodeLabel text={labelText(n)} icon={lineIcon(n)} y={r + 13 / cam.k} k={cam.k} />}
                 </g>
               );
             })}

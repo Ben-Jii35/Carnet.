@@ -20,3 +20,16 @@ for (const width of [1280, 800]) {
     }
   });
 }
+
+test("Paramètres : les champs des sauvegardes et de la corbeille ont les mêmes bords", async ({ page }) => {
+  await openApp(page);
+  await page.keyboard.press("Control+,");
+  await page.locator(".settings-nav").getByRole("button", { name: "Coffre et sauvegardes", exact: true }).click();
+  const trash = (await page.getByLabel("Vider automatiquement").boundingBox())!;
+  const every = (await page.getByLabel("Fréquence des sauvegardes").boundingBox())!;
+  const unit = (await page.getByLabel("Unité de la fréquence").boundingBox())!;
+  const keep = (await page.getByLabel("Conserver les").boundingBox())!;
+  expect(every.x).toBeCloseTo(trash.x, 0);
+  expect(keep.x).toBeCloseTo(trash.x, 0);
+  expect(unit.x + unit.width).toBeCloseTo(trash.x + trash.width, 0);
+});

@@ -538,7 +538,12 @@ input[type="date"].input, input[type="time"].input { padding: 5px 8px; color-sch
 /* Paramètres : libellé sur une ligne, champs alignés d'une carte à l'autre. */
 .settings-content .form-grid { grid-template-columns: minmax(160px, max-content) minmax(0, 280px); }
 .settings-content .form-grid > label { white-space: nowrap; }
-.form-grid > label { color: var(--fg-muted); }
+/* Même colonne de libellés, mais une aide ou des boutons peuvent suivre le champ. */
+.settings-content .form-grid.wide { grid-template-columns: minmax(160px, max-content) minmax(0, 1fr); }
+.form-field { width: 280px; max-width: 100%; }
+.form-field > select { flex: 1; min-width: 0; }
+.backup-dir { overflow-wrap: anywhere; }
+.form-grid > label, .form-grid > .form-label { color: var(--fg-muted); }
 .form-grid > * { min-width: 0; }
 .form-grid > .input, .form-grid > select, .form-grid > input { width: 100%; box-sizing: border-box; }
 .row.spread { justify-content: space-between; flex-wrap: wrap; }
@@ -1005,6 +1010,9 @@ button.chip:hover { color: var(--fg); border-color: var(--accent); }
 .graph-node { cursor: pointer; transition: opacity 0.15s; }
 .graph-node circle { fill: var(--fg-muted); stroke: var(--bg); stroke-width: 1.5; }
 .graph-node text { fill: var(--fg); text-anchor: middle; pointer-events: none; paint-order: stroke; stroke: var(--bg); stroke-width: 3px; stroke-linejoin: round; }
+.graph-icon { color: var(--fg-muted); pointer-events: none; }
+.graph-icon[style] { color: color-mix(in srgb, var(--cat) 82%, var(--fg)); }
+.graph-icon rect { fill: var(--bg); }
 .graph-node.active circle, .graph-node.focus circle { fill: var(--accent); }
 .graph-node.dim { opacity: 0.2; }
 .graph-empty { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 24px; pointer-events: none; }
@@ -1130,6 +1138,8 @@ button.chip:hover { color: var(--fg); border-color: var(--accent); }
   .appearance-grid { grid-template-columns: 1fr; gap: 6px; }
   .appearance-grid > span:not(:first-child) { margin-top: 8px; }
   .settings-content .form-grid { grid-template-columns: minmax(0, 280px); gap: 6px; }
+  .settings-content .form-grid.wide { grid-template-columns: minmax(0, 1fr); }
+  .settings-content .form-grid > .form-label { margin-top: 6px; }
   .settings-content .form-grid > label:not(:first-child) { margin-top: 6px; }
   .settings-content .row { flex-wrap: wrap; }
   .settings-content .btn { max-width: 100%; white-space: normal; }
