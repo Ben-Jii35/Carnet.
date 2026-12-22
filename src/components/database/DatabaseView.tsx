@@ -5,6 +5,7 @@ import type { Database, DbView, Property, Row, ViewConfig, ViewType } from "../.
 import { useApp } from "../../stores/app";
 import { displayTitle } from "../../stores/tree";
 import { ContextMenu, type MenuItem } from "../common/ContextMenu";
+import type { IconName } from "../common/Icon";
 import { askText } from "../common/prompt";
 import { saveValue } from "./Cells";
 import { applyView, groupable, searchRows, toCsv } from "./logic";
@@ -21,6 +22,8 @@ const VIEW_LABELS: Record<ViewType, string> = {
   gallery: tl("Galerie"),
   calendar: tl("Calendrier"),
 };
+
+const VIEW_ICONS: Record<ViewType, IconName> = { table: "table", board: "board", list: "list", gallery: "gallery", calendar: "calendar" };
 
 /** Contenu d'une page « base de données » : onglets de vues, barre d'outils, vue active. */
 export function DatabaseView({ pageId }: { pageId: string }) {
@@ -141,6 +144,7 @@ export function DatabaseView({ pageId }: { pageId: string }) {
     v
       ? [
           {
+            icon: "rename",
             label: tl("Renommer la vue"),
             onClick: async () => {
               const name = await askText({ title: tl("Renommer la vue"), initial: v.name });
@@ -149,8 +153,9 @@ export function DatabaseView({ pageId }: { pageId: string }) {
               api.dbUpdateView(v.id, name, v.type, v.config).catch(fail);
             },
           },
-          { label: tl("Exporter la vue en CSV…"), onClick: () => void exportCsv(v) },
+          { icon: "upload", label: tl("Exporter la vue en CSV…"), onClick: () => void exportCsv(v) },
           {
+            icon: "trash",
             label: tl("Supprimer la vue"),
             danger: true,
             onClick: () =>
@@ -160,7 +165,7 @@ export function DatabaseView({ pageId }: { pageId: string }) {
                 .catch(fail),
           },
         ]
-      : (Object.keys(VIEW_LABELS) as ViewType[]).map((t) => ({ label: tl("Vue {0}", VIEW_LABELS[t]), onClick: () => addView(t) }));
+      : (Object.keys(VIEW_LABELS) as ViewType[]).map((t) => ({ icon: VIEW_ICONS[t], label: tl("Vue {0}", VIEW_LABELS[t]), onClick: () => addView(t) }));
 
   const View = { table: TableView, board: BoardView, list: ListView, gallery: GalleryView, calendar: CalendarView }[view.type];
 

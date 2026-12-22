@@ -18,16 +18,17 @@ export function VaultSwitcher() {
   const items: MenuItem[] = [
     ...config.vaults
       .filter((v) => v.path !== vault.path)
-      .map((v) => ({ label: `↪ ${v.name}`, onClick: () => switchTo(v.path) })),
+      .map((v) => ({ icon: "archive" as const, label: v.name, onClick: () => switchTo(v.path) })),
     {
+      icon: "folder",
       label: t("Ouvrir un autre coffre…"),
       onClick: async () => {
         const dir = await open({ directory: true, title: t("Ouvrir un coffre Carnet") });
         if (typeof dir === "string") switchTo(dir);
       },
     },
-    { label: t("Créer un nouveau coffre…"), onClick: () => changeVault("create") },
-    { label: t("Gérer les coffres…"), onClick: () => changeVault() },
+    { icon: "plus", label: t("Créer un nouveau coffre…"), onClick: () => changeVault("create") },
+    { icon: "settings", label: t("Gérer les coffres…"), onClick: () => changeVault() },
   ];
 
   return (

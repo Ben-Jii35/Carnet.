@@ -394,16 +394,17 @@ function CalendarsPanel({ showTasks, setShowTasks }: { showTasks: boolean; setSh
 
   const menuItems = (c: Calendar): MenuItem[] => [
     {
+      icon: "rename",
       label: tl("Renommer…"),
       onClick: async () => {
         const n = await askText({ title: tl("Renommer le calendrier"), initial: c.name, confirmLabel: tl("Renommer") });
         if (n?.trim()) update(c, { name: n.trim() });
       },
     },
-    { label: tl("Couleur…"), onClick: () => setColorFor(c.id) },
-    ...(c.source === "subscription" ? [{ label: tl("Actualiser maintenant"), onClick: () => refresh(c) }] : []),
-    { label: tl("Exporter en .ics…"), onClick: () => exportIcs([c.id], false, c.name) },
-    { label: tl("Supprimer…"), danger: true, onClick: () => setDeleting(c) },
+    { icon: "palette", label: tl("Couleur…"), onClick: () => setColorFor(c.id) },
+    ...(c.source === "subscription" ? [{ icon: "refresh" as const, label: tl("Actualiser maintenant"), onClick: () => refresh(c) }] : []),
+    { icon: "upload", label: tl("Exporter en .ics…"), onClick: () => exportIcs([c.id], false, c.name) },
+    { icon: "trash", label: tl("Supprimer…"), danger: true, onClick: () => setDeleting(c) },
   ];
 
   return (

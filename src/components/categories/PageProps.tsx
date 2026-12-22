@@ -4,7 +4,7 @@ import type { PageMeta, PageProperty, PagePropertyType } from "../../api/types";
 import { useApp } from "../../stores/app";
 import { useCategories } from "../../stores/categories";
 import { ContextMenu, type MenuItem } from "../common/ContextMenu";
-import { Icon } from "../common/Icon";
+import { Icon, type IconName } from "../common/Icon";
 import { askText } from "../common/prompt";
 import { CategoryPicker } from "./CategoryPicker";
 import { t as tl } from "../../i18n";
@@ -17,6 +17,8 @@ export const PROPERTY_TYPE_LABELS: Record<PagePropertyType, string> = {
   url: tl("Lien"),
   select: tl("Choix"),
 };
+
+const PROPERTY_TYPE_ICONS: Record<PagePropertyType, IconName> = { text: "text", number: "hash", date: "calendar", checkbox: "checkbox", url: "link", select: "tag" };
 
 function ValueEditor({ prop, value, onChange }: { prop: PageProperty; value: unknown; onChange: (v: unknown) => void }) {
   const [draft, setDraft] = useState(value == null ? "" : String(value));
@@ -131,8 +133,8 @@ export function PageProps({ page, locked }: { page: PageMeta; locked: boolean })
   };
 
   const items: MenuItem[] = [
-    ...available.map((p) => ({ label: `${p.name} · ${PROPERTY_TYPE_LABELS[p.type].toLowerCase()}`, onClick: () => (p.type === "text" || p.type === "url" ? setValues((v) => ({ ...v, [p.id]: "" })) : set(p.id, initial(p))) })),
-    ...(Object.keys(PROPERTY_TYPE_LABELS) as PagePropertyType[]).map((t) => ({ label: tl("Nouvelle propriété : {0}…", PROPERTY_TYPE_LABELS[t].toLowerCase()), onClick: () => newProperty(t) })),
+    ...available.map((p) => ({ icon: PROPERTY_TYPE_ICONS[p.type], label: `${p.name} · ${PROPERTY_TYPE_LABELS[p.type].toLowerCase()}`, onClick: () => (p.type === "text" || p.type === "url" ? setValues((v) => ({ ...v, [p.id]: "" })) : set(p.id, initial(p))) })),
+    ...(Object.keys(PROPERTY_TYPE_LABELS) as PagePropertyType[]).map((t) => ({ icon: PROPERTY_TYPE_ICONS[t], label: tl("Nouvelle propriété : {0}…", PROPERTY_TYPE_LABELS[t].toLowerCase()), onClick: () => newProperty(t) })),
   ];
 
   return (

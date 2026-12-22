@@ -23,6 +23,10 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 - Plus de barre de titre du système sous Windows et Linux : les boutons réduire, agrandir et fermer sont intégrés à l'interface. La bande du haut déplace la fenêtre, un double-clic l'agrandit.
 
+### Amélioré
+
+- Une icône devant chaque entrée des menus : « Nouvelle page », clic droit sur une page, tâches, calendriers, vues de base…
+
 ## [1.0.1] — 2026-12-20
 
 ### Corrigé

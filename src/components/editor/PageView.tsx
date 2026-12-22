@@ -352,21 +352,22 @@ export function PageView({ id }: { id: string }) {
   const isDoc = page.kind === "document" && !locked;
   const items: MenuItem[] = folder
     ? [
-        { label: tl("Nouvelle page dans le dossier"), onClick: () => createPage(id) },
-        { label: tl("Nouveau sous-dossier"), onClick: () => createPage(id, "folder") },
+        { icon: "page", label: tl("Nouvelle page dans le dossier"), onClick: () => createPage(id) },
+        { icon: "folder", label: tl("Nouveau sous-dossier"), onClick: () => createPage(id, "folder") },
       ]
     : locked
     ? [
-        { label: tl("Retirer le verrou…"), onClick: () => setLockDialog("disable") },
+        { icon: "unlock", label: tl("Retirer le verrou…"), onClick: () => setLockDialog("disable") },
       ]
     : [
     ...(!page.isLocked && page.kind !== "database"
       ? [
-          { label: tl("Historique des versions…"), onClick: () => setHistoryOpen(true) },
-          { label: tl("Déplacer vers…"), onClick: () => askMove(id) },
-          { label: tl("Copier le lien vers la page"), onClick: () => void copyLink() },
-          { label: tl("Voir dans le graphe"), onClick: () => flush(id).then(() => useApp.getState().setView({ kind: "graph", focus: id })) },
+          { icon: "history" as const, label: tl("Historique des versions…"), onClick: () => setHistoryOpen(true) },
+          { icon: "move" as const, label: tl("Déplacer vers…"), onClick: () => askMove(id) },
+          { icon: "link" as const, label: tl("Copier le lien vers la page"), onClick: () => void copyLink() },
+          { icon: "graph" as const, label: tl("Voir dans le graphe"), onClick: () => flush(id).then(() => useApp.getState().setView({ kind: "graph", focus: id })) },
           {
+            icon: "copy" as const,
             label: tl("Dupliquer"),
             onClick: () =>
               flush(id)
@@ -384,29 +385,31 @@ export function PageView({ id }: { id: string }) {
     ...(page.kind === "document"
       ? [
           {
+            icon: readOnly ? ("pen" as const) : ("eye" as const),
             label: withShortcut(readOnly ? tl("Autoriser les modifications") : tl("Lecture seule"), "readOnly"),
             onClick: () => {
               toggleReadOnly(id);
               toast(readOnly ? tl("Modifications autorisées") : tl("Page en lecture seule"));
             },
           },
-          { label: tl("Copier en Markdown"), onClick: () => void copyMarkdown() },
-          { label: tl("Exporter en Markdown…"), onClick: exportMarkdown },
-          { label: tl("Exporter en HTML…"), onClick: () => void exportHtml() },
+          { icon: "copy" as const, label: tl("Copier en Markdown"), onClick: () => void copyMarkdown() },
+          { icon: "upload" as const, label: tl("Exporter en Markdown…"), onClick: exportMarkdown },
+          { icon: "code" as const, label: tl("Exporter en HTML…"), onClick: () => void exportHtml() },
         ]
       : []),
-    ...(page.kind === "mindmap" ? [{ label: tl("Exporter en liste Markdown…"), onClick: exportMindmapMarkdown }] : []),
+    ...(page.kind === "mindmap" ? [{ icon: "upload" as const, label: tl("Exporter en liste Markdown…"), onClick: exportMindmapMarkdown }] : []),
     ...(canvas
       ? [
-          { label: tl("Exporter en PNG…"), onClick: () => exportImage("png") },
-          { label: tl("Exporter en SVG…"), onClick: () => exportImage("svg") },
+          { icon: "image" as const, label: tl("Exporter en PNG…"), onClick: () => exportImage("png") },
+          { icon: "image" as const, label: tl("Exporter en SVG…"), onClick: () => exportImage("svg") },
         ]
-      : [{ label: tl("Exporter en PDF / imprimer…"), onClick: () => window.print() }]),
-    ...(page.kind === "document" ? [{ label: tl("Créer une carte mentale depuis cette page"), onClick: convert }] : []),
-    ...(page.kind === "mindmap" ? [{ label: tl("Créer une page liste depuis cette carte"), onClick: convert }] : []),
+      : [{ icon: "printer" as const, label: tl("Exporter en PDF / imprimer…"), onClick: () => window.print() }]),
+    ...(page.kind === "document" ? [{ icon: "mindmap" as const, label: tl("Créer une carte mentale depuis cette page"), onClick: convert }] : []),
+    ...(page.kind === "mindmap" ? [{ icon: "list" as const, label: tl("Créer une page liste depuis cette carte"), onClick: convert }] : []),
     ...(page.isLocked
       ? [
           {
+            icon: "lock" as const,
             label: tl("Reverrouiller maintenant"),
             onClick: async () => {
               await flush(id);
@@ -414,13 +417,14 @@ export function PageView({ id }: { id: string }) {
               setUnlocked(id, false);
             },
           },
-          { label: tl("Changer le mot de passe…"), onClick: () => setLockDialog("change") },
-          { label: tl("Retirer le verrou…"), onClick: () => setLockDialog("disable") },
+          { icon: "key" as const, label: tl("Changer le mot de passe…"), onClick: () => setLockDialog("change") },
+          { icon: "unlock" as const, label: tl("Retirer le verrou…"), onClick: () => setLockDialog("disable") },
         ]
       : page.kind !== "database" && !page.isTemplate
-        ? [{ label: tl("Verrouiller avec un mot de passe…"), onClick: () => setLockDialog("enable") }]
+        ? [{ icon: "lock" as const, label: tl("Verrouiller avec un mot de passe…"), onClick: () => setLockDialog("enable") }]
         : []),
     ...(page.isLocked ? [] : [{
+      icon: "template" as const,
       label: page.isTemplate ? tl("Ne plus utiliser comme modèle") : tl("Utiliser comme modèle"),
       onClick: () =>
         api
@@ -433,7 +437,7 @@ export function PageView({ id }: { id: string }) {
     }]),
     ...(canvas || page.isLocked
       ? []
-      : [{ label: page.coverFile ? tl("Changer la couverture…") : tl("Ajouter une couverture…"), onClick: pickCover }]),
+      : [{ icon: "image" as const, label: page.coverFile ? tl("Changer la couverture…") : tl("Ajouter une couverture…"), onClick: pickCover }]),
   ];
 
   const crumbs = ancestors(pages, id);
