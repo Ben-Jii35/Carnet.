@@ -4,6 +4,10 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Ajouté
+
+- **L'IA continue en arrière-plan** : changer de page, fermer le panneau ou réduire la fenêtre n'interrompt plus une demande. Un repère en bas de la fenêtre montre qu'elle tourne, permet de l'arrêter, puis ramène à la réponse d'un clic. Les modifications vont toujours dans la page d'où part la demande, sans toucher à ce que tu y as écrit entre-temps. Quitter Carnet ou changer de coffre arrête les demandes en cours.
+
 ### Modifié
 
 - Rien ne s'affiche plus par défaut sous le titre d'une page. « Ajouter une catégorie » et « Ajouter une propriété » apparaissent au survol du titre et dans le menu « … ». Ce qui est déjà rempli reste visible.

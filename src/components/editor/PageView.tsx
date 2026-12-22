@@ -11,6 +11,8 @@ import { DatabaseView } from "../database/DatabaseView";
 import { RowProperties } from "../database/RowProperties";
 import { Icon } from "../common/Icon";
 import { flush, schedule } from "./autosave";
+import { openContent, registerTitle } from "./livePages";
+import { useAi } from "../../stores/ai";
 import { Editor } from "./Editor";
 import { AiPanel } from "../ai/AiPanel";
 import { ChangePasswordDialog, DisableLockDialog, EnableLockDialog, LockScreen } from "../lock/Lock";
@@ -76,7 +78,8 @@ export function PageView({ id }: { id: string }) {
   const page = pages.find((p) => p.id === id);
   const isLockedPage = !!page?.isLocked;
   const locked = isLockedPage && !unlocked.has(id);
-  const [aiOpen, setAiOpen] = useState(false);
+  const aiOpen = useAi((s) => !!s.open[id]);
+  const toggleAi = () => useAi.getState().toggle(id);
   const [editorState, setEditor] = useState<CoreEditor | null>(null);
   // L'instance réellement montée (en mode strict React peut en créer une seconde).
   const mounted = (document.querySelector(".editor .ProseMirror") as (HTMLElement & { editor?: CoreEditor }) | null)?.editor;
@@ -131,8 +134,8 @@ export function PageView({ id }: { id: string }) {
     setContent(null);
     setTitle(useApp.getState().pages.find((p) => p.id === id)?.title ?? "");
     if (locked) return;
-    api
-      .pageGetContent(id)
+    const opening = openContent(id, () => api.pageGetContent(id));
+    opening.content
       .then((c) => {
         if (!alive) return;
         setContent(c);
@@ -142,6 +145,7 @@ export function PageView({ id }: { id: string }) {
       .catch(fail);
     return () => {
       alive = false;
+      opening.close();
     };
     // Recharge aussi quand la page passe en chiffré (ou en clair) : les identifiants
     // de ses fichiers changent.
@@ -159,7 +163,7 @@ export function PageView({ id }: { id: string }) {
     setFind(mode);
   };
   useShortcuts({
-    ai: () => setAiOpen((o) => !o),
+    ai: toggleAi,
     outline: () => toggleOutline(),
     find: () => openFind("find"),
     replace: () => openFind("replace"),
@@ -194,6 +198,10 @@ export function PageView({ id }: { id: string }) {
     }
   }, [title, id, page?.kind]);
 
+  // Titre changé par l'assistant : passe par le champ affiché.
+  const onTitleRef = useRef<(t: string) => void>(() => {});
+  useEffect(() => registerTitle(id, (t) => onTitleRef.current(t)), [id]);
+
   if (!page) return <div className="empty-state">{tl("Page introuvable.")}</div>;
 
   const onTitle = (t: string) => {
@@ -202,6 +210,8 @@ export function PageView({ id }: { id: string }) {
     upsertPage({ ...page, title: clean });
     schedule(`title:${id}`, () => api.pageRename(id, clean).then(() => {}).catch(fail), 400);
   };
+
+  onTitleRef.current = onTitle;
 
   const setIcon = (icon: string | null) => {
     setEmojiOpen(false);
@@ -530,7 +540,7 @@ export function PageView({ id }: { id: string }) {
             </button>
           )}
           {!folder && (
-            <button className={`icon-btn${aiOpen ? " on" : ""}`} title={withShortcut(tl("Assistant IA"), "ai")} onClick={() => setAiOpen((o) => !o)}>
+            <button className={`icon-btn${aiOpen ? " on" : ""}`} title={withShortcut(tl("Assistant IA"), "ai")} onClick={toggleAi}>
               <Icon name="sparkle" size={17} />
             </button>
           )}
@@ -664,7 +674,7 @@ export function PageView({ id }: { id: string }) {
       )}
       {focusMode && isDoc && <FocusCount editor={editor} pageId={id} />}
       {outlineOpen && isDoc && !aiOpen && <Outline key={`ol-${id}`} editor={editor} onClose={() => toggleOutline(false)} />}
-      {aiOpen && !folder && <AiPanel key={id} page={page} editor={editor ?? editorRef.current} onClose={() => setAiOpen(false)} onRename={onTitle} />}
+      {aiOpen && !folder && <AiPanel key={id} page={page} editor={editor ?? editorRef.current} onClose={toggleAi} />}
       {historyOpen && <HistoryDialog page={page} onClose={() => setHistoryOpen(false)} onRestored={() => setReload((r) => r + 1)} />}
       {lockDialog === "enable" && <EnableLockDialog page={page} onClose={() => setLockDialog(null)} />}
       {lockDialog === "change" && <ChangePasswordDialog page={page} onClose={() => setLockDialog(null)} />}

@@ -192,8 +192,15 @@
         : { providers: [], active: null },
     ai_run: ({ request }) => {
       (window.__carnetAi ||= []).push(request);
-      return seed.aiReplies.shift() ?? "";
+      const reply = seed.aiReplies.shift() ?? "";
+      // `seed.aiHold` : la réponse attend `__carnetAiRelease()`, ou un arrêt.
+      if (!seed.aiHold) return reply;
+      return new Promise((resolve, reject) => {
+        window.__carnetAiRelease = () => resolve(reply);
+        window.__carnetAiCancel = () => reject("Annulé");
+      });
     },
+    ai_cancel: () => window.__carnetAiCancel?.(),
     db_create: ({ parentId, title }) => {
       const page = create(parentId ?? null, title ?? "", "database");
       const choice = (name, color) => ({ id: id(), name, color });
@@ -258,7 +265,7 @@
     invoke: async (cmd, args = {}) => {
       calls.push(cmd);
       const h = handlers[cmd];
-      if (h) return structuredClone(h(args) ?? null);
+      if (h) return structuredClone((await h(args)) ?? null);
       if (LISTS.has(cmd)) return [];
       return null;
     },
