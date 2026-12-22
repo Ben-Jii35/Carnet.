@@ -230,30 +230,30 @@ function sideTarget(view: EditorView, e: DragEvent): (SideTarget & { x: number; 
 
 function sideDropPlugin() {
   let bar: HTMLElement | null = null;
-  const hide = (view: EditorView) => {
+  const hide = () => {
     bar?.remove();
     bar = null;
-    view.dom.classList.remove("side-drop");
+    document.body.classList.remove("side-drop");
   };
   return new Plugin({
-    view: (view) => ({ destroy: () => hide(view) }),
+    view: () => ({ destroy: hide }),
     props: {
       handleDOMEvents: {
         dragover(view, e) {
           const at = sideTarget(view, e);
-          if (!at) return hide(view), false;
+          if (!at) return hide(), false;
           if (!bar) {
             bar = document.body.appendChild(document.createElement("div"));
             bar.className = "side-drop-bar";
           }
           // Masque le trait horizontal habituel.
-          view.dom.classList.add("side-drop");
+          document.body.classList.add("side-drop");
           Object.assign(bar.style, { left: `${at.x - 1}px`, top: `${at.top}px`, height: `${at.bottom - at.top}px` });
           return false;
         },
-        dragleave: (view, e) => (view.dom.contains(e.relatedTarget as globalThis.Node | null) || hide(view), false),
-        dragend: (view) => (hide(view), false),
-        drop: (view) => (setTimeout(() => hide(view)), false),
+        dragleave: (view, e) => (view.dom.contains(e.relatedTarget as globalThis.Node | null) || hide(), false),
+        dragend: () => (hide(), false),
+        drop: () => (setTimeout(hide), false),
       },
       handleDrop(view, event, slice, moved) {
         const at = sideTarget(view, event);

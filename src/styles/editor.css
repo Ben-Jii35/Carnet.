@@ -103,7 +103,7 @@
 .columns-tools button:hover:not(:disabled) { background: var(--bg-hover); color: var(--fg); }
 .columns-tools button:disabled { opacity: 0.4; }
 .side-drop-bar { position: fixed; z-index: 60; width: 3px; border-radius: 2px; background: var(--accent); pointer-events: none; }
-.editor:has(.side-drop) .prosemirror-dropcursor-block, .editor:has(.side-drop) .prosemirror-dropcursor-inline { display: none; }
+.side-drop .prosemirror-dropcursor-block, .side-drop .prosemirror-dropcursor-inline, .side-drop .columns-tools { display: none; }
 @media screen and (max-width: 620px) {
   .editor .columns-content > div { grid-template-columns: minmax(0, 1fr); gap: 0.35em; cursor: auto; }
   .editor div[data-type="column"] + div[data-type="column"]::before { display: none; }

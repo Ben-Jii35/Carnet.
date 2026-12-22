@@ -85,6 +85,8 @@ test("colonnes : glisser un bloc à droite d'un autre, puis le ressortir", async
   const alpha = (await page.locator(".ProseMirror p", { hasText: "Alpha" }).boundingBox())!;
   await dragBlock(page, "Charlie", { x: alpha.x + alpha.width - 20, y: alpha.y + alpha.height / 2 });
   await expect(page.locator(".side-drop-bar")).toBeVisible();
+  // Un seul repère à la fois : pas de trait horizontal en plus.
+  await expect(page.locator(".prosemirror-dropcursor-block")).toBeHidden();
   await page.mouse.up();
   await expect(columns(page)).toHaveText(["Alpha", "Charlie"]);
   await expect(page.locator(".side-drop-bar")).toHaveCount(0);
