@@ -1,6 +1,6 @@
 [package]
 name = "carnet"
-version = "1.0.1"
+version = "1.1.0"
 description = "Carnet. — notes, dessins et cartes mentales, 100 % local"
 authors = ["DBSoft"]
 license = "MIT"
