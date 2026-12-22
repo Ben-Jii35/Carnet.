@@ -19,6 +19,8 @@
   const config = seed.firstRun
     ? { vaults: [], lastVault: null, theme: "light" }
     : { vaults: [{ path: vault.path, name: vault.name, lastOpened: now() }], lastVault: vault.path, theme: "light" };
+  if (seed.backupFailure) config.backupFailure = { vaultPath: vault.path, message: seed.backupFailure, at: 1 };
+  if (seed.backupFailure) vault.settings.backup.enabled = true;
   let current = seed.firstRun ? null : vault;
   const known = (v) => {
     config.vaults = [{ path: v.path, name: v.name, lastOpened: now() }, ...config.vaults.filter((k) => k.path !== v.path)];
@@ -138,6 +140,10 @@
       const t = { id: id(), parentId: null, position: tasks.length, createdAt: now(), updatedAt: now(), doneAt: null, ...task };
       tasks.push(t);
       return t;
+    },
+    backup_now: () => {
+      config.backupFailure = null;
+      return { fileName: "carnet.zip", path: "/tmp/carnet.zip", size: 1, createdAt: now() };
     },
     backup_settings_set: ({ settings }) => {
       current.settings.backup = settings;

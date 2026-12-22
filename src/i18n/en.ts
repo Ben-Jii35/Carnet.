@@ -1365,4 +1365,7 @@ export const EN: Record<string, string> = {
   "Vérifier maintenant": "Check now",
   "Version {0} disponible": "Version {0} available",
   "Version, mises à jour, licence et code source.": "Version, updates, license and source code.",
+  "La sauvegarde automatique a échoué": "Automatic backup failed",
+  "Sauvegarde réussie": "Backup complete",
+  "Réglages": "Settings",
 };

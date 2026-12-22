@@ -94,8 +94,10 @@ pub fn window_hide(app: AppHandle) -> Result<()> {
     }
     std::thread::spawn(move || {
         let state = app.state::<Arc<AppState>>();
-        if let Err(e) = crate::state::backup_on_close(&state) {
-            log::error!("Sauvegarde à la fermeture échouée : {e}");
+        match crate::state::backup_on_close(&state) {
+            Ok(true) => crate::state::emit_backup(&state, &app),
+            Ok(false) => {}
+            Err(e) => log::error!("Sauvegarde à la fermeture échouée : {e}"),
         }
     });
     Ok(())

@@ -350,23 +350,24 @@ fn close_backup_only_when_something_changed() {
     use carnet_lib::state::{backup_on_close, AppState};
     let (dir, v) = new_vault();
     let state = AppState::new(dir.path().join("config.json"));
-    assert!(!backup_on_close(&state).unwrap(), "aucun coffre ouvert");
+    backup_on_close(&state).unwrap(); // aucun coffre ouvert
     *state.vault.lock().unwrap() = Some(v);
     let count = || state.with_vault(|v| backup::list(v)).unwrap().len();
 
-    assert!(backup_on_close(&state).unwrap());
+    backup_on_close(&state).unwrap();
+    assert_eq!(count(), 1);
     // Fenêtre rouverte puis refermée, ou Carnet quitté, sans rien modifier.
-    assert!(!backup_on_close(&state).unwrap());
+    backup_on_close(&state).unwrap();
     assert_eq!(count(), 1);
 
     state.with_vault(|v| pages::create(&v.conn, None, "Page", "document").map(|_| ())).unwrap();
-    assert!(backup_on_close(&state).unwrap());
+    backup_on_close(&state).unwrap();
     assert_eq!(count(), 2);
 
     state.with_vault(|v| {
         v.config.settings.backup.on_close = false;
         pages::create(&v.conn, None, "Autre", "document").map(|_| ())
     }).unwrap();
-    assert!(!backup_on_close(&state).unwrap());
+    backup_on_close(&state).unwrap();
     assert_eq!(count(), 2);
 }

@@ -5,6 +5,7 @@
 
 use crate::error::{AppError, Result};
 use crate::pages::{self, PageMeta};
+use crate::search;
 use crate::util::{new_id, now_ms};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
@@ -197,9 +198,12 @@ pub fn update_property(conn: &Connection, id: &str, name: &str, kind: &str, opti
     if !PROPERTY_TYPES.contains(&kind) {
         return Err(AppError::Invalid(format!("Type de propriété inconnu : {kind}")));
     }
-    let old: Option<String> =
-        conn.query_row("SELECT type FROM db_properties WHERE id = ?1", [id], |r| r.get(0)).optional()?;
-    let old = old.ok_or_else(|| AppError::NotFound(format!("propriété {id}")))?;
+    let old: Option<(String, String)> = conn
+        .query_row("SELECT type, options FROM db_properties WHERE id = ?1", [id], |r| Ok((r.get(0)?, r.get(1)?)))
+        .optional()?;
+    let (old, old_options) = old.ok_or_else(|| AppError::NotFound(format!("propriété {id}")))?;
+    let old_options: Value = serde_json::from_str(&old_options).unwrap_or(Value::Null);
+    let rows = search::pages_with_property(conn, id)?;
     conn.execute(
         "UPDATE db_properties SET name = ?2, type = ?3, options = ?4 WHERE id = ?1",
         params![id, name, kind, options.to_string()],
@@ -207,12 +211,17 @@ pub fn update_property(conn: &Connection, id: &str, name: &str, kind: &str, opti
     if old != kind {
         conn.execute("DELETE FROM db_values WHERE property_id = ?1", [id])?;
     }
+    // Un choix renommé change le texte cherchable de toutes ses lignes.
+    if old != kind || old_options.get("choices") != options.get("choices") {
+        rows.iter().try_for_each(|r| search::index_props(conn, r))?;
+    }
     Ok(())
 }
 
 pub fn delete_property(conn: &Connection, id: &str) -> Result<()> {
+    let rows = search::pages_with_property(conn, id)?;
     conn.execute("DELETE FROM db_properties WHERE id = ?1", [id])?;
-    Ok(())
+    rows.iter().try_for_each(|r| search::index_props(conn, r))
 }
 
 pub fn move_property(conn: &Connection, id: &str, position: f64) -> Result<()> {
@@ -256,6 +265,9 @@ pub fn add_row(conn: &mut Connection, db: &str, title: &str, values: &HashMap<St
     for (prop, val) in values {
         set_value_tx(&tx, &page.id, prop, val)?;
     }
+    if !values.is_empty() {
+        search::index_props(&tx, &page.id)?;
+    }
     tx.commit()?;
     Ok(Row { page, values: values.clone() })
 }
@@ -288,7 +300,8 @@ pub fn set_value(conn: &Connection, page_id: &str, property_id: &str, value: &Va
     if !ok {
         return Err(AppError::Invalid("Cette propriété n'appartient pas à la base de la ligne".into()));
     }
-    set_value_tx(conn, page_id, property_id, value)
+    set_value_tx(conn, page_id, property_id, value)?;
+    search::index_props(conn, page_id)
 }
 
 /// Valeurs d'une page si c'est une ligne de base (pour l'afficher en tête de page).

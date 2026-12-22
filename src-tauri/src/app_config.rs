@@ -28,6 +28,17 @@ pub struct AppConfig {
     pub ai: crate::ai::AiConfig,
     /// Dictionnaire personnel du correcteur, commun à tous les coffres.
     pub spell_words: Vec<String>,
+    pub backup_failure: Option<BackupFailure>,
+}
+
+/// Dernière sauvegarde automatique manquée, gardée jusqu'à la prochaine réussie : un échec
+/// à la fermeture se voit ainsi au lancement suivant.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct BackupFailure {
+    pub vault_path: String,
+    pub message: String,
+    pub at: i64,
 }
 
 impl AppConfig {
