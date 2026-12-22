@@ -30,7 +30,7 @@ Carnet garde tout sur ton ordinateur : pas de compte, pas de cloud, pas d'abonne
 - **Tâches et calendrier** : saisie en langage naturel (« Appeler Léa demain 14h »), rappels, `.ics`.
 - **Bases de données** : tableau, kanban, liste, galerie, calendrier, import et export CSV.
 - **Cartes mentales et dessins** (Excalidraw).
-- **Pages verrouillées**, chiffrées sur le disque.
+- **Pages verrouillées**, chiffrées sur le disque (Argon2id + XChaCha20-Poly1305). Le titre et l'icône restent visibles, et les sauvegardes faites avant le verrouillage gardent la version en clair.
 - **Import** Notion, Obsidian, Markdown ; **export** Markdown, HTML, PDF.
 - **Tout au clavier** avec `Ctrl K`, mode focus, thème sombre.
 - Assistant IA optionnel (Anthropic, OpenAI, Mistral ou modèle local) : discute avec lui, il modifie la page.

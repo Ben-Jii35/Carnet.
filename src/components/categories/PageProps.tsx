@@ -108,8 +108,17 @@ function ValueEditor({ prop, value, onChange, autoOpen }: { prop: PageProperty; 
   }
 }
 
-/** Catégories et propriétés libres d'une page, sous son titre. */
-export function PageProps({ page, locked }: { page: PageMeta; locked: boolean }) {
+/** Demande d'ajout venue de l'en-tête ou du menu de la page. */
+export interface PropRequest {
+  kind: "category" | "property";
+  anchor: DOMRect;
+}
+
+/** Catégories et propriétés libres d'une page, sous son titre. Rien ne s'affiche tant que la page n'en a pas. */
+export function PageProps({
+  page, locked, request, onRequest,
+}: { page: PageMeta; locked: boolean; request: PropRequest | null; onRequest: (r: PropRequest | null) => void }) {
+  const hasCategories = useCategories((s) => (s.byType.page[page.id] ?? []).length > 0);
   const { properties, loadProperties } = useCategories();
   const fail = useApp((s) => s.fail);
   const [values, setValues] = useState<Record<string, unknown>>({});
@@ -150,6 +159,7 @@ export function PageProps({ page, locked }: { page: PageMeta; locked: boolean })
   const closeAdd = () => {
     add.close();
     setCreating(false);
+    onRequest(null);
   };
   /** Ajoute une propriété à la page ; une liste de choix s'ouvre tout de suite. */
   const addToPage = (p: PageProperty) => {
@@ -161,17 +171,25 @@ export function PageProps({ page, locked }: { page: PageMeta; locked: boolean })
   };
   const edited = properties.find((p) => p.id === editing);
 
+  const pickCategory = request?.kind === "category" ? request.anchor : null;
+  const addAnchor = add.anchor ?? (request?.kind === "property" ? request.anchor : null);
+  const showCategories = hasCategories || !!pickCategory;
+  const showProperties = !locked && shown.length > 0;
+  if (!showCategories && !showProperties && !addAnchor) return null;
+
   return (
     <div className="page-props">
-      <div className="page-prop">
-        <span className="row-prop-name">
-          <LookTile icon="tag" color="var(--fg-muted)" />
-          <span className="ellipsis">{tl("Catégories")}</span>
-        </span>
-        <span className="row-prop-value">
-          <CategoryPicker itemType="page" itemId={page.id} label={tl("Ajouter")} />
-        </span>
-      </div>
+      {showCategories && (
+        <div className="page-prop">
+          <span className="row-prop-name">
+            <LookTile icon="tag" color="var(--fg-muted)" />
+            <span className="ellipsis">{tl("Catégories")}</span>
+          </span>
+          <span className="row-prop-value">
+            <CategoryPicker itemType="page" itemId={page.id} label={tl("Ajouter")} openAt={pickCategory} onOpenAt={(anchor) => onRequest(anchor && { kind: "category", anchor })} />
+          </span>
+        </div>
+      )}
       {!locked &&
         shown.map((p) => (
           <div key={p.id} className="page-prop">
@@ -200,13 +218,13 @@ export function PageProps({ page, locked }: { page: PageMeta; locked: boolean })
             </span>
           </div>
         ))}
-      {!locked && (
+      {showProperties && (
         <button className="ghost-action prop-add" onClick={add.open}>
           <Icon name="plus" size={12} /> {tl("Propriété")}
         </button>
       )}
-      {add.anchor && (
-        <Popover anchor={add.anchor} onClose={closeAdd} width={270} className="cat-pop">
+      {addAnchor && (
+        <Popover anchor={addAnchor} onClose={closeAdd} width={270} className="cat-pop">
           {creating ? (
             <PropertyForm onBack={() => setCreating(false)} onDone={addToPage} />
           ) : (
