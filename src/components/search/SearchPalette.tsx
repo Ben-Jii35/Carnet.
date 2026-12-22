@@ -1,3 +1,4 @@
+import { shortcutLabel } from "../../stores/shortcutKeys";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api } from "../../api";
 import type { PageKind, SearchHit } from "../../api/types";
@@ -68,14 +69,14 @@ function actions(): Action[] {
   });
   const dark = document.documentElement.dataset.theme === "dark";
   return [
-    { label: tl("Nouvelle page"), icon: "plus", hint: tl("Ctrl N"), run: create("document") },
+    { label: tl("Nouvelle page"), icon: "plus", hint: shortcutLabel("newPage"), run: create("document") },
     { label: tl("Nouvelle base de données"), icon: "table", run: () => void createDatabase(null) },
     { label: tl("Nouveau dessin"), icon: "pen", run: create("drawing") },
     { label: tl("Nouvelle carte mentale"), icon: "mindmap", run: create("mindmap") },
     { label: tl("Nouveau dossier"), icon: "folder", run: create("folder") },
     ...BUILTIN_TEMPLATES.filter((t) => t.key !== "journal").map((t) => ({ label: tl("Nouvelle page : {0}", t.title), icon: "template" as IconName, run: () => void createFromTemplate(t) })),
     { label: tl("Nouvelle page depuis le presse-papiers"), icon: "page", run: () => void pageFromClipboard() },
-    { label: tl("Note du jour"), icon: "calendar", hint: tl("Ctrl Maj J"), run: () => void openJournal() },
+    { label: tl("Note du jour"), icon: "calendar", hint: shortcutLabel("journal"), run: () => void openJournal() },
     { label: tl("Revue de la semaine"), icon: "calendar", run: () => void openWeeklyReview() },
     ...(s.view.kind === "page"
       ? [
@@ -192,20 +193,20 @@ function actions(): Action[] {
     { label: tl("Importer depuis Notion, Obsidian ou Markdown…"), icon: "upload", run: openImportDialog },
     { label: tl("Importer un export Notion (.zip)"), icon: "archive", run: () => void importFolder("notion") },
     { label: tl("Importer un CSV en base de données (Excel, Notion…)"), icon: "table", run: () => void importCsv() },
-    ...(s.back.length ? [{ label: tl("Revenir en arrière"), icon: "chevronRight" as IconName, hint: tl("Ctrl ["), run: s.goBack }] : []),
-    { label: tl("Aller à l'accueil"), icon: "home", run: () => s.setView({ kind: "home" }) },
-    { label: tl("Aller aux tâches"), icon: "tasks", run: () => s.setView({ kind: "tasks" }) },
-    { label: tl("Aller au calendrier"), icon: "calendar", run: () => s.setView({ kind: "calendar" }) },
-    { label: tl("Ouvrir le graphe des pages"), icon: "graph", hint: tl("Ctrl Maj G"), run: () => s.setView({ kind: "graph" }) },
+    ...(s.back.length ? [{ label: tl("Revenir en arrière"), icon: "chevronRight" as IconName, hint: shortcutLabel("back"), run: s.goBack }] : []),
+    { label: tl("Aller à l'accueil"), icon: "home", hint: shortcutLabel("home"), run: () => s.setView({ kind: "home" }) },
+    { label: tl("Aller aux tâches"), icon: "tasks", hint: shortcutLabel("tasks"), run: () => s.setView({ kind: "tasks" }) },
+    { label: tl("Aller au calendrier"), icon: "calendar", hint: shortcutLabel("calendar"), run: () => s.setView({ kind: "calendar" }) },
+    { label: tl("Ouvrir le graphe des pages"), icon: "graph", hint: shortcutLabel("graph"), run: () => s.setView({ kind: "graph" }) },
     { label: tl("Ouvrir la corbeille"), icon: "trash", run: () => s.setView({ kind: "trash" }) },
     { label: dark ? tl("Passer au thème clair") : tl("Passer au thème sombre"), icon: "palette", run: () => s.setTheme(dark ? "light" : "dark") },
-    { label: s.sidebarPinned ? tl("Replier la barre latérale") : tl("Afficher la barre latérale"), icon: "panelLeft", hint: tl("Ctrl \\"), run: s.toggleSidebar },
+    { label: s.sidebarPinned ? tl("Replier la barre latérale") : tl("Afficher la barre latérale"), icon: "panelLeft", hint: shortcutLabel("sidebar"), run: s.toggleSidebar },
     { label: tl("Quoi de neuf dans Carnet"), icon: "sparkle", run: openWhatsNew },
-    { label: s.focusMode ? tl("Quitter le mode focus") : tl("Mode focus (écriture sans distraction)"), icon: "eye", hint: tl("Ctrl Maj F"), run: () => s.setFocusMode(!s.focusMode) },
+    { label: s.focusMode ? tl("Quitter le mode focus") : tl("Mode focus (écriture sans distraction)"), icon: "eye", hint: shortcutLabel("focus"), run: () => s.setFocusMode(!s.focusMode) },
     ...(s.unlocked.size > 0
       ? [{ label: tl("Reverrouiller toutes les pages"), icon: "lock" as IconName, run: () => void s.relockAll().catch(s.fail) }]
       : []),
-    { label: tl("Paramètres"), icon: "settings", hint: tl("Ctrl ,"), run: () => s.setView({ kind: "settings" }) },
+    { label: tl("Paramètres"), icon: "settings", hint: shortcutLabel("settings"), run: () => s.setView({ kind: "settings" }) },
     settings("general", tl("Apparence et démarrage"), "settings"),
     settings("sidebar", tl("Barre latérale"), "panelLeft"),
     settings("home", "Accueil", "home"),

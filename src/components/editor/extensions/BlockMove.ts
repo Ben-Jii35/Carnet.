@@ -1,4 +1,3 @@
-import { Extension } from "@tiptap/core";
 import type { EditorState, Transaction } from "@tiptap/pm/state";
 import { TextSelection } from "@tiptap/pm/state";
 
@@ -61,16 +60,3 @@ export function toggleTask(state: EditorState, dispatch?: (tr: Transaction) => v
   }
   return false;
 }
-
-/** Alt ↑ / Alt ↓ : déplacer le bloc ; Ctrl Maj D : le dupliquer ; Ctrl Entrée : cocher. */
-export const BlockMove = Extension.create({
-  name: "blockMove",
-  addKeyboardShortcuts() {
-    return {
-      "Alt-ArrowUp": () => moveBlock(this.editor.state, -1, this.editor.view.dispatch) || true,
-      "Alt-ArrowDown": () => moveBlock(this.editor.state, 1, this.editor.view.dispatch) || true,
-      "Mod-Shift-d": () => duplicateBlock(this.editor.state, this.editor.view.dispatch),
-      "Mod-Enter": () => toggleTask(this.editor.state, this.editor.view.dispatch),
-    };
-  },
-});

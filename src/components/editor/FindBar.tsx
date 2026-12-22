@@ -1,3 +1,4 @@
+import { withShortcut } from "../../stores/shortcutKeys";
 import type { Editor } from "@tiptap/core";
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "../common/Icon";
@@ -87,7 +88,7 @@ export function FindBar({ editor, withReplace, onClose, initial }: { editor: Edi
         <button className="icon-btn tiny" title={t("Suivant (Entrée)")} disabled={!count} onClick={() => editor.commands.findStep(1)}>
           <Icon name="arrowDown" size={13} />
         </button>
-        <button className={`icon-btn tiny${showReplace ? " on" : ""}`} title={t("Remplacer (Ctrl H)")} onClick={() => setShowReplace((x) => !x)}>
+        <button className={`icon-btn tiny${showReplace ? " on" : ""}`} title={withShortcut(t("Remplacer"), "replace")} onClick={() => setShowReplace((x) => !x)}>
           <Icon name="repeat" size={13} />
         </button>
         <button className="icon-btn tiny" title={t("Fermer (Échap)")} onClick={close}>

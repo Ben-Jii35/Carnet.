@@ -4,6 +4,10 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Ajouté
+
+- Raccourcis clavier personnalisables (Paramètres → Raccourcis clavier), y compris ceux de l'éditeur et le raccourci global.
+
 ## [1.0.1] — 2026-12-20
 
 ### Corrigé

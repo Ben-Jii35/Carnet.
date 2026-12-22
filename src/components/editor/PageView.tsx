@@ -1,3 +1,4 @@
+import { useShortcuts, withShortcut } from "../../stores/shortcutKeys";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import type { Editor as CoreEditor } from "@tiptap/core";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
@@ -140,33 +141,23 @@ export function PageView({ id }: { id: string }) {
     // de ses fichiers changent.
   }, [reload, id, fail, locked, isLockedPage]);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "j") {
-        e.preventDefault();
-        setAiOpen((o) => !o);
-      }
-      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && (e.key.toLowerCase() === "f" || e.key.toLowerCase() === "h")) {
-        const dbSearch = document.querySelector<HTMLInputElement>(".db-search");
-        if (dbSearch && e.key.toLowerCase() === "f") {
-          // Base de données : Ctrl F va dans la recherche rapide de la vue.
-          e.preventDefault();
-          dbSearch.focus();
-          dbSearch.select();
-          return;
-        }
-        if (!document.querySelector(".editor .ProseMirror")) return;
-        e.preventDefault();
-        setFind(e.key.toLowerCase() === "h" ? "replace" : "find");
-      }
-      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "o") {
-        e.preventDefault();
-        toggleOutline();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [toggleOutline]);
+  const openFind = (mode: "find" | "replace") => {
+    const dbSearch = document.querySelector<HTMLInputElement>(".db-search");
+    if (dbSearch && mode === "find") {
+      // Base de données : « Rechercher dans la page » va dans la recherche rapide de la vue.
+      dbSearch.focus();
+      dbSearch.select();
+      return;
+    }
+    if (!document.querySelector(".editor .ProseMirror")) return false;
+    setFind(mode);
+  };
+  useShortcuts({
+    ai: () => setAiOpen((o) => !o),
+    outline: () => toggleOutline(),
+    find: () => openFind("find"),
+    replace: () => openFind("replace"),
+  });
 
   // Activité sur une page déverrouillée : repousse le reverrouillage automatique.
   useEffect(() => {
@@ -393,7 +384,7 @@ export function PageView({ id }: { id: string }) {
     ...(page.kind === "document"
       ? [
           {
-            label: readOnly ? tl("Autoriser les modifications (Ctrl Maj L)") : tl("Lecture seule (Ctrl Maj L)"),
+            label: withShortcut(readOnly ? tl("Autoriser les modifications") : tl("Lecture seule"), "readOnly"),
             onClick: () => {
               toggleReadOnly(id);
               toast(readOnly ? tl("Modifications autorisées") : tl("Page en lecture seule"));
@@ -495,14 +486,14 @@ export function PageView({ id }: { id: string }) {
           {isDoc && (
             <button
               className={`icon-btn${outlineOpen ? " on" : ""}`}
-              title={tl("Sommaire et statistiques (Ctrl Maj O)")}
+              title={withShortcut(tl("Sommaire et statistiques"), "outline")}
               onClick={() => toggleOutline()}
             >
               <Icon name="outline" size={17} />
             </button>
           )}
           {!folder && (
-            <button className={`icon-btn${aiOpen ? " on" : ""}`} title={tl("Assistant IA (Ctrl J)")} onClick={() => setAiOpen((o) => !o)}>
+            <button className={`icon-btn${aiOpen ? " on" : ""}`} title={withShortcut(tl("Assistant IA"), "ai")} onClick={() => setAiOpen((o) => !o)}>
               <Icon name="sparkle" size={17} />
             </button>
           )}

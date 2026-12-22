@@ -32,6 +32,14 @@ test.describe("accessibilité (axe, WCAG 2.1 AA)", () => {
     await page.locator(".settings, [class*='settings']").first().waitFor();
     await audit(page, "paramètres");
   });
+  test("raccourcis clavier", async ({ page }) => {
+    await openApp(page);
+    await page.keyboard.press("Control+/");
+    await page.locator("[data-shortcut=tasks] .shortcut-key").click();
+    await page.keyboard.press("Control+n");
+    await page.getByRole("alert").waitFor();
+    await audit(page, "raccourcis");
+  });
   for (const view of ["Tâches", "Calendrier", "Graphe"]) {
     test(view, async ({ page }) => {
       await openApp(page, { pages: 30 });
