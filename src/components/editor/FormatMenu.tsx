@@ -1,3 +1,4 @@
+import { withShortcut } from "../../stores/shortcutKeys";
 import type { Editor } from "@tiptap/core";
 import { TextSelection } from "@tiptap/pm/state";
 import { useEditorState } from "@tiptap/react";
@@ -98,11 +99,11 @@ export function FormatMenu({ editor, pageId }: { editor: Editor; pageId?: string
       <div className="format-row">
         {btn(panel === "block", t("Type de bloc"), () => setPanel(panel === "block" ? null : "block"), <>{s.block} ▾</>, "fm-block")}
         <span className="fm-sep" />
-        {btn(s.bold, t("Gras (Ctrl B)"), () => ch().toggleBold().run(), <b>G</b>)}
-        {btn(s.italic, t("Italique (Ctrl I)"), () => ch().toggleItalic().run(), <i>I</i>)}
-        {btn(s.underline, t("Souligné (Ctrl U)"), () => ch().toggleUnderline().run(), <u>S</u>)}
-        {btn(s.strike, t("Barré (Ctrl Maj S)"), () => ch().toggleStrike().run(), <s>B</s>)}
-        {btn(s.code, t("Code (Ctrl E)"), () => ch().toggleCode().run(), <code>{"<>"}</code>)}
+        {btn(s.bold, withShortcut(t("Gras"), "bold"), () => ch().toggleBold().run(), <b>G</b>)}
+        {btn(s.italic, withShortcut(t("Italique"), "italic"), () => ch().toggleItalic().run(), <i>I</i>)}
+        {btn(s.underline, withShortcut(t("Souligné"), "underline"), () => ch().toggleUnderline().run(), <u>S</u>)}
+        {btn(s.strike, withShortcut(t("Barré"), "strike"), () => ch().toggleStrike().run(), <s>B</s>)}
+        {btn(s.code, withShortcut(t("Code"), "code"), () => ch().toggleCode().run(), <code>{"<>"}</code>)}
         <span className="fm-sep" />
         {btn(s.link, t("Lien"), () => void editLink(editor), t("Lien"))}
         {s.link &&

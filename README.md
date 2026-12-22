@@ -68,7 +68,7 @@ Carnet garde tout sur ton ordinateur : pas de compte, pas de cloud, pas d'abonne
 | `Ctrl Maj J` | Note du jour |
 | `Ctrl Maj F` | Mode focus |
 | `Ctrl \` | Replier la barre latérale |
-| `Ctrl /` | Tous les raccourcis |
+| `Ctrl /` | Voir et modifier les raccourcis |
 
 ## Développement
 

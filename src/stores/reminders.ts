@@ -1,5 +1,6 @@
 // Rappels : notification du système quand une tâche datée arrive à son heure,
 // ou quelques minutes avant un événement. Rien n'est envoyé hors de la machine.
+import { withShortcut } from "./shortcutKeys";
 import type { Occurrence, Task } from "../api/types";
 import { hasTime, parseLocal, timeLabel } from "../components/agenda/dates";
 import { t as tl } from "../i18n";
@@ -27,7 +28,7 @@ export function dueReminders(
     const [h, m] = opts.journalAt.split(":").map(Number);
     const d = new Date(now);
     const at = new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, m).getTime();
-    if (at > since && at <= now) out.push({ key: `j:${d.toDateString()}`, title: tl("Note du jour"), body: tl("Un moment pour écrire ta note du jour ? (Ctrl Maj J)") });
+    if (at > since && at <= now) out.push({ key: `j:${d.toDateString()}`, title: tl("Note du jour"), body: withShortcut(tl("Un moment pour écrire ta note du jour ?"), "journal") });
   }
   if (opts.tasks) {
     for (const t of tasks) {

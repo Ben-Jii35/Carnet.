@@ -33,7 +33,8 @@ import { exportVault } from "../../stores/vaultExport";
 import { openImportDialog } from "../common/ImportDialog";
 import { getJournalTemplate, setJournalTemplate } from "../../stores/journal";
 import { Confirm } from "../common/Modal";
-import { GLOBAL_SHORTCUT_LABEL } from "../../stores/globalShortcut";
+import { shortcutLabel, withShortcut } from "../../stores/shortcutKeys";
+import { ShortcutsSettings } from "./ShortcutsSettings";
 import { type LangPref, langPref, locale, setLangPref, t as tl } from "../../i18n";
 
 type Unit = "minutes" | "heures" | "jours";
@@ -174,9 +175,9 @@ const SECTIONS: Section[] = [
     label: tl("Raccourcis clavier"),
     icon: "keyboard",
     group: "Application",
-    description: tl("Les raccourcis disponibles partout dans Carnet."),
-    keywords: tl("clavier touches ctrl commande"),
-    Component: Shortcuts,
+    description: tl("Choisis tes raccourcis pour chaque action."),
+    keywords: tl("clavier touches ctrl commande personnaliser modifier raccourci global"),
+    Component: ShortcutsSettings,
   },
   {
     id: "vault",
@@ -265,16 +266,17 @@ function Writing() {
         <input type="checkbox" checked={typewriter} onChange={(e) => setTypewriter(e.target.checked)} />
         {tl("Défilement machine à écrire en mode focus")}
       </label>
-      <p className="muted small">{tl("La ligne que tu écris reste au milieu de l'écran (mode focus : Ctrl Maj F).")}</p>
+      <p className="muted small">{withShortcut(tl("La ligne que tu écris reste au milieu de l'écran en mode focus"), "focus")}.</p>
     </section>
     <section className="card">
       <h3>{tl("Capture rapide")}</h3>
       <label className="check">
         <input type="checkbox" checked={globalShortcut} onChange={(e) => setGlobalShortcut(e.target.checked)} />
-        {tl("Raccourci global")} <kbd>{GLOBAL_SHORTCUT_LABEL}</kbd>
+        {tl("Raccourci global")} <kbd>{shortcutLabel("global") ?? tl("Aucun")}</kbd>
       </label>
       <p className="muted small">
-        {tl("Depuis n'importe quelle application, fait apparaître Carnet avec la palette ouverte : tape une note, une tâche ou une page, puis Entrée. Carnet doit être lancé.")}
+        {tl("Depuis n'importe quelle application, fait apparaître Carnet avec la palette ouverte : tape une note, une tâche ou une page, puis Entrée. Carnet doit être lancé.")}{" "}
+        {tl("Le raccourci se change dans Raccourcis clavier.")}
       </p>
     </section>
     </>
@@ -440,7 +442,7 @@ function SidebarSettings() {
         </label>
         <label className="check">
           <input type="checkbox" checked={!sidebarPinned} onChange={toggleSidebar} />
-          {tl("Replier la barre (elle apparaît au survol du bord gauche)")} <kbd>{tl("Ctrl \\")}</kbd>
+          {tl("Replier la barre (elle apparaît au survol du bord gauche)")} {shortcutLabel("sidebar") && <kbd>{shortcutLabel("sidebar")}</kbd>}
         </label>
         <div className="row">
           <button className="btn small ghost" onClick={resetSidebar}>
@@ -463,56 +465,6 @@ function HomeSettings() {
           {b.label}
         </label>
       ))}
-    </section>
-  );
-}
-
-const SHORTCUTS: [string, string][] = [
-  [tl("Ctrl K"), tl("Rechercher dans le coffre")],
-  [tl("Ctrl N"), tl("Nouvelle page")],
-  [tl("Ctrl ,"), tl("Ouvrir les paramètres")],
-  [tl("Ctrl /"), tl("Afficher ces raccourcis")],
-  [tl("Ctrl \\"), tl("Afficher ou replier la barre latérale")],
-  [tl("Ctrl J"), tl("Assistant IA sur la page")],
-  [tl("Ctrl Maj O"), tl("Sommaire et statistiques de la page")],
-  [tl("Ctrl F"), tl("Rechercher dans la page")],
-  [tl("Ctrl Maj V"), tl("Coller sans mise en forme")],
-  [tl("Ctrl Maj L"), tl("Lecture seule de la page (activer / désactiver)")],
-  [tl("Ctrl H"), tl("Rechercher et remplacer dans la page")],
-  [tl("Ctrl Maj F"), tl("Mode focus (Échap pour quitter)")],
-  [tl("Ctrl [ / Ctrl ]"), tl("Page précédente / suivante (aussi Alt ← / Alt → et boutons de la souris)")],
-  [tl("Ctrl Maj J"), tl("Note du jour")],
-  [tl("Ctrl Maj G"), tl("Graphe des pages")],
-  ["← → / A / M / S / N", tl("Calendrier : période précédente / suivante, aujourd'hui, mois, semaine, nouvel événement")],
-  ["↑ ↓ / Espace / Suppr / N", tl("Tâches : parcourir, cocher, supprimer, nouvelle tâche")],
-  ["/", tl("Menu des blocs dans l'éditeur")],
-  ["@", tl("Lier une autre page ou une date (@demain, @25 déc)")],
-  [":cafe", tl("Insérer un emoji")],
-  ["↑ ↓ → ← / F2", tl("Parcourir l'arborescence des pages, renommer")],
-  [tl("Ctrl + clic"), tl("Ouvrir un lien web dans le navigateur")],
-  [tl("Alt ↑ / Alt ↓"), tl("Monter / descendre le bloc ou l'élément de liste")],
-  [tl("Ctrl Maj D"), tl("Dupliquer le bloc")],
-  [tl("Ctrl Entrée"), tl("Cocher / décocher la case")],
-  [tl("Ctrl B / Ctrl I / Ctrl U"), tl("Gras, italique, souligné")],
-  [tl("Ctrl Maj H"), tl("Surligner la sélection")],
-  [tl("Ctrl E"), tl("Code dans le texte")],
-  [tl("Ctrl Z / Ctrl Y"), tl("Annuler / rétablir (carte mentale)")],
-];
-
-function Shortcuts() {
-  return (
-    <section className="card">
-      <ul className="shortcut-list">
-        {SHORTCUTS.map(([k, l]) => (
-          <li key={k}>
-            <span>{l}</span>
-            <span className="keys">
-              {k.split(" ").map((p, i) => (p === "/" && i > 0 ? <span key={i}> / </span> : <kbd key={i}>{p}</kbd>))}
-            </span>
-          </li>
-        ))}
-      </ul>
-      <p className="muted small">{tl("Sur macOS, Ctrl correspond à ⌘.")}</p>
     </section>
   );
 }

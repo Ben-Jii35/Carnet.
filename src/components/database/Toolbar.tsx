@@ -1,3 +1,4 @@
+import { withShortcut } from "../../stores/shortcutKeys";
 import type { Database, DbView, Filter, Sort, ViewConfig } from "../../api/types";
 import { Popover, usePopover } from "../common/Popover";
 import { filterOps, groupable, TITLE } from "./logic";
@@ -107,7 +108,7 @@ export function Toolbar({
       <input
         className="db-search"
         type="search"
-        placeholder={tl("Rechercher… (Ctrl F)")}
+        placeholder={withShortcut(tl("Rechercher…"), "find")}
         aria-label={tl("Rechercher dans la base")}
         value={query}
         onChange={(e) => onQuery(e.target.value)}

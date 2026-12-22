@@ -1,3 +1,4 @@
+import { shortcutLabel } from "../../stores/shortcutKeys";
 import { useState } from "react";
 import { usePrefs } from "../../stores/prefs";
 import { useApp } from "../../stores/app";
@@ -20,7 +21,7 @@ export function ClipperSettings() {
       <section className="card">
         <h3>{t("Enregistrer une page web")}</h3>
         <p className="muted small">
-          {t("Carnet télécharge la page, garde l'article sans publicités ni menus, et range ses images dans le coffre. La page arrive dans le dossier « Pages web ». Aussi dans")} <kbd>Ctrl K</kbd> {t("→ « Enregistrer une page web ».")}
+          {t("Carnet télécharge la page, garde l'article sans publicités ni menus, et range ses images dans le coffre. La page arrive dans le dossier « Pages web ». Aussi dans")} <kbd>{shortcutLabel("search") ?? t("Rechercher")}</kbd> {t("→ « Enregistrer une page web ».")}
         </p>
         <form
           className="row"
