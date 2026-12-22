@@ -63,6 +63,9 @@
     if (i % 10 === 0) parent = p.id;
     content.set(p.id, { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: `Note ${i} sur les abeilles et le jardin.` }] }] });
   }
+  const events = [...(seed.events || [])];
+  const assign = { page: {}, task: {}, event: { ...seed.assign?.event } };
+  for (const p of pages.values()) if (seed.assign?.page?.[p.title]) assign.page[p.id] = seed.assign.page[p.title];
   const touch = (pid, patch) => {
     const p = pages.get(pid);
     if (!p) throw `page ${pid} introuvable`;
@@ -138,6 +141,18 @@
     },
     lock_status: () => ({ unlocked: [], autoLockMinutes: 10 }),
     lock_hint: () => null,
+    task_update: ({ id: tid, task }) => Object.assign(tasks.find((t) => t.id === tid), task),
+    // `seed.categories`, `seed.events`, `seed.calendars`, `seed.assign` ({ page: { titre: [ids] }, event: { id: [ids] } }).
+    categories_list: () => seed.categories || [],
+    calendars_list: () => seed.calendars || [],
+    categories_assignments: ({ itemType }) => assign[itemType],
+    item_categories_set: ({ itemType, itemId, ids }) => void (assign[itemType][itemId] = ids),
+    event_get: ({ id: eid }) => events.find((e) => e.id === eid),
+    event_create: ({ event }) => {
+      const e = { id: id(), uid: id(), recurrenceId: "", exdates: [], ...event };
+      events.push(e);
+      return e;
+    },
     // `seed.aiReplies` : réponses successives du modèle ; les requêtes reçues sont dans `__carnetAi`.
     ai_providers: () =>
       seed.aiReplies
@@ -147,7 +162,6 @@
       (window.__carnetAi ||= []).push(request);
       return seed.aiReplies.shift() ?? "";
     },
-    categories_assignments: () => ({}),
     page_property_values: () => ({}),
     clipper_status: () => false,
     "plugin:event|listen": ({ event, handler }) => {
