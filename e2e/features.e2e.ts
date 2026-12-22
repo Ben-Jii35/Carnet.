@@ -88,3 +88,25 @@ test("Paramètres → Sauvegardes : fréquence en semaines et en mois", async ({
   await expect(unit).toHaveValue("mois");
   await expect(n).toHaveValue("2");
 });
+
+test("Tâches : l'interrupteur ajoute les cases des pages, et le choix est retenu", async ({ page }) => {
+  await openApp(page, { pages: 2, checkboxes: [{ pageId: "p1", title: "App Carnet", icon: null, index: 0, text: "Relire la page", checked: false }] });
+  const openTasks = () => page.locator(".sidebar-actions").getByText("Tâches", { exact: true }).click();
+  await openTasks();
+  const toggle = page.getByRole("switch", { name: "Afficher toutes les tâches" });
+  const todo = page.locator(".segmented button").first();
+  await expect(toggle).not.toBeChecked();
+  await expect(page.getByText("Rien à faire pour l'instant.")).toBeVisible();
+  await expect(page.getByText("Relire la page")).toBeHidden();
+  await toggle.click();
+  await expect(page.getByText("Relire la page")).toBeVisible();
+  await expect(todo).toContainText("1");
+  await expect(page.getByText("Rien à faire pour l'instant.")).toBeHidden();
+  await page.reload();
+  await openTasks();
+  await expect(toggle).toBeChecked();
+  await expect(page.getByText("Relire la page")).toBeVisible();
+  await toggle.click();
+  await expect(page.getByText("Relire la page")).toBeHidden();
+  await expect(todo).toContainText("0");
+});

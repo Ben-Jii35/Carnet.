@@ -126,6 +126,7 @@
     },
     trash_list: () => ({ pages: [...pages.values()].filter((p) => p.trashedAt), files: [] }),
     tasks_list: () => tasks,
+    page_checkboxes: () => window.__CARNET_SEED__?.checkboxes ?? [],
     task_create: ({ task }) => {
       const t = { id: id(), parentId: null, position: tasks.length, createdAt: now(), updatedAt: now(), doneAt: null, ...task };
       tasks.push(t);
@@ -158,7 +159,7 @@
     "plugin:dialog|save": () => null,
     "plugin:notification|is_permission_granted": () => false,
   };
-  const LISTS = new Set("pages_list page_backlinks page_unlinked_mentions page_checkboxes page_links_all versions_list ai_models tasks_list calendars_list agenda_range categories_list page_properties_list search backup_list".split(" "));
+  const LISTS = new Set("pages_list page_backlinks page_unlinked_mentions page_links_all versions_list ai_models tasks_list calendars_list agenda_range categories_list page_properties_list search backup_list".split(" "));
   const calls = [];
   window.__carnetCalls = calls;
   window.__TAURI_INTERNALS__ = {

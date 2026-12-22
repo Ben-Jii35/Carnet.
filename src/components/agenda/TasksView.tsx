@@ -12,6 +12,9 @@ import { addDays, dueLabel, GROUP_LABELS, hasTime, nextMonday, parseQuickTask, r
 import { ContextMenu, type MenuItem } from "../common/ContextMenu";
 import { t as tl } from "../../i18n";
 
+/** Préférence locale : montrer aussi les cases à cocher des pages. */
+const SHOW_ALL_KEY = "carnet.tasks.showAll";
+
 const GROUP_ORDER: TaskGroup[] = ["overdue", "today", "tomorrow", "week", "later", "none"];
 export const PRIORITY_LABELS = [tl("Aucune"), tl("Basse"), tl("Moyenne"), tl("Haute")];
 
@@ -347,6 +350,10 @@ export function TasksView() {
   const [filter, setFilter] = useState<string | null>(null);
   const tasks = filter ? allTasks.filter((t) => (byType.task[t.id] ?? []).includes(filter)) : allTasks;
   const [tab, setTab] = useState<"todo" | "done">("todo");
+  const [showAll, setShowAll] = useState(() => localStorage.getItem(SHOW_ALL_KEY) === "1");
+  const [boxCount, setBoxCount] = useState(0);
+  // Les cases des pages n'ont pas de catégorie : elles sortent de la liste dès qu'on filtre.
+  const withBoxes = showAll && !filter;
   const [selected, setSelected] = useState<string | null>(null);
   const [, tick] = useState(0);
   const ref = useRef<HTMLDivElement>(null);
@@ -428,7 +435,7 @@ export function TasksView() {
           <h1>{tl("Tâches")}</h1>
           <div className="segmented">
             <button className={tab === "todo" ? "on" : ""} onClick={() => setTab("todo")}>
-              {tl("À faire")} <span className="count">{todo.length}</span>
+              {tl("À faire")} <span className="count">{todo.length + (withBoxes ? boxCount : 0)}</span>
             </button>
             <button className={tab === "done" ? "on" : ""} onClick={() => setTab("done")}>
               {tl("Terminées")} <span className="count">{done.length}</span>
@@ -450,7 +457,22 @@ export function TasksView() {
         {tab === "todo" ? (
           <>
             <QuickAdd autoFocus categoryId={filter ?? undefined} />
-            {groups.length === 0 && <p className="muted pad">{tl("Rien à faire pour l'instant.")}</p>}
+            {!filter && (
+              <label className="switch-row" title={tl("Ajoute les cases à cocher écrites dans tes pages")}>
+                {tl("Afficher toutes les tâches")}
+                <input
+                  type="checkbox"
+                  role="switch"
+                  className="switch"
+                  checked={showAll}
+                  onChange={(e) => {
+                    localStorage.setItem(SHOW_ALL_KEY, e.target.checked ? "1" : "0");
+                    setShowAll(e.target.checked);
+                  }}
+                />
+              </label>
+            )}
+            {groups.length === 0 && !(withBoxes && boxCount > 0) && <p className="muted pad">{tl("Rien à faire pour l'instant.")}</p>}
             {groups.map(({ g, items }) => (
               <section key={g} className="task-group">
                 <h4 className={`side-heading${g === "overdue" ? " late" : ""}`}>
@@ -471,7 +493,7 @@ export function TasksView() {
                 ))}
               </section>
             ))}
-            {!filter && <PageCheckboxes />}
+            {withBoxes && <PageCheckboxes onCount={setBoxCount} />}
           </>
         ) : (
           <>
