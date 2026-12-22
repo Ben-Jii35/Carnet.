@@ -1,6 +1,6 @@
 # Identité visuelle de Carnet.
 
-Un carnet fermé, son élastique, et le C de Carnet en Fraunces : rien de plus. Le point orange vit dans le nom.
+Le monogramme « C. » : le C de Carnet en Fraunces, suivi du point orange, sur un carré sombre arrondi. Le même point finit le nom « Carnet. ».
 
 | Fichier | Usage |
 |---|---|
@@ -12,9 +12,9 @@ Un carnet fermé, son élastique, et le C de Carnet en Fraunces : rien de plus. 
 
 | Rôle | Hex |
 |---|---|
-| Couverture / texte | `#2b2a28` |
-| Élastique / point (accent de l'app) | `#e86f3d` |
-| Papier | `#f3efe6` · tranche `#e6dfd0` |
+| Fond de l'icône / texte | `#2b2a28` |
+| Point (accent de l'app) | `#e86f3d` |
+| C (papier) | `#f3efe6` |
 | Texte sur fond sombre | `#e6e4df` |
 
 ## Typographie
@@ -32,5 +32,5 @@ rm -rf src-tauri/icons/android src-tauri/icons/ios
 ## Règles
 
 - Ne pas déformer, recolorer ni ajouter d'effet (ombre, dégradé, contour).
-- Garder une marge libre autour du logo au moins égale à la largeur de l'élastique.
+- Garder une marge libre autour du logo au moins égale à la hauteur du point.
 - Sous 24 px, utiliser l'icône seule.

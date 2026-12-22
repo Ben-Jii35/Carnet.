@@ -216,7 +216,9 @@ export type AiTask =
   | { kind: "continue" }
   | { kind: "ask"; question: string }
   | { kind: "askVault"; question: string }
-  | { kind: "mindmap" };
+  | { kind: "mindmap" }
+  /** Conversation qui peut modifier la page ; `blocks` : blocs sélectionnés, à partir de 1. */
+  | { kind: "chat"; messages: { role: "user" | "assistant"; content: string }[]; blocks: [number, number] | null };
 
 export interface AiRequest {
   task: AiTask;
