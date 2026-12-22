@@ -65,7 +65,8 @@ function fromForm(f: Form): EventInput {
   };
 }
 
-export function EventDialog({ target, onClose }: { target: EventTarget; onClose: () => void }) {
+/** `categoryId` : catégorie donnée d'office à un nouvel événement. */
+export function EventDialog({ target, categoryId, onClose }: { target: EventTarget; categoryId?: string; onClose: () => void }) {
   const { calendars, bumpEvents } = useAgenda();
   const { pages, fail, openPage, upsertPage } = useApp();
   const [event, setEvent] = useState<AgendaEvent | null>(null);
@@ -110,7 +111,10 @@ export function EventDialog({ target, onClose }: { target: EventTarget; onClose:
     try {
       const input = fromForm(form);
       if (event) await api.eventUpdate(event.id, input);
-      else await api.eventCreate(input);
+      else {
+        const created = await api.eventCreate(input);
+        if (categoryId) await api.itemCategoriesSet("event", created.id, [categoryId]);
+      }
       bumpEvents();
       onClose();
     } catch (e) {

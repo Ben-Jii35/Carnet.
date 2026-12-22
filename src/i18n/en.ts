@@ -1164,4 +1164,13 @@ export const EN: Record<string, string> = {
   "Gérer les coffres…": "Manage vaults…",
   "Changer de coffre…": "Switch vault…",
   "Au démarrage, demander quel coffre ouvrir": "On startup, ask which vault to open",
+  "{0} page": "{0} page",
+  "{0} pages": "{0} pages",
+  "{0} tâche à faire": "{0} task to do",
+  "{0} tâches à faire": "{0} tasks to do",
+  "{0} événement à venir": "{0} upcoming event",
+  "{0} événements à venir": "{0} upcoming events",
+  "Tout est fait.": "All done.",
+  "Aucun événement à venir.": "No upcoming events.",
+  "Passés": "Past",
 };

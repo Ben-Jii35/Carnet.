@@ -4,6 +4,10 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Amélioré
+
+- Pages de catégorie redessinées : pages en cartes, tâches et événements côte à côte, ajout direct dans la catégorie.
+
 ## [1.0.1] — 2026-12-20
 
 ### Corrigé
