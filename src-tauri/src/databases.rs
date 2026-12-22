@@ -291,6 +291,53 @@ pub fn set_value(conn: &Connection, page_id: &str, property_id: &str, value: &Va
     set_value_tx(conn, page_id, property_id, value)
 }
 
+/// Définit une propriété pour plusieurs lignes d'un coup : toutes, ou aucune en cas d'erreur.
+pub fn set_values(conn: &mut Connection, property_id: &str, values: &HashMap<String, Value>) -> Result<()> {
+    let tx = conn.transaction()?;
+    for (page_id, value) in values {
+        set_value(&tx, page_id, property_id, value)?;
+    }
+    tx.commit()?;
+    Ok(())
+}
+
+/// Remet une propriété telle qu'elle était (supprimée, ou changée de type), avec ses valeurs.
+/// Même identifiant : vues et formules la retrouvent. Les lignes disparues depuis sont ignorées.
+pub fn restore_property(conn: &mut Connection, p: &Property, values: &HashMap<String, Value>) -> Result<()> {
+    check_db(conn, &p.database_id)?;
+    if !PROPERTY_TYPES.contains(&p.kind.as_str()) {
+        return Err(AppError::Invalid(format!("Type de propriété inconnu : {}", p.kind)));
+    }
+    let tx = conn.transaction()?;
+    tx.execute(
+        "INSERT INTO db_properties (id, database_id, name, type, options, position) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+         ON CONFLICT(id) DO UPDATE SET name = excluded.name, type = excluded.type, options = excluded.options",
+        params![p.id, p.database_id, p.name, p.kind, p.options.to_string(), p.position],
+    )?;
+    tx.execute("DELETE FROM db_values WHERE property_id = ?1", [&p.id])?;
+    for (page_id, value) in values.iter().filter(|(_, v)| !v.is_null()) {
+        tx.execute(
+            "INSERT INTO db_values (page_id, property_id, value) SELECT id, ?2, ?3 FROM pages WHERE id = ?1 AND parent_id = ?4",
+            params![page_id, p.id, value.to_string(), p.database_id],
+        )?;
+    }
+    tx.commit()?;
+    Ok(())
+}
+
+/// Remet une vue supprimée, avec le même identifiant.
+pub fn restore_view(conn: &Connection, v: &View) -> Result<()> {
+    check_db(conn, &v.database_id)?;
+    if !VIEW_TYPES.contains(&v.kind.as_str()) {
+        return Err(AppError::Invalid(format!("Type de vue inconnu : {}", v.kind)));
+    }
+    conn.execute(
+        "INSERT OR IGNORE INTO db_views (id, database_id, name, type, config, position) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+        params![v.id, v.database_id, v.name, v.kind, v.config.to_string(), v.position],
+    )?;
+    Ok(())
+}
+
 /// Valeurs d'une page si c'est une ligne de base (pour l'afficher en tête de page).
 pub fn row_of(conn: &Connection, page_id: &str) -> Result<Option<(Vec<Property>, Row)>> {
     let page = pages::get(conn, page_id)?;

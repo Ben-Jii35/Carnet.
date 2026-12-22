@@ -1,5 +1,5 @@
 import { InlinePageIcon, PageIcon } from "../common/PageIcon";
-import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { fileUrl } from "../../api";
 import type { Database, DbView, Property, PropertyType, Row, ViewConfig } from "../../api/types";
 import { useApp } from "../../stores/app";
@@ -9,7 +9,10 @@ import { Icon } from "../common/Icon";
 import { Popover, usePopover } from "../common/Popover";
 import { Cell } from "./Cells";
 import { groupRows, moveKey, orderGroups, scalar, TITLE, TYPE_LABELS, type Group } from "./logic";
+import { isTyping } from "./history";
 import { PropertyMenu } from "./PropertyMenu";
+import { SelectionBar } from "./SelectionBar";
+import { toggleRow } from "./selection";
 import { computeTotal, TOTAL_LABELS, totalKinds, type TotalKind } from "./totals";
 import { locale, plural, t as tl } from "../../i18n";
 
@@ -20,6 +23,9 @@ export interface ViewProps {
   titles: Map<string, string>;
   visible: Property[];
   setValue: (row: Row, prop: Property, value: unknown) => void;
+  /** Change une propriété pour plusieurs lignes (identifiant de page → valeur). */
+  setValues: (prop: Property, values: Record<string, unknown>) => void;
+  trashRows: (rows: Row[]) => void;
   saveConfig: (config: ViewConfig) => void;
   saveProperty: (p: Property) => void;
   deleteProperty: (id: string) => void;
@@ -63,7 +69,64 @@ function RowTitle({ row, onRename }: { row: Row; onRename: (t: string) => void }
   );
 }
 
-function HeaderCell({ p, props }: { p: Property; props: ViewProps }) {
+const MIN_WIDTH = 60;
+/** Colonne ajoutée après un premier réglage des largeurs. */
+const DEFAULT_WIDTH = 160;
+
+/** Bord droit d'un en-tête : glisser ou flèches pour la largeur, double-clic pour revenir à l'automatique. */
+function ColumnResizer({ name, width, onDrag, onCommit, onReset }: {
+  name: string;
+  width: number | undefined;
+  /** Appelé au début du geste ; renvoie la fonction qui décale la largeur de `dx` pixels. */
+  onDrag: () => (dx: number) => void;
+  onCommit: () => void;
+  onReset: () => void;
+}) {
+  const start = (e: ReactPointerEvent<HTMLElement>) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const el = e.currentTarget;
+    const x = e.clientX;
+    let resize: ((dx: number) => void) | null = null;
+    el.setPointerCapture(e.pointerId);
+    const move = (ev: PointerEvent) => {
+      if (!resize && Math.abs(ev.clientX - x) < 3) return; // un simple clic ne fige pas les largeurs
+      resize ??= onDrag();
+      resize(ev.clientX - x);
+    };
+    const end = () => {
+      el.removeEventListener("pointermove", move);
+      el.removeEventListener("pointerup", end);
+      el.removeEventListener("pointercancel", end);
+      if (resize) onCommit();
+    };
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerup", end);
+    el.addEventListener("pointercancel", end);
+  };
+  return (
+    <span
+      className="col-resizer"
+      role="separator"
+      aria-orientation="vertical"
+      aria-label={tl("Largeur de {0}", name)}
+      aria-valuenow={width ?? DEFAULT_WIDTH}
+      aria-valuemin={MIN_WIDTH}
+      tabIndex={0}
+      title={tl("Glisser pour changer la largeur, double-clic pour la largeur automatique")}
+      onPointerDown={start}
+      onDoubleClick={onReset}
+      onKeyDown={(e) => {
+        if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+        e.preventDefault();
+        onDrag()(e.key === "ArrowRight" ? 16 : -16);
+        onCommit();
+      }}
+    />
+  );
+}
+
+function HeaderCell({ p, props, style, resizer }: { p: Property; props: ViewProps; style?: CSSProperties; resizer: ReactNode }) {
   const pop = usePopover();
   const button = useRef<HTMLButtonElement>(null);
   const isNew = props.newProperty === p.id;
@@ -74,7 +137,8 @@ function HeaderCell({ p, props }: { p: Property; props: ViewProps }) {
     props.onPropertyOpened();
   }, [isNew]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <th>
+    <th data-col={p.id} style={style}>
+      {resizer}
       <button ref={button} className="th-btn" onClick={pop.open} title={TYPE_LABELS[p.type]}>
         {p.name}
       </button>
@@ -96,13 +160,28 @@ function HeaderCell({ p, props }: { p: Property; props: ViewProps }) {
   );
 }
 
-function TableBody({ rows, props }: { rows: Row[]; props: ViewProps }) {
+interface Selection {
+  ids: ReadonlySet<string>;
+  toggle: (id: string, range: boolean) => void;
+}
+
+function TableBody({ rows, props, selection }: { rows: Row[]; props: ViewProps; selection: Selection }) {
   return (
     <>
       {rows.map((r) => (
-        <tr key={r.page.id}>
+        <tr key={r.page.id} className={selection.ids.has(r.page.id) ? "selected" : undefined}>
           <td className="title-cell">
-            <RowTitle row={r} onRename={(t) => props.renameRow(r, t)} />
+            <div className="title-line">
+              <input
+                type="checkbox"
+                className="row-check"
+                aria-label={tl("Sélectionner {0}", displayTitle(r.page))}
+                checked={selection.ids.has(r.page.id)}
+                onMouseDown={(e) => e.shiftKey && e.preventDefault()} // pas de texte surligné
+                onChange={(e) => selection.toggle(r.page.id, (e.nativeEvent as MouseEvent).shiftKey)}
+              />
+              <RowTitle row={r} onRename={(t) => props.renameRow(r, t)} />
+            </div>
           </td>
           {props.visible.map((p) => (
             <td key={p.id} className={`cell-${p.type}`}>
@@ -194,42 +273,124 @@ function TotalCell({ p, props }: { p: Property; props: ViewProps }) {
 
 export function TableView(props: ViewProps) {
   const groups: Group[] = props.view.config.groupBy ? groupRows(props.db, props.rows, props.view.config.groupBy) : [{ key: "*", label: "", rows: props.rows }];
+  const { config } = props.view;
+
+  // Largeurs : automatiques tant qu'aucune n'est réglée. Au premier geste, on fige celles affichées.
+  const table = useRef<HTMLTableElement>(null);
+  const [live, setLive] = useState<Record<string, number> | null>(null);
+  const latest = useRef<Record<string, number> | null>(null);
+  const widths = live ?? config.widths;
+  const widthOf = (id: string) => widths?.[id] ?? DEFAULT_WIDTH;
+  const resizer = (id: string, name: string) => (
+    <ColumnResizer
+      name={name}
+      width={widths?.[id]}
+      onDrag={() => {
+        const shown = [...table.current!.querySelectorAll<HTMLElement>("th[data-col]")].map((th) => [th.dataset.col!, Math.round(th.getBoundingClientRect().width)]);
+        const base: Record<string, number> = { ...config.widths, ...Object.fromEntries(shown) };
+        return (dx) => {
+          latest.current = { ...base, [id]: Math.max(MIN_WIDTH, Math.round(base[id] + dx)) };
+          setLive(latest.current);
+        };
+      }}
+      onCommit={() => {
+        if (latest.current) props.saveConfig({ ...config, widths: latest.current });
+        latest.current = null;
+        setLive(null);
+      }}
+      onReset={() => config.widths && props.saveConfig({ ...config, widths: undefined })}
+    />
+  );
+  const cellStyle = (id: string): CSSProperties | undefined => (widths ? { width: widthOf(id) } : undefined);
+  const total = [TITLE, ...props.visible.map((p) => p.id)].reduce((sum, id) => sum + widthOf(id), 0);
+
+  // Sélection : seules les lignes affichées comptent (un filtre peut en cacher).
+  const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
+  const anchor = useRef<string | null>(null);
+  const order = [...new Set(groups.flatMap((g) => g.rows.map((r) => r.page.id)))];
+  const selected = props.rows.filter((r) => checked.has(r.page.id));
+  const selection: Selection = {
+    ids: checked,
+    toggle: (id, range) => {
+      setChecked(toggleRow(new Set(selected.map((r) => r.page.id)), order, id, anchor.current, range));
+      anchor.current = id;
+    },
+  };
+  const clear = () => setChecked(new Set());
+  const trash = () => {
+    clear();
+    props.trashRows(selected);
+  };
+  const keys = useRef<(e: KeyboardEvent) => void>(() => {});
+  keys.current = (e) => {
+    if (!selected.length || e.defaultPrevented || isTyping(e.target) || document.querySelector(".modal, .popover, .menu")) return;
+    if (e.key === "Escape") clear();
+    else if (e.key === "Delete") trash();
+  };
+  useEffect(() => {
+    // En capture : un panneau que la même touche ferme est encore là, et garde la priorité.
+    const onKey = (e: KeyboardEvent) => keys.current(e);
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, []);
+
   return (
-    <div className="db-table-wrap">
-      <table className="db-table">
-        <thead>
-          <tr>
-            <th className="title-cell">{tl("Nom")}</th>
-            {props.visible.map((p) => (
-              <HeaderCell key={p.id} p={p} props={props} />
+    <div className="db-table-area">
+      <div className="db-table-wrap">
+        <table ref={table} className={`db-table${widths ? " sized" : ""}${selected.length ? " selecting" : ""}`} style={widths && { width: total + 36 }}>
+          <thead>
+            <tr>
+              <th className="title-cell" data-col={TITLE} style={cellStyle(TITLE)}>
+                {resizer(TITLE, tl("Nom"))}
+                <div className="title-line">
+                  <input
+                    type="checkbox"
+                    className="row-check"
+                    aria-label={tl("Tout sélectionner")}
+                    disabled={!props.rows.length}
+                    checked={props.rows.length > 0 && selected.length === props.rows.length}
+                    ref={(el) => {
+                      if (el) el.indeterminate = selected.length > 0 && selected.length < props.rows.length;
+                    }}
+                    onChange={() => setChecked(selected.length === props.rows.length ? new Set() : new Set(order))}
+                  />
+                  {tl("Nom")}
+                </div>
+              </th>
+              {props.visible.map((p) => (
+                <HeaderCell key={p.id} p={p} props={props} style={cellStyle(p.id)} resizer={resizer(p.id, p.name)} />
+              ))}
+              <AddProperty onAdd={props.addProperty} />
+            </tr>
+          </thead>
+          <tbody>
+            {groups.map((g) => (
+              <GroupRows key={g.key} g={g} props={props} selection={selection} grouped={groups.length > 1 || g.key !== "*"} />
             ))}
-            <AddProperty onAdd={props.addProperty} />
-          </tr>
-        </thead>
-        <tbody>
-          {groups.map((g) => (
-            <GroupRows key={g.key} g={g} props={props} grouped={groups.length > 1 || g.key !== "*"} />
-          ))}
-        </tbody>
-        <tfoot>
-          <tr>
-            <td className="title-cell muted small">{plural(props.rows.length, "{0} ligne", "{0} lignes")}</td>
-            {props.visible.map((p) => (
-              <TotalCell key={p.id} p={p} props={props} />
-            ))}
-            <td />
-          </tr>
-        </tfoot>
-      </table>
-      <button className="db-add-row" onClick={() => props.addRow()}>
-        {tl("+ Nouvelle ligne")}
-      </button>
+          </tbody>
+          <tfoot>
+            <tr>
+              <td className="title-cell muted small">{plural(props.rows.length, "{0} ligne", "{0} lignes")}</td>
+              {props.visible.map((p) => (
+                <TotalCell key={p.id} p={p} props={props} />
+              ))}
+              <td />
+            </tr>
+          </tfoot>
+        </table>
+        <button className="db-add-row" onClick={() => props.addRow()}>
+          {tl("+ Nouvelle ligne")}
+        </button>
+      </div>
+      {selected.length > 0 && (
+        <SelectionBar db={props.db} rows={selected} titles={props.titles} onValues={props.setValues} onPropertyChange={props.saveProperty} onTrash={trash} onClear={clear} />
+      )}
     </div>
   );
 }
 
-function GroupRows({ g, props, grouped }: { g: Group; props: ViewProps; grouped: boolean }) {
-  if (!grouped) return <TableBody rows={g.rows} props={props} />;
+function GroupRows({ g, props, selection, grouped }: { g: Group; props: ViewProps; selection: Selection; grouped: boolean }) {
+  if (!grouped) return <TableBody rows={g.rows} props={props} selection={selection} />;
   if (!g.rows.length && g.key === "") return null;
   return (
     <>
@@ -239,7 +400,7 @@ function GroupRows({ g, props, grouped }: { g: Group; props: ViewProps; grouped:
           <span className="muted small"> {g.rows.length}</span>
         </td>
       </tr>
-      <TableBody rows={g.rows} props={props} />
+      <TableBody rows={g.rows} props={props} selection={selection} />
       {props.visible.some((p) => chosenTotal(props, p)) && (
         <tr className="subtotal-row">
           <td className="title-cell muted small">{tl("Sous-total")}</td>

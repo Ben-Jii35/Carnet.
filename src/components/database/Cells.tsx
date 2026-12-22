@@ -27,6 +27,8 @@ interface CellProps {
   onChange: (value: unknown) => void;
   onPropertyChange: (p: Property) => void;
   compact?: boolean;
+  /** Texte d'une cellule sans valeur (« Vide » par défaut). */
+  emptyLabel?: string;
 }
 
 /** Affiche et édite la valeur d'une propriété pour une ligne. */
@@ -124,16 +126,16 @@ export function Cell(props: CellProps) {
           {raw.replace(/^https?:\/\//, "")}
         </a>
       ) : (
-        text || <span className="placeholder">{props.compact ? "" : t("Vide")}</span>
+        text || <span className="placeholder">{props.compact ? "" : (props.emptyLabel ?? t("Vide"))}</span>
       )}
     </span>
   );
 }
 
-function CellChips({ prop, row, titles }: CellProps) {
+function CellChips({ prop, row, titles, emptyLabel }: CellProps) {
   const raw = row.values[prop.id];
   const ids = Array.isArray(raw) ? raw : raw ? [raw] : [];
-  if (!ids.length) return <span className="placeholder">{t("Vide")}</span>;
+  if (!ids.length) return <span className="placeholder">{emptyLabel ?? t("Vide")}</span>;
   if (prop.type === "relation")
     return (
       <span className="chips">
@@ -232,22 +234,23 @@ function RelationPicker({ prop, row, onChange }: CellProps) {
 }
 
 /** Enregistre une valeur et met à jour l'état local sans tout recharger. */
-export async function saveValue(db: Database, setDb: (d: Database) => void, row: Row, prop: Property, value: unknown) {
-  const next: Database = {
-    ...db,
-    rows: db.rows.map((r) => {
+export async function saveValue(setDb: (f: (d: Database) => Database) => void, row: Row, prop: Property, value: unknown) {
+  const old = row.values[prop.id];
+  const withValue = (d: Database, value: unknown): Database => ({
+    ...d,
+    rows: d.rows.map((r) => {
       if (r.page.id !== row.page.id) return r;
       const values = { ...r.values };
       if (value === null || value === undefined) delete values[prop.id];
       else values[prop.id] = value;
       return { ...r, values };
     }),
-  };
-  setDb(next);
+  });
+  setDb((d) => withValue(d, value));
   try {
     await api.dbSetValue(row.page.id, prop.id, value);
   } catch (e) {
-    setDb(db);
+    setDb((d) => withValue(d, old));
     useApp.getState().fail(e);
   }
 }
