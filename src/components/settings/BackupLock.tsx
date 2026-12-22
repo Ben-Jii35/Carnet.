@@ -106,17 +106,27 @@ function SetPassword({ change, onClose }: { change: boolean; onClose: () => void
 }
 
 /** Restauration : confirmation, et mot de passe si l'archive vient d'ailleurs ou d'avant un changement. */
-export function RestoreDialog({ locked, onRestore, onClose }: { locked: boolean; onRestore: (password?: string) => Promise<void>; onClose: () => void }) {
+export function RestoreDialog({
+  locked,
+  onRestore,
+  onPickPage,
+  onClose,
+}: {
+  locked: boolean;
+  onRestore: (password?: string) => Promise<void>;
+  /** Ouvre la sauvegarde pour n'y prendre qu'une page. */
+  onPickPage: (password?: string) => Promise<void>;
+  onClose: () => void;
+}) {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
+  const run = async (action: (password?: string) => Promise<void>) => {
     setBusy(true);
     setError(null);
     try {
-      await onRestore(locked ? password : undefined);
+      await action(locked ? password : undefined);
       onClose();
     } catch (err) {
       setError(errorMessage(err));
@@ -127,7 +137,13 @@ export function RestoreDialog({ locked, onRestore, onClose }: { locked: boolean;
 
   return (
     <Modal title={t("Restaurer cette sauvegarde ?")} onClose={busy ? () => {} : onClose}>
-      <form className="form" onSubmit={submit}>
+      <form
+        className="form"
+        onSubmit={(e: FormEvent) => {
+          e.preventDefault();
+          void run(onRestore);
+        }}
+      >
         <p className="muted">
           {t("Le contenu actuel du coffre (pages et fichiers) sera remplacé par celui de la sauvegarde. Une sauvegarde de sécurité de l'état actuel est créée juste avant.")}
         </p>
@@ -138,12 +154,15 @@ export function RestoreDialog({ locked, onRestore, onClose }: { locked: boolean;
           </label>
         )}
         {error && <p className="lock-error">{error}</p>}
-        <div className="row end">
+        <div className="row end wrap">
           <button type="button" className="btn ghost" onClick={onClose} disabled={busy}>
             {t("Annuler")}
           </button>
+          <button type="button" className="btn" onClick={() => void run(onPickPage)} disabled={busy || (locked && !password)}>
+            {t("Récupérer une seule page…")}
+          </button>
           <button type="submit" className="btn primary" autoFocus={!locked} disabled={busy || (locked && !password)}>
-            {busy ? t("Restauration…") : t("Restaurer")}
+            {busy ? t("Restauration…") : t("Tout restaurer")}
           </button>
         </div>
       </form>

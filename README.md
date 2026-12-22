@@ -44,7 +44,7 @@ Carnet garde tout sur ton ordinateur : pas de compte, pas de cloud, pas d'abonne
 
 **Garder la main**
 - **Pages verrouillées**, chiffrées sur le disque (Argon2id + XChaCha20-Poly1305). Le titre et l'icône restent visibles, et les sauvegardes faites avant le verrouillage gardent la version en clair.
-- **Sauvegardes** automatiques, de toutes les heures à tous les X mois, avec une alerte si l'une échoue et, au choix, un mot de passe pour les copies gardées ailleurs.
+- **Sauvegardes** automatiques, de toutes les heures à tous les X mois, avec une alerte si l'une échoue et, au choix, un mot de passe pour les copies gardées ailleurs. Une page perdue se récupère seule, sans restaurer tout le coffre.
 - **Import** Notion, Obsidian, Markdown, CSV ; **export** Markdown, HTML, PDF, CSV, et le coffre entier (pages, bases, dessins).
 - **[Web clipper](clipper/README.md)** pour Firefox, Chrome, Edge et Brave : l'article part droit dans Carnet, sans passer par internet.
 - **Tout au clavier** avec `Ctrl K`, raccourcis personnalisables, thème sombre, interface en français ou en anglais.

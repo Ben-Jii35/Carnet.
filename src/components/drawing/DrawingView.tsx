@@ -5,7 +5,7 @@ import { lang } from "../../i18n";
 import { api, fileUrl } from "../../api";
 import { importFile } from "../../api/importer";
 import { useApp } from "../../stores/app";
-import { schedule } from "../editor/autosave";
+import { scheduleDoc } from "../editor/autosave";
 
 // Polices servies par l'application (voir vite.config.ts) : aucun accès réseau.
 (window as unknown as { EXCALIDRAW_ASSET_PATH: string }).EXCALIDRAW_ASSET_PATH = `${window.location.origin}/excalidraw/`;
@@ -112,17 +112,18 @@ export default function DrawingView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pageId]);
 
-  const save = useCallback(async () => {
-    const a = apiRef.current;
-    if (!a) return;
+  // Lu tout de suite : au moment d'un nouvel essai, le dessin peut être fermé.
+  const read = useCallback(async () => {
+    const a = apiRef.current!;
     await Promise.all(uploading.current.values());
     const elements = a.getSceneElements() as AnyObj[];
     const used = new Set(elements.map((e) => e.fileId).filter(Boolean) as string[]);
     const files: Record<string, StoredFile> = {};
     for (const id of used) if (stored.current[id]) files[id] = stored.current[id];
     const doc: DrawingScene = { elements: elements.map((e) => ({ ...e })), appState: pickAppState(a.getAppState()), files };
-    await api.pageSaveContent(pageId, doc);
-  }, [pageId]);
+    return doc;
+  }, []);
+  const save = useCallback((delay: number) => scheduleDoc(pageId, read, (doc) => api.pageSaveContent(pageId, doc), delay), [pageId, read]);
 
   const onChange = useCallback(
     (elements: readonly AnyObj[], _appState: AnyObj, files: AnyObj) => {
@@ -132,7 +133,7 @@ export default function DrawingView({
         const job = importFile(dataUrlToFile(f.dataURL, "dessin"))
           .then((info) => {
             stored.current[id] = { vaultFileId: info.id, mimeType: f.mimeType ?? info.mime, created: f.created };
-            schedule(pageId, () => save().catch(fail), 300);
+            save(300);
           })
           .catch(fail)
           .finally(() => uploading.current.delete(id));
@@ -141,7 +142,7 @@ export default function DrawingView({
       const v = getSceneVersion(elements as never);
       if (v === lastVersion.current) return;
       lastVersion.current = v;
-      schedule(pageId, () => save().catch(fail), 700);
+      save(700);
     },
     [pageId, save, fail],
   );

@@ -470,6 +470,41 @@ pub fn backup_needs_password(state: St, path: String) -> Result<bool> {
     state.with_vault(|v| crate::backup_lock::needs_password(&PathBuf::from(path), v.config.backup_lock.as_ref()))
 }
 
+/// Ouvre une sauvegarde et liste les pages à y récupérer. [`backup_pages_close`] la referme.
+#[tauri::command(async)]
+pub fn backup_pages_open(state: St, path: String, password: Option<String>) -> Result<Vec<crate::backup_pages::BackupPage>> {
+    state.with_vault(|v| {
+        let mut slot = state.open_backup.lock().map_err(|_| AppError::Invalid("verrou".into()))?;
+        // L'ancienne d'abord : fermée après, elle effacerait le dossier de la nouvelle.
+        slot.take();
+        let b = crate::backup_pages::OpenBackup::open(v, &PathBuf::from(path), password.as_deref())?;
+        let list = b.list(v)?;
+        *slot = Some(b);
+        Ok(list)
+    })
+}
+
+fn with_open_backup<T>(state: &St, f: impl FnOnce(&crate::backup_pages::OpenBackup) -> Result<T>) -> Result<T> {
+    let slot = state.open_backup.lock().map_err(|_| AppError::Invalid("verrou".into()))?;
+    f(slot.as_ref().ok_or_else(|| AppError::Invalid("Sauvegarde fermée".into()))?)
+}
+
+#[tauri::command(async)]
+pub fn backup_page_content(state: St, id: String) -> Result<PageContent> {
+    with_open_backup(&state, |b| b.content(&id))
+}
+
+#[tauri::command(async)]
+pub fn backup_page_restore(state: St, id: String) -> Result<PageMeta> {
+    state.with_vault(|v| with_open_backup(&state, |b| b.restore(v, &id)))
+}
+
+#[tauri::command(async)]
+pub fn backup_pages_close(state: St) -> Result<()> {
+    state.open_backup.lock().map_err(|_| AppError::Invalid("verrou".into()))?.take();
+    Ok(())
+}
+
 #[tauri::command(async)]
 pub fn backup_restore(state: St, path: String, password: Option<String>) -> Result<VaultInfo> {
     let mut guard = state.vault.lock().map_err(|_| AppError::Invalid("verrou".into()))?;

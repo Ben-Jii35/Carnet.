@@ -133,7 +133,9 @@
       return { ...pages.get(id) };
     },
     page_get_content: ({ id }) => ({ pageId: id, format: "tiptap-json", data: content.get(id) ?? emptyDoc("document") }),
+    // `__carnetDiskFull` : le disque refuse les écritures.
     page_save_content: ({ id, doc }) => {
+      if (window.__carnetDiskFull) throw "Disque plein";
       content.set(id, doc);
       touch(id, {});
     },
@@ -174,6 +176,20 @@
       return current;
     },
     backup_needs_password: ({ path }) => path.includes("ailleurs"),
+    backup_pages_open: ({ path, password }) => {
+      if (path.includes("ailleurs") && password !== "cheval pile agrafe") throw "Mot de passe incorrect";
+      return [
+        { id: "b1", title: "Recette perdue", icon: null, kind: "document", parents: ["Cuisine"], updatedAt: now(), state: "missing" },
+        { id: "b2", title: "Courses", icon: null, kind: "mindmap", parents: [], updatedAt: now(), state: "changed" },
+      ];
+    },
+    backup_page_content: ({ id: pid }) => ({
+      pageId: pid,
+      format: "",
+      data: pid === "b2" ? { root: { id: "root", text: "Courses", children: [{ id: "x", text: "Lait", children: [] }] } } : { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Trois œufs" }] }] },
+    }),
+    backup_page_restore: () => create(null, "Recette perdue"),
+    backup_pages_close: () => null,
     backup_restore: ({ path, password }) => {
       if (path.includes("ailleurs") && password !== "cheval pile agrafe") throw "Mot de passe incorrect";
       return current;

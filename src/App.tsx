@@ -11,6 +11,7 @@ import { findJournal } from "./components/home/format";
 import { CategoryView } from "./components/categories/CategoryView";
 import { Icon } from "./components/common/Icon";
 import { BackupAlert } from "./components/common/BackupAlert";
+import { SaveAlert } from "./components/common/SaveAlert";
 import { PromptHost } from "./components/common/prompt";
 import { MoveHost } from "./components/common/MoveDialog";
 import { WhatsNewHost } from "./components/common/WhatsNew";
@@ -44,6 +45,7 @@ function Toasts() {
   const dismiss = useApp((s) => s.dismissToast);
   return (
     <div className="toasts" aria-live="polite">
+      <SaveAlert />
       <BackupAlert />
       {toasts.map((t) => (
         <div key={t.id} className={`toast ${t.tone}`}>
@@ -69,6 +71,19 @@ function Toasts() {
 /** En dessous, la barre latérale se replie d'elle-même (même seuil que dans `app.css`). */
 const NARROW = "(max-width: 900px)";
 
+/**
+ * Fenêtre rétrécie : le bord gauche peut arriver sous une souris immobile, ce qui n'est pas une
+ * demande d'ouvrir la barre. `still` reste vrai jusqu'au prochain vrai mouvement.
+ */
+const pointer = { x: 0, y: 0, still: false };
+window.addEventListener(
+  "mousemove",
+  (e) => {
+    if (e.clientX !== pointer.x || e.clientY !== pointer.y) Object.assign(pointer, { x: e.clientX, y: e.clientY, still: false });
+  },
+  true,
+);
+
 export default function App() {
   const { ready, vault, view, searchOpen, init, setSearchOpen, createPage, sidebarPinned, sidebarPeek, toggleSidebar, setSidebarPeek, focusMode } =
     useApp();
@@ -76,7 +91,10 @@ export default function App() {
   const today = useToday();
   useEffect(() => {
     const q = window.matchMedia(NARROW);
-    const sync = () => useApp.getState().setNarrow(q.matches);
+    const sync = () => {
+      pointer.still = q.matches;
+      useApp.getState().setNarrow(q.matches);
+    };
     sync();
     q.addEventListener("change", sync);
     return () => q.removeEventListener("change", sync);
@@ -187,8 +205,7 @@ export default function App() {
           )}
           {!sidebarPinned && !focusMode && (
             <>
-              {/* Un vrai mouvement : la zone peut apparaître sous une souris immobile (fenêtre rétrécie). */}
-              <div className="sidebar-hotzone" onMouseMove={(e) => (e.movementX || e.movementY) && setSidebarPeek(true)} />
+              <div className="sidebar-hotzone" onMouseEnter={() => !pointer.still && setSidebarPeek(true)} onMouseMove={() => !pointer.still && setSidebarPeek(true)} />
               <button className="sidebar-open" title={withShortcut(tl("Afficher la barre latérale"), "sidebar")} onClick={toggleSidebar}>
                 <Icon name="panelLeft" size={16} />
               </button>

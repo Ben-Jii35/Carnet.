@@ -15,6 +15,8 @@ pub struct AppState {
     /// Date de la dernière sauvegarde (ms epoch). Horloge réelle et non `Instant`, qui
     /// s'arrête pendant la veille. `None` : pas encore lue sur le disque.
     pub last_backup: Mutex<Option<i64>>,
+    /// Sauvegarde ouverte pour y récupérer une page. À verrouiller après `vault`.
+    pub open_backup: Mutex<Option<crate::backup_pages::OpenBackup>>,
     /// Requêtes d'IA en cours, annulables.
     pub ai_runs: Mutex<std::collections::HashMap<String, tokio::sync::oneshot::Sender<()>>>,
     /// Serveur local qui reçoit les pages de l'extension web clipper.
@@ -29,6 +31,7 @@ impl AppState {
             config: Mutex::new(config),
             config_path,
             last_backup: Mutex::new(None),
+            open_backup: Mutex::new(None),
             ai_runs: Mutex::new(Default::default()),
             clip_server: Default::default(),
         }

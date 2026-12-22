@@ -4,7 +4,7 @@ import { openUrl, revealItemInDir } from "@tauri-apps/plugin-opener";
 import { getVersion } from "@tauri-apps/api/app";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { api } from "../../api";
-import type { BackupEntry, BackupSettings, CleanupReport, Theme } from "../../api/types";
+import type { BackupEntry, BackupPage, BackupSettings, CleanupReport, Theme } from "../../api/types";
 import { useApp, type SettingsTab } from "../../stores/app";
 import { useAgenda } from "../../stores/agenda";
 import {
@@ -38,6 +38,7 @@ import { BackupLock, RestoreDialog } from "./BackupLock";
 import { ClipperSettings } from "./ClipperSettings";
 import { CategoriesSettings } from "../categories/CategoriesSettings";
 import { flushAll } from "../editor/autosave";
+import { BackupPagesDialog } from "./BackupPages";
 import { exportVault } from "../../stores/vaultExport";
 import { openImportDialog } from "../common/ImportDialog";
 import { getJournalTemplate, setJournalTemplate } from "../../stores/journal";
@@ -847,6 +848,7 @@ function BackupSection() {
   const [unit, setUnit] = useState<BackupUnit>(() => bestUnit(s?.intervalMinutes ?? 0));
   const [list, setList] = useState<BackupEntry[]>([]);
   const [busy, setBusy] = useState(false);
+  const [backupPages, setBackupPages] = useState<BackupPage[] | null>(null);
   const [restoreTarget, setRestoreTarget] = useState<{ path: string; locked: boolean } | null>(null);
 
   const load = useCallback(() => api.backupList().then(setList).catch(fail), [fail]);
@@ -892,6 +894,12 @@ function BackupSection() {
     const v = await api.backupRestore(restoreTarget.path, password);
     await setVault(v);
     toast(tl("Sauvegarde restaurée. L'état précédent a été sauvegardé juste avant."));
+  };
+
+  const pickPage = async (password?: string) => {
+    if (!restoreTarget) return;
+    await flushAll();
+    setBackupPages(await api.backupPagesOpen(restoreTarget.path, password));
   };
 
   const pickArchive = async () => {
@@ -1003,7 +1011,8 @@ function BackupSection() {
           ))}
         </ul>
       )}
-      {restoreTarget && <RestoreDialog locked={restoreTarget.locked} onRestore={restore} onClose={() => setRestoreTarget(null)} />}
+      {restoreTarget && <RestoreDialog locked={restoreTarget.locked} onRestore={restore} onPickPage={pickPage} onClose={() => setRestoreTarget(null)} />}
+      {backupPages && <BackupPagesDialog pages={backupPages} onClose={() => setBackupPages(null)} />}
     </section>
   );
 }

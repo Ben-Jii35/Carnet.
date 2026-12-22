@@ -1,10 +1,12 @@
-//! Tests V13 : images gardées pour l'historique, une seule date d'une série modifiée, export du coffre.
+//! Tests V13 : une page récupérée d'une sauvegarde, images gardées pour l'historique, une seule date d'une série modifiée, export du coffre.
 
 use carnet_lib::agenda::{self, EventInput};
 use carnet_lib::categories::{self, ItemType};
 use carnet_lib::crypto::KdfParams;
 use carnet_lib::markdown::{self, ExportEntry};
-use carnet_lib::{files, locked, pages, trash, vault::Vault, versions};
+use carnet_lib::backup_lock::Protection;
+use carnet_lib::backup_pages::{OpenBackup, PageState};
+use carnet_lib::{backup, databases, files, locked, pages, trash, vault::Vault, versions};
 use serde_json::json;
 use tempfile::TempDir;
 
@@ -121,4 +123,52 @@ fn export_writes_tables_and_drawings_as_they_are() {
     assert!(read("Notes/Page.md").starts_with("![x](../assets/"));
     assert_eq!(read("Notes/Base.csv"), link);
     assert_eq!(read("Dessin.svg"), "<svg/>");
+}
+
+#[test]
+fn one_page_comes_back_from_a_backup() {
+    let (_d, mut v) = new_vault();
+    let folder = pages::create(&v.conn, None, "Voyages", "folder").unwrap().id;
+    let lost = pages::create(&v.conn, Some(&folder), "Rome", "document").unwrap().id;
+    let img = files::import_bytes(&v, "carte.png", b"carte").unwrap();
+    let path = files::file_path(&v.files_dir(), &img);
+    pages::save_content(&mut v.conn, &lost, &with_image(&img.id)).unwrap();
+    pages::set_icon(&v.conn, &lost, Some("🏛")).unwrap();
+    let kept = pages::create(&v.conn, None, "Courses", "document").unwrap().id;
+    pages::save_content(&mut v.conn, &kept, &with_image("aucune")).unwrap();
+    let secret = pages::create(&v.conn, None, "Secret", "document").unwrap().id;
+    locked::enable(&mut v, &secret, "cheval pile agrafe", None, FAST).unwrap();
+    databases::create(&mut v.conn, None, "Livres").unwrap();
+    // Archive protégée, dont la clé n'est plus dans le coffre.
+    v.config.backup_lock = Some(Protection::new("agrafe pile cheval", FAST).unwrap());
+    let archive = std::path::PathBuf::from(backup::create(&v).unwrap().path);
+    v.config.backup_lock = None;
+
+    // La page et son image sont effacées pour de bon ; l'autre change.
+    pages::trash(&v.conn, &lost).unwrap();
+    trash::empty(&mut v).unwrap();
+    assert!(!path.exists());
+    pages::save_content(&mut v.conn, &kept, &blank()).unwrap();
+
+    assert!(OpenBackup::open(&v, &archive, None).is_err());
+    assert!(!v.root.join(".backup-pages").exists());
+    let b = OpenBackup::open(&v, &archive, Some("agrafe pile cheval")).unwrap();
+    let mut list: Vec<_> = b.list(&v).unwrap().into_iter().map(|p| (p.title, p.parents, p.state)).collect();
+    list.sort_by(|a, b| a.0.cmp(&b.0));
+    assert_eq!(list, [("Courses".into(), vec![], PageState::Changed), ("Rome".into(), vec!["Voyages".to_string()], PageState::Missing)]);
+    assert_eq!(b.content(&lost).unwrap().data, with_image(&img.id));
+    assert!(b.content(&secret).is_err());
+
+    let back = b.restore(&mut v, &lost).unwrap();
+    assert_eq!((back.title.as_str(), back.icon.as_deref(), back.parent_id.as_deref()), ("Rome", Some("🏛"), Some(folder.as_str())));
+    assert_eq!(std::fs::read(&path).unwrap(), b"carte");
+    assert_eq!(files::ref_count(&v.conn, &img.id).unwrap(), 1);
+
+    // Une page encore là n'est pas remplacée.
+    let copy = b.restore(&mut v, &kept).unwrap();
+    assert_eq!(copy.title, "Courses (récupérée)");
+    assert_eq!(pages::get_content(&v.conn, &kept).unwrap().data, blank());
+
+    drop(b);
+    assert!(!v.root.join(".backup-pages").exists());
 }

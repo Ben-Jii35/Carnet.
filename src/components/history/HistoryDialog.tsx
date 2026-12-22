@@ -1,16 +1,12 @@
-import { generateHTML, type JSONContent } from "@tiptap/core";
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { api } from "../../api";
 import type { PageMeta, VersionMeta } from "../../api/types";
 import { useApp } from "../../stores/app";
 import { Icon } from "../common/Icon";
-import { buildExtensions } from "../editor/extensions";
 import { flush } from "../editor/autosave";
 import { relativeTime } from "../home/format";
-import type { DrawingScene } from "../drawing/DrawingView";
+import { ContentPreview } from "./ContentPreview";
 import { locale, t } from "../../i18n";
-
-const DrawingPreview = lazy(() => import("../drawing/DrawingPreview"));
 
 const fmt = (ms: number) =>
   new Date(ms).toLocaleString(locale(), { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -22,7 +18,6 @@ export function HistoryDialog({ page, onClose, onRestored }: { page: PageMeta; o
   const [sel, setSel] = useState<number | null>(null);
   const [preview, setPreview] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
-  const extensions = useMemo(() => buildExtensions(), []);
 
   useEffect(() => {
     flush(page.id)
@@ -49,15 +44,6 @@ export function HistoryDialog({ page, onClose, onRestored }: { page: PageMeta; o
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
-
-  const html = useMemo(() => {
-    if (page.kind !== "document" || !preview) return null;
-    try {
-      return generateHTML(preview as JSONContent, extensions);
-    } catch {
-      return null;
-    }
-  }, [preview, page.kind, extensions]);
 
   const restore = async () => {
     if (sel === null) return;
@@ -105,16 +91,7 @@ export function HistoryDialog({ page, onClose, onRestored }: { page: PageMeta; o
             ))}
           </nav>
           <div className="history-preview">
-            {html ? (
-              <div className="editor readonly" dangerouslySetInnerHTML={{ __html: html }} />
-            ) : page.kind === "drawing" && preview ? (
-              <Suspense fallback={<p className="muted">{t("Chargement…")}</p>}>
-                <DrawingPreview scene={preview as Partial<DrawingScene>} />
-              </Suspense>
-            ) : (
-              list &&
-              list.length > 0 && <p className="muted">{page.kind === "document" ? t("Chargement…") : t("Aperçu indisponible pour ce type de page : restaure la version pour la voir.")}</p>
-            )}
+            {preview !== null ? <ContentPreview kind={page.kind} data={preview} /> : !!list?.length && <p className="muted">{t("Chargement…")}</p>}
           </div>
         </div>
         <footer className="row end">

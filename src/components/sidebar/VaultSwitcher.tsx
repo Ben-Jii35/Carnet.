@@ -2,6 +2,7 @@ import { withShortcut } from "../../stores/shortcutKeys";
 import { open } from "@tauri-apps/plugin-dialog";
 import { useState } from "react";
 import { api } from "../../api";
+import { flushAll } from "../editor/autosave";
 import { useApp } from "../../stores/app";
 import { ContextMenu, type MenuItem } from "../common/ContextMenu";
 import { Icon } from "../common/Icon";
@@ -13,7 +14,12 @@ export function VaultSwitcher() {
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   if (!vault) return null;
 
-  const switchTo = (path: string) => api.vaultOpen(path).then(setVault).catch(fail);
+  const switchTo = (path: string) =>
+    // Les dernières frappes d'abord : après, elles viseraient l'autre coffre.
+    flushAll()
+      .then(() => api.vaultOpen(path))
+      .then(setVault)
+      .catch(fail);
 
   const items: MenuItem[] = [
     ...config.vaults
