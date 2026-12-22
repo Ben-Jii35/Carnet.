@@ -4,6 +4,10 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Modifié
+
+- L'éditeur affiché par les installateurs et les logithèques est maintenant **DBSoft**.
+
 ### Ajouté
 
 - Raccourcis clavier personnalisables (Paramètres → Raccourcis clavier), y compris ceux de l'éditeur et le raccourci global.

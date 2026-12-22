@@ -2,7 +2,7 @@
 name = "carnet"
 version = "1.0.1"
 description = "Carnet. — notes, dessins et cartes mentales, 100 % local"
-authors = ["Ben-J"]
+authors = ["DBSoft"]
 license = "MIT"
 repository = "https://github.com/Ben-Jii35/Carnet."
 edition = "2021"
