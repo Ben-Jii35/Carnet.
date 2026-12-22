@@ -155,6 +155,8 @@ export interface ViewConfig {
   groupBy?: string | null;
   dateProperty?: string | null;
   hidden?: string[];
+  /** Ordre des colonnes du kanban, par propriété de regroupement (clés de `Group`). */
+  columnOrder?: Record<string, string[]>;
 }
 
 export interface DbView {

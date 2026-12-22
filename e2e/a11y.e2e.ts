@@ -20,6 +20,15 @@ test.describe("accessibilité (axe, WCAG 2.1 AA)", () => {
     await page.locator(".ProseMirror").waitFor();
     await audit(page, "page");
   });
+  test("kanban", async ({ page }) => {
+    await openApp(page);
+    await page.getByTitle("Modèles et import").click();
+    await page.getByRole("menuitem", { name: "Base de données" }).click();
+    await page.getByTitle("Ajouter une vue").click();
+    await page.getByRole("menuitem", { name: "Vue Kanban" }).click();
+    await page.locator(".board").waitFor();
+    await audit(page, "kanban");
+  });
   test("palette", async ({ page }) => {
     await openApp(page, { pages: 30 });
     await page.keyboard.press("Control+k");

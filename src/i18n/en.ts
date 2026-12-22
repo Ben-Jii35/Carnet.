@@ -1197,4 +1197,10 @@ export const EN: Record<string, string> = {
   "Retirer des modèles": "Remove from templates",
   "et": "and",
   "Crée tes modèles et retrouve-les avec un aperçu dans « Depuis un modèle ». Variables {{date}}, {{heure}}, {{semaine}} remplies à la création. Choix d'icône avec recherche.": "Create your own templates and find them with a preview under “From a template”. {{date}}, {{heure}}, {{semaine}} variables filled in on creation. Icon picker with search.",
+  "Déplacer à gauche": "Move left",
+  "Déplacer à droite": "Move right",
+  "Déplacer la colonne": "Move column",
+  "Glisser pour déplacer la colonne": "Drag to move the column",
+  "Utiliser toute la largeur": "Use full width",
+  "Revenir à la largeur normale": "Back to normal width",
 };
