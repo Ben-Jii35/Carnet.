@@ -11,10 +11,20 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 - Verrouillage : le long texte explicatif est retiré de la fenêtre.
 - Indice du mot de passe : il peut maintenant partager des mots avec le mot de passe. Seul un indice qui le contient en entier est refusé, y compris quand on change de mot de passe.
 
+### Ajouté
+
+- Menu « / » : un aperçu montre le bloc choisi, tel qu'il apparaîtra dans la page.
+
 ### Amélioré
 
 - Barre latérale : plus de flèche devant une page qui n'a pas de sous-page.
 - Les boutons « … » et « + » de la barre latérale sont bien plus visibles, et restent affichés sur la page ouverte.
+- Menu « / » : des icônes au trait, dans le même style que les autres menus.
+
+### Corrigé
+
+- Menu « / » : « Sous-page » manquait dans la liste.
+- Menu « / » : une souris immobile ne change plus le bloc choisi au clavier.
 
 ## [1.2.0] — 2026-12-22
 
