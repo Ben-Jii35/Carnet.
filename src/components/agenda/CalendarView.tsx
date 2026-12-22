@@ -1,6 +1,6 @@
 import { ColorDots } from "../common/ColorDots";
 import { open, save } from "@tauri-apps/plugin-dialog";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type PointerEvent } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type PointerEvent } from "react";
 import { api } from "../../api";
 import type { Calendar, Occurrence, Task } from "../../api/types";
 import { useAgenda } from "../../stores/agenda";
@@ -26,6 +26,7 @@ import {
   WEEKDAYS_SHORT,
   weekLabel,
 } from "./dates";
+import { isLong, lanesOn, layoutBars, onDay, type Bar } from "./bars";
 import { EventDialog, type EventTarget } from "./EventDialog";
 import { reschedule } from "./reschedule";
 import { TaskCheck, TaskDetail } from "./TasksView";
@@ -63,9 +64,6 @@ function itemsFor(occs: Occurrence[], tasks: Task[]): Item[] {
   return out;
 }
 
-/** L'élément touche-t-il ce jour ? (fin exclusive) */
-const onDay = (it: Item, day: Date) => it.start < addDays(day, 1) && it.end > day && !(it.end.getTime() === day.getTime());
-
 function startDrag(e: DragEvent, it: Item) {
   e.dataTransfer.setData(DRAG, JSON.stringify(it.task ? { task: it.task.id } : { event: it.occ!.eventId, start: it.occ!.start }));
   e.dataTransfer.effectAllowed = "move";
@@ -75,6 +73,25 @@ const draggable = (it: Item) => !!it.task || (!!it.occ && !it.occ.readOnly);
 
 /** Heure courte pour la vue mois : « 10h », « 14h30 ». */
 const shortTime = (d: Date) => `${d.getHours()}h${d.getMinutes() ? String(d.getMinutes()).padStart(2, "0") : ""}`;
+
+/** Un élément du calendrier s'ouvre au clic, ou au clavier avec Entrée ou Espace. */
+const opens = (it: Item, onOpen: (it: Item) => void) => ({
+  role: "button",
+  tabIndex: 0,
+  onKeyDown: (e: KeyboardEvent) => {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    e.preventDefault();
+    onOpen(it);
+  },
+});
+
+/** Ce que lit un lecteur d'écran : titre, jour et heures. */
+const spoken = (it: Item) => {
+  const day = dayLabel(it.start);
+  const last = it.allDay ? addDays(it.end, -1) : it.end;
+  const until = sameDay(it.start, last) ? "" : ` – ${dayLabel(last)}`;
+  return [it.task?.title ?? it.occ!.title, `${day}${until}`, it.allDay ? "" : it.task ? timeLabel(it.start) : `${timeLabel(it.start)} – ${timeLabel(it.end)}`].filter(Boolean).join(", ");
+};
 
 function Chip({ it, onOpen, compact }: { it: Item; onOpen: (it: Item) => void; compact?: boolean }) {
   if (it.task) {
@@ -90,7 +107,7 @@ function Chip({ it, onOpen, compact }: { it: Item; onOpen: (it: Item) => void; c
         title={it.task.title}
       >
         <TaskCheck task={it.task} />
-        <span className="cal-chip-title">
+        <span className="cal-chip-title" aria-label={spoken(it)} {...opens(it, onOpen)}>
           {!it.allDay && !compact && <span className="cal-time">{shortTime(it.start)} </span>}
           {it.task.title}
         </span>
@@ -109,6 +126,8 @@ function Chip({ it, onOpen, compact }: { it: Item; onOpen: (it: Item) => void; c
         onOpen(it);
       }}
       title={`${o.title}${o.location ? ` — ${o.location}` : ""}`}
+      aria-label={spoken(it)}
+      {...opens(it, onOpen)}
     >
       {!o.allDay && <span className="cal-dot" />}
       <span className="cal-chip-title">
@@ -117,6 +136,28 @@ function Chip({ it, onOpen, compact }: { it: Item; onOpen: (it: Item) => void; c
       </span>
     </div>
   );
+}
+
+/** Événements de plusieurs jours : une seule barre par semaine, posée sur les cases. */
+function Bars({ bars, days, onOpen }: { bars: Bar<Item>[]; days: number; onOpen: (it: Item) => void }) {
+  return bars.map((b) => {
+    const o = b.item.occ!;
+    return (
+      <div
+        key={b.item.key}
+        className={`cal-bar${b.starts ? " starts" : ""}${b.ends ? " ends" : ""}`}
+        style={{ ["--cal" as string]: o.color, ["--lane" as string]: b.lane, ["--from" as string]: b.from / days, ["--span" as string]: b.span / days }}
+        draggable={draggable(b.item)}
+        onDragStart={(e) => startDrag(e, b.item)}
+        onClick={() => onOpen(b.item)}
+        title={`${o.title}${o.location ? ` — ${o.location}` : ""}`}
+        aria-label={spoken(b.item)}
+        {...opens(b.item, onOpen)}
+      >
+        {o.title}
+      </div>
+    );
+  });
 }
 
 function MonthView(props: {
@@ -140,53 +181,81 @@ function MonthView(props: {
     for (const p of pages) if (p.trashedAt === null && p.kind === "document") m.set(p.title, p.id);
     return m;
   }, [pages]);
+  /** Jour sous la souris : la barre d'un long événement cache les cases, on se fie à la position. */
+  const dayAt = (e: DragEvent<HTMLElement>, week: Date[]) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    return week[Math.max(0, Math.min(6, Math.floor(((e.clientX - r.left) / r.width) * 7)))];
+  };
   return (
     <div className="cal-month">
-      {WEEKDAYS_SHORT.map((w) => (
-        <div key={w} className="cal-weekday">
-          {w}
-        </div>
-      ))}
-      {days.map((d) => {
-        const key = toDateStr(d);
-        const dayItems = items
-          .filter((it) => onDay(it, d))
-          .sort((a, b) => Number(b.allDay) - Number(a.allDay) || a.start.getTime() - b.start.getTime());
-        const extra = dayItems.length - MAX;
+      <div className="cal-weekdays">
+        {WEEKDAYS_SHORT.map((w) => (
+          <div key={w} className="cal-weekday">
+            {w}
+          </div>
+        ))}
+      </div>
+      {[0, 1, 2, 3, 4, 5].map((n) => {
+        const week = days.slice(n * 7, n * 7 + 7);
+        const bars = layoutBars(items, week);
+        const cells = week.map((d) =>
+          items
+            .filter((it) => !isLong(it) && onDay(it, d))
+            .sort((a, b) => Number(b.allDay) - Number(a.allDay) || a.start.getTime() - b.start.getTime()),
+        );
+        // Une case trop pleine garde sa dernière ligne pour « N de plus » : la barre de cette ligne s'efface.
+        const full = cells.some((c, i) => lanesOn(bars, i) + c.length > MAX);
+        const shown = bars.filter((b) => b.lane < (full ? MAX - 1 : MAX));
         return (
           <div
-            key={key}
-            className={`cal-cell${d.getMonth() !== anchor.getMonth() ? " other" : ""}${sameDay(d, today) ? " today" : ""}${over === key ? " drop" : ""}`}
-            onDoubleClick={() => onNew(d)}
+            key={toDateStr(week[0])}
+            className="cal-month-week"
             onDragOver={(e) => {
               if (!e.dataTransfer.types.includes(DRAG)) return;
               e.preventDefault();
-              setOver(key);
+              setOver(toDateStr(dayAt(e, week)));
             }}
             onDragLeave={() => setOver(null)}
             onDrop={(e) => {
               setOver(null);
-              onDrop(e, d, null);
+              onDrop(e, dayAt(e, week), null);
             }}
           >
-            <button className="cal-daynum" title={dayLabel(d)} onClick={() => onShowWeek(d)}>
-              {d.getDate()}
-            </button>
-            {journalTitles(d).some((x) => journals.has(x)) && (
-              <button className="cal-journal" title={tl("Ouvrir la note du jour")} onClick={() => openPage(journalTitles(d).map((x) => journals.get(x)).find(Boolean)!)}>
-                <Icon name="pen" size={12} />
-              </button>
-            )}
-            <div className="cal-cell-items">
-              {dayItems.slice(0, extra > 0 ? MAX - 1 : MAX).map((it) => (
-                <Chip key={it.key} it={it} onOpen={onOpen} />
-              ))}
-              {extra > 0 && (
-                <button className="cal-more" onClick={() => onShowWeek(d)}>
-                  {extra + 1} {tl("de plus")}
-                </button>
-              )}
-            </div>
+            {week.map((d, i) => {
+              const key = toDateStr(d);
+              const lanes = lanesOn(shown, i);
+              const total = lanesOn(bars, i) + cells[i].length;
+              const visible = cells[i].slice(0, Math.max(0, (total > MAX ? MAX - 1 : MAX) - lanes));
+              const covers = (b: Bar<Item>) => b.from <= i && i < b.from + b.span;
+              const hidden = cells[i].length - visible.length + bars.filter(covers).length - shown.filter(covers).length;
+              return (
+                <div
+                  key={key}
+                  className={`cal-cell${d.getMonth() !== anchor.getMonth() ? " other" : ""}${sameDay(d, today) ? " today" : ""}${over === key ? " drop" : ""}`}
+                  onDoubleClick={() => onNew(d)}
+                >
+                  <button className="cal-daynum" title={dayLabel(d)} onClick={() => onShowWeek(d)}>
+                    {d.getDate()}
+                  </button>
+                  {journalTitles(d).some((x) => journals.has(x)) && (
+                    <button className="cal-journal" title={tl("Ouvrir la note du jour")} onClick={() => openPage(journalTitles(d).map((x) => journals.get(x)).find(Boolean)!)}>
+                      <Icon name="pen" size={12} />
+                    </button>
+                  )}
+                  <div className="cal-cell-items" style={{ ["--lanes" as string]: lanes }}>
+                    {visible.map((it) => (
+                      <Chip key={it.key} it={it} onOpen={onOpen} />
+                    ))}
+                    {hidden > 0 && (
+                      <button className="cal-more" onClick={() => onShowWeek(d)}>
+                        {hidden} {tl("de plus")}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+            <Bars bars={shown} days={7} onOpen={onOpen} />
           </div>
         );
       })}
@@ -224,6 +293,10 @@ function WeekView(props: {
     return Math.max(0, Math.min(23 * 60 + 45, Math.floor(m / 15) * 15));
   };
 
+  // Un seul jour affiché : chaque événement y tient déjà sur une ligne.
+  const allDay = items.filter((it) => it.allDay);
+  const bars = single ? [] : layoutBars(allDay, days);
+
   return (
     <div className="cal-week" style={{ ["--days" as string]: days.length }}>
       <div className="cal-week-head">
@@ -244,21 +317,34 @@ function WeekView(props: {
       </div>
       <div className="cal-week-allday">
         <div className="cal-gutter small muted">{tl("journée")}</div>
-        {days.map((d) => (
+        {days.map((d, i) => (
           <div
             key={d.toISOString()}
             className="cal-allday-cell"
+            style={{ ["--lanes" as string]: lanesOn(bars, i) }}
             onDoubleClick={() => onNewAt(d, true)}
             onDragOver={(e) => e.dataTransfer.types.includes(DRAG) && e.preventDefault()}
             onDrop={(e) => onDrop(e, d, null)}
           >
-            {items
-              .filter((it) => it.allDay && onDay(it, d))
+            {allDay
+              .filter((it) => (single || !isLong(it)) && onDay(it, d))
               .map((it) => (
                 <Chip key={it.key} it={it} onOpen={onOpen} compact />
               ))}
           </div>
         ))}
+        {bars.length > 0 && (
+          <div
+            className="cal-allday-bars"
+            onDragOver={(e) => e.dataTransfer.types.includes(DRAG) && e.preventDefault()}
+            onDrop={(e) => {
+              const r = e.currentTarget.getBoundingClientRect();
+              onDrop(e, days[Math.max(0, Math.min(6, Math.floor(((e.clientX - r.left) / r.width) * 7)))], null);
+            }}
+          >
+            <Bars bars={bars} days={7} onOpen={onOpen} />
+          </div>
+        )}
       </div>
       <div className="cal-week-scroll" ref={scroller}>
         <div className="cal-week-grid" style={{ height: 24 * HOUR_PX }}>
@@ -316,7 +402,7 @@ function WeekView(props: {
                       title={o ? `${o.title}${o.location ? ` — ${o.location}` : ""}` : it.task!.title}
                     >
                       {it.task && <TaskCheck task={it.task} />}
-                      <span className="cal-block-title">{o ? o.title : it.task!.title}</span>
+                      <span className="cal-block-title" aria-label={spoken(it)} {...opens(it, onOpen)}>{o ? o.title : it.task!.title}</span>
                       {h > 30 && (
                         <span className="cal-block-time">
                           {timeLabel(it.start)}
@@ -361,7 +447,7 @@ function WeekView(props: {
   );
 }
 
-function CalendarsPanel({ showTasks, setShowTasks }: { showTasks: boolean; setShowTasks: (v: boolean) => void }) {
+function CalendarsPanel({ open: shown, showTasks, setShowTasks }: { open: boolean; showTasks: boolean; setShowTasks: (v: boolean) => void }) {
   const { calendars, loadCalendars, loadTasks, bumpEvents } = useAgenda();
   const { fail, toast } = useApp();
   const [menu, setMenu] = useState<{ x: number; y: number; cal: Calendar } | null>(null);
@@ -454,7 +540,7 @@ function CalendarsPanel({ showTasks, setShowTasks }: { showTasks: boolean; setSh
   ];
 
   return (
-    <aside className="cal-side">
+    <aside id="cal-side" className={`cal-side${shown ? " open" : ""}`}>
       <h4 className="side-heading">{tl("Calendriers")}</h4>
       {calendars.map((c) => (
         <div key={c.id}>
@@ -540,6 +626,8 @@ export function CalendarView() {
   const [anchor, setAnchor] = useState(() => startOfDay(new Date()));
   const [occs, setOccs] = useState<Occurrence[]>([]);
   const [dialog, setDialog] = useState<EventTarget | null>(null);
+  // Fenêtre étroite : la liste des calendriers s'ouvre par-dessus, avec un bouton.
+  const [sideOpen, setSideOpen] = useState(false);
   const [taskOpen, setTaskOpen] = useState<string | null>(null);
   const [showTasks, setShowTasksState] = useState(() => localStorage.getItem("carnet.calTasks") !== "0");
   const setShowTasks = (v: boolean) => {
@@ -595,13 +683,14 @@ export function CalendarView() {
 
   // Clavier : ← → pour changer de période, A pour aujourd'hui, M / S / J pour le mois, la semaine ou le jour, N pour un événement.
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
+    const onKey = (e: globalThis.KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
       const t = e.target as HTMLElement | null;
       if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
       if (document.querySelector(".modal-backdrop, .menu")) return;
       const k = e.key.toLowerCase();
-      if (e.key === "ArrowLeft") move(-1);
+      if (e.key === "Escape" && sideOpen) setSideOpen(false);
+      else if (e.key === "ArrowLeft") move(-1);
       else if (e.key === "ArrowRight") move(1);
       else if (k === "a") setAnchor(startOfDay(new Date()));
       else if (k === "m") setMode("month");
@@ -675,7 +764,7 @@ export function CalendarView() {
         </nav>
       </header>
       <div className="cal-layout">
-        <div className="cal-main">
+        <div className="cal-main" onPointerDown={(e) => sideOpen && !(e.target as HTMLElement).closest(".cal-side-toggle") && setSideOpen(false)}>
           <div className="cal-toolbar">
             <div className="row">
               <button className="btn small" title={tl("Aujourd'hui (A)")} onClick={() => setAnchor(startOfDay(new Date()))}>
@@ -690,6 +779,9 @@ export function CalendarView() {
               <h2 className="cal-title">{mode === "day" ? `${dayLabel(anchor)} ${anchor.getFullYear()}` : mode === "week" ? weekLabel(startOfWeek(anchor)) : monthLabel(anchor.getFullYear(), anchor.getMonth())}</h2>
             </div>
             <div className="row">
+              <button className={`btn small cal-side-toggle${sideOpen ? " on" : ""}`} aria-expanded={sideOpen} aria-controls="cal-side" onClick={() => setSideOpen(!sideOpen)}>
+                {tl("Calendriers")}
+              </button>
               <div className="segmented">
                 <button className={mode === "month" ? "on" : ""} title={tl("Mois (M)")} onClick={() => setMode("month")}>
                   {tl("Mois")}
@@ -747,7 +839,7 @@ export function CalendarView() {
             />
           )}
         </div>
-        <CalendarsPanel showTasks={showTasks} setShowTasks={setShowTasks} />
+        <CalendarsPanel open={sideOpen} showTasks={showTasks} setShowTasks={setShowTasks} />
       </div>
       {dialog && <EventDialog target={dialog} onClose={() => setDialog(null)} />}
       {openTask && <TaskDetail task={openTask} onClose={() => setTaskOpen(null)} />}

@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { openApp } from "./helpers";
 
@@ -111,4 +112,82 @@ test("export du coffre : base en CSV, dessin en SVG", async ({ page }) => {
   const files = await page.evaluate(() => (window as unknown as { __carnetExport: { path: string; content: string }[] }).__carnetExport);
   expect(files.find((f) => f.path.endsWith(".csv"))?.content).toContain("Ligne 1");
   expect(files.find((f) => f.path.endsWith(".svg"))?.content).toContain("<svg");
+});
+
+test("enregistrement raté : dit, gardé, puis réessayé", async ({ page }) => {
+  await openApp(page, { pages: 3 });
+  const disk = (full: boolean) => page.evaluate((f) => void ((window as unknown as { __carnetDiskFull: boolean }).__carnetDiskFull = f), full);
+  const open = () => page.locator(".sidebar .tree-row").first().click();
+  const leave = async () => {
+    await page.locator(".sidebar").getByRole("button", { name: "Accueil" }).click();
+    await expect(page.locator(".editor .ProseMirror")).toHaveCount(0);
+  };
+  await open();
+  await disk(true);
+  await page.locator(".editor .ProseMirror").click();
+  await page.keyboard.type("texte important");
+  const alert = page.getByRole("alert");
+  await expect(alert).toContainText("Disque plein");
+  await expect(page.locator(".save-indicator")).toHaveText("Non enregistré");
+  await page.screenshot({ path: "test-results/enregistrement-rate.png" });
+  // Changer de page ne perd pas le texte.
+  await leave();
+  await open();
+  await expect(page.locator(".editor .ProseMirror")).toContainText("texte important");
+  await disk(false);
+  await alert.getByRole("button", { name: "Réessayer" }).click();
+  await expect(alert).toHaveCount(0);
+  await expect(page.locator(".save-indicator")).toHaveText("Enregistré");
+  await leave();
+  await open();
+  await expect(page.locator(".editor .ProseMirror")).toContainText("texte important");
+});
+
+test("sauvegarde : récupérer une seule page", async ({ page }) => {
+  await openApp(page, { archive: "/ailleurs/carnet.carnet" });
+  await page.keyboard.press("Control+,");
+  await page.locator(".settings-nav").getByRole("button", { name: "Coffre et sauvegardes" }).click();
+  await page.getByRole("button", { name: "Restaurer depuis un fichier…" }).click();
+  const dialog = page.locator(".modal");
+  await dialog.locator("input[type=password]").fill("faux");
+  await dialog.getByRole("button", { name: "Récupérer une seule page…" }).click();
+  await expect(dialog.locator(".lock-error")).toHaveText("Mot de passe incorrect");
+  await dialog.locator("input[type=password]").fill("cheval pile agrafe");
+  await dialog.getByRole("button", { name: "Récupérer une seule page…" }).click();
+  await dialog.getByText("Courses").click();
+  await expect(dialog.locator(".history-preview")).toContainText("Lait");
+  await dialog.getByRole("searchbox").fill("recette");
+  await dialog.getByText("Recette perdue").click();
+  await expect(dialog.locator(".history-preview")).toContainText("Trois œufs");
+  await page.screenshot({ path: "test-results/recuperer-page.png" });
+  await dialog.getByRole("button", { name: "Récupérer cette page" }).click();
+  await expect(page.locator(".toast")).toContainText("Page récupérée");
+  await expect(page.locator(".sidebar")).toContainText("Recette perdue");
+});
+
+test("calendrier : une barre par long événement, au clavier et en fenêtre étroite", async ({ page }) => {
+  const long = (id: string, title: string, start: string, end: string) => event({ id, uid: id, title, start, end, allDay: true, rrule: null });
+  const short = (id: string) => event({ id, uid: id, title: `Rendez-vous ${id}`, start: "2026-12-23T10:00:00", end: "2026-12-23T11:00:00", rrule: null });
+  await openCalendar(page, [long("v", "Vacances en Bretagne", "2026-12-23", "2026-12-31"), long("s", "Salon", "2026-12-22", "2026-12-25"), short("a"), short("b")], "m");
+  const bars = page.locator(".cal-bar");
+  await expect(bars.filter({ hasText: "Vacances" })).toHaveCount(2); // coupée par la fin de semaine
+  await expect(bars.filter({ hasText: "Salon" })).toHaveCount(1);
+  const cell = page.locator(".cal-cell", { hasText: /^23/ });
+  await expect(cell).toContainText("2 de plus");
+  await page.screenshot({ path: "test-results/barres.png" });
+  expect((await new AxeBuilder({ page }).include(".cal-main").analyze()).violations.map((v) => v.id)).toEqual([]);
+  await bars.filter({ hasText: "Salon" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".modal #ev-start")).toHaveValue("2026-12-22");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("s");
+  await expect(bars).toHaveCount(2);
+  await page.screenshot({ path: "test-results/barres-semaine.png" });
+  await page.setViewportSize({ width: 720, height: 700 });
+  await expect(page.locator(".cal-side")).toBeHidden();
+  await page.getByRole("button", { name: "Calendriers", exact: true }).click();
+  await expect(page.locator(".cal-side")).toBeVisible();
+  await page.screenshot({ path: "test-results/calendriers-etroit.png" });
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".cal-side")).toBeHidden();
 });

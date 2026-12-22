@@ -11,7 +11,7 @@ import { ContextMenu, type MenuItem } from "../common/ContextMenu";
 import { DatabaseView } from "../database/DatabaseView";
 import { RowProperties } from "../database/RowProperties";
 import { Icon, kindIcon } from "../common/Icon";
-import { flush, schedule } from "./autosave";
+import { flush, schedule, unsavedDoc } from "./autosave";
 import { openContent, registerTitle } from "./livePages";
 import { useAi } from "../../stores/ai";
 import { Editor } from "./Editor";
@@ -135,7 +135,12 @@ export function PageView({ id }: { id: string }) {
     setContent(null);
     setTitle(useApp.getState().pages.find((p) => p.id === id)?.title ?? "");
     if (locked) return;
-    const opening = openContent(id, () => api.pageGetContent(id));
+    const opening = openContent(id, async () => {
+      const c = await api.pageGetContent(id);
+      // Dernières frappes que le coffre n'a pas encore acceptées : elles passent avant.
+      const mine = unsavedDoc(id);
+      return mine === undefined ? c : { ...c, data: mine as typeof c.data };
+    });
     opening.content
       .then((c) => {
         if (!alive) return;
@@ -209,7 +214,7 @@ export function PageView({ id }: { id: string }) {
     const clean = t.replace(/\n/g, " ");
     setTitle(clean);
     upsertPage({ ...page, title: clean });
-    schedule(`title:${id}`, () => api.pageRename(id, clean).then(() => {}).catch(fail), 400);
+    schedule(`title:${id}`, () => api.pageRename(id, clean), 400);
   };
 
   onTitleRef.current = onTitle;

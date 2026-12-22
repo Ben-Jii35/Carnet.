@@ -15,7 +15,7 @@ import { openLightbox } from "../common/lightbox";
 import { linkWikiRefs } from "../../stores/importLinks";
 import { Icon } from "../common/Icon";
 import { askText } from "../common/prompt";
-import { flush, schedule } from "./autosave";
+import { flush, scheduleDoc } from "./autosave";
 import { registerEditor } from "./livePages";
 import { SpellMenu } from "./SpellMenu";
 import { nativeSpellcheck } from "../../stores/spell";
@@ -213,7 +213,7 @@ export function Editor({ pageId, initial, onReady }: { pageId: string; initial: 
         onReady?.(editor);
       },
       onUpdate: ({ editor }) => {
-        schedule(pageId, () => api.pageSaveContent(pageId, editor.getJSON()).catch(fail));
+        scheduleDoc(pageId, () => editor.getJSON(), (doc) => api.pageSaveContent(pageId, doc));
       },
     },
     [pageId],
@@ -239,7 +239,7 @@ export function Editor({ pageId, initial, onReady }: { pageId: string; initial: 
   useEffect(() => (editor && !editor.isDestroyed ? registerEditor(pageId, editor) : undefined), [editor, pageId]);
 
   // Quitter la page = enregistrer tout de suite ce qui est en attente.
-  useEffect(() => () => void flush(pageId), [pageId]);
+  useEffect(() => () => void flush(pageId).catch(() => {}), [pageId]);
 
   // Poignée des colonnes entières : décalée à gauche, pour laisser la place à celle du bloc survolé.
   const outerPos = useRef(-1);

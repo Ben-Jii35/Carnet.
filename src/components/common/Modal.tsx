@@ -3,7 +3,7 @@ import { t } from "../../i18n";
 
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-export function Modal({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
+export function Modal({ title, children, onClose, className = "" }: { title: string; children: ReactNode; onClose: () => void; className?: string }) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -36,7 +36,7 @@ export function Modal({ title, children, onClose }: { title: string; children: R
   };
   return (
     <div className="modal-backdrop" onMouseDown={onClose}>
-      <div ref={box} className="modal" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} onKeyDown={trap} onMouseDown={(e) => e.stopPropagation()}>
+      <div ref={box} className={`modal ${className}`.trimEnd()} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} onKeyDown={trap} onMouseDown={(e) => e.stopPropagation()}>
         <h2>{title}</h2>
         {children}
       </div>

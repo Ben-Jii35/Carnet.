@@ -186,6 +186,12 @@ export const api = {
   /** Mot de passe des prochaines sauvegardes ; `null` retire la protection. */
   backupProtect: (password: string | null) => invoke<T.VaultInfo>("backup_protect", { password }),
   backupNeedsPassword: (path: string) => invoke<boolean>("backup_needs_password", { path }),
+  /** Ouvre une sauvegarde pour y choisir une page ; `backupPagesClose` la referme. */
+  backupPagesOpen: (path: string, password?: string) => invoke<T.BackupPage[]>("backup_pages_open", { path, password }),
+  backupPageContent: (id: string) => invoke<T.PageContent>("backup_page_content", { id }),
+  /** Ajoute la page au coffre, sans rien remplacer. */
+  backupPageRestore: (id: string) => invoke<T.PageMeta>("backup_page_restore", { id }),
+  backupPagesClose: () => invoke<void>("backup_pages_close"),
   backupRestore: (path: string, password?: string) => invoke<T.VaultInfo>("backup_restore", { path, password }),
 };
 

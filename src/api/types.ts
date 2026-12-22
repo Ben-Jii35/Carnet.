@@ -124,6 +124,18 @@ export interface BackupEntry {
   protected: boolean;
 }
 
+/** Page d'une sauvegarde que l'on peut récupérer seule. */
+export interface BackupPage {
+  id: string;
+  title: string;
+  icon: string | null;
+  kind: PageKind;
+  parents: string[];
+  updatedAt: number;
+  /** Par rapport au coffre d'aujourd'hui. */
+  state: "missing" | "changed" | "same";
+}
+
 export interface ImportedMarkdown {
   title: string;
   markdown: string;

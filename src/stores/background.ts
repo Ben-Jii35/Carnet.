@@ -3,7 +3,8 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useEffect, useState } from "react";
 import { api } from "../api";
-import { flushAll } from "../components/editor/autosave";
+import { askToAbandon } from "../components/common/SaveAlert";
+import { flushAll, saveState } from "../components/editor/autosave";
 import { t } from "../i18n";
 import { useApp } from "./app";
 import { usePrefs } from "./prefs";
@@ -24,6 +25,12 @@ function save(): Promise<boolean> {
 /** Quitte vraiment Carnet (la sauvegarde « à la fermeture » est faite par le cœur). */
 export async function quitApp() {
   await save();
+  if (saveState() === "failed") {
+    // La fenêtre peut être cachée : on la montre pour poser la question.
+    const w = getCurrentWindow();
+    await Promise.all([w.show(), w.unminimize(), w.setFocus()]).catch(() => {});
+    return askToAbandon(() => void quitApp());
+  }
   await api.appQuit().catch(useApp.getState().fail);
 }
 
@@ -74,6 +81,10 @@ export function startBackground(): () => void {
 
   const close = getCurrentWindow().onCloseRequested(async (event) => {
     const saved = await save();
+    if (saveState() === "failed") {
+      event.preventDefault();
+      return askToAbandon(() => void getCurrentWindow().close());
+    }
     // Sans `preventDefault`, Tauri détruit la fenêtre et Carnet quitte.
     if (wanted() && (await hide(saved))) event.preventDefault();
   });

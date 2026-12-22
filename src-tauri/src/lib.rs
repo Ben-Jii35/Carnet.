@@ -6,6 +6,7 @@ pub mod app_config;
 pub mod background;
 pub mod backup;
 pub mod backup_lock;
+pub mod backup_pages;
 pub mod categories;
 pub mod checklist;
 pub mod clipper;
@@ -164,6 +165,10 @@ pub fn run() {
             commands::backup_protect,
             commands::backup_needs_password,
             commands::backup_restore,
+            commands::backup_pages_open,
+            commands::backup_page_content,
+            commands::backup_page_restore,
+            commands::backup_pages_close,
             commands::lock_enable,
             commands::lock_unlock,
             commands::lock_lock,

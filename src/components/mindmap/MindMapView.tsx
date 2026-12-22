@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import { api } from "../../api";
-import { useApp } from "../../stores/app";
-import { schedule } from "../editor/autosave";
+import { scheduleDoc } from "../editor/autosave";
 import {
   BRANCH_COLORS,
   addChild,
@@ -65,7 +64,6 @@ export function MindMapView({
   placeholder: string;
   onReady?: (h: MindMapHandle) => void;
 }) {
-  const fail = useApp((s) => s.fail);
   const [doc, setDoc] = useState<MindDoc>(() => normalize(initial));
   const [selected, setSelected] = useState<string>("root");
   const [editing, setEditing] = useState<string | null>(null);
@@ -91,6 +89,8 @@ export function MindMapView({
     onReady?.({ getDoc: () => docRef.current, getLayout: () => layRef.current });
   }, [onReady]);
 
+  const save = useCallback((d: MindDoc) => scheduleDoc(pageId, () => d, (x) => api.pageSaveContent(pageId, x)), [pageId]);
+
   /** Applique une modification : historique + enregistrement automatique. */
   const commit = useCallback(
     (next: MindDoc) => {
@@ -99,9 +99,9 @@ export function MindMapView({
       if (past.current.length > MAX_HISTORY) past.current.shift();
       future.current = [];
       setDoc(next);
-      schedule(pageId, () => api.pageSaveContent(pageId, next).catch(fail), 500);
+      save(next);
     },
-    [pageId, fail],
+    [save],
   );
 
   const undo = () => {
@@ -109,14 +109,14 @@ export function MindMapView({
     if (!prev) return;
     future.current.push(docRef.current);
     setDoc(prev);
-    schedule(pageId, () => api.pageSaveContent(pageId, prev).catch(fail), 500);
+    save(prev);
   };
   const redo = () => {
     const next = future.current.pop();
     if (!next) return;
     past.current.push(docRef.current);
     setDoc(next);
-    schedule(pageId, () => api.pageSaveContent(pageId, next).catch(fail), 500);
+    save(next);
   };
 
   // Centrage initial sur la racine.

@@ -237,6 +237,8 @@ clé de page ──XChaCha20-Poly1305──▶ contenu (page_content.format = 'e
 - `src-tauri/src/agenda.rs` : stockage, occurrences d'une plage (`agenda_range`), import, abonnement (lecture seule, remplacé en bloc à l'actualisation, un échec ne vide rien), export. Le téléchargement d'un abonnement n'envoie que l'adresse saisie (http/https uniquement, 20 Mio max).
 - Modifier une seule date d'une série (`event_detach`) l'exclut de la série (`exdates`) et crée un événement à part ; les exclusions suivent la série quand elle change d'heure.
 - `page_versions.files` (migration 012) liste les fichiers de chaque version : `files::list_orphans` ne propose à l'effacement que ceux qu'aucune page ni version n'utilise.
+- `backup_pages.rs` : ouvre une sauvegarde dans `.backup-pages/` (effacé à la fermeture), liste ses pages et en ajoute une au coffre.
+- `autosave.ts` : un enregistrement qui échoue reste en attente avec son contenu, repart toutes les 5 s et se signale (`SaveAlert`).
 
 ### Catégories et propriétés (V8)
 
