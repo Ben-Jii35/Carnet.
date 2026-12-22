@@ -13,6 +13,7 @@ import { isTyping } from "./history";
 import { PropertyMenu } from "./PropertyMenu";
 import { SelectionBar } from "./SelectionBar";
 import { toggleRow } from "./selection";
+import { LARGE, useGrowing, useWidest, VirtualRows } from "./virtual";
 import { computeTotal, TOTAL_LABELS, totalKinds, type TotalKind } from "./totals";
 import { locale, plural, t as tl } from "../../i18n";
 
@@ -167,8 +168,11 @@ interface Selection {
 
 function TableBody({ rows, props, selection }: { rows: Row[]; props: ViewProps; selection: Selection }) {
   return (
-    <>
-      {rows.map((r) => (
+    <VirtualRows
+      rows={rows}
+      large={props.rows.length > LARGE}
+      columns={props.visible.length + 2}
+      render={(r) => (
         <tr key={r.page.id} className={selection.ids.has(r.page.id) ? "selected" : undefined}>
           <td className="title-cell">
             <div className="title-line">
@@ -184,14 +188,52 @@ function TableBody({ rows, props, selection }: { rows: Row[]; props: ViewProps; 
             </div>
           </td>
           {props.visible.map((p) => (
-            <td key={p.id} className={`cell-${p.type}`}>
+            <td key={p.id} className={`col-${p.type}`}>
               <Cell db={props.db} prop={p} row={r} titles={props.titles} onChange={(v) => props.setValue(r, p, v)} onPropertyChange={props.saveProperty} />
             </td>
           ))}
           <td />
         </tr>
+      )}
+    />
+  );
+}
+
+/**
+ * Lignes invisibles et sans hauteur au contenu le plus long de chaque colonne : la largeur
+ * automatique reste la même quand le défilement change les lignes affichées.
+ */
+function ColumnSizer({ props }: { props: ViewProps }) {
+  const texts = [(r: Row) => displayTitle(r.page), ...props.visible.map((p) => (r: Row) => String(scalar(props.db, r, p, props.titles) ?? ""))];
+  const rows = useWidest(props.rows, texts, [props.rows, props.db.properties, props.view.config.hidden, props.titles]);
+  if (!rows.length) return null;
+  return (
+    <tbody className="column-sizer" aria-hidden="true">
+      {rows.map((r) => (
+        <tr key={r.page.id}>
+          <td className="title-cell">
+            <div className="title-line">
+              <span className="row-check" />
+              <span className="row-title">
+                <span className="row-open">
+                  <InlinePageIcon icon={r.page.icon} />
+                  {displayTitle(r.page)}
+                </span>
+                <span className="row-rename">✎</span>
+              </span>
+            </div>
+          </td>
+          {props.visible.map((p) => (
+            <td key={p.id}>
+              <div>
+                <Cell db={props.db} prop={p} row={r} titles={props.titles} onChange={() => {}} onPropertyChange={() => {}} />
+              </div>
+            </td>
+          ))}
+          <td />
+        </tr>
       ))}
-    </>
+    </tbody>
   );
 }
 
@@ -363,11 +405,10 @@ export function TableView(props: ViewProps) {
               <AddProperty onAdd={props.addProperty} />
             </tr>
           </thead>
-          <tbody>
-            {groups.map((g) => (
-              <GroupRows key={g.key} g={g} props={props} selection={selection} grouped={groups.length > 1 || g.key !== "*"} />
-            ))}
-          </tbody>
+          {!widths && <ColumnSizer props={props} />}
+          {groups.map((g) => (
+            <GroupRows key={g.key} g={g} props={props} selection={selection} grouped={groups.length > 1 || g.key !== "*"} />
+          ))}
           <tfoot>
             <tr>
               <td className="title-cell muted small">{plural(props.rows.length, "{0} ligne", "{0} lignes")}</td>
@@ -394,22 +435,26 @@ function GroupRows({ g, props, selection, grouped }: { g: Group; props: ViewProp
   if (!g.rows.length && g.key === "") return null;
   return (
     <>
-      <tr className="group-row">
-        <td colSpan={props.visible.length + 2}>
-          {g.color ? <span className={`tag tag-${g.color}`}>{g.label}</span> : <strong>{g.label}</strong>}
-          <span className="muted small"> {g.rows.length}</span>
-        </td>
-      </tr>
+      <tbody>
+        <tr className="group-row">
+          <td colSpan={props.visible.length + 2}>
+            {g.color ? <span className={`tag tag-${g.color}`}>{g.label}</span> : <strong>{g.label}</strong>}
+            <span className="muted small"> {g.rows.length}</span>
+          </td>
+        </tr>
+      </tbody>
       <TableBody rows={g.rows} props={props} selection={selection} />
       {props.visible.some((p) => chosenTotal(props, p)) && (
-        <tr className="subtotal-row">
-          <td className="title-cell muted small">{tl("Sous-total")}</td>
-          {props.visible.map((p) => {
-            const kind = chosenTotal(props, p);
-            return <td key={p.id}>{kind && <span className="total-value"><TotalValue p={p} kind={kind} rows={g.rows} props={props} /></span>}</td>;
-          })}
-          <td />
-        </tr>
+        <tbody>
+          <tr className="subtotal-row">
+            <td className="title-cell muted small">{tl("Sous-total")}</td>
+            {props.visible.map((p) => {
+              const kind = chosenTotal(props, p);
+              return <td key={p.id}>{kind && <span className="total-value"><TotalValue p={p} kind={kind} rows={g.rows} props={props} /></span>}</td>;
+            })}
+            <td />
+          </tr>
+        </tbody>
       )}
     </>
   );
@@ -430,6 +475,17 @@ function CardProps({ r, props, skip }: { r: Row; props: ViewProps; skip?: string
           );
         })}
     </div>
+  );
+}
+
+/** Cartes ou lignes d'une vue : les premières, puis la suite en approchant du bas. */
+function Growing({ rows, children }: { rows: Row[]; children: (r: Row) => ReactNode }) {
+  const { shown, end } = useGrowing(rows.length);
+  return (
+    <>
+      {rows.slice(0, shown).map(children)}
+      {shown < rows.length && <span ref={end} className="grow-end" />}
+    </>
   );
 }
 
@@ -535,22 +591,24 @@ export function BoardView(props: ViewProps) {
               </button>
             )}
           </div>
-          {g.rows.map((r) => (
-            <div
-              key={r.page.id}
-              className="board-card"
-              draggable
-              onDragStart={(e) => e.dataTransfer.setData(ROW_DRAG, r.page.id)}
-              onDragEnd={() => setOver(null)}
-              onClick={() => openPage(r.page.id)}
-            >
-              <div className="card-title">
-                <InlinePageIcon icon={r.page.icon} />
-                {displayTitle(r.page)}
+          <Growing rows={g.rows}>
+            {(r) => (
+              <div
+                key={r.page.id}
+                className="board-card"
+                draggable
+                onDragStart={(e) => e.dataTransfer.setData(ROW_DRAG, r.page.id)}
+                onDragEnd={() => setOver(null)}
+                onClick={() => openPage(r.page.id)}
+              >
+                <div className="card-title">
+                  <InlinePageIcon icon={r.page.icon} />
+                  {displayTitle(r.page)}
+                </div>
+                <CardProps r={r} props={props} skip={prop.id} />
               </div>
-              <CardProps r={r} props={props} skip={prop.id} />
-            </div>
-          ))}
+            )}
+          </Growing>
           <button className="db-add-row" onClick={() => props.addRow({ [prop.id]: valueFor(g.key) })}>
             {tl("+ Nouvelle")}
           </button>
@@ -565,15 +623,17 @@ export function ListView(props: ViewProps) {
   const openPage = useApp((s) => s.openPage);
   return (
     <div className="db-list">
-      {props.rows.map((r) => (
-        <div key={r.page.id} className="db-list-row" onClick={() => openPage(r.page.id)}>
-          <span className="card-title">
-            <InlinePageIcon icon={r.page.icon} />
-            {displayTitle(r.page)}
-          </span>
-          <CardProps r={r} props={props} />
-        </div>
-      ))}
+      <Growing rows={props.rows}>
+        {(r) => (
+          <div key={r.page.id} className="db-list-row" onClick={() => openPage(r.page.id)}>
+            <span className="card-title">
+              <InlinePageIcon icon={r.page.icon} />
+              {displayTitle(r.page)}
+            </span>
+            <CardProps r={r} props={props} />
+          </div>
+        )}
+      </Growing>
       <button className="db-add-row" onClick={() => props.addRow()}>
         {tl("+ Nouvelle ligne")}
       </button>
@@ -585,15 +645,17 @@ export function GalleryView(props: ViewProps) {
   const openPage = useApp((s) => s.openPage);
   return (
     <div className="gallery">
-      {props.rows.map((r) => (
-        <div key={r.page.id} className="gallery-card" onClick={() => openPage(r.page.id)}>
-          <div className="gallery-cover">{r.page.coverFile ? <img src={fileUrl(r.page.coverFile)} alt="" /> : <span><PageIcon icon={r.page.icon} size={36} /></span>}</div>
-          <div className="gallery-body">
-            <div className="card-title">{displayTitle(r.page)}</div>
-            <CardProps r={r} props={props} />
+      <Growing rows={props.rows}>
+        {(r) => (
+          <div key={r.page.id} className="gallery-card" onClick={() => openPage(r.page.id)}>
+            <div className="gallery-cover">{r.page.coverFile ? <img src={fileUrl(r.page.coverFile)} alt="" /> : <span><PageIcon icon={r.page.icon} size={36} /></span>}</div>
+            <div className="gallery-body">
+              <div className="card-title">{displayTitle(r.page)}</div>
+              <CardProps r={r} props={props} />
+            </div>
           </div>
-        </div>
-      ))}
+        )}
+      </Growing>
       <button className="gallery-card add" onClick={() => props.addRow()}>
         {tl("+ Nouvelle")}
       </button>

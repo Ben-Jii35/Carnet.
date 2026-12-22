@@ -10,6 +10,8 @@ import { api } from "../../api";
 import type { PageMeta } from "../../api/types";
 import { useApp } from "../../stores/app";
 import { buildTree, displayTitle, isSelfOrDescendant, type TreeNode } from "../../stores/tree";
+import { movePages } from "../../stores/movePages";
+import { selectedPages, usePageSelection } from "../../stores/pageSelection";
 import { askMove } from "../common/MoveDialog";
 import { ContextMenu, type MenuItem } from "../common/ContextMenu";
 import { Icon, kindIcon } from "../common/Icon";
@@ -22,7 +24,7 @@ import { clipUrl } from "../../stores/webClip";
 import { openJournal } from "../../stores/journal";
 import { useUpdates } from "../../stores/updates";
 import { findJournal } from "../home/format";
-import { t as tl } from "../../i18n";
+import { plural, t as tl } from "../../i18n";
 
 export async function createDatabase(parentId: string | null) {
   const { upsertPage, openPage, fail } = useApp.getState();
@@ -230,9 +232,10 @@ export function Sidebar() {
             <h4 className="side-heading" onContextMenu={ctx(id)}>
               {tl("Pages")}
             </h4>
+            <SelectedPages />
             <RootDropZone />
             {tree.length === 0 && <p className="muted small pad">{tl("Aucune page. Crée la première !")}</p>}
-            <div role="tree" aria-label={tl("Pages")}>
+            <div role="tree" aria-label={tl("Pages")} aria-multiselectable="true">
             {tree.map((n) => (
               <TreeItem
                 key={n.page.id}
@@ -322,10 +325,60 @@ function UpdateNotice() {
   );
 }
 
+/** Actions sur les pages sélectionnées. */
+function selectionItems(): MenuItem[] {
+  return [
+    { icon: "move", label: tl("Déplacer vers…"), onClick: () => askMove(...selectedPages()) },
+    { icon: "trash", label: tl("Mettre à la corbeille"), danger: true, onClick: trashSelected },
+  ];
+}
+
+function trashSelected() {
+  const ids = selectedPages();
+  usePageSelection.getState().clear();
+  if (ids.length) void useApp.getState().trashPages(ids);
+}
+
+/** Bandeau au-dessus de l'arbre tant que des pages sont sélectionnées. */
+function SelectedPages() {
+  const { ids, clear } = usePageSelection();
+  const pages = useApp((s) => s.pages);
+  const count = pages.filter((p) => ids.has(p.id) && p.trashedAt === null).length;
+  useEffect(() => {
+    if (!count) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || document.querySelector(".modal, .menu")) return;
+      const inTree = (e.target as HTMLElement | null)?.closest?.("[role=treeitem]");
+      if (e.key === "Escape") clear();
+      else if (e.key === "Delete" && inTree) trashSelected();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [count, clear]);
+  if (!count) return null;
+  return (
+    <div className="pages-selected" role="status">
+      <span>{plural(count, "{0} page sélectionnée", "{0} pages sélectionnées")}</span>
+      <button className="icon-btn tiny" title={tl("Déplacer vers…")} aria-label={tl("Déplacer vers…")} onClick={() => askMove(...selectedPages())}>
+        <Icon name="move" size={14} />
+      </button>
+      <button className="icon-btn tiny" title={tl("Mettre à la corbeille")} aria-label={tl("Mettre à la corbeille")} onClick={trashSelected}>
+        <Icon name="trash" size={14} />
+      </button>
+      <button className="icon-btn tiny" title={tl("Désélectionner (Échap)")} aria-label={tl("Désélectionner (Échap)")} onClick={clear}>
+        <Icon name="close" size={14} />
+      </button>
+    </div>
+  );
+}
+
 function PageMenu({
   x, y, page, onClose, onRename, onChildCreated,
 }: { x: number; y: number; page: PageMeta; onClose: () => void; onRename: () => void; onChildCreated: () => void }) {
   const { createPage, trashPage, upsertPage, fail, pages } = useApp();
+  // Clic droit dans une sélection : le menu vaut pour toutes ses pages.
+  const chosen = usePageSelection((s) => s.ids);
+  if (chosen.size > 1 && chosen.has(page.id)) return <ContextMenu x={x} y={y} items={selectionItems()} onClose={onClose} />;
   const childCount = pages.filter((p) => p.parentId === page.id && p.trashedAt === null).length;
   const items: MenuItem[] = [
     ...(page.kind !== "document" && page.kind !== "folder"
@@ -345,6 +398,7 @@ function PageMenu({
       label: page.isFavorite ? tl("Retirer des favoris") : tl("Ajouter aux favoris"),
       onClick: () => api.pageSetFavorite(page.id, !page.isFavorite).then(upsertPage).catch(fail),
     },
+    { icon: "check", label: tl("Sélectionner (Ctrl clic)"), onClick: () => usePageSelection.getState().toggle(page.id, [], false) },
     { icon: "trash", label: tl("Mettre à la corbeille"), danger: true, onClick: () => trashPage(page.id) },
   ];
   return <ContextMenu x={x} y={y} items={items} onClose={onClose} />;
@@ -371,8 +425,19 @@ async function sortChildren(parentId: string | null) {
 
 const DRAG_TYPE = "application/x-carnet-page";
 
+/** Pages déposées : celle qu'on tenait, ou toute la sélection si elle en faisait partie. */
+function draggedPages(e: DragEvent): string[] {
+  const id = e.dataTransfer.getData(DRAG_TYPE);
+  if (!id) return [];
+  const { ids, clear } = usePageSelection.getState();
+  const list = ids.has(id) ? selectedPages() : [id];
+  clear();
+  return list;
+}
+
+const treeRows = () => [...document.querySelectorAll<HTMLElement>(".sidebar .tree-row[role=treeitem]")];
+
 function RootDropZone() {
-  const { pages, refreshPages, fail } = useApp();
   const [over, setOver] = useState(false);
   return (
     <div
@@ -386,10 +451,8 @@ function RootDropZone() {
       onDragLeave={() => setOver(false)}
       onDrop={(e) => {
         setOver(false);
-        const id = e.dataTransfer.getData(DRAG_TYPE);
-        if (!id) return;
-        const count = pages.filter((p) => p.parentId === null && p.trashedAt === null && p.id !== id).length;
-        api.pageMove(id, null, count).then(refreshPages).catch(fail);
+        const ids = draggedPages(e);
+        if (ids.length) void movePages(ids, null);
       }}
     />
   );
@@ -406,7 +469,9 @@ function TreeItem(props: {
   onMenu: (e: MouseEvent, p: PageMeta) => void;
 }) {
   const { node, depth, expanded, toggle, activeId, renaming, setRenaming, onMenu } = props;
-  const { pages, openPage, createPage, upsertPage, refreshPages, fail } = useApp();
+  const { pages, openPage, createPage, upsertPage, fail } = useApp();
+  const selected = usePageSelection((s) => s.ids.has(node.page.id));
+  const select = (range: boolean) => usePageSelection.getState().toggle(p.id, treeRows().map((r) => r.dataset.pageId!), range);
   const [drop, setDrop] = useState<DropPos | null>(null);
   const p = node.page;
   const isOpen = expanded.has(p.id);
@@ -421,22 +486,18 @@ function TreeItem(props: {
     e.preventDefault();
     const pos = drop ?? posFromEvent(e);
     setDrop(null);
-    const id = e.dataTransfer.getData(DRAG_TYPE);
-    if (!id || isSelfOrDescendant(pages, id, p.id)) return;
-    let parent: string | null;
-    let index: number;
+    const ids = draggedPages(e);
+    if (!ids.length || ids.some((id) => isSelfOrDescendant(pages, id, p.id))) return;
     if (pos === "inside") {
-      parent = p.id;
-      index = pages.filter((x) => x.parentId === p.id && x.trashedAt === null && x.id !== id).length;
       toggle(p.id, true);
-    } else {
-      parent = p.parentId;
-      const siblings = pages
-        .filter((x) => x.parentId === parent && x.trashedAt === null && x.id !== id)
-        .sort((a, b) => a.position - b.position);
-      index = siblings.findIndex((x) => x.id === p.id) + (pos === "after" ? 1 : 0);
+      void movePages(ids, p.id);
+      return;
     }
-    api.pageMove(id, parent, index).then(refreshPages).catch(fail);
+    const siblings = pages
+      .filter((x) => x.parentId === p.parentId && x.trashedAt === null && !ids.includes(x.id))
+      .sort((a, b) => a.position - b.position);
+    const next = siblings[siblings.findIndex((x) => x.id === p.id) + 1];
+    void movePages(ids, p.parentId, pos === "before" ? p.id : (next?.id ?? null));
   };
 
   const commitRename = (title: string) => {
@@ -447,7 +508,7 @@ function TreeItem(props: {
   return (
     <>
       <div
-        className={`tree-row${activeId === p.id ? " active" : ""}${drop ? ` drop-${drop}` : ""}`}
+        className={`tree-row${activeId === p.id ? " active" : ""}${selected ? " selected" : ""}${drop ? ` drop-${drop}` : ""}`}
         style={{ paddingLeft: 4 + depth * 14 }}
         draggable={renaming !== p.id}
         onDragStart={(e) => {
@@ -461,24 +522,28 @@ function TreeItem(props: {
         }}
         onDragLeave={() => setDrop(null)}
         onDrop={onDrop}
-        onClick={() => {
+        onMouseDown={(e) => e.shiftKey && e.preventDefault()} // pas de texte surligné
+        onClick={(e) => {
+          if (e.shiftKey || e.ctrlKey || e.metaKey) return select(e.shiftKey);
+          usePageSelection.getState().clear();
           openPage(p.id);
           if (p.kind === "folder") toggle(p.id, true);
         }}
         onContextMenu={(e) => {
           e.preventDefault();
+          if (!selected) usePageSelection.getState().clear();
           onMenu(e, p);
         }}
-        onDoubleClick={() => setRenaming(p.id)}
+        onDoubleClick={(e) => !e.ctrlKey && !e.metaKey && !e.shiftKey && setRenaming(p.id)}
         tabIndex={renaming === p.id ? -1 : 0}
         role="treeitem"
         aria-level={depth + 1}
-        aria-selected={activeId === p.id}
+        aria-selected={selected || activeId === p.id}
         aria-expanded={node.children.length ? isOpen : undefined}
         data-page-id={p.id}
         onKeyDown={(e) => {
           if (e.target !== e.currentTarget) return;
-          const rows = () => [...document.querySelectorAll<HTMLElement>(".sidebar .tree-row[role=treeitem]")];
+          const rows = treeRows;
           const focusRow = (el?: HTMLElement | null) => el && (e.preventDefault(), el.focus(), el.scrollIntoView({ block: "nearest" }));
           if (e.key === "ArrowDown" || e.key === "ArrowUp") {
             const list = rows();
@@ -491,6 +556,9 @@ function TreeItem(props: {
             e.preventDefault();
             if (isOpen && node.children.length) toggle(p.id, false);
             else if (p.parentId) focusRow(document.querySelector<HTMLElement>(`.sidebar .tree-row[data-page-id="${p.parentId}"]`));
+          } else if (e.key === " ") {
+            e.preventDefault();
+            select(e.shiftKey);
           } else if (e.key === "Enter") {
             e.preventDefault();
             openPage(p.id);

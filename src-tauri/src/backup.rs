@@ -1,6 +1,7 @@
 //! Sauvegardes : archive ZIP horodatée contenant une copie cohérente de la base
 //! (API de backup SQLite) et le dossier `files/`. Rotation et restauration.
 
+use crate::backup_lock;
 use crate::db;
 use crate::error::{AppError, Result};
 use crate::vault::{Vault, BACKUPS_DIR, CONFIG_FILE, DB_FILE, FILES_DIR};
@@ -14,6 +15,7 @@ use std::time::Duration;
 use zip::write::SimpleFileOptions;
 
 const MANIFEST: &str = "carnet-backup.json";
+const WORK_DIR: &str = ".backup-tmp";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -32,6 +34,8 @@ pub struct BackupEntry {
     pub path: String,
     pub size: u64,
     pub created_at: i64,
+    /// Chiffrée : le mot de passe est nécessaire pour la restaurer ailleurs.
+    pub protected: bool,
 }
 
 /// Préfixe des archives d'un coffre : permet la rotation même si plusieurs
@@ -62,19 +66,29 @@ pub fn create(vault: &Vault) -> Result<BackupEntry> {
     }
     fs::create_dir_all(&dir)?;
     let now = chrono::Local::now();
-    let mut name = format!("{}{}.zip", prefix(vault), now.format("%Y%m%d-%H%M%S"));
+    let lock = vault.config.backup_lock.as_ref();
+    let ext = if lock.is_some() { backup_lock::EXTENSION } else { "zip" };
+    let mut name = format!("{}{}.{ext}", prefix(vault), now.format("%Y%m%d-%H%M%S"));
     let mut n = 1;
     while dir.join(&name).exists() {
-        name = format!("{}{}-{n}.zip", prefix(vault), now.format("%Y%m%d-%H%M%S"));
+        name = format!("{}{}-{n}.{ext}", prefix(vault), now.format("%Y%m%d-%H%M%S"));
         n += 1;
     }
     let final_path = dir.join(&name);
     let tmp_path = dir.join(format!(".{name}.part"));
-    let snap = dir.join(format!(".{name}.db"));
+    // Sauvegarde protégée : rien en clair, même un instant, dans le dossier de destination
+    // (clé USB, dossier synchronisé). Tout se prépare dans le coffre.
+    let work = if lock.is_some() { vault.root.join(WORK_DIR) } else { dir.clone() };
+    if lock.is_some() {
+        let _ = fs::remove_dir_all(&work);
+        fs::create_dir_all(&work)?;
+    }
+    let snap = work.join(format!(".{name}.db"));
+    let zip_path = if lock.is_some() { work.join("archive.zip") } else { tmp_path.clone() };
 
     let result = (|| -> Result<()> {
         snapshot_db(&vault.conn, &snap)?;
-        let mut zip = zip::ZipWriter::new(File::create(&tmp_path)?);
+        let mut zip = zip::ZipWriter::new(File::create(&zip_path)?);
         let opts = SimpleFileOptions::default()
             .compression_method(zip::CompressionMethod::Deflated)
             .large_file(true);
@@ -91,10 +105,16 @@ pub fn create(vault: &Vault) -> Result<BackupEntry> {
         add_file(&mut zip, &vault.root.join(CONFIG_FILE), CONFIG_FILE, opts)?;
         add_dir(&mut zip, &vault.files_dir(), FILES_DIR, opts)?;
         zip.finish()?.sync_all()?;
+        if let Some(p) = lock {
+            backup_lock::encrypt(&zip_path, &tmp_path, p)?;
+        }
         fs::rename(&tmp_path, &final_path)?;
         Ok(())
     })();
     let _ = fs::remove_file(&snap);
+    if lock.is_some() {
+        let _ = fs::remove_dir_all(&work);
+    }
     if result.is_err() {
         let _ = fs::remove_file(&tmp_path);
     }
@@ -138,6 +158,7 @@ fn entry(path: &Path) -> Result<BackupEntry> {
         path: path.to_string_lossy().into_owned(),
         size: meta.len(),
         created_at,
+        protected: path.extension().is_some_and(|x| x == backup_lock::EXTENSION),
     })
 }
 
@@ -153,7 +174,7 @@ pub fn list(vault: &Vault) -> Result<Vec<BackupEntry>> {
         .map(|e| e.path())
         .filter(|p| {
             let n = p.file_name().unwrap_or_default().to_string_lossy();
-            n.starts_with(&pre) && n.ends_with(".zip")
+            n.starts_with(&pre) && (n.ends_with(".zip") || n.ends_with(&format!(".{}", backup_lock::EXTENSION)))
         })
         .collect();
     // Le nom contient la date au format triable.
@@ -187,6 +208,25 @@ pub fn read_manifest(archive: &Path) -> Result<Manifest> {
 /// (nom, réglages) est conservé. Une sauvegarde de sécurité de l'état actuel est
 /// faite avant. Le coffre est consommé puis rouvert.
 pub fn restore(vault: Vault, archive: &Path) -> Result<(Vault, BackupEntry)> {
+    restore_with(vault, archive, None)
+}
+
+/// Comme [`restore`], avec le mot de passe d'une archive protégée (inutile si le coffre a la clé).
+pub fn restore_with(vault: Vault, archive: &Path, password: Option<&str>) -> Result<(Vault, BackupEntry)> {
+    if !backup_lock::is_protected(archive)? {
+        return restore_zip(vault, archive);
+    }
+    let work = vault.root.join(".restore-archive");
+    let _ = fs::remove_dir_all(&work);
+    fs::create_dir_all(&work)?;
+    let zip = work.join("archive.zip");
+    let result = backup_lock::decrypt(archive, &zip, password, vault.config.backup_lock.as_ref())
+        .and_then(|()| restore_zip(vault, &zip));
+    let _ = fs::remove_dir_all(&work);
+    result
+}
+
+fn restore_zip(vault: Vault, archive: &Path) -> Result<(Vault, BackupEntry)> {
     let manifest = read_manifest(archive)?;
     if manifest.schema_version > db::SCHEMA_VERSION {
         return Err(AppError::Invalid(

@@ -39,12 +39,12 @@ Carnet garde tout sur ton ordinateur : pas de compte, pas de cloud, pas d'abonne
 **S'organiser**
 - **Accueil** : capture rapide en langage naturel (« Appeler Léa demain 14h », « Sport tous les lundis »), agenda de la semaine, aperçu de la note du jour.
 - **Tâches et calendrier** : sous-tâches, répétitions, rappels, fichiers `.ics`.
-- **Bases de données** : tableau, kanban, liste, galerie, calendrier. Formules simples (`[Prix] * [Quantité]`), totaux par colonne, colonnes redimensionnables, sélection de plusieurs lignes, `Ctrl Z`, import et export CSV. `Ctrl K` cherche aussi dans leurs colonnes.
+- **Bases de données** : tableau, kanban, liste, galerie, calendrier. Formules simples (`[Prix] * [Quantité]`), totaux par colonne, colonnes redimensionnables, sélection de plusieurs lignes, `Ctrl Z`, import et export CSV. `Ctrl K` cherche aussi dans leurs colonnes. Fluides avec des milliers de lignes.
 - **Cartes mentales et dessins** (Excalidraw).
 
 **Garder la main**
 - **Pages verrouillées**, chiffrées sur le disque (Argon2id + XChaCha20-Poly1305). Le titre et l'icône restent visibles, et les sauvegardes faites avant le verrouillage gardent la version en clair.
-- **Sauvegardes** automatiques, de toutes les heures à tous les X mois, avec une alerte si l'une échoue.
+- **Sauvegardes** automatiques, de toutes les heures à tous les X mois, avec une alerte si l'une échoue et, au choix, un mot de passe pour les copies gardées ailleurs.
 - **Import** Notion, Obsidian, Markdown, CSV ; **export** Markdown, HTML, PDF, CSV.
 - **[Web clipper](clipper/README.md)** pour Firefox, Chrome, Edge et Brave : l'article part droit dans Carnet, sans passer par internet.
 - **Tout au clavier** avec `Ctrl K`, raccourcis personnalisables, thème sombre, interface en français ou en anglais.

@@ -25,6 +25,25 @@ pub struct VersionMeta {
     pub words: i64,
 }
 
+/// Vrai si un contenu sans texte vaut quand même d'être gardé : un dessin avec des formes,
+/// une page qui n'a que des images, un tableau ou un autre bloc.
+fn has_shapes(format: &str, data: &[u8]) -> bool {
+    const BLANK: [&str; 11] = [
+        "doc", "paragraph", "heading", "text", "hardBreak", "bulletList", "orderedList", "listItem", "taskList", "taskItem",
+        "blockquote",
+    ];
+    fn has_block(node: &Value) -> bool {
+        node["type"].as_str().is_some_and(|t| !BLANK.contains(&t))
+            || node["content"].as_array().is_some_and(|c| c.iter().any(has_block))
+    }
+    let Ok(v) = serde_json::from_slice::<Value>(data) else { return false };
+    match format {
+        pages::FORMAT_EXCALIDRAW => v["elements"].as_array().is_some_and(|e| e.iter().any(|x| x["isDeleted"] != true)),
+        pages::FORMAT_TIPTAP => has_block(&v),
+        _ => false,
+    }
+}
+
 fn word_count(text: &str) -> i64 {
     text.split_whitespace().filter(|w| w.chars().any(|c| c.is_alphanumeric())).count() as i64
 }
@@ -42,7 +61,7 @@ pub fn snapshot(conn: &Connection, page_id: &str, next: Option<&Value>, force: b
         })
         .optional()?;
     let Some((format, data, text)) = current else { return Ok(()) };
-    if format == "encrypted" || text.trim().is_empty() && !force {
+    if format == "encrypted" || (text.trim().is_empty() && !force && !has_shapes(&format, &data)) {
         return Ok(());
     }
     if let Some(next) = next {

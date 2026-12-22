@@ -75,7 +75,8 @@ export function MindMapView({
   const past = useRef<MindDoc[]>([]);
   const future = useRef<MindDoc[]>([]);
   const wrap = useRef<HTMLDivElement>(null);
-  const centered = useRef(false);
+  // Tant qu'on n'a pas bougé la vue, la carte se recentre quand sa zone change de taille.
+  const touched = useRef(false);
   const docRef = useRef(doc);
   docRef.current = doc;
 
@@ -120,15 +121,22 @@ export function MindMapView({
 
   // Centrage initial sur la racine.
   useLayoutEffect(() => {
-    if (centered.current || !wrap.current) return;
-    const r = wrap.current.getBoundingClientRect();
-    setView({ x: r.width / 2, y: r.height / 2, k: 1 });
-    centered.current = true;
+    const el = wrap.current;
+    if (!el) return;
+    const center = () => {
+      const r = el.getBoundingClientRect();
+      if (!touched.current && r.width) setView({ x: r.width / 2, y: r.height / 2, k: 1 });
+    };
+    center();
+    const ro = new ResizeObserver(center);
+    ro.observe(el);
+    return () => ro.disconnect();
   }, []);
 
   const fit = () => {
     const el = wrap.current;
     if (!el) return;
+    touched.current = true;
     const all = [...lay.nodes.values()];
     const minX = Math.min(...all.map((n) => n.x));
     const maxX = Math.max(...all.map((n) => n.x + n.w));
@@ -158,6 +166,7 @@ export function MindMapView({
   }, [selected, lay]);
 
   const startEdit = (id: string) => {
+    touched.current = true;
     setSelected(id);
     setEditing(id);
   };
@@ -275,6 +284,7 @@ export function MindMapView({
     if ((e.target as HTMLElement).closest(".mm-node, .mm-toolbar")) return;
     wrap.current?.focus();
     setEditing(null);
+    touched.current = true;
     pan.current = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y };
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
   };
@@ -291,6 +301,7 @@ export function MindMapView({
     if (!el) return;
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
+      touched.current = true;
       const r = el.getBoundingClientRect();
       if (e.ctrlKey || e.metaKey) {
         const px = e.clientX - r.left;
@@ -310,6 +321,7 @@ export function MindMapView({
   const zoomBy = (f: number) => {
     const r = wrap.current?.getBoundingClientRect();
     if (!r) return;
+    touched.current = true;
     const px = r.width / 2;
     const py = r.height / 2;
     setView((v) => {

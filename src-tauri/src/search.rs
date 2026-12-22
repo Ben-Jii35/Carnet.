@@ -2,7 +2,7 @@
 
 use crate::error::Result;
 use rusqlite::{params, Connection};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -78,7 +78,22 @@ pub fn index_relations_to(conn: &Connection, page_id: &str) -> Result<()> {
     ids.iter().try_for_each(|id| index_props(conn, id))
 }
 
+/// Limites de la recherche ; un champ vide ne filtre rien.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Filters {
+    /// Type de page (`document`, `database`…).
+    pub kind: Option<String>,
+    pub category: Option<String>,
+    /// Modifiée depuis cet instant (ms).
+    pub since: Option<i64>,
+}
+
 pub fn search(conn: &Connection, input: &str, limit: usize) -> Result<Vec<SearchHit>> {
+    search_filtered(conn, input, &Filters::default(), limit)
+}
+
+pub fn search_filtered(conn: &Connection, input: &str, f: &Filters, limit: usize) -> Result<Vec<SearchHit>> {
     let Some(q) = build_query(input) else { return Ok(vec![]) };
     let mut stmt = conn.prepare(
         "SELECT f.page_id, p.title, p.icon,
@@ -86,10 +101,14 @@ pub fn search(conn: &Connection, input: &str, limit: usize) -> Result<Vec<Search
                 snippet(pages_fts, 3, '[[', ']]', '…', 12)
          FROM pages_fts f JOIN pages p ON p.id = f.page_id
          WHERE pages_fts MATCH ?1 AND p.trashed_at IS NULL AND p.is_locked = 0 AND p.is_template = 0
+           AND (?3 IS NULL OR p.kind = ?3)
+           AND (?4 IS NULL OR p.updated_at >= ?4)
+           AND (?5 IS NULL OR EXISTS (SELECT 1 FROM item_categories i
+                                      WHERE i.item_type = 'page' AND i.item_id = p.id AND i.category_id = ?5))
          ORDER BY bm25(pages_fts, 10.0, 1.0)
          LIMIT ?2",
     )?;
-    let hits = stmt.query_map(params![q, limit as i64], |r| {
+    let hits = stmt.query_map(params![q, limit as i64, f.kind, f.since, f.category], |r| {
         // Extrait des colonnes si c'est là que se trouve le mot cherché.
         let text: String = r.get(3)?;
         let props: Option<String> = r.get(4)?;

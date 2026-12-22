@@ -1,5 +1,5 @@
 import { save } from "@tauri-apps/plugin-dialog";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
 import { api } from "../../api";
 import type { Database, DbView, Property, PropertyType, Row, ViewConfig, ViewType } from "../../api/types";
 import { useApp } from "../../stores/app";
@@ -9,7 +9,7 @@ import type { IconName } from "../common/Icon";
 import { askText } from "../common/prompt";
 import { historyOf, isTyping, type Change } from "./history";
 import { renameRefs } from "./formula";
-import { applyView, findProperty, groupable, searchRows, toCsv, TYPE_LABELS } from "./logic";
+import { applyView, findProperty, groupable, searchIndex, searchRows, toCsv, TYPE_LABELS } from "./logic";
 import { Toolbar } from "./Toolbar";
 
 const safeFileName = (s: string) => s.replace(/[<>:"/\\|?*\u0000-\u001f]/g, "_").trim() || "base";
@@ -78,8 +78,16 @@ export function DatabaseView({ pageId }: { pageId: string }) {
     };
   }, [db, pages]);
 
-  if (!liveDb) return <div className="editor loading" />;
-  const view = liveDb.views.find((v) => v.id === activeId) ?? liveDb.views[0];
+  // Le champ de recherche répond tout de suite, le tableau suit.
+  const wanted = useDeferredValue(query);
+  const searching = !!wanted.trim();
+  const view = liveDb && (liveDb.views.find((v) => v.id === activeId) ?? liveDb.views[0]);
+  const config = view?.config;
+  const viewRows = useMemo(() => (liveDb && config ? applyView(liveDb, config, titles) : []), [liveDb, config, titles]);
+  const index = useMemo(() => (liveDb && searching ? searchIndex(liveDb, viewRows, titles) : undefined), [liveDb, viewRows, titles, searching]);
+  const rows = useMemo(() => (liveDb && index ? searchRows(liveDb, viewRows, wanted, titles, index) : viewRows), [liveDb, viewRows, wanted, titles, index]);
+
+  if (!liveDb || !view) return <div className="editor loading" />;
   const setActive = (id: string) => {
     setActiveId(id);
     localStorage.setItem(`carnet.view.${pageId}`, id);
@@ -203,7 +211,7 @@ export function DatabaseView({ pageId }: { pageId: string }) {
   const props: ViewProps = {
     db: liveDb,
     view,
-    rows: searchRows(liveDb, applyView(liveDb, view.config, titles), query, titles),
+    rows,
     titles,
     visible: liveDb.properties.filter((p) => !(view.config.hidden ?? []).includes(p.id)),
     setValue: (row: Row, prop: Property, value: unknown) => setValues(prop, { [row.page.id]: value }),
@@ -322,7 +330,7 @@ export function DatabaseView({ pageId }: { pageId: string }) {
       </div>
       <Toolbar db={liveDb} view={view} onConfig={saveConfig} onNewRow={() => addRow()} query={query} onQuery={setQuery} />
       <View key={view.id} {...props} />
-      {query.trim() && props.rows.length === 0 && (
+      {searching && props.rows.length === 0 && (
         <p className="muted small db-empty">
           {tl("Aucune ligne ne contient «")} {query.trim()} ».{" "}
           <button className="link-btn" onClick={() => setQuery("")}>

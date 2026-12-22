@@ -87,6 +87,7 @@ interface AppStore {
   goForward: () => void;
   createPage: (parentId: string | null, kind?: PageKind, title?: string) => Promise<PageMeta | undefined>;
   trashPage: (id: string) => Promise<void>;
+  trashPages: (ids: string[]) => Promise<void>;
   setTheme: (t: Theme) => void;
   setSearchOpen: (open: boolean) => void;
   toast: (text: string, tone?: Toast["tone"], action?: Toast["action"]) => void;
@@ -234,9 +235,10 @@ export const useApp = create<AppStore>((set, get) => ({
     }
   },
 
-  trashPage: async (id) => {
+  trashPage: (id) => get().trashPages([id]),
+  trashPages: async (ids) => {
     try {
-      await api.pageTrash(id);
+      for (const id of ids) await api.pageTrash(id);
       await get().refreshPages();
       const v = get().view;
       let left = false;
@@ -247,11 +249,10 @@ export const useApp = create<AppStore>((set, get) => ({
           left = true;
         }
       }
-      get().toast(tl("Page déplacée dans la corbeille"), "info", {
+      get().toast(ids.length > 1 ? tl("{0} pages déplacées dans la corbeille", ids.length) : tl("Page déplacée dans la corbeille"), "info", {
         label: tl("Annuler"),
         run: () => {
-          api
-            .pageRestore(id)
+          Promise.all(ids.map(api.pageRestore))
             .then(() => get().refreshPages())
             .then(() => {
               if (left) set({ view: v });

@@ -39,6 +39,19 @@ async function dataUrlFromVault(id: string): Promise<string> {
   });
 }
 
+/** Images d'un dessin, relues depuis le coffre dans la forme attendue par Excalidraw. */
+export async function loadFiles(stored: Record<string, StoredFile>): Promise<AnyObj> {
+  const files: AnyObj = {};
+  for (const [id, f] of Object.entries(stored)) {
+    try {
+      files[id] = { id, mimeType: f.mimeType, dataURL: await dataUrlFromVault(f.vaultFileId), created: f.created ?? Date.now() };
+    } catch {
+      // Fichier manquant : l'image apparaîtra vide, la scène reste utilisable.
+    }
+  }
+  return files;
+}
+
 function dataUrlToFile(dataURL: string, name: string): File {
   const [head, b64] = dataURL.split(",");
   const mime = /data:([^;]+)/.exec(head)?.[1] ?? "application/octet-stream";
@@ -83,14 +96,7 @@ export default function DrawingView({
   useEffect(() => {
     let alive = true;
     (async () => {
-      const files: AnyObj = {};
-      for (const [id, f] of Object.entries(stored.current)) {
-        try {
-          files[id] = { id, mimeType: f.mimeType, dataURL: await dataUrlFromVault(f.vaultFileId), created: f.created ?? Date.now() };
-        } catch {
-          // Fichier manquant : l'image apparaîtra vide, la scène reste utilisable.
-        }
-      }
+      const files = await loadFiles(stored.current);
       if (!alive) return;
       lastVersion.current = getSceneVersion((scene.elements ?? []) as never);
       setLoaded({

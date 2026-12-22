@@ -38,6 +38,8 @@ export interface VaultInfo {
   name: string;
   path: string;
   settings: { backup: BackupSettings; security: SecuritySettings };
+  /** Les nouvelles sauvegardes sont chiffrées par mot de passe. */
+  backupProtected?: boolean;
 }
 
 export interface KnownVault {
@@ -99,6 +101,14 @@ export interface CleanupReport {
   brokenRefs: { pageId: string; pageTitle: string; fileId: string }[];
 }
 
+/** Limites de la recherche ; un champ absent ne filtre rien. */
+export interface SearchFilters {
+  kind?: PageKind;
+  category?: string;
+  /** Modifiée depuis cet instant (ms). */
+  since?: number;
+}
+
 export interface SearchHit {
   pageId: string;
   title: string;
@@ -111,6 +121,7 @@ export interface BackupEntry {
   path: string;
   size: number;
   createdAt: number;
+  protected: boolean;
 }
 
 export interface ImportedMarkdown {

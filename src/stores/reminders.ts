@@ -3,14 +3,21 @@
 import { onBackgroundTick } from "./backgroundTick";
 import { withShortcut } from "./shortcutKeys";
 import type { Occurrence, Task } from "../api/types";
-import { hasTime, parseLocal, timeLabel } from "../components/agenda/dates";
-import { t as tl } from "../i18n";
+import { dueLabel, hasTime, parseLocal, timeLabel } from "../components/agenda/dates";
+import { plural, t as tl } from "../i18n";
 
 export interface Reminder {
   key: string;
   title: string;
   body: string;
 }
+
+/** Au-delà de ce retard, le rappel dit quand c'était prévu au lieu de faire comme si c'était maintenant. */
+const LATE = 5 * 60_000;
+/** Carnet fermé plus longtemps : les rappels plus anciens ne sont pas repris. */
+const CATCH_UP = 7 * 24 * 3600_000;
+/** Plus de rappels manqués que ça : une seule notification les résume. */
+const MAX_SEPARATE = 3;
 
 /**
  * Rappels dont l'heure tombe dans ]since, now]. `since` est l'instant du passage précédent :
@@ -35,7 +42,7 @@ export function dueReminders(
     for (const t of tasks) {
       if (t.done || !t.due || !hasTime(t.due)) continue;
       const at = parseLocal(t.due).getTime();
-      if (at > since && at <= now) out.push({ key: `t:${t.id}:${t.due}`, title: t.title, body: tl("Tâche prévue à {0}", timeLabel(parseLocal(t.due))) });
+      if (at > since && at <= now) out.push({ key: `t:${t.id}:${t.due}`, title: t.title, body: now - at > LATE ? tl("Rappel manqué : prévu {0}", dueLabel(t.due, new Date(now))) : tl("Tâche prévue à {0}", timeLabel(parseLocal(t.due))) });
     }
   }
   if (opts.eventsBefore > 0) {
@@ -45,11 +52,21 @@ export function dueReminders(
       const at = start.getTime() - opts.eventsBefore * 60_000;
       if (at > since && at <= now) {
         const where = o.location ? ` · ${o.location}` : "";
-        out.push({ key: `e:${o.eventId}:${o.start}`, title: o.title, body: tl("À {0} (dans {1} min){2}", timeLabel(start), opts.eventsBefore, where) });
+        const left = Math.ceil((start.getTime() - now) / 60_000);
+        const body = left > 0 ? tl("À {0} (dans {1} min){2}", timeLabel(start), left, where) : tl("Rappel manqué : prévu {0}", dueLabel(o.start, new Date(now))) + where;
+        out.push({ key: `e:${o.eventId}:${o.start}`, title: o.title, body });
       }
     }
   }
   return out;
+}
+
+/** Au retour, une longue liste devient une seule notification. */
+export function summarize(list: Reminder[]): Reminder[] {
+  if (list.length <= MAX_SEPARATE) return list;
+  const names = list.slice(0, MAX_SEPARATE).map((r) => r.title).join(", ");
+  const more = list.length - MAX_SEPARATE;
+  return [{ key: list.map((r) => r.key).join("|"), title: tl("{0} rappels pendant ton absence", list.length), body: `${names} ${plural(more, "et {0} autre", "et {0} autres")}` }];
 }
 
 const TICK = 30_000;
@@ -73,6 +90,10 @@ export const testReminder = (fallback: (text: string) => void) =>
 
 /** Démarre la surveillance des rappels pour le coffre ouvert. Renvoie la fonction d'arrêt. */
 export function startReminders(deps: {
+  /** Clé où retenir le dernier passage : au retour, les rappels tombés entre-temps sont montrés. */
+  memory: string;
+  /** Tâches chargées : avant, un passage ne verrait rien et les rappels seraient perdus. */
+  ready: Promise<unknown>;
   tasks: () => Task[];
   events: (from: string, to: string) => Promise<Occurrence[]>;
   options: () => { tasks: boolean; eventsBefore: number; journalAt?: string };
@@ -80,36 +101,52 @@ export function startReminders(deps: {
   /** Vrai si la note du jour existe déjà. */
   journalWritten?: () => boolean;
 }): () => void {
-  let since = Date.now();
+  const started = Date.now();
+  const last = Number(localStorage.getItem(deps.memory)) || started;
+  let since = Math.min(started, Math.max(last, started - CATCH_UP));
+  let stopped = false;
+  let busy = false;
   let events: Occurrence[] = [];
   let eventsAt = 0;
   const sent = new Set<string>();
   const pad = (n: number) => String(n).padStart(2, "0");
   const day = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
-  const tick = async () => {
+  const check = async () => {
     const now = Date.now();
     const opts = deps.options();
     if (opts.eventsBefore > 0 && now - eventsAt > EVENTS_REFRESH) {
       const d = new Date(now);
       try {
-        events = await deps.events(day(d), day(new Date(d.getFullYear(), d.getMonth(), d.getDate() + 2)));
+        events = await deps.events(day(new Date(Math.min(since, now))), day(new Date(d.getFullYear(), d.getMonth(), d.getDate() + 2)));
         eventsAt = now;
       } catch {
         /* agenda illisible : on réessaiera au prochain passage */
       }
     }
-    for (const r of dueReminders(deps.tasks(), events, since, now, opts, deps.journalWritten?.() ?? true)) {
-      if (sent.has(r.key)) continue;
-      sent.add(r.key);
-      void notify(r, deps.toast);
-    }
+    if (stopped) return;
+    const fresh = dueReminders(deps.tasks(), events, since, now, opts, deps.journalWritten?.() ?? true).filter((r) => !sent.has(r.key));
+    for (const r of fresh) sent.add(r.key);
+    for (const r of summarize(fresh)) void notify(r, deps.toast);
     since = now;
+    localStorage.setItem(deps.memory, String(now));
   };
+  const tick = async () => {
+    if (busy || stopped) return;
+    busy = true;
+    try {
+      await deps.ready;
+      await check();
+    } finally {
+      busy = false;
+    }
+  };
+  void tick();
   const id = setInterval(() => void tick(), TICK);
   // Fenêtre cachée, le système ralentit les minuteurs : le cœur prend le relais.
   const un = onBackgroundTick(() => void tick());
   return () => {
+    stopped = true;
     clearInterval(id);
     un();
   };

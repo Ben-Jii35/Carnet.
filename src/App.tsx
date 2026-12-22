@@ -86,8 +86,9 @@ export default function App() {
   useEffect(() => {
     if (!vault) return;
     const agenda = useAgenda.getState();
-    if (!agenda.tasks.length) void agenda.loadTasks();
     return startReminders({
+      memory: `carnet.remindersAt.${vault.id}`,
+      ready: agenda.loadTasks(),
       tasks: () => useAgenda.getState().tasks,
       events: api.agendaRange,
       options: () => usePrefs.getState().reminders,

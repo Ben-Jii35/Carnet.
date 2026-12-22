@@ -68,6 +68,9 @@ pub struct VaultConfig {
     /// Catégories et propriétés classiques déjà proposées : elles ne reviennent pas si on les supprime.
     #[serde(default)]
     pub classics_added: bool,
+    /// Mot de passe des sauvegardes ; absent = archives lisibles par tous.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub backup_lock: Option<crate::backup_lock::Protection>,
 }
 
 pub struct Vault {
@@ -108,6 +111,8 @@ pub struct VaultInfo {
     pub name: String,
     pub path: String,
     pub settings: VaultSettings,
+    /// Les nouvelles sauvegardes demandent un mot de passe pour être restaurées ailleurs.
+    pub backup_protected: bool,
 }
 
 /// Nettoie un nom de coffre pour en faire un nom de dossier sûr sur Linux et Windows.
@@ -157,6 +162,7 @@ impl Vault {
             created_at: now_ms(),
             settings: VaultSettings::default(),
             classics_added: false,
+            backup_lock: None,
         };
         let vault = Vault { root, config, conn, keys: Default::default(), closed_at: None, _lock: lock };
         vault.save_config()?;
@@ -214,6 +220,7 @@ impl Vault {
             name: self.config.name.clone(),
             path: self.root.to_string_lossy().into_owned(),
             settings: self.config.settings.clone(),
+            backup_protected: self.config.backup_lock.is_some(),
         }
     }
 }

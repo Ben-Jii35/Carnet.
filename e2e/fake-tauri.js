@@ -66,6 +66,16 @@
     if (i % 10 === 0) parent = p.id;
     content.set(p.id, { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: `Note ${i} sur les abeilles et le jardin.` }] }] });
   }
+  // `seed.rows` : une base « Grosse base » de N lignes (Prix, Ville, Date).
+  if (seed.rows) {
+    const base = create(null, "Grosse base", "database");
+    const cols = [["Prix", "number"], ["Ville", "text"], ["Date", "date"]].map(([name, type], position) => ({ id: id(), databaseId: base.id, name, type, options: {}, position }));
+    const rows = Array.from({ length: seed.rows }, (_, i) => ({
+      page: create(base.id, `Ligne ${i}`),
+      values: { [cols[0].id]: i, [cols[1].id]: i === 700 ? "Saint-Remy-en-Bouzemont-Saint-Genest" : `Ville ${i % 50}`, [cols[2].id]: `2026-01-0${1 + (i % 9)}` },
+    }));
+    databases.set(base.id, { page: base, properties: cols, views: ["table", "board", "list", "gallery"].map((type, position) => ({ id: id(), databaseId: base.id, name: type, type, config: {}, position })), rows });
+  }
   const events = [...(seed.events || [])];
   const cats = [...(seed.categories || [])];
   const props = [];
@@ -79,6 +89,8 @@
     Object.assign(p, patch, { updatedAt: now() });
     return { ...p };
   };
+  /** Une page et toutes ses sous-pages. */
+  const family = (pid) => [pages.get(pid), ...[...pages.values()].filter((p) => p.parentId === pid).flatMap((p) => family(p.id))];
   const listeners = new Map();
   let cb = 0;
   const callbacks = new Map();
@@ -110,8 +122,16 @@
     page_set_template: ({ id, template }) => touch(id, { isTemplate: template }),
     page_set_cover: ({ id, fileId }) => touch(id, { coverFile: fileId }),
     page_move: ({ id, parentId }) => touch(id, { parentId }),
-    page_trash: ({ id }) => void touch(id, { trashedAt: now() }),
-    page_restore: ({ id }) => touch(id, { trashedAt: null }),
+    page_reorder: ({ parentId, ids }) => ids.forEach((k, i) => pages.get(k)?.parentId === parentId && (pages.get(k).position = i + 1)),
+    page_trash: ({ id }) => {
+      const at = now();
+      for (const p of family(id)) p.trashedAt ??= at;
+    },
+    page_restore: ({ id }) => {
+      const at = pages.get(id).trashedAt;
+      for (const p of family(id)) if (p.trashedAt === at) p.trashedAt = null;
+      return { ...pages.get(id) };
+    },
     page_get_content: ({ id }) => ({ pageId: id, format: "tiptap-json", data: content.get(id) ?? emptyDoc("document") }),
     page_save_content: ({ id, doc }) => {
       content.set(id, doc);
@@ -123,11 +143,14 @@
       content.set(p.id, structuredClone(content.get(id)));
       return { ...p };
     },
-    search: ({ query }) => {
+    // `seed.versions` : contenus gardés dans l'historique de chaque page.
+    versions_list: ({ pageId }) => (seed.versions || []).map((_, i) => ({ id: i + 1, pageId, createdAt: now(), title: pages.get(pageId).title, words: 0 })),
+    version_get: ({ id: v }) => ({ pageId: "", format: "", data: seed.versions[v - 1] }),
+    search: ({ query, filters }) => {
       const q = String(query).toLowerCase();
       const hits = [];
       for (const p of pages.values()) {
-        if (p.trashedAt) continue;
+        if (p.trashedAt || (filters?.kind && p.kind !== filters.kind)) continue;
         const t = textOf(content.get(p.id));
         if (p.title.toLowerCase().includes(q) || t.toLowerCase().includes(q)) hits.push({ pageId: p.id, title: p.title, icon: p.icon, snippet: t.slice(0, 80) });
         if (hits.length >= 30) break;
@@ -145,6 +168,15 @@
     backup_now: () => {
       config.backupFailure = null;
       return { fileName: "carnet.zip", path: "/tmp/carnet.zip", size: 1, createdAt: now() };
+    },
+    backup_protect: ({ password }) => {
+      current = { ...current, backupProtected: password !== null };
+      return current;
+    },
+    backup_needs_password: ({ path }) => path.includes("ailleurs"),
+    backup_restore: ({ path, password }) => {
+      if (path.includes("ailleurs") && password !== "cheval pile agrafe") throw "Mot de passe incorrect";
+      return current;
     },
     backup_settings_set: ({ settings }) => {
       current.settings.backup = settings;
@@ -187,6 +219,15 @@
     categories_assignments: ({ itemType }) => assign[itemType],
     item_categories_set: ({ itemType, itemId, ids }) => void (assign[itemType][itemId] = ids),
     event_get: ({ id: eid }) => events.find((e) => e.id === eid),
+    event_delete: ({ id: eid }) => void events.splice(events.findIndex((e) => e.id === eid), 1),
+    event_restore: ({ event, categories }) => {
+      const i = events.findIndex((e) => e.id === event.id);
+      events.splice(i < 0 ? events.length : i, i < 0 ? 0 : 1, event);
+      assign.event[event.id] = categories;
+      return event;
+    },
+    agenda_range: ({ from, to }) =>
+      events.filter((e) => e.start.slice(0, 10) >= from && e.start.slice(0, 10) < to).map((e) => ({ eventId: e.id, calendarId: e.calendarId, title: e.title, location: e.location ?? "", start: e.start, end: e.end, allDay: e.allDay, recurring: !!e.rrule, readOnly: false, color: "#3b72c4", pageId: null })),
     event_create: ({ event }) => {
       const e = { id: id(), uid: id(), recurrenceId: "", exdates: [], ...event };
       events.push(e);
@@ -276,7 +317,7 @@
       return listeners.size;
     },
     "plugin:event|unlisten": () => null,
-    "plugin:dialog|open": () => null,
+    "plugin:dialog|open": () => seed.archive ?? null,
     "plugin:dialog|save": () => null,
     "plugin:notification|is_permission_granted": () => false,
   };

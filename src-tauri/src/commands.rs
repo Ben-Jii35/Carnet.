@@ -418,8 +418,8 @@ pub fn files_cleanup(state: St) -> Result<CleanupReport> {
 // ---------- Recherche ----------
 
 #[tauri::command]
-pub fn search(state: St, query: String) -> Result<Vec<SearchHit>> {
-    state.with_vault(|v| search::search(&v.conn, &query, 30))
+pub fn search(state: St, query: String, filters: Option<search::Filters>) -> Result<Vec<SearchHit>> {
+    state.with_vault(|v| search::search_filtered(&v.conn, &query, &filters.unwrap_or_default(), 30))
 }
 
 // ---------- Sauvegardes ----------
@@ -451,12 +451,31 @@ pub fn backup_list(state: St) -> Result<Vec<BackupEntry>> {
     state.with_vault(|v| backup::list(v))
 }
 
-#[tauri::command]
-pub fn backup_restore(state: St, path: String) -> Result<VaultInfo> {
+/// Protège les prochaines sauvegardes par ce mot de passe, ou retire la protection.
+#[tauri::command(async)]
+pub fn backup_protect(state: St, password: Option<String>) -> Result<VaultInfo> {
+    let lock = password.map(|p| crate::backup_lock::Protection::new(&p, crate::crypto::DEFAULT_KDF)).transpose()?;
+    state.with_vault(|v| {
+        v.config.backup_lock = lock;
+        v.save_config()?;
+        // La sauvegarde « à la fermeture » doit suivre le nouveau réglage, même sans autre changement.
+        v.closed_at = None;
+        Ok(v.info())
+    })
+}
+
+/// Vrai si le mot de passe est à demander avant de restaurer cette archive.
+#[tauri::command(async)]
+pub fn backup_needs_password(state: St, path: String) -> Result<bool> {
+    state.with_vault(|v| crate::backup_lock::needs_password(&PathBuf::from(path), v.config.backup_lock.as_ref()))
+}
+
+#[tauri::command(async)]
+pub fn backup_restore(state: St, path: String, password: Option<String>) -> Result<VaultInfo> {
     let mut guard = state.vault.lock().map_err(|_| AppError::Invalid("verrou".into()))?;
     let v = guard.take().ok_or(AppError::NoVault)?;
     let root = v.root.clone();
-    match backup::restore(v, &PathBuf::from(path)) {
+    match backup::restore_with(v, &PathBuf::from(path), password.as_deref()) {
         Ok((nv, _safety)) => {
             let info = nv.info();
             *guard = Some(nv);
@@ -867,6 +886,11 @@ pub fn event_update(state: St, id: String, event: EventInput) -> Result<Event> {
 #[tauri::command]
 pub fn event_delete(state: St, id: String) -> Result<()> {
     state.with_vault(|v| agenda::event_delete(&v.conn, &id))
+}
+
+#[tauri::command]
+pub fn event_restore(state: St, event: agenda::Event, categories: Vec<String>) -> Result<agenda::Event> {
+    state.with_vault(|v| agenda::event_restore(&mut v.conn, &event, &categories))
 }
 
 #[tauri::command]

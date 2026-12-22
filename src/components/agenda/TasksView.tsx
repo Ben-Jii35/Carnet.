@@ -172,7 +172,7 @@ export function TaskDetail({ task, onClose }: { task: Task; onClose: () => void 
       />
       <div className="form-grid">
         <label htmlFor="task-date">{tl("Échéance")}</label>
-        <div className="row">
+        <div className="row wrap">
           <input id="task-date" type="date" className="input" value={date} onChange={(e) => setDue(e.target.value, time)} />
           <input type="time" className="input" value={time} disabled={!date} aria-label={tl("Heure")} onChange={(e) => setDue(date, e.target.value)} />
         </div>

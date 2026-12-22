@@ -5,6 +5,7 @@ pub mod ai;
 pub mod app_config;
 pub mod background;
 pub mod backup;
+pub mod backup_lock;
 pub mod categories;
 pub mod checklist;
 pub mod clipper;
@@ -160,6 +161,8 @@ pub fn run() {
             commands::backup_settings_set,
             commands::backup_now,
             commands::backup_list,
+            commands::backup_protect,
+            commands::backup_needs_password,
             commands::backup_restore,
             commands::lock_enable,
             commands::lock_unlock,
@@ -192,6 +195,7 @@ pub fn run() {
             commands::event_create,
             commands::event_update,
             commands::event_delete,
+            commands::event_restore,
             commands::event_skip_occurrence,
             commands::agenda_range,
             commands::ics_import,

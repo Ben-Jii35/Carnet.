@@ -48,6 +48,20 @@ export function isSelfOrDescendant(pages: PageMeta[], id: string, candidate: str
   return candidate === id || ancestors(pages, candidate).some((p) => p.id === id);
 }
 
+/** Garde les pages vivantes de `ids`, dans l'ordre de l'arbre, sans celles rangées dans une autre de la liste. */
+export function topmost(pages: PageMeta[], ids: string[]): string[] {
+  const wanted = new Set(ids);
+  const out: string[] = [];
+  const walk = (nodes: TreeNode[]) => {
+    for (const n of nodes) {
+      if (wanted.has(n.page.id)) out.push(n.page.id);
+      else walk(n.children);
+    }
+  };
+  walk(buildTree(pages));
+  return out;
+}
+
 export function displayTitle(p: Pick<PageMeta, "title"> | undefined): string {
   return p?.title.trim() || t("Sans titre");
 }
