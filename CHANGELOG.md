@@ -4,34 +4,15 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
-### Ajouté
+## [1.4.0] — 2026-12-22
 
-- **Sauvegardes protégées par un mot de passe** (Paramètres → Coffre et sauvegardes), pour les copies gardées sur une clé USB ou dans le cloud. Les sauvegardes automatiques ne demandent rien ; restaurer sur un autre ordinateur demande le mot de passe. Un mot de passe oublié rend ces sauvegardes illisibles, pour tout le monde. Une version plus ancienne de Carnet ne sait pas les ouvrir.
-- **Plusieurs pages à la fois** dans la barre latérale : `Ctrl` + clic pour en ajouter une, `Maj` + clic pour une plage, puis déplace-les ou mets-les à la corbeille ensemble. Glisser l'une d'elles les emmène toutes. Déplacer des pages s'annule d'un clic.
-- **Filtres de recherche** dans `Ctrl K` : type de page, catégorie et date de modification. Sans texte, ils listent toutes les pages qui correspondent.
-- **Vue « Jour »** du calendrier (touche `J`), aussi en cliquant sur un jour de la semaine.
-
-### Amélioré
-
-- **Grandes bases de données** : un tableau de plusieurs milliers de lignes s'ouvre et se cherche sans attente. Kanban, listes et galeries affichent la suite en défilant.
-- Historique des versions : un dessin s'affiche en aperçu.
-- Carnet montre au retour les rappels tombés pendant qu'il était fermé ou l'ordinateur éteint (7 jours au plus). Au-delà de trois, une seule notification les résume.
-
-### Corrigé
-
-- Calendrier : supprimer un événement, une série ou une seule date peut s'annuler.
-- Annuler la suppression d'une tâche lui rend ses catégories.
-- Un dessin ou une page sans texte n'avait jamais d'historique des versions.
-- Une carte mentale s'ouvre centrée ; l'idée centrale n'est plus cachée par la barre d'outils.
-- Tableaux : les cellules de texte étaient décalées d'un pixel.
-- Tâches : l'année de l'échéance n'est plus coupée.
-
-## [1.3.0] — 2026-12-22
+_La 1.3.0 n'a pas été publiée : ses nouveautés sont incluses ici._
 
 ### À savoir avant de mettre à jour
 
 - Quitte Carnet avant d'installer une mise à jour par-dessus une version restée en arrière-plan (icône près de l'horloge → Quitter).
 - Une page avec des colonnes ne doit pas être rouverte dans une ancienne version de Carnet.
+- Une sauvegarde protégée par un mot de passe ne s'ouvre pas dans une version plus ancienne de Carnet.
 
 ### Modifié
 
@@ -42,6 +23,10 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ### Ajouté
 
+- **Sauvegardes protégées par un mot de passe** (Paramètres → Coffre et sauvegardes), pour les copies gardées sur une clé USB ou dans le cloud. Les sauvegardes automatiques ne demandent rien ; restaurer sur un autre ordinateur demande le mot de passe. Un mot de passe oublié rend ces sauvegardes illisibles, pour tout le monde. Une version plus ancienne de Carnet ne sait pas les ouvrir.
+- **Plusieurs pages à la fois** dans la barre latérale : `Ctrl` + clic pour en ajouter une, `Maj` + clic pour une plage, puis déplace-les ou mets-les à la corbeille ensemble. Glisser l'une d'elles les emmène toutes. Déplacer des pages s'annule d'un clic.
+- **Filtres de recherche** dans `Ctrl K` : type de page, catégorie et date de modification. Sans texte, ils listent toutes les pages qui correspondent.
+- **Vue « Jour »** du calendrier (touche `J`), aussi en cliquant sur un jour de la semaine.
 - **Carnet reste actif quand tu fermes la fenêtre** : les rappels sonnent, les sauvegardes et l'IA continuent. Une icône près de l'horloge rouvre Carnet ou le quitte vraiment. Paramètres → Général → « En fermant la fenêtre » permet de revenir à une fermeture complète.
 - **Nouvelles versions signalées** dans la barre latérale. Carnet lit la liste des versions sur GitHub au lancement puis une fois par jour, sans rien envoyer de tes notes ni rien installer. Ça se coupe dans Paramètres → À propos.
 - **`Ctrl Z` dans les bases de données** (`Ctrl Maj Z` pour rétablir) : valeurs, noms, lignes, propriétés, filtres et vues, y compris une propriété supprimée avec ses valeurs. L'historique dure jusqu'à ce que tu quittes Carnet.
@@ -63,6 +48,9 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ### Amélioré
 
+- **Grandes bases de données** : un tableau de plusieurs milliers de lignes s'ouvre et se cherche sans attente. Kanban, listes et galeries affichent la suite en défilant.
+- Historique des versions : un dessin s'affiche en aperçu.
+- Carnet montre au retour les rappels tombés pendant qu'il était fermé ou l'ordinateur éteint (7 jours au plus). Au-delà de trois, une seule notification les résume.
 - L'icône d'une page est à gauche de son titre, et non plus au-dessus.
 - Barre latérale : plus de flèche devant une page qui n'a pas de sous-page.
 - Les boutons « … » et « + » de la barre latérale sont bien plus visibles, et restent affichés sur la page ouverte.
@@ -70,6 +58,12 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ### Corrigé
 
+- Calendrier : supprimer un événement, une série ou une seule date peut s'annuler.
+- Annuler la suppression d'une tâche lui rend ses catégories.
+- Un dessin ou une page sans texte n'avait jamais d'historique des versions.
+- Une carte mentale s'ouvre centrée ; l'idée centrale n'est plus cachée par la barre d'outils.
+- Tableaux : les cellules de texte étaient décalées d'un pixel.
+- Tâches : l'année de l'échéance n'est plus coupée.
 - La sauvegarde « à la fermeture » se fait dès que la fenêtre se ferme, et seulement si quelque chose a changé.
 - Un même coffre ne peut plus être ouvert deux fois en même temps. Relancer Carnet ramène la fenêtre déjà ouverte.
 - Un dossier de sauvegarde introuvable (clé USB retirée) est signalé au lieu d'être recréé ailleurs.
