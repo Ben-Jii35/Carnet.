@@ -508,6 +508,19 @@ tr:hover .row-rename { opacity: 1; }
 .ai-locked { display: flex; gap: 6px; align-items: center; margin: 0; font-size: 13px; color: var(--fg-muted); }
 .ai-empty { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
 .ai-empty p { margin: 0; }
+/* Demandes en arrière-plan : en bas à gauche de la page, le panneau et les messages sont à droite. */
+.ai-activity { position: absolute; left: 292px; bottom: 16px; z-index: 25; display: flex; flex-direction: column; gap: 8px; max-width: min(400px, calc(100% - 308px)); }
+.layout.collapsed .ai-activity, .layout.focus .ai-activity { left: 16px; max-width: min(400px, calc(100% - 32px)); }
+.ai-job { display: flex; align-items: center; gap: 6px; padding: 5px 6px 5px 12px; font-size: 13px; background: var(--bg-elev); border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--shadow); }
+.ai-job-open { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; text-align: left; color: var(--fg); }
+.ai-job-open:hover .ai-job-text { text-decoration: underline; text-underline-offset: 3px; }
+.ai-job-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ai-job .icon { flex-shrink: 0; }
+.ai-job.done .ai-job-open .icon { color: var(--accent-strong); }
+.ai-job.failed .ai-job-open .icon { color: var(--danger); }
+.ai-spinner { width: 14px; height: 14px; flex-shrink: 0; border-radius: 50%; border: 2px solid var(--border); border-top-color: var(--accent); animation: spin 0.9s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .ai-spinner { animation-duration: 3s; } }
+@media print { .ai-activity { display: none; } }
 .icon-btn.on { background: var(--bg-hover); color: var(--fg); }
 .provider { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; }
 .provider-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }

@@ -33,7 +33,7 @@ Carnet garde tout sur ton ordinateur : pas de compte, pas de cloud, pas d'abonne
 - **Pages verrouillées**, chiffrées sur le disque (Argon2id + XChaCha20-Poly1305). Le titre et l'icône restent visibles, et les sauvegardes faites avant le verrouillage gardent la version en clair.
 - **Import** Notion, Obsidian, Markdown ; **export** Markdown, HTML, PDF.
 - **Tout au clavier** avec `Ctrl K`, mode focus, thème sombre.
-- Assistant IA optionnel (Anthropic, OpenAI, Mistral ou modèle local) : discute avec lui, il modifie la page.
+- Assistant IA optionnel (Anthropic, OpenAI, Mistral ou modèle local) : discute avec lui, il modifie la page, même si tu passes à autre chose pendant qu'il travaille.
 
 <table>
   <tr>

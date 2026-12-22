@@ -142,6 +142,37 @@ function locate(block: PMNode, find: string): { from: number; to: number } | nul
   return hits.length === 1 ? { from: hits[0], to: hits[0] + find.length } : null;
 }
 
+/**
+ * Pour chaque bloc de `a`, sa place dans `b`, ou -1 s'il a changé ou disparu. Les objets ne sont
+ * plus les mêmes : on compare les contenus, dans l'ordre (plus longue suite commune), pour ne pas
+ * confondre deux blocs identiques.
+ */
+export function alignBlocks(a: PMNode, b: PMNode): number[] {
+  const out = new Array<number>(a.childCount).fill(-1);
+  let start = 0;
+  let endA = a.childCount;
+  let endB = b.childCount;
+  while (start < endA && start < endB && a.child(start).eq(b.child(start))) {
+    out[start] = start;
+    start++;
+  }
+  while (endA > start && endB > start && a.child(endA - 1).eq(b.child(endB - 1))) out[--endA] = --endB;
+  const rows = endA - start;
+  const cols = endB - start;
+  if (!rows || !cols) return out;
+  const best = Array.from({ length: rows + 1 }, () => new Uint32Array(cols + 1));
+  const eq = (i: number, j: number) => a.child(start + i).eq(b.child(start + j));
+  for (let i = rows - 1; i >= 0; i--) {
+    for (let j = cols - 1; j >= 0; j--) best[i][j] = eq(i, j) ? best[i + 1][j + 1] + 1 : Math.max(best[i + 1][j], best[i][j + 1]);
+  }
+  for (let i = 0, j = 0; i < rows && j < cols; ) {
+    if (eq(i, j)) out[start + i++] = start + j++;
+    else if (best[i + 1][j] >= best[i][j + 1]) i++;
+    else j++;
+  }
+  return out;
+}
+
 export interface ApplyResult {
   applied: number;
   /** Modifications impossibles : bloc inconnu, protégé, ou changé entre-temps. */
@@ -154,19 +185,23 @@ export interface ApplyResult {
  */
 export function applyEdits(
   editor: Editor,
-  seen: PMNode,
+  seenDoc: PMNode,
   edits: PageEdit[],
   resolve: (title: string) => { id: string; title: string } | null = () => null,
 ): ApplyResult {
   const { schema, doc } = editor.state;
+  // Page quittée puis rouverte : l'éditeur a changé, et son schéma avec lui.
+  const reopened = seenDoc.type.schema !== schema;
+  const seen = reopened ? schema.nodeFromJSON(seenDoc.toJSON()) : seenDoc;
   // Position actuelle de chaque bloc vu. ProseMirror garde le même objet pour un bloc intact.
   const spans: ({ from: number; to: number } | null)[] = [];
   const now: { node: PMNode; from: number }[] = [];
   doc.forEach((node, from) => now.push({ node, from }));
   const same = doc.eq(seen);
+  const aligned = reopened && !same ? alignBlocks(seen, doc) : null;
   const taken = new Set<number>();
   seen.forEach((node, _pos, i) => {
-    const j = same ? i : now.findIndex((n, k) => n.node === node && !taken.has(k));
+    const j = same ? i : aligned ? aligned[i] : now.findIndex((n, k) => n.node === node && !taken.has(k));
     if (j < 0) return void spans.push(null);
     taken.add(j);
     spans.push({ from: now[j].from, to: now[j].from + node.nodeSize });
