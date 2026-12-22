@@ -19,6 +19,8 @@
   const config = seed.firstRun
     ? { vaults: [], lastVault: null, theme: "light" }
     : { vaults: [{ path: vault.path, name: vault.name, lastOpened: now() }], lastVault: vault.path, theme: "light" };
+  if (seed.backupFailure) config.backupFailure = { vaultPath: vault.path, message: seed.backupFailure, at: 1 };
+  if (seed.backupFailure) vault.settings.backup.enabled = true;
   let current = seed.firstRun ? null : vault;
   const known = (v) => {
     config.vaults = [{ path: v.path, name: v.name, lastOpened: now() }, ...config.vaults.filter((k) => k.path !== v.path)];
@@ -140,6 +142,10 @@
       tasks.push(t);
       return t;
     },
+    backup_now: () => {
+      config.backupFailure = null;
+      return { fileName: "carnet.zip", path: "/tmp/carnet.zip", size: 1, createdAt: now() };
+    },
     backup_settings_set: ({ settings }) => {
       current.settings.backup = settings;
       return current;
@@ -210,6 +216,15 @@
       return databases.get(page.id);
     },
     db_get: ({ id: did }) => databases.get(did),
+    db_add_property: ({ databaseId, name, kind, options }) => {
+      const d = databases.get(databaseId);
+      const p = { id: id(), databaseId, name, type: kind, options, position: d.properties.length + 1 };
+      d.properties.push(p);
+      return p;
+    },
+    db_update_property: ({ id: pid, name, kind, options }) => {
+      for (const d of databases.values()) for (const p of d.properties) if (p.id === pid) Object.assign(p, { name, type: kind, options });
+    },
     db_add_view: ({ databaseId, name, kind, config: c }) => {
       const v = { id: id(), databaseId, name, type: kind, config: c, position: 2 };
       databases.get(databaseId).views.push(v);

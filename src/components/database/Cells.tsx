@@ -5,7 +5,7 @@ import type { Choice, Database, Property, Row } from "../../api/types";
 import { useApp } from "../../stores/app";
 import { displayTitle } from "../../stores/tree";
 import { Popover, usePopover } from "../common/Popover";
-import { COLORS, formatScalar, scalar } from "./logic";
+import { COLORS, formatScalar, formulaResult, scalar } from "./logic";
 import { t } from "../../i18n";
 
 export function Tag({ choice }: { choice?: Choice }) {
@@ -48,8 +48,14 @@ export function Cell(props: CellProps) {
         />
       );
     case "formula": {
-      const v = scalar(db, row, prop, titles);
-      return <span className="cell-text muted-num">{formatScalar(prop, v)}</span>;
+      const r = formulaResult(db, row, prop, titles);
+      if ("error" in r)
+        return (
+          <span className="cell-text formula-error" title={r.error}>
+            {t("Erreur")}
+          </span>
+        );
+      return <span className={`cell-text formula${typeof r.value === "number" ? " muted-num" : ""}`}>{formatScalar(prop, r.value)}</span>;
     }
     case "select":
     case "multi_select":

@@ -1,6 +1,6 @@
 import type { Database, Filter, Property, Row, Sort, ViewConfig } from "../../api/types";
 import { displayTitle } from "../../stores/tree";
-import { runFormula, type FValue } from "./formula";
+import { FormulaError, runFormula, type FValue } from "./formula";
 import { locale, t } from "../../i18n";
 
 export const TITLE = "title";
@@ -21,8 +21,44 @@ export const COLORS = ["gray", "brown", "orange", "yellow", "green", "blue", "pu
 
 export const choiceName = (p: Property, id: unknown) => p.options.choices?.find((c) => c.id === id)?.name ?? "";
 
+const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+/** Propriété désignée par un nom dans une formule : nom exact, sinon sans tenir compte des accents ni des majuscules. */
+export const findProperty = (db: Database, name: string): Property | undefined =>
+  db.properties.find((p) => p.name === name) ?? db.properties.find((p) => fold(p.name.trim()) === fold(name.trim()));
+
+/** Résultat d'une formule pour une ligne, ou la raison pour laquelle elle ne se calcule pas. */
+export function formulaResult(db: Database, row: Row, prop: Property, titles?: Map<string, string>, within: string[] = []): { value: FValue } | { error: string } {
+  const path = [...within, prop.id];
+  return runFormula(prop.options.expression ?? "", (name) => {
+    const p = findProperty(db, name);
+    if (!p) {
+      if (["nom", "titre", "name", "title"].includes(fold(name))) return displayTitle(row.page);
+      throw new FormulaError(t("Propriété inconnue : {0}", name));
+    }
+    if (p.type !== "formula") return scalar(db, row, p, titles);
+    if (path.includes(p.id)) throw new FormulaError(t("La formule tourne en rond : « {0} » dépend d'elle-même", p.name));
+    const r = formulaResult(db, row, p, titles, path);
+    if ("error" in r) throw new FormulaError(r.error);
+    return r.value;
+  });
+}
+
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Type à utiliser pour filtrer ou totaliser : celui du résultat pour une formule (première ligne non vide). */
+export function valueType(db: Database, prop: Property, titles?: Map<string, string>): Property["type"] {
+  if (prop.type !== "formula") return prop.type;
+  for (const row of db.rows) {
+    const v = scalar(db, row, prop, titles);
+    if (v === null || v === "") continue;
+    return typeof v === "number" ? "number" : typeof v === "boolean" ? "checkbox" : DATE_RE.test(v) ? "date" : "text";
+  }
+  return "text";
+}
+
 /** Valeur « simple » d'une cellule, utilisée par les formules, les tris et les filtres. */
-export function scalar(db: Database, row: Row, prop: Property | undefined, titles?: Map<string, string>, depth = 0): FValue {
+export function scalar(db: Database, row: Row, prop: Property | undefined, titles?: Map<string, string>): FValue {
   if (!prop) return displayTitle(row.page);
   const raw = row.values[prop.id];
   switch (prop.type) {
@@ -37,12 +73,7 @@ export function scalar(db: Database, row: Row, prop: Property | undefined, title
     case "relation":
       return Array.isArray(raw) ? raw.map((id) => titles?.get(String(id)) ?? "").filter(Boolean).join(", ") : null;
     case "formula": {
-      if (depth > 5) return null; // évite les boucles entre formules
-      const r = runFormula(prop.options.expression ?? "", (name) => {
-        if (name === "Nom" || name === "Titre" || name === "Name") return displayTitle(row.page);
-        const p = db.properties.find((x) => x.name === name);
-        return p ? scalar(db, row, p, titles, depth + 1) : null;
-      });
+      const r = formulaResult(db, row, prop, titles);
       return "error" in r ? null : r.value;
     }
     default:
@@ -52,12 +83,12 @@ export function scalar(db: Database, row: Row, prop: Property | undefined, title
 
 export function formatScalar(prop: Property | undefined, v: FValue): string {
   if (v === null) return "";
-  if (prop?.type === "number" && typeof v === "number") {
+  if ((prop?.type === "number" || prop?.type === "formula") && typeof v === "number") {
     if (prop.options.format === "percent") return `${(v * 100).toLocaleString(locale(), { maximumFractionDigits: 2 })} %`;
     if (prop.options.format === "euro") return v.toLocaleString(locale(), { style: "currency", currency: "EUR" });
     return v.toLocaleString(locale(), { maximumFractionDigits: 6 });
   }
-  if (prop?.type === "date" && typeof v === "string") {
+  if ((prop?.type === "date" || (prop?.type === "formula" && DATE_RE.test(String(v)))) && typeof v === "string") {
     const d = new Date(`${v}T00:00:00`);
     return Number.isNaN(d.getTime()) ? v : d.toLocaleDateString(locale(), { day: "numeric", month: "short", year: "numeric" });
   }
@@ -120,15 +151,16 @@ export function matches(db: Database, row: Row, f: Filter, titles?: Map<string, 
   switch (f.op) {
     case "empty": return isEmpty;
     case "not_empty": return !isEmpty;
-    case "checked": return raw === true;
-    case "unchecked": return raw !== true;
+    case "checked": return v === true;
+    case "unchecked": return v !== true;
     case "is": return raw === f.value;
     case "is_not": return raw !== f.value;
     case "has": return Array.isArray(raw) && raw.includes(f.value);
     case "has_not": return !(Array.isArray(raw) && raw.includes(f.value));
   }
   if (f.value === undefined || f.value === null || f.value === "") return true; // filtre incomplet
-  if (prop?.type === "number" || (prop?.type === "formula" && typeof v === "number")) {
+  const formula = prop?.type === "formula";
+  if (prop?.type === "number" || (formula && (typeof v === "number" || ["gt", "lt", "gte", "lte"].includes(f.op)))) {
     const a = typeof v === "number" ? v : NaN;
     const b = Number(f.value);
     switch (f.op) {
@@ -140,7 +172,7 @@ export function matches(db: Database, row: Row, f: Filter, titles?: Map<string, 
       case "lte": return a <= b;
     }
   }
-  if (prop?.type === "date") {
+  if (prop?.type === "date" || (formula && (["before", "after"].includes(f.op) || (typeof v === "string" && DATE_RE.test(v))))) {
     const a = typeof v === "string" ? v : "";
     const b = String(f.value);
     if (!a) return false;
@@ -264,8 +296,6 @@ export function toCsv(db: Database, rows: Row[], props: Property[], titles?: Map
   ]);
   return "\uFEFF" + [head, ...lines].map((l) => l.map(csvCell).join(";")).join("\r\n") + "\r\n";
 }
-
-const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 /** Recherche rapide : garde les lignes dont le nom ou une valeur contient tous les mots (sans souci d'accents). */
 export function searchRows(db: Database, rows: Row[], query: string, titles?: Map<string, string>): Row[] {
