@@ -25,9 +25,6 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 - Menu « / » : « Sous-page » manquait dans la liste.
 - Menu « / » : une souris immobile ne change plus le bloc choisi au clavier.
-
-### Corrigé
-
 - Paramètres : les libellés ne passent plus sur deux lignes contre leur champ (« Vider automatiquement »), et les champs sont alignés d'une carte à l'autre. En fenêtre étroite, le libellé passe au-dessus du champ et les boutons ne débordent plus de la carte.
 
 ## [1.2.0] — 2026-12-22
