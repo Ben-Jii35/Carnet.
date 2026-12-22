@@ -4,6 +4,16 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Modifié
+
+- Rien ne s'affiche plus par défaut sous le titre d'une page. « Ajouter une catégorie » et « Ajouter une propriété » apparaissent au survol du titre et dans le menu « … ». Ce qui est déjà rempli reste visible.
+- Verrouillage : le long texte explicatif est retiré de la fenêtre.
+- Indice du mot de passe : il peut maintenant partager des mots avec le mot de passe. Seul un indice qui le contient en entier est refusé, y compris quand on change de mot de passe.
+
+### Amélioré
+
+- Les boutons « … » et « + » de la barre latérale sont bien plus visibles, et restent affichés sur la page ouverte.
+
 ## [1.2.0] — 2026-12-22
 
 ### Modifié

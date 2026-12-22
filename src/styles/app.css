@@ -180,8 +180,8 @@ input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color:
 .tree-title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tree-rename { flex: 1; height: 24px; padding: 0 6px !important; }
 .tree-actions { display: none; gap: 2px; }
-.tree-row:hover .tree-actions { display: flex; }
-.tree-actions button { width: 22px; height: 22px; border-radius: 4px; color: var(--fg-muted); }
+.tree-row:hover .tree-actions, .tree-row.active .tree-actions, .tree-row:focus-within .tree-actions { display: flex; }
+.tree-actions button { width: 22px; height: 22px; border-radius: 4px; color: var(--fg); }
 .tree-actions button:hover { background: var(--bg-active); color: var(--fg); }
 .root-drop { height: 6px; border-radius: 3px; }
 .root-drop.over { background: var(--accent); }
@@ -266,8 +266,8 @@ fieldset:disabled { opacity: 0.5; }
 .cover-actions { position: absolute; right: 16px; bottom: 12px; display: none; gap: 6px; }
 .cover:hover .cover-actions { display: flex; }
 .page-body.with-cover { padding-top: 20px; }
-.page-head-actions { display: flex; gap: 4px; height: 26px; opacity: 0; transition: opacity 0.15s; }
-.page-head:hover .page-head-actions { opacity: 1; }
+.page-head-actions { display: flex; flex-wrap: wrap; gap: 4px; min-height: 26px; opacity: 0; transition: opacity 0.15s; }
+.page-head:hover .page-head-actions, .page-head-actions:focus-within { opacity: 1; }
 .ghost-action { font-size: 13px; color: var(--fg-muted); padding: 2px 8px; border-radius: 5px; }
 .ghost-action:hover { background: var(--bg-hover); color: var(--fg); }
 .side-split { display: flex; gap: 2px; }

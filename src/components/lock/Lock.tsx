@@ -6,6 +6,7 @@ import { displayTitle } from "../../stores/tree";
 import { Icon } from "../common/Icon";
 import { Modal } from "../common/Modal";
 import { t } from "../../i18n";
+import { hintRevealsPassword } from "./hint";
 
 const MIN = 8;
 
@@ -87,9 +88,10 @@ function PasswordFields({
   );
 }
 
-function check(password: string, confirm: string): string | null {
+function check(password: string, confirm: string, hint: string): string | null {
   if ([...password].length < MIN) return t("Le mot de passe doit faire au moins {0} caractères.", MIN);
   if (password !== confirm) return t("Les deux mots de passe ne correspondent pas.");
+  if (hintRevealsPassword(hint, password)) return t("L'indice ne doit pas contenir le mot de passe.");
   return null;
 }
 
@@ -105,9 +107,8 @@ export function EnableLockDialog({ page, onClose }: { page: PageMeta; onClose: (
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    const problem = check(password, confirm);
+    const problem = check(password, confirm, hint);
     if (problem) return setError(problem);
-    if (hint && password.toLowerCase().includes(hint.toLowerCase())) return setError(t("L'indice ne doit pas contenir le mot de passe."));
     setBusy(true);
     setError(null);
     try {
@@ -136,9 +137,6 @@ export function EnableLockDialog({ page, onClose }: { page: PageMeta; onClose: (
           <span>{t("Indice (facultatif, visible sans mot de passe)")}</span>
           <input value={hint} onChange={(e) => setHint(e.target.value)} />
         </label>
-        <p className="muted small">
-          {t("Le contenu, les images et les pièces jointes sont chiffrés (Argon2id + XChaCha20-Poly1305). Le titre et l'icône restent visibles dans la barre latérale ; une éventuelle couverture est retirée. La page n'apparaît plus dans la recherche et n'est jamais envoyée à l'IA. Les sauvegardes faites avant le verrouillage contiennent encore la version en clair.")}
-        </p>
         <label className="check">
           <input type="checkbox" checked={understood} onChange={(e) => setUnderstood(e.target.checked)} />
           {t("J'ai compris : mot de passe oublié = contenu perdu.")}
@@ -168,7 +166,7 @@ export function ChangePasswordDialog({ page, onClose }: { page: PageMeta; onClos
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    const problem = check(password, confirm);
+    const problem = check(password, confirm, hint);
     if (problem) return setError(problem);
     setBusy(true);
     setError(null);
