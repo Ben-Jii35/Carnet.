@@ -4,6 +4,8 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+## [1.2.0] — 2026-12-22
+
 ### Modifié
 
 - **Modèles** : plus aucun modèle imposé. La fenêtre « Nouvelle page depuis un modèle » ne montre que les tiens, avec un aperçu de leur contenu, et permet d'en créer, d'en modifier ou d'en retirer. La note du jour et la revue de la semaine ne changent pas.
