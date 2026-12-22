@@ -1264,4 +1264,10 @@ export const EN: Record<string, string> = {
   "{0} éléments ajoutés": "{0} items added",
   "Rien à ajouter.": "Nothing to add.",
   "Ajouter les classiques manquants": "Add missing classics",
+  "Déplacer à gauche": "Move left",
+  "Déplacer à droite": "Move right",
+  "Déplacer la colonne": "Move column",
+  "Glisser pour déplacer la colonne": "Drag to move the column",
+  "Utiliser toute la largeur": "Use full width",
+  "Revenir à la largeur normale": "Back to normal width",
 };

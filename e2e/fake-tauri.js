@@ -27,6 +27,7 @@
   const pages = new Map();
   const content = new Map();
   const tasks = [];
+  const databases = new Map();
   const emptyDoc = (kind) =>
     kind === "drawing" ? { elements: [], appState: {}, files: {} } : kind === "mindmap" ? { root: { id: "root", text: "", children: [] } } : { type: "doc", content: [{ type: "paragraph" }] };
   const textOf = (node) => {
@@ -192,6 +193,30 @@
     ai_run: ({ request }) => {
       (window.__carnetAi ||= []).push(request);
       return seed.aiReplies.shift() ?? "";
+    },
+    db_create: ({ parentId, title }) => {
+      const page = create(parentId ?? null, title ?? "", "database");
+      const choice = (name, color) => ({ id: id(), name, color });
+      const status = { id: id(), databaseId: page.id, name: "Statut", type: "select", position: 1, options: { choices: [choice("À faire", "gray"), choice("En cours", "blue"), choice("Terminé", "green")] } };
+      databases.set(page.id, { page, properties: [status], views: [{ id: id(), databaseId: page.id, name: "Tableau", type: "table", config: {}, position: 1 }], rows: [] });
+      return databases.get(page.id);
+    },
+    db_get: ({ id: did }) => databases.get(did),
+    db_add_view: ({ databaseId, name, kind, config: c }) => {
+      const v = { id: id(), databaseId, name, type: kind, config: c, position: 2 };
+      databases.get(databaseId).views.push(v);
+      return v;
+    },
+    db_update_view: ({ id: vid, name, kind, config: c }) => {
+      for (const d of databases.values()) for (const v of d.views) if (v.id === vid) Object.assign(v, { name, type: kind, config: c });
+    },
+    db_add_row: ({ databaseId, title, values }) => {
+      const row = { page: create(databaseId, title), values };
+      databases.get(databaseId).rows.push(row);
+      return row;
+    },
+    db_set_value: ({ pageId, propertyId, value }) => {
+      for (const d of databases.values()) for (const r of d.rows) if (r.page.id === pageId) r.values[propertyId] = value;
     },
     page_property_values: ({ pageId }) => values[pageId] ?? {},
     clipper_status: () => false,

@@ -6,13 +6,22 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ### Ajouté
 
+- Bouton « Utiliser toute la largeur » en haut des pages, retenu page par page. Les bases de données l'utilisent par défaut.
+- Kanban : les colonnes se déplacent en glissant leur titre, ou par leur menu « … ». L'ordre est gardé dans la vue.
 - Une icône pour chaque catégorie et chaque propriété de page, déduite du nom ou choisie dans une liste.
 - Une couleur pour chaque propriété. Couleur et icône se règlent à la création ou plus tard, ou restent automatiques.
-- Les classiques sont créés dans chaque coffre, une seule fois : catégories Travail, Perso, Projets, Idées, Famille, Finances ; propriétés Statut, Priorité, Échéance, Type, Responsable, Lien. Rien d'existant n'est modifié, et un coffre qui a déjà 3 catégories ou plus ne reçoit que les propriétés. Paramètres → Organisation → Classiques ajoute ce qui manque.
+- Les classiques sont créés dans chaque coffre, une seule fois : catégories Travail, Perso, Projets, Idées, Famille, Finances ; propriétés Statut, Priorité, Échéance, Type, Responsable, Lien. Rien d'existant n'est modifié, et un coffre qui a déjà 3 catégories ou plus ne reçoit que les propriétés. Paramètres → Catégories et propriétés ajoute ce qui manque.
 
 ### Amélioré
 
 - Propriétés à choix : l'étiquette de couleur s'affiche dans la page, et les choix se modifient sur place.
+
+### Corrigé
+
+- Kanban : les colonnes s'adaptent à la place disponible, la dernière n'est plus coupée quand la page est assez large.
+- Le texte des boutons et des cartes du Kanban ne se surligne plus en bleu au clic.
+- Le menu « … » d'une page s'ouvre sous son bouton.
+- Base de données : la barre d'outils passe à la ligne dans une fenêtre étroite au lieu de déborder.
 
 ## [1.1.0] — 2026-12-22
 
