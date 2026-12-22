@@ -5,14 +5,14 @@ import { buildExtensions } from "../editor/extensions";
 import { docToMarkdown, markdownToDoc } from "../editor/markdown";
 import { applyEdits, parseReply, selectedBlocks } from "./pageEdits";
 
-const open: Editor[] = [];
+const editors: Editor[] = [];
 const make = (md: string) => {
   const ed = new Editor({ extensions: buildExtensions(), content: markdownToDoc(md) });
-  open.push(ed);
+  editors.push(ed);
   return ed;
 };
-// Sans cela, une minuterie de ProseMirror peut se déclencher après la fermeture de jsdom (« document is not defined »).
-afterEach(() => open.splice(0).forEach((ed) => ed.destroy()));
+// Un éditeur laissé ouvert garde des minuteries qui se déclenchent après la fin de jsdom.
+afterEach(() => editors.splice(0).forEach((ed) => ed.destroy()));
 const md = (ed: Editor) => docToMarkdown(ed.getJSON()).trim();
 const run = (ed: Editor, reply: string, seen = ed.state.doc) => applyEdits(ed, seen, parseReply(reply).edits);
 

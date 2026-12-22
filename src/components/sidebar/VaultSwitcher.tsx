@@ -1,3 +1,4 @@
+import { withShortcut } from "../../stores/shortcutKeys";
 import { open } from "@tauri-apps/plugin-dialog";
 import { useState } from "react";
 import { api } from "../../api";
@@ -45,7 +46,7 @@ export function VaultSwitcher() {
       </button>
       <button
         className="pin-btn"
-        title={sidebarPinned ? t("Replier la barre latérale (Ctrl \\)") : t("Épingler la barre latérale (Ctrl \\)")}
+        title={withShortcut(sidebarPinned ? t("Replier la barre latérale") : t("Épingler la barre latérale"), "sidebar")}
         onClick={toggleSidebar}
       >
         <Icon name="panelLeft" size={16} />

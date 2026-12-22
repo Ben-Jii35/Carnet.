@@ -29,6 +29,8 @@ import { useAgenda } from "./stores/agenda";
 import { usePrefs } from "./stores/prefs";
 import { startReminders } from "./stores/reminders";
 import { startGlobalShortcut } from "./stores/globalShortcut";
+import { useShortcuts, withShortcut } from "./stores/shortcutKeys";
+import { platform } from "./stores/shortcuts";
 import { startClipper } from "./stores/clipper";
 import { useReadOnly } from "./stores/readOnly";
 import { getTrashAuto, runTrashAuto } from "./stores/trashAuto";
@@ -102,57 +104,38 @@ export default function App() {
     };
   }, [init]);
 
+  useShortcuts(
+    vault
+      ? {
+          search: () => setSearchOpen(!useApp.getState().searchOpen),
+          newPage: () => void createPage(null),
+          journal: () => void openJournal(),
+          home: () => useApp.getState().setView({ kind: "home" }),
+          tasks: () => useApp.getState().setView({ kind: "tasks" }),
+          calendar: () => useApp.getState().setView({ kind: "calendar" }),
+          graph: () => useApp.getState().setView({ kind: "graph" }),
+          back: () => useApp.getState().goBack(),
+          forward: () => useApp.getState().goForward(),
+          sidebar: () => useApp.getState().toggleSidebar(),
+          focus: () => useApp.getState().setFocusMode(!useApp.getState().focusMode),
+          settings: () => useApp.getState().setView({ kind: "settings" }),
+          shortcuts: () => useApp.getState().setView({ kind: "settings", tab: "shortcuts" }),
+          readOnly: () => {
+            const v = useApp.getState().view;
+            if (v.kind !== "page") return false;
+            useReadOnly.getState().toggle(v.id);
+            useApp.getState().toast(useReadOnly.getState().ids.includes(v.id) ? tl("Page en lecture seule") : tl("Modifications autorisées"));
+          },
+        }
+      : {},
+    // Alt ← / Alt → restent disponibles tant qu'ils ne servent pas à autre chose (sur macOS, ils déplacent le curseur).
+    (combo) => (platform() === "mac" ? null : combo === "Alt+ArrowLeft" ? "back" : combo === "Alt+ArrowRight" ? "forward" : null),
+  );
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const mod = e.ctrlKey || e.metaKey;
-      if (mod && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        if (useApp.getState().vault) setSearchOpen(!useApp.getState().searchOpen);
-      }
-      if (mod && e.shiftKey && e.key.toLowerCase() === "f" && useApp.getState().vault) {
-        e.preventDefault();
-        const st = useApp.getState();
-        st.setFocusMode(!st.focusMode);
-      }
       if (e.key === "Escape" && useApp.getState().focusMode && !document.querySelector(".modal-backdrop, .find-bar")) {
         useApp.getState().setFocusMode(false);
-      }
-      if (mod && e.key === "," && useApp.getState().vault) {
-        e.preventDefault();
-        useApp.getState().setView({ kind: "settings" });
-      }
-      if (mod && e.shiftKey && e.key.toLowerCase() === "l" && useApp.getState().view.kind === "page") {
-        e.preventDefault();
-        const id = (useApp.getState().view as { id: string }).id;
-        useReadOnly.getState().toggle(id);
-        useApp.getState().toast(useReadOnly.getState().ids.includes(id) ? tl("Page en lecture seule") : tl("Modifications autorisées"));
-      }
-      if (mod && e.key === "/" && useApp.getState().vault) {
-        e.preventDefault();
-        useApp.getState().setView({ kind: "settings", tab: "shortcuts" });
-      }
-      if (mod && e.key === "\\") {
-        e.preventDefault();
-        useApp.getState().toggleSidebar();
-      }
-      const isMac = navigator.platform.toLowerCase().includes("mac");
-      if ((e.altKey && !isMac && !mod && (e.key === "ArrowLeft" || e.key === "ArrowRight")) || (mod && (e.key === "[" || e.key === "]"))) {
-        e.preventDefault();
-        const st = useApp.getState();
-        if (e.key === "ArrowLeft" || e.key === "[") st.goBack();
-        else st.goForward();
-      }
-      if (mod && e.shiftKey && e.key.toLowerCase() === "j" && useApp.getState().vault) {
-        e.preventDefault();
-        void openJournal();
-      }
-      if (mod && e.shiftKey && e.key.toLowerCase() === "g" && useApp.getState().vault) {
-        e.preventDefault();
-        useApp.getState().setView({ kind: "graph" });
-      }
-      if (mod && e.key.toLowerCase() === "n" && useApp.getState().vault) {
-        e.preventDefault();
-        createPage(null);
       }
     };
     // Boutons « précédent / suivant » de la souris.
@@ -166,7 +149,7 @@ export default function App() {
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("mouseup", onMouse);
     };
-  }, [setSearchOpen, createPage]);
+  }, []);
 
   if (!ready) return <div className="splash" />;
 
@@ -186,7 +169,7 @@ export default function App() {
           {!sidebarPinned && !focusMode && (
             <>
               <div className="sidebar-hotzone" onMouseEnter={() => setSidebarPeek(true)} />
-              <button className="sidebar-open" title={tl("Afficher la barre latérale (Ctrl \\\\)")} onClick={toggleSidebar}>
+              <button className="sidebar-open" title={withShortcut(tl("Afficher la barre latérale"), "sidebar")} onClick={toggleSidebar}>
                 <Icon name="panelLeft" size={16} />
               </button>
             </>

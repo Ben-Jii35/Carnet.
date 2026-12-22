@@ -1,3 +1,4 @@
+import { withShortcut } from "../../stores/shortcutKeys";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../../api";
 import type { Occurrence, PageKind, Task } from "../../api/types";
@@ -120,7 +121,7 @@ export function HomeView() {
           </div>
         </div>
         <div className="row">
-          <button className="btn small ghost" onClick={() => setSearchOpen(true)} title={tl("Rechercher (Ctrl K)")}>
+          <button className="btn small ghost" onClick={() => setSearchOpen(true)} title={withShortcut(tl("Rechercher"), "search")}>
             <Icon name="search" size={14} /> {tl("Rechercher")}
           </button>
           <button className="btn small ghost" title={tl("Personnaliser l'accueil")} onClick={() => setView({ kind: "settings", tab: "home" })}>
