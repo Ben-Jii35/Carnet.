@@ -2,41 +2,43 @@ import { useEffect, useState } from "react";
 import { api } from "../../api";
 import type { Category, PageProperty, PagePropertyType } from "../../api/types";
 import { useApp } from "../../stores/app";
-import { CATEGORY_COLORS, useCategories } from "../../stores/categories";
+import { useCategories } from "../../stores/categories";
 import { Icon } from "../common/Icon";
 import { Confirm } from "../common/Modal";
-import { askText } from "../common/prompt";
-import { PROPERTY_TYPE_LABELS } from "./PageProps";
-import { t as tl } from "../../i18n";
+import { Popover, usePopover } from "../common/Popover";
+import { CategoryForm, PROPERTY_TYPE_LABELS, PropertyForm } from "./forms";
+import { categoryIcon, propertyColor, propertyIcon } from "./look";
+import { LookTile } from "./LookPicker";
+import { plural, t as tl } from "../../i18n";
 
-const plural = (n: number, s: string) => `${n} ${tl(s)}${n > 1 ? "s" : ""}`;
+const count = (n: number, s: string) => `${n} ${tl(s)}${n > 1 ? "s" : ""}`;
 
 function CategoryRow({ c }: { c: Category }) {
   const { load } = useCategories();
   const fail = useApp((s) => s.fail);
   const [name, setName] = useState(c.name);
-  const [colors, setColors] = useState(false);
+  const look = usePopover();
   const [del, setDel] = useState(false);
   useEffect(() => setName(c.name), [c.name]);
-  const save = (n: string, color: string) => api.categoryUpdate(c.id, n, color).then(load).catch((e) => { setName(c.name); fail(e); });
+  const save = (n: string, color: string) => api.categoryUpdate(c.id, n, color, c.icon).then(load).catch((e) => { setName(c.name); fail(e); });
   return (
     <div className="set-item">
       <div className="set-row">
-        <button className="cat-swatch-btn" style={{ ["--cat" as string]: c.color }} title={tl("Couleur")} onClick={() => setColors((x) => !x)} />
+        <button className="look-btn" title={tl("Couleur et icône")} aria-label={tl("Modifier {0}", c.name)} onClick={look.open}>
+          <LookTile icon={categoryIcon(c)} color={c.color} size={28} />
+        </button>
         <input className="input grow" value={name} aria-label={tl("Nom de la catégorie")} onChange={(e) => setName(e.target.value)} onBlur={() => name.trim() && name !== c.name && save(name, c.color)} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} />
         <span className="muted small set-usage">
-          {[c.pages && plural(c.pages, "page"), c.tasks && plural(c.tasks, "tâche"), c.events && plural(c.events, "événement")].filter(Boolean).join(" · ") || tl("inutilisée")}
+          {[c.pages && count(c.pages, "page"), c.tasks && count(c.tasks, "tâche"), c.events && count(c.events, "événement")].filter(Boolean).join(" · ") || tl("inutilisée")}
         </span>
         <button className="icon-btn tiny" title={tl("Supprimer")} onClick={() => setDel(true)}>
           <Icon name="trash" size={13} />
         </button>
       </div>
-      {colors && (
-        <div className="swatches">
-          {CATEGORY_COLORS.map((col) => (
-            <button key={col} className={`cal-swatch big${col === c.color ? " on" : ""}`} style={{ ["--cal" as string]: col }} aria-label={tl("Couleur {0}", col)} onClick={() => { setColors(false); save(c.name, col); }} />
-          ))}
-        </div>
+      {look.anchor && (
+        <Popover anchor={look.anchor} onClose={look.close} width={270} className="cat-pop">
+          <CategoryForm category={c} onDone={look.close} />
+        </Popover>
       )}
       {del && (
         <Confirm
@@ -57,6 +59,7 @@ function PropertyRow({ p }: { p: PageProperty }) {
   const fail = useApp((s) => s.fail);
   const [name, setName] = useState(p.name);
   const [del, setDel] = useState(false);
+  const look = usePopover();
   const [retype, setRetype] = useState<PagePropertyType | null>(null);
   useEffect(() => setName(p.name), [p.name]);
   const save = (n: string, t: PagePropertyType, options = p.options) => api.pagePropertyUpdate(p.id, n, t, options).then(loadProperties).catch((e) => { setName(p.name); fail(e); });
@@ -64,6 +67,9 @@ function PropertyRow({ p }: { p: PageProperty }) {
   return (
     <div className="set-item">
       <div className="set-row">
+        <button className="look-btn" title={tl("Couleur et icône")} aria-label={tl("Modifier {0}", p.name)} onClick={look.open}>
+          <LookTile icon={propertyIcon(p)} color={propertyColor(p)} size={28} />
+        </button>
         <input className="input grow" value={name} aria-label={tl("Nom de la propriété")} onChange={(e) => setName(e.target.value)} onBlur={() => name.trim() && name !== p.name && save(name, p.type)} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} />
         <select className="input" value={p.type} aria-label={tl("Type")} onChange={(e) => (p.used ? setRetype(e.target.value as PagePropertyType) : save(p.name, e.target.value as PagePropertyType))}>
           {(Object.keys(PROPERTY_TYPE_LABELS) as PagePropertyType[]).map((t) => (
@@ -72,7 +78,7 @@ function PropertyRow({ p }: { p: PageProperty }) {
             </option>
           ))}
         </select>
-        <span className="muted small set-usage">{p.used ? plural(p.used, "page") : tl("inutilisée")}</span>
+        <span className="muted small set-usage">{p.used ? count(p.used, "page") : tl("inutilisée")}</span>
         <button className="icon-btn tiny" title={tl("Supprimer")} onClick={() => setDel(true)}>
           <Icon name="trash" size={13} />
         </button>
@@ -85,7 +91,7 @@ function PropertyRow({ p }: { p: PageProperty }) {
               <button
                 className="cat-remove"
                 aria-label={tl("Retirer {0}", c.name)}
-                onClick={() => save(p.name, p.type, { choices: choices.filter((x) => x.id !== c.id) })}
+                onClick={() => save(p.name, p.type, { ...p.options, choices: choices.filter((x) => x.id !== c.id) })}
               >
                 <Icon name="close" size={10} />
               </button>
@@ -93,14 +99,16 @@ function PropertyRow({ p }: { p: PageProperty }) {
           ))}
           <button
             className="ghost-action"
-            onClick={async () => {
-              const n = await askText({ title: tl("Nouveau choix"), label: tl("Nom"), confirmLabel: tl("Ajouter") });
-              if (n?.trim()) save(p.name, p.type, { choices: [...choices, { id: crypto.randomUUID(), name: n.trim(), color: ["gray", "blue", "green", "orange", "purple", "pink", "red", "yellow"][choices.length % 8] }] });
-            }}
+            onClick={look.open}
           >
-            <Icon name="plus" size={12} /> {tl("Choix")}
+            <Icon name="pen" size={12} /> {tl("Modifier les choix…")}
           </button>
         </div>
+      )}
+      {look.anchor && (
+        <Popover anchor={look.anchor} onClose={look.close} width={270} className="cat-pop">
+          <PropertyForm property={p} onDone={look.close} />
+        </Popover>
       )}
       {retype && (
         <Confirm
@@ -114,7 +122,7 @@ function PropertyRow({ p }: { p: PageProperty }) {
       {del && (
         <Confirm
           title={tl("Supprimer la propriété")}
-          message={<p>{tl("« {0} » et ses valeurs seront retirées de {1}.", p.name, plural(p.used, "page"))}</p>}
+          message={<p>{tl("« {0} » et ses valeurs seront retirées de {1}.", p.name, count(p.used, "page"))}</p>}
           confirmLabel={tl("Supprimer")}
           danger
           onCancel={() => setDel(false)}
@@ -126,8 +134,10 @@ function PropertyRow({ p }: { p: PageProperty }) {
 }
 
 export function CategoriesSettings() {
-  const { categories, properties, load, loadProperties, create } = useCategories();
-  const fail = useApp((s) => s.fail);
+  const { categories, properties, load, loadProperties, addClassics } = useCategories();
+  const newCat = usePopover();
+  const newProp = usePopover();
+  const [classicsMsg, setClassicsMsg] = useState("");
   useEffect(() => {
     load();
     loadProperties();
@@ -141,15 +151,14 @@ export function CategoriesSettings() {
           <CategoryRow key={c.id} c={c} />
         ))}
         <div className="row">
-          <button
-            className="btn small"
-            onClick={async () => {
-              const n = await askText({ title: tl("Nouvelle catégorie"), label: tl("Nom"), confirmLabel: tl("Créer") });
-              if (n?.trim()) create(n.trim());
-            }}
-          >
+          <button className="btn small" onClick={newCat.open}>
             <Icon name="plus" size={13} /> {tl("Nouvelle catégorie")}
           </button>
+          {newCat.anchor && (
+            <Popover anchor={newCat.anchor} onClose={newCat.close} width={270} className="cat-pop">
+              <CategoryForm onDone={newCat.close} />
+            </Popover>
+          )}
         </div>
       </section>
       <section className="card">
@@ -160,26 +169,30 @@ export function CategoriesSettings() {
           <PropertyRow key={p.id} p={p} />
         ))}
         <div className="row">
-          <select
-            className="input"
-            value=""
-            aria-label={tl("Nouvelle propriété")}
-            onChange={async (e) => {
-              const t = e.target.value as PagePropertyType;
-              if (!t) return;
-              const n = await askText({ title: tl("Nouvelle propriété ({0})", PROPERTY_TYPE_LABELS[t].toLowerCase()), label: tl("Nom"), confirmLabel: tl("Créer") });
-              if (!n?.trim()) return;
-              await api.pagePropertyCreate(n.trim(), t, t === "select" ? { choices: [] } : {}).catch(fail);
-              loadProperties();
+          <button className="btn small" onClick={newProp.open}>
+            <Icon name="plus" size={13} /> {tl("Nouvelle propriété")}
+          </button>
+          {newProp.anchor && (
+            <Popover anchor={newProp.anchor} onClose={newProp.close} width={270} className="cat-pop">
+              <PropertyForm onDone={newProp.close} />
+            </Popover>
+          )}
+        </div>
+      </section>
+      <section className="card">
+        <h3>{tl("Classiques")}</h3>
+        <p className="muted small">{tl("Travail, Perso, Projets… et Statut, Priorité, Échéance… Ajoute ceux qui manquent, sans toucher aux tiens.")}</p>
+        <div className="row">
+          <button
+            className="btn small"
+            onClick={async () => {
+              const n = await addClassics(true);
+              setClassicsMsg(n ? plural(n, "{0} élément ajouté", "{0} éléments ajoutés") : tl("Rien à ajouter."));
             }}
           >
-            <option value="">{tl("+ Nouvelle propriété…")}</option>
-            {(Object.keys(PROPERTY_TYPE_LABELS) as PagePropertyType[]).map((t) => (
-              <option key={t} value={t}>
-                {PROPERTY_TYPE_LABELS[t]}
-              </option>
-            ))}
-          </select>
+            <Icon name="sparkle" size={13} /> {tl("Ajouter les classiques manquants")}
+          </button>
+          <span className="muted small" role="status">{classicsMsg}</span>
         </div>
       </section>
     </>

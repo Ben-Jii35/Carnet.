@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type DragEvent, type MouseEvent, type Rea
 import { moduleDef, moveModule, toggleModule, usePrefs, zoneModules, type SidebarModuleId, type SidebarZone } from "../../stores/prefs";
 import { shortcutLabel } from "../../stores/shortcutKeys";
 import { useAgenda } from "../../stores/agenda";
+import { CategoryIcon } from "../categories/CategoryPicker";
 import { useCategories } from "../../stores/categories";
 import { taskGroup } from "../agenda/dates";
 import { api } from "../../api";
@@ -42,14 +43,14 @@ type DropPos = "before" | "inside" | "after";
 export function Sidebar() {
   const { pages, view, vault, openPage, createPage, setView, setSearchOpen } = useApp();
   const { tasks, loadTasks } = useAgenda();
-  const { categories, load: loadCategories, loadProperties } = useCategories();
+  const { categories, addClassics } = useCategories();
   const [catsOpen, setCatsOpen] = useState(() => localStorage.getItem("carnet.catsOpen") !== "0");
   useEffect(() => {
     if (!vault) return;
     loadTasks();
-    loadCategories();
-    loadProperties();
-  }, [vault?.path, loadTasks, loadCategories, loadProperties]); // eslint-disable-line react-hooks/exhaustive-deps
+    // Charge les catégories et propriétés, après avoir créé les classiques au premier passage.
+    addClassics();
+  }, [vault?.path, loadTasks, addClassics]); // eslint-disable-line react-hooks/exhaustive-deps
   const dueNow = tasks.filter((t) => !t.done && ["overdue", "today"].includes(taskGroup(t.due))).length;
   const tree = useMemo(() => buildTree(pages), [pages]);
   const favorites = pages.filter((p) => p.isFavorite && p.trashedAt === null);
@@ -212,7 +213,7 @@ export function Sidebar() {
                     onClick={() => setView({ kind: "category", id: c.id })}
                   >
                     <span className="tree-icon">
-                      <span className="cat-dot" style={{ ["--cat" as string]: c.color }} />
+                      <CategoryIcon c={c} />
                     </span>
                     <span className="tree-title">{c.name}</span>
                     {layout.categoryCounts && <span className="tree-count">{c.pages + c.tasks + c.events || ""}</span>}

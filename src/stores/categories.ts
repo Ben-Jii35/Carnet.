@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { api } from "../api";
 import type { Category, ItemType, PageProperty } from "../api/types";
+import { classics } from "../components/categories/look";
 import { useApp } from "./app";
 
 type Assign = Record<string, string[]>;
@@ -12,7 +13,9 @@ interface CategoriesStore {
   load: () => Promise<void>;
   loadProperties: () => Promise<void>;
   setItem: (t: ItemType, itemId: string, ids: string[]) => Promise<void>;
-  create: (name: string) => Promise<Category | undefined>;
+  create: (name: string, color?: string | null, icon?: string | null) => Promise<Category | undefined>;
+  /** Crée les classiques absents (statut, priorité…). Sans `force`, une seule fois par coffre. */
+  addClassics: (force?: boolean) => Promise<number>;
 }
 
 export const useCategories = create<CategoriesStore>((set, get) => ({
@@ -49,15 +52,23 @@ export const useCategories = create<CategoriesStore>((set, get) => ({
     }
     await get().load();
   },
-  create: async (name) => {
+  create: async (name, color = null, icon = null) => {
     try {
-      const c = await api.categoryCreate(name);
+      const c = await api.categoryCreate(name, color, icon);
       await get().load();
       return c;
     } catch (e) {
       useApp.getState().fail(e);
     }
   },
+  addClassics: async (force = false) => {
+    let added = 0;
+    try {
+      added = await api.classicsAdd(classics(), force);
+    } catch (e) {
+      useApp.getState().fail(e);
+    }
+    await Promise.all([get().load(), get().loadProperties()]);
+    return added;
+  },
 }));
-
-export const CATEGORY_COLORS = ["#d9730d", "#2f7fc1", "#448361", "#9065b0", "#c14c8a", "#c94335", "#c29a0c", "#787774"];

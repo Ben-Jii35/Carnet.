@@ -9,8 +9,11 @@ import { addDays, dayLabel, dueLabel, hasTime, parseLocal, shortDate, taskGroup,
 import { EventDialog, type EventTarget } from "../agenda/EventDialog";
 import { PRIORITY_LABELS, QuickAdd, TaskCheck, TaskDetail } from "../agenda/TasksView";
 import { Icon, kindIcon, type IconName } from "../common/Icon";
+import { Popover, usePopover } from "../common/Popover";
 import { relativeTime } from "../home/format";
 import { sortTodo, splitEvents, type DatedEvent } from "./categoryData";
+import { CategoryForm } from "./forms";
+import { categoryIcon } from "./look";
 import { plural, t as tl } from "../../i18n";
 
 const KIND_LABELS: Record<PageKind, string> = {
@@ -101,6 +104,7 @@ export function CategoryView({ id }: { id: string }) {
   const [occurrences, setOccurrences] = useState<Occurrence[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const [dialog, setDialog] = useState<EventTarget | null>(null);
+  const look = usePopover();
   const cat = categories.find((c) => c.id === id);
 
   useEffect(() => {
@@ -164,9 +168,9 @@ export function CategoryView({ id }: { id: string }) {
       </header>
       <div className="agenda-body">
         <div className="cat-head">
-          <span className="cat-badge">
-            <Icon name="tag" size={22} />
-          </span>
+          <button className="cat-badge" title={tl("Couleur et icône")} aria-label={tl("Couleur et icône")} onClick={look.open}>
+            <Icon name={categoryIcon(cat)} size={24} />
+          </button>
           <div className="cat-head-text">
             <h1>{cat.name}</h1>
             <p className="muted small">
@@ -231,6 +235,11 @@ export function CategoryView({ id }: { id: string }) {
           </Section>
         </div>
       </div>
+      {look.anchor && (
+        <Popover anchor={look.anchor} onClose={look.close} width={270} className="cat-pop">
+          <CategoryForm category={cat} onDone={look.close} />
+        </Popover>
+      )}
       {sel && <TaskDetail task={sel} onClose={() => setSelected(null)} />}
       {dialog && <EventDialog target={dialog} categoryId={id} onClose={() => setDialog(null)} />}
     </div>

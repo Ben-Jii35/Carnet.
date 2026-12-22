@@ -4,6 +4,16 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Ajouté
+
+- Une icône pour chaque catégorie et chaque propriété de page, déduite du nom ou choisie dans une liste.
+- Une couleur pour chaque propriété. Couleur et icône se règlent à la création ou plus tard, ou restent automatiques.
+- Les classiques sont créés dans chaque coffre, une seule fois : catégories Travail, Perso, Projets, Idées, Famille, Finances ; propriétés Statut, Priorité, Échéance, Type, Responsable, Lien. Rien d'existant n'est modifié, et un coffre qui a déjà 3 catégories ou plus ne reçoit que les propriétés. Paramètres → Organisation → Classiques ajoute ce qui manque.
+
+### Amélioré
+
+- Propriétés à choix : l'étiquette de couleur s'affiche dans la page, et les choix se modifient sur place.
+
 ## [1.1.0] — 2026-12-22
 
 ### Modifié

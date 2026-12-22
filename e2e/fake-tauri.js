@@ -64,6 +64,9 @@
     content.set(p.id, { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: `Note ${i} sur les abeilles et le jardin.` }] }] });
   }
   const events = [...(seed.events || [])];
+  const cats = [...(seed.categories || [])];
+  const props = [];
+  const values = {};
   const assign = { page: {}, task: {}, event: { ...seed.assign?.event } };
   for (const p of pages.values()) if (seed.assign?.page?.[p.title]) assign.page[p.id] = seed.assign.page[p.title];
   const touch = (pid, patch) => {
@@ -143,7 +146,35 @@
     lock_hint: () => null,
     task_update: ({ id: tid, task }) => Object.assign(tasks.find((t) => t.id === tid), task),
     // `seed.categories`, `seed.events`, `seed.calendars`, `seed.assign` ({ page: { titre: [ids] }, event: { id: [ids] } }).
-    categories_list: () => seed.categories || [],
+    // `seed.classics` : le coffre accepte les catégories et propriétés classiques au premier passage.
+    categories_list: () => cats.map((c) => ({ ...c, pages: Object.values(assign.page).filter((l) => l.includes(c.id)).length })),
+    category_create: ({ name, color, icon }) => {
+      const c = { id: id(), name, color, icon: icon ?? null, pages: 0, tasks: 0, events: 0 };
+      cats.push(c);
+      return c;
+    },
+    category_update: ({ id: cid, name, color, icon }) => Object.assign(cats.find((c) => c.id === cid), { name, color, icon }),
+    classics_add: ({ classics, force }) => {
+      if (!force && !seed.classics) return 0;
+      seed.classics = false;
+      const newCats = classics.categories.filter((c) => !cats.some((x) => x.name === c.name));
+      const newProps = classics.properties.filter((p) => !props.some((x) => x.name === p.name));
+      newCats.forEach((c) => handlers.category_create(c));
+      newProps.forEach((p) => props.push({ id: id(), used: 0, ...p }));
+      return newCats.length + newProps.length;
+    },
+    page_properties_list: () => props,
+    page_property_create: ({ name, kind, options }) => {
+      const p = { id: id(), name, type: kind, options, used: 0 };
+      props.push(p);
+      return p;
+    },
+    page_property_update: ({ id: pid, name, kind, options }) => Object.assign(props.find((p) => p.id === pid), { name, type: kind, options }),
+    page_property_set: ({ pageId, propertyId, value }) => {
+      const v = (values[pageId] ||= {});
+      if (value === null) delete v[propertyId];
+      else v[propertyId] = value;
+    },
     calendars_list: () => seed.calendars || [],
     categories_assignments: ({ itemType }) => assign[itemType],
     item_categories_set: ({ itemType, itemId, ids }) => void (assign[itemType][itemId] = ids),
@@ -162,7 +193,7 @@
       (window.__carnetAi ||= []).push(request);
       return seed.aiReplies.shift() ?? "";
     },
-    page_property_values: () => ({}),
+    page_property_values: ({ pageId }) => values[pageId] ?? {},
     clipper_status: () => false,
     "plugin:event|listen": ({ event, handler }) => {
       listeners.set(event, [...(listeners.get(event) || []), handler]);

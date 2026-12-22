@@ -3,12 +3,23 @@ import type { Category, ItemType } from "../../api/types";
 import { useCategories } from "../../stores/categories";
 import { Icon } from "../common/Icon";
 import { Popover, usePopover } from "../common/Popover";
+import { CategoryForm } from "./forms";
+import { categoryIcon } from "./look";
 import { t } from "../../i18n";
+
+/** Icône d'une catégorie, à sa couleur. */
+export function CategoryIcon({ c, size = 14 }: { c: Category; size?: number }) {
+  return (
+    <span className="cat-icon" style={{ ["--cat" as string]: c.color }}>
+      <Icon name={categoryIcon(c)} size={size} />
+    </span>
+  );
+}
 
 export function CategoryChip({ c, onRemove, small }: { c: Category; onRemove?: () => void; small?: boolean }) {
   return (
     <span className={`cat-chip${small ? " small" : ""}`} style={{ ["--cat" as string]: c.color }} title={c.name}>
-      <span className="cat-dot" />
+      <CategoryIcon c={c} size={small ? 12 : 13} />
       <span className="cat-name">{c.name}</span>
       {onRemove && (
         <button
@@ -47,6 +58,8 @@ export function CategoryPicker({ itemType, itemId, disabled, label = t("Catégor
   const { categories, byType, setItem, create } = useCategories();
   const pop = usePopover();
   const [q, setQ] = useState("");
+  // Formulaire ouvert dans le panneau : une catégorie à modifier, ou « new ».
+  const [form, setForm] = useState<Category | "new" | null>(null);
   const ids = byType[itemType][itemId] ?? [];
   const selected = ids.map((id) => categories.find((c) => c.id === id)).filter(Boolean) as Category[];
   const shown = useMemo(() => {
@@ -67,7 +80,21 @@ export function CategoryPicker({ itemType, itemId, disabled, label = t("Catégor
         </button>
       )}
       {pop.anchor && (
-        <Popover anchor={pop.anchor} onClose={() => { pop.close(); setQ(""); }} width={240} className="cat-pop">
+        <Popover anchor={pop.anchor} onClose={() => { pop.close(); setQ(""); setForm(null); }} width={270} className="cat-pop">
+          {form ? (
+            <CategoryForm
+              key={form === "new" ? "new" : form.id}
+              category={form === "new" ? undefined : form}
+              initialName={q.trim()}
+              onBack={() => setForm(null)}
+              onDone={async (c) => {
+                if (form === "new") await setItem(itemType, itemId, [...ids, c.id]);
+                setQ("");
+                setForm(null);
+              }}
+            />
+          ) : (
+          <>
           <input
             className="input"
             autoFocus
@@ -86,10 +113,15 @@ export function CategoryPicker({ itemType, itemId, disabled, label = t("Catégor
           />
           <div className="cat-options">
             {shown.map((c) => (
-              <label key={c.id} className="cat-option">
-                <input type="checkbox" checked={ids.includes(c.id)} onChange={() => toggle(c.id)} />
-                <CategoryChip c={c} small />
-              </label>
+              <div key={c.id} className="cat-option">
+                <label>
+                  <input type="checkbox" checked={ids.includes(c.id)} onChange={() => toggle(c.id)} />
+                  <CategoryChip c={c} />
+                </label>
+                <button className="icon-btn tiny" title={t("Couleur et icône")} aria-label={t("Modifier {0}", c.name)} onClick={() => setForm(c)}>
+                  <Icon name="palette" size={13} />
+                </button>
+              </div>
             ))}
             {categories.length === 0 && !q && <p className="muted small pad">{t("Aucune catégorie. Tape un nom pour en créer une.")}</p>}
             {q.trim() && !exact && (
@@ -104,7 +136,12 @@ export function CategoryPicker({ itemType, itemId, disabled, label = t("Catégor
                 <Icon name="plus" size={12} /> {t("Créer «")} {q.trim()} »
               </button>
             )}
+            <button className="cat-create muted" onClick={() => setForm("new")}>
+              <Icon name="palette" size={12} /> {t("Créer avec couleur et icône…")}
+            </button>
           </div>
+          </>
+          )}
         </Popover>
       )}
     </div>

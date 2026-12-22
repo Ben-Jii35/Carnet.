@@ -7,7 +7,7 @@ import { displayTitle } from "../../stores/tree";
 import { PageCheckboxes } from "./PageCheckboxes";
 import { Icon } from "../common/Icon";
 import { useCategories } from "../../stores/categories";
-import { CategoryChips, CategoryPicker } from "../categories/CategoryPicker";
+import { CategoryChips, CategoryIcon, CategoryPicker } from "../categories/CategoryPicker";
 import { addDays, dueLabel, GROUP_LABELS, hasTime, nextMonday, parseQuickTask, rescheduleDue, taskGroup, toDateStr, type TaskGroup } from "./dates";
 import { ContextMenu, type MenuItem } from "../common/ContextMenu";
 import { t as tl } from "../../i18n";
@@ -449,7 +449,7 @@ export function TasksView() {
             </button>
             {categories.filter((c) => c.tasks > 0 || c.id === filter).map((c) => (
               <button key={c.id} className={`chip${filter === c.id ? " on" : ""}`} onClick={() => setFilter(filter === c.id ? null : c.id)}>
-                <span className="cat-dot" style={{ ["--cat" as string]: c.color }} /> {c.name}
+                <CategoryIcon c={c} size={13} /> {c.name}
               </button>
             ))}
           </div>

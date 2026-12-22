@@ -63,6 +63,9 @@ pub struct VaultConfig {
     pub created_at: i64,
     #[serde(default)]
     pub settings: VaultSettings,
+    /// Catégories et propriétés classiques déjà proposées : elles ne reviennent pas si on les supprime.
+    #[serde(default)]
+    pub classics_added: bool,
 }
 
 pub struct Vault {
@@ -127,6 +130,7 @@ impl Vault {
             schema_version: db::schema_version(&conn)?,
             created_at: now_ms(),
             settings: VaultSettings::default(),
+            classics_added: false,
         };
         let vault = Vault { root, config, conn, keys: Default::default() };
         vault.save_config()?;

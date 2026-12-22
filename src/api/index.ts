@@ -1,5 +1,6 @@
 // Point d'entrée unique vers le cœur Rust. Aucun autre fichier n'appelle `invoke`.
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
+import type { Classics } from "../components/categories/look";
 import type * as T from "./types";
 
 export * from "./types";
@@ -140,8 +141,10 @@ export const api = {
   icsSubscribe: (url: string, name: string | null) => invoke<T.Calendar>("ics_subscribe", { url, name }),
   icsRefresh: (id: string) => invoke<T.Calendar>("ics_refresh", { id }),
   categoriesList: () => invoke<T.Category[]>("categories_list"),
-  categoryCreate: (name: string, color: string | null = null) => invoke<T.Category>("category_create", { name, color }),
-  categoryUpdate: (id: string, name: string, color: string) => invoke<T.Category>("category_update", { id, name, color }),
+  categoryCreate: (name: string, color: string | null = null, icon: string | null = null) => invoke<T.Category>("category_create", { name, color, icon }),
+  categoryUpdate: (id: string, name: string, color: string, icon: string | null) => invoke<T.Category>("category_update", { id, name, color, icon }),
+  /** Ajoute les classiques absents. Sans `force`, une seule fois par coffre. Renvoie le nombre d'ajouts. */
+  classicsAdd: (classics: Classics, force: boolean) => invoke<number>("classics_add", { classics, force }),
   categoryDelete: (id: string) => invoke<void>("category_delete", { id }),
   itemCategoriesSet: (itemType: T.ItemType, itemId: string, ids: string[]) =>
     invoke<void>("item_categories_set", { itemType, itemId, ids }),
