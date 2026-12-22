@@ -4,20 +4,6 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
-### Ajouté
-
-- **Formules plus simples** dans les bases de données : écris `[Prix] * [Quantité]`, `si(…)`, `arrondi(…)`, `joursEntre(…)`. L'éditeur propose des exemples faits avec tes colonnes, les propriétés à cliquer, et montre le résultat pendant la saisie. L'ancienne écriture (`prop("Prix")`) marche toujours.
-- **Totaux** au bas des colonnes d'un tableau (« Calculer ») : somme, moyenne, médiane, minimum, maximum, cases cochées, cellules remplies… avec un sous-total par groupe. Ils suivent les filtres et la recherche.
-- Résultat d'une formule en euros ou en pourcentage, et filtres adaptés à ce résultat (nombre, date, case).
-- « + » au bout des colonnes demande le type de la propriété et ouvre ses réglages.
-
-### Corrigé
-
-- Renommer une propriété ne casse plus les formules qui l'utilisent.
-- Une formule fausse affiche « Erreur » et sa raison au survol, au lieu d'une cellule vide.
-- `today()` donne la date locale, même juste après minuit.
-- L'assistant IA connaît les formules et les totaux des bases, et explique comment s'en servir.
-
 ### Modifié
 
 - Rien ne s'affiche plus par défaut sous le titre d'une page. « Ajouter une catégorie » et « Ajouter une propriété » apparaissent au survol du titre et dans le menu « … ». Ce qui est déjà rempli reste visible.
@@ -33,6 +19,10 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 - Environ 1 500 emojis au lieu de 120, avec recherche en français et en anglais.
 - Deux fois plus de couleurs pour les catégories, les propriétés et les calendriers, et une couleur libre.
 - Menu « / » : un aperçu montre le bloc choisi, tel qu'il apparaîtra dans la page.
+- **Formules plus simples** dans les bases de données : écris `[Prix] * [Quantité]`, `si(…)`, `arrondi(…)`, `joursEntre(…)`. L'éditeur propose des exemples faits avec tes colonnes, les propriétés à cliquer, et montre le résultat pendant la saisie. L'ancienne écriture (`prop("Prix")`) marche toujours.
+- **Totaux** au bas des colonnes d'un tableau (« Calculer ») : somme, moyenne, médiane, minimum, maximum, cases cochées, cellules remplies… avec un sous-total par groupe. Ils suivent les filtres et la recherche.
+- Résultat d'une formule en euros ou en pourcentage, et filtres adaptés à ce résultat (nombre, date, case).
+- « + » au bout des colonnes demande le type de la propriété et ouvre ses réglages.
 
 ### Amélioré
 
@@ -46,6 +36,10 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 - Menu « / » : « Sous-page » manquait dans la liste.
 - Menu « / » : une souris immobile ne change plus le bloc choisi au clavier.
 - Paramètres : les libellés ne passent plus sur deux lignes contre leur champ (« Vider automatiquement »), et les champs sont alignés d'une carte à l'autre. En fenêtre étroite, le libellé passe au-dessus du champ et les boutons ne débordent plus de la carte.
+- Renommer une propriété ne casse plus les formules qui l'utilisent.
+- Une formule fausse affiche « Erreur » et sa raison au survol, au lieu d'une cellule vide.
+- `today()` donne la date locale, même juste après minuit.
+- L'assistant IA connaît les formules et les totaux des bases, et explique comment s'en servir.
 
 ## [1.2.0] — 2026-12-22
 
