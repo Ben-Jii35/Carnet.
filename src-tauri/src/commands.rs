@@ -7,6 +7,7 @@ use crate::files::{self, CleanupReport, FileInfo};
 use crate::locked;
 use crate::pages::{self, PageContent, PageMeta};
 use crate::search::{self, SearchHit};
+use crate::spell;
 use crate::state::AppState;
 use crate::trash::{self, EmptyReport, TrashContent};
 use crate::vault::{self, BackupSettings, SecuritySettings, Vault, VaultInfo};
@@ -1024,4 +1025,36 @@ pub fn clipper_stop(state: St) {
 #[tauri::command]
 pub fn clipper_status(state: St) -> bool {
     state.clip_server.running()
+}
+
+// ---------- Correcteur ----------
+
+fn spell_words(state: &AppState) -> Result<Vec<String>> {
+    Ok(state.config.lock().map_err(|_| AppError::Invalid("verrou".into()))?.spell_words.clone())
+}
+
+/// Mots mal orthographiés parmi `words`. Hors du fil principal : le premier appel charge le dictionnaire.
+#[tauri::command(async)]
+pub fn spell_check(state: St, langs: Vec<String>, words: Vec<String>) -> Result<Vec<String>> {
+    Ok(spell::misspelled(&langs, &spell_words(&state)?, words))
+}
+
+#[tauri::command(async)]
+pub fn spell_suggest(langs: Vec<String>, word: String) -> Vec<String> {
+    spell::suggest(&langs, &word)
+}
+
+/// Ajoute un mot au dictionnaire personnel et renvoie la liste à jour.
+#[tauri::command]
+pub fn spell_word_add(state: St, word: String) -> Result<Vec<String>> {
+    spell::add_word(&mut state.config.lock().map_err(|_| AppError::Invalid("verrou".into()))?.spell_words, &word);
+    state.save_config()?;
+    spell_words(&state)
+}
+
+#[tauri::command]
+pub fn spell_word_remove(state: St, word: String) -> Result<Vec<String>> {
+    state.config.lock().map_err(|_| AppError::Invalid("verrou".into()))?.spell_words.retain(|w| *w != word);
+    state.save_config()?;
+    spell_words(&state)
 }

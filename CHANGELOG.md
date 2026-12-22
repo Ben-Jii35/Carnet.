@@ -4,6 +4,10 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Ajouté
+
+- **Dictionnaire du correcteur au choix** (Paramètres → Général → Écriture) : français, anglais (US ou UK) ou espagnol, avec une deuxième langue en même temps si tu veux. Un clic droit sur un mot souligné propose des corrections, l'ajoute à ton dictionnaire ou l'ignore. Par défaut, le correcteur du système reste en service.
+
 ## [1.1.0] — 2026-12-22
 
 ### Modifié

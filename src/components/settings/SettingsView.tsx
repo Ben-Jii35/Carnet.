@@ -12,6 +12,7 @@ import {
   ZONE_LABELS,
   EVENT_REMINDER_CHOICES,
   JOURNAL_REMINDER_CHOICES,
+  SPELL_LANGS,
   moduleDef,
   moveModule,
   toggleModule,
@@ -20,8 +21,10 @@ import {
   type EditorFont,
   type PageWidth,
   type SidebarZone,
+  type SpellLang,
   type TextSize,
 } from "../../stores/prefs";
+import { removeWord } from "../../stores/spell";
 import { testReminder } from "../../stores/reminders";
 import { BACKUP_UNITS, type BackupUnit, bestUnit, UNIT_MINUTES } from "../../stores/backupInterval";
 import { getTrashAuto, setTrashAuto, TRASH_AUTO_CHOICES } from "../../stores/trashAuto";
@@ -121,7 +124,7 @@ const SECTIONS: Section[] = [
     icon: "settings",
     group: "Application",
     description: tl("Thème, couleur, taille du texte, police, écriture et démarrage."),
-    keywords: tl("typographie guillemets ecriture apparence theme clair sombre systeme couleur accent taille texte police largeur demarrage ouverture derniere page raccourci global capture rapide orthographe correcteur fautes machine a ecrire focus defilement"),
+    keywords: tl("typographie guillemets ecriture apparence theme clair sombre systeme couleur accent taille texte police largeur demarrage ouverture derniere page raccourci global capture rapide orthographe correcteur fautes dictionnaire langue machine a ecrire focus defilement"),
     Component: () => (
       <>
         <Appearance />
@@ -253,7 +256,7 @@ function Writing() {
         <input type="checkbox" checked={spellcheck} onChange={(e) => setSpellcheck(e.target.checked)} />
         {tl("Souligner les fautes d'orthographe")}
       </label>
-      <p className="muted small">{tl("Correcteur du système, en français. Il ne s'applique qu'aux pages ouvertes après le changement.")}</p>
+      {spellcheck && <SpellDictionaries />}
       <label className="check">
         <input type="checkbox" checked={typewriter} onChange={(e) => setTypewriter(e.target.checked)} />
         {tl("Défilement machine à écrire en mode focus")}
@@ -272,6 +275,65 @@ function Writing() {
       </p>
     </section>
     </>
+  );
+}
+
+/** Choix des dictionnaires du correcteur et mots ajoutés par l'utilisateur. */
+function SpellDictionaries() {
+  const { spellLangs, setSpellLangs } = usePrefs();
+  const words = useApp((s) => s.config.spellWords) ?? [];
+  const [first, second] = spellLangs;
+  return (
+    <div className="spell-settings">
+      <div className="form-grid">
+        <label htmlFor="spell-lang">{tl("Dictionnaire")}</label>
+        <select
+          id="spell-lang"
+          value={first ?? ""}
+          onChange={(e) => {
+            const lang = e.target.value as SpellLang | "";
+            setSpellLangs(lang ? [lang, ...(second && second !== lang ? [second] : [])] : []);
+          }}
+        >
+          <option value="">{tl("Celui du système")}</option>
+          {SPELL_LANGS.map((l) => (
+            <option key={l.id} value={l.id}>
+              {l.label}
+            </option>
+          ))}
+        </select>
+        {first && (
+          <>
+            <label htmlFor="spell-lang-2">{tl("Deuxième langue")}</label>
+            <select id="spell-lang-2" value={second ?? ""} onChange={(e) => setSpellLangs(e.target.value ? [first, e.target.value as SpellLang] : [first])}>
+              <option value="">{tl("Aucune")}</option>
+              {SPELL_LANGS.filter((l) => l.id !== first).map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.label}
+                </option>
+              ))}
+            </select>
+          </>
+        )}
+      </div>
+      <p className="muted small">
+        {first
+          ? tl("Dictionnaires de Carnet, hors ligne, pour le texte des pages. Clic droit sur un mot souligné : corrections, ajout au dictionnaire ou ignorer.")
+          : tl("Le système corrige dans sa propre langue. Choisis un dictionnaire de Carnet pour en changer.")}
+      </p>
+      {first && words.length > 0 && (
+        <>
+          <p className="small">{tl("Mots ajoutés au dictionnaire")}</p>
+          <div className="chips">
+            {words.map((w) => (
+              <button key={w} className="chip" title={tl("Retirer du dictionnaire")} aria-label={tl("Retirer « {0} » du dictionnaire", w)} onClick={() => void removeWord(w)}>
+                {w} <Icon name="close" size={11} />
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
   );
 }
 

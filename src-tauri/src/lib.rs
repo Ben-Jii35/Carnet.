@@ -19,6 +19,7 @@ pub mod markdown;
 pub mod page_blocks;
 pub mod pages;
 pub mod search;
+pub mod spell;
 pub mod state;
 pub mod trash;
 pub mod util;
@@ -191,6 +192,10 @@ pub fn run() {
             commands::clipper_start,
             commands::clipper_stop,
             commands::clipper_status,
+            commands::spell_check,
+            commands::spell_suggest,
+            commands::spell_word_add,
+            commands::spell_word_remove,
             commands::ics_subscribe,
             commands::ics_refresh,
             commands::ics_export,

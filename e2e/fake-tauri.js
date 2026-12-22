@@ -164,6 +164,11 @@
     },
     page_property_values: () => ({}),
     clipper_status: () => false,
+    // Mini-dictionnaire : seuls ces mots sont faux.
+    spell_check: ({ words }) => words.filter((w) => ["collones", "propiété"].includes(w) && !(config.spellWords || []).includes(w)),
+    spell_suggest: ({ word }) => (word === "collones" ? ["colonnes", "collines"] : []),
+    spell_word_add: ({ word }) => (config.spellWords = [...(config.spellWords || []), word]),
+    spell_word_remove: ({ word }) => (config.spellWords = (config.spellWords || []).filter((w) => w !== word)),
     "plugin:event|listen": ({ event, handler }) => {
       listeners.set(event, [...(listeners.get(event) || []), handler]);
       return listeners.size;
