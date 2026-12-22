@@ -3,10 +3,11 @@ import { TextSelection } from "@tiptap/pm/state";
 
 const ITEMS = new Set(["listItem", "taskItem"]);
 
-/** Profondeur du bloc à déplacer : l'élément de liste le plus proche, sinon le bloc de premier niveau. */
+/** Profondeur du bloc à déplacer : l'élément de liste le plus proche, sinon le bloc dans sa colonne ou de premier niveau. */
 function blockDepth(state: EditorState): number {
   const { $from } = state.selection;
   for (let d = $from.depth; d > 0; d--) if (ITEMS.has($from.node(d).type.name)) return d;
+  if ($from.depth >= 3 && $from.node(2).type.name === "column") return 3;
   return Math.min(1, $from.depth);
 }
 

@@ -30,7 +30,7 @@ test("menu / : l'aperçu suit le clavier, la souris et la recherche", async ({ p
 test("menu / : chaque bloc a un aperçu qui tient dans son cadre", async ({ page }) => {
   await openMenu(page);
   const n = await page.locator(".slash-item").count();
-  expect(n).toBe(23);
+  expect(n).toBe(25);
   for (let i = 0; i < n; i++) {
     const box = await page.locator(".slash-preview").evaluate((el) => ({
       id: el.getAttribute("data-preview"),
