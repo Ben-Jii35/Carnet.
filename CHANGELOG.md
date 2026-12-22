@@ -22,13 +22,8 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 ### Amélioré
 
 - Plus de barre de titre du système sous Windows et Linux : les boutons réduire, agrandir et fermer sont intégrés à l'interface. La bande du haut déplace la fenêtre, un double-clic l'agrandit.
-
-### Amélioré
-
+- Tâches : un interrupteur « Afficher toutes les tâches » ajoute les cases à cocher des pages à la liste. Il est désactivé par défaut, et ton choix est retenu.
 - Une icône devant chaque entrée des menus : « Nouvelle page », clic droit sur une page, tâches, calendriers, vues de base…
-
-### Amélioré
-
 - Pages de catégorie redessinées : pages en cartes, tâches et événements côte à côte, ajout direct dans la catégorie.
 
 ## [1.0.1] — 2026-12-20
