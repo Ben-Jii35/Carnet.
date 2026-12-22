@@ -52,14 +52,15 @@ export function taskMenuItems(task: Task): MenuItem[] {
   const { updateTask, deleteTask } = useAgenda.getState();
   const today = new Date();
   return [
-    { label: tl("Aujourd'hui"), onClick: () => void updateTask(task.id, { due: rescheduleDue(task.due, today) }) },
-    { label: tl("Demain"), onClick: () => void updateTask(task.id, { due: rescheduleDue(task.due, addDays(today, 1)) }) },
-    { label: tl("Lundi prochain"), onClick: () => void updateTask(task.id, { due: rescheduleDue(task.due, nextMonday(today)) }) },
-    ...(task.due ? [{ label: tl("Retirer l'échéance"), onClick: () => void updateTask(task.id, { due: null }) }] : []),
+    { icon: "sun", label: tl("Aujourd'hui"), onClick: () => void updateTask(task.id, { due: rescheduleDue(task.due, today) }) },
+    { icon: "arrowRight", label: tl("Demain"), onClick: () => void updateTask(task.id, { due: rescheduleDue(task.due, addDays(today, 1)) }) },
+    { icon: "calendar", label: tl("Lundi prochain"), onClick: () => void updateTask(task.id, { due: rescheduleDue(task.due, nextMonday(today)) }) },
+    ...(task.due ? [{ icon: "close" as const, label: tl("Retirer l'échéance"), onClick: () => void updateTask(task.id, { due: null }) }] : []),
     task.priority === 3
-      ? { label: tl("Retirer la priorité"), onClick: () => void updateTask(task.id, { priority: 0 }) }
-      : { label: tl("Priorité haute"), onClick: () => void updateTask(task.id, { priority: 3 }) },
+      ? { icon: "flag", label: tl("Retirer la priorité"), onClick: () => void updateTask(task.id, { priority: 0 }) }
+      : { icon: "flag", label: tl("Priorité haute"), onClick: () => void updateTask(task.id, { priority: 3 }) },
     {
+      icon: "copy",
       label: tl("Dupliquer"),
       onClick: () =>
         void useAgenda
@@ -68,9 +69,9 @@ export function taskMenuItems(task: Task): MenuItem[] {
           .then((t) => t && useApp.getState().toast(tl("Tâche dupliquée"))),
     },
     ...(task.pageId && useApp.getState().pages.some((p) => p.id === task.pageId && p.trashedAt === null)
-      ? [{ label: tl("Ouvrir la page liée"), onClick: () => useApp.getState().openPage(task.pageId!) }]
+      ? [{ icon: "page" as const, label: tl("Ouvrir la page liée"), onClick: () => useApp.getState().openPage(task.pageId!) }]
       : []),
-    { label: tl("Supprimer"), danger: true, onClick: () => void deleteTask(task.id) },
+    { icon: "trash", label: tl("Supprimer"), danger: true, onClick: () => void deleteTask(task.id) },
   ];
 }
 
