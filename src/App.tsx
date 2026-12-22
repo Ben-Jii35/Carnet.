@@ -5,6 +5,7 @@ import { PageView } from "./components/editor/PageView";
 import { Onboarding } from "./components/onboarding/Onboarding";
 import { SearchPalette } from "./components/search/SearchPalette";
 import { Sidebar } from "./components/sidebar/Sidebar";
+import { TitleBar } from "./components/window/TitleBar";
 import { TasksView } from "./components/agenda/TasksView";
 import { openJournal } from "./stores/journal";
 import { findJournal } from "./components/home/format";
@@ -151,12 +152,17 @@ export default function App() {
     };
   }, []);
 
-  if (!ready) return <div className="splash" />;
+  if (!ready)
+    return (
+      <>
+        <TitleBar />
+        <div className="splash" />
+      </>
+    );
 
   return (
     <>
-      {/* macOS : bande de déplacement sous la barre de titre fondue dans l'interface. */}
-      <div className="titlebar-drag" data-tauri-drag-region aria-hidden="true" />
+      <TitleBar />
       {!vault ? (
         <Onboarding />
       ) : (
@@ -174,7 +180,7 @@ export default function App() {
               </button>
             </>
           )}
-          <div className="sidebar-shell" onMouseLeave={() => setSidebarPeek(false)}>
+          <div className="sidebar-shell" data-tauri-drag-region onMouseLeave={() => setSidebarPeek(false)}>
             <Sidebar />
           </div>
           <main className="main">

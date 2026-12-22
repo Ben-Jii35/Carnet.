@@ -8,6 +8,16 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 - Raccourcis clavier personnalisables (Paramètres → Raccourcis clavier), y compris ceux de l'éditeur et le raccourci global.
 - **Assistant IA** : une conversation qui modifie la page ouverte (`Ctrl J`). Demande de corriger un mot, de réécrire un passage, une section, un tableau ou un nouveau titre ; un clic ou `Ctrl Z` annule tout.
+- Sauvegarde automatique toutes les X semaines ou tous les X mois (un mois compte pour 30 jours).
+
+### Corrigé
+
+- Une sauvegarde espacée n'est plus retardée par la réouverture du coffre ou la mise en veille.
+- L'unité de fréquence ne change plus toute seule pendant la saisie.
+
+### Amélioré
+
+- Plus de barre de titre du système sous Windows et Linux : les boutons réduire, agrandir et fermer sont intégrés à l'interface. La bande du haut déplace la fenêtre, un double-clic l'agrandit.
 
 ### Amélioré
 

@@ -6,14 +6,15 @@ use crate::error::{AppError, Result};
 use crate::vault::Vault;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 pub struct AppState {
     pub vault: Mutex<Option<Vault>>,
     pub config: Mutex<AppConfig>,
     pub config_path: PathBuf,
-    /// Moment de la dernière sauvegarde automatique (ou de l'ouverture du coffre).
-    pub last_backup: Mutex<Option<Instant>>,
+    /// Date de la dernière sauvegarde (ms epoch). Horloge réelle et non `Instant`, qui
+    /// s'arrête pendant la veille. `None` : pas encore lue sur le disque.
+    pub last_backup: Mutex<Option<i64>>,
     /// Requêtes d'IA en cours, annulables.
     pub ai_runs: Mutex<std::collections::HashMap<String, tokio::sync::oneshot::Sender<()>>>,
     /// Serveur local qui reçoit les pages de l'extension web clipper.
@@ -46,6 +47,12 @@ impl AppState {
     }
 }
 
+/// Vrai si l'intervalle est écoulé, sans sauvegarde connue, ou si l'horloge a reculé.
+fn is_due(last: Option<i64>, now: i64, interval_minutes: u64) -> bool {
+    let interval_ms = i64::try_from(interval_minutes).unwrap_or(i64::MAX).saturating_mul(60_000);
+    last.is_none_or(|t| now < t || now - t >= interval_ms)
+}
+
 /// Sauvegarde si elle est activée et que l'intervalle est écoulé. Renvoie vrai si faite.
 pub fn backup_if_due(state: &AppState) -> Result<bool> {
     let mut last = state.last_backup.lock().map_err(|_| AppError::Invalid("verrou".into()))?;
@@ -54,21 +61,15 @@ pub fn backup_if_due(state: &AppState) -> Result<bool> {
         if !s.enabled || s.interval_minutes == 0 {
             return Ok(false);
         }
-        let interval = Duration::from_secs(s.interval_minutes * 60);
-        let due = match *last {
-            Some(t) => t.elapsed() >= interval,
-            None => {
-                // Premier passage : on se base sur la sauvegarde la plus récente sur disque.
-                let newest = backup::list(v)?.first().map(|b| b.created_at);
-                let age_ms = newest.map(|c| crate::util::now_ms() - c).unwrap_or(i64::MAX);
-                age_ms >= interval.as_millis() as i64
-            }
-        };
+        if last.is_none() {
+            // Premier passage : on se base sur la sauvegarde la plus récente sur disque.
+            *last = backup::list(v)?.first().map(|b| b.created_at);
+        }
+        let now = crate::util::now_ms();
+        let due = is_due(*last, now, s.interval_minutes);
         if due {
             backup::create(v)?;
-            *last = Some(Instant::now());
-        } else if last.is_none() {
-            *last = Some(Instant::now());
+            *last = Some(now);
         }
         Ok(due)
     })
@@ -107,4 +108,24 @@ pub fn spawn_auto_lock(state: Arc<AppState>, app: tauri::AppHandle) {
             }
         })
         .expect("thread de verrouillage");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_due;
+
+    const DAY: i64 = 24 * 60 * 60_000;
+    const WEEK: u64 = 7 * 24 * 60;
+    const MONTH: u64 = 30 * 24 * 60;
+
+    #[test]
+    fn weekly_and_monthly_backups_follow_the_last_one() {
+        let now = 100 * DAY;
+        assert!(is_due(None, now, WEEK));
+        assert!(!is_due(Some(now - 6 * DAY), now, WEEK));
+        assert!(is_due(Some(now - 7 * DAY), now, WEEK));
+        assert!(!is_due(Some(now - 29 * DAY), now, MONTH));
+        assert!(is_due(Some(now - 30 * DAY), now, MONTH));
+        assert!(is_due(Some(now + DAY), now, MONTH));
+    }
 }
