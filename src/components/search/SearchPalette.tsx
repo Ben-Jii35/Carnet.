@@ -1,3 +1,4 @@
+import { PageIcon } from "../common/PageIcon";
 import { shortcutLabel } from "../../stores/shortcutKeys";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api } from "../../api";
@@ -271,7 +272,7 @@ export function SearchPalette() {
       key: `p:${p.id}`,
       section,
       label: displayTitle(p),
-      icon: p.icon ?? <Icon name={kindIcon(p.kind)} size={15} />,
+      icon: <PageIcon icon={p.icon} fallback={kindIcon(p.kind)} size={15} />,
       run: () => openPage(p.id),
     });
     if (commandsOnly) return actItems(50);
@@ -308,7 +309,7 @@ export function SearchPalette() {
         key: `h:${h.pageId}`,
         section: "Contenu",
         label: displayTitle(h),
-        icon: h.icon ?? <Icon name="page" size={15} />,
+        icon: <PageIcon icon={h.icon} fallback="page" size={15} />,
         snippet: h.snippet,
         run: () => {
           setPendingFind(h.pageId, query.trim());

@@ -1,6 +1,8 @@
+import { useState } from "react";
 import { t } from "../../i18n";
 import { Icon, type IconName } from "../common/Icon";
-import { LOOK_COLORS, LOOK_ICONS } from "./look";
+import { ColorDots } from "../common/ColorDots";
+import { IconGrid } from "../common/IconGrid";
 
 /** Icône sur fond teinté, à la couleur d'une catégorie ou d'une propriété. */
 export function LookTile({ icon, color, size = 22 }: { icon: IconName; color: string; size?: number }) {
@@ -22,6 +24,7 @@ export function LookPicker({ color, icon, auto, onColor, onIcon }: {
   onColor: (c: string | null) => void;
   onIcon: (i: IconName | null) => void;
 }) {
+  const [q, setQ] = useState("");
   const shown = color ?? auto.color;
   return (
     <div className="look-picker" style={{ ["--cat" as string]: shown }}>
@@ -31,31 +34,16 @@ export function LookPicker({ color, icon, auto, onColor, onIcon }: {
           {t("Automatique")}
         </button>
       </div>
-      <div className="look-colors">
-        {LOOK_COLORS.map((c) => (
-          <button
-            key={c}
-            type="button"
-            className={`look-color${c === color ? " on" : ""}`}
-            style={{ ["--cat" as string]: c }}
-            aria-label={t("Couleur {0}", c)}
-            aria-pressed={c === color}
-            onClick={() => onColor(c)}
-          />
-        ))}
-      </div>
+      <ColorDots color={color} onColor={onColor} />
       <div className="look-head">
         <span className="field-label">{t("Icône")}</span>
         <button type="button" className={`look-auto${icon === null ? " on" : ""}`} aria-pressed={icon === null} aria-label={t("Icône automatique")} onClick={() => onIcon(null)}>
           {t("Automatique")}
         </button>
       </div>
-      <div className="look-icons">
-        {LOOK_ICONS.map((i) => (
-          <button key={i} type="button" className={`look-icon${i === icon ? " on" : ""}`} aria-label={t("Icône {0}", i)} aria-pressed={i === icon} onClick={() => onIcon(i)}>
-            <Icon name={i} size={16} />
-          </button>
-        ))}
+      <input className="input" placeholder={t("Chercher une icône…")} aria-label={t("Chercher une icône…")} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === "Enter" && e.preventDefault()} />
+      <div className="look-scroll">
+        <IconGrid q={q} value={icon} onPick={onIcon} />
       </div>
     </div>
   );

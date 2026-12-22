@@ -27,10 +27,15 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ### Ajouté
 
+- **Icônes au trait pour les pages**, en plus des emojis, avec la couleur de ton choix. Elles s'affichent partout où la page apparaît.
+- Sélecteur d'icônes : environ 250 icônes au lieu de 48, rangées par groupe, avec une recherche. Il est commun aux pages, aux catégories et aux propriétés.
+- Environ 1 500 emojis au lieu de 120, avec recherche en français et en anglais.
+- Deux fois plus de couleurs pour les catégories, les propriétés et les calendriers, et une couleur libre.
 - Menu « / » : un aperçu montre le bloc choisi, tel qu'il apparaîtra dans la page.
 
 ### Amélioré
 
+- L'icône d'une page est à gauche de son titre, et non plus au-dessus.
 - Barre latérale : plus de flèche devant une page qui n'a pas de sous-page.
 - Les boutons « … » et « + » de la barre latérale sont bien plus visibles, et restent affichés sur la page ouverte.
 - Menu « / » : des icônes au trait, dans le même style que les autres menus.
@@ -39,6 +44,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 - Menu « / » : « Sous-page » manquait dans la liste.
 - Menu « / » : une souris immobile ne change plus le bloc choisi au clavier.
+- Paramètres : les libellés ne passent plus sur deux lignes contre leur champ (« Vider automatiquement »), et les champs sont alignés d'une carte à l'autre. En fenêtre étroite, le libellé passe au-dessus du champ et les boutons ne débordent plus de la carte.
 
 ## [1.2.0] — 2026-12-22
 

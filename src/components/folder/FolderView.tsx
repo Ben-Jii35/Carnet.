@@ -1,3 +1,4 @@
+import { PageIcon } from "../common/PageIcon";
 import { useState } from "react";
 import { api } from "../../api";
 import type { PageKind } from "../../api/types";
@@ -87,7 +88,7 @@ export function FolderView({ folderId }: { folderId: string }) {
                 }}
                 onClick={() => openPage(p.id)}
               >
-                <span className="tree-icon">{p.icon ?? <Icon name={kindIcon(p.kind)} size={16} />}</span>
+                <span className="tree-icon"><PageIcon icon={p.icon} fallback={kindIcon(p.kind)} size={16} /></span>
                 <span className="folder-title">{displayTitle(p)}</span>
                 <span className="muted">{p.isLocked && <Icon name="lock" size={12} />}</span>
                 <span className="folder-meta">

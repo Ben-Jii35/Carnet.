@@ -85,7 +85,7 @@ CREATE TABLE pages (
   parent_id    TEXT REFERENCES pages(id),
   kind         TEXT NOT NULL DEFAULT 'document',  -- document | drawing | mindmap | database (futurs)
   title        TEXT NOT NULL DEFAULT '',
-  icon         TEXT,                        -- emoji
+  icon         TEXT,                        -- emoji, ou icône au trait : icon:nom[:#rrggbb]
   cover_file   TEXT REFERENCES files(id),
   position     REAL NOT NULL,               -- ordre entre frères (fractionnel : insertion sans renumérotation)
   is_favorite  INTEGER NOT NULL DEFAULT 0,

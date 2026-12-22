@@ -75,7 +75,7 @@ test("propriété : création avec couleur et icône choisies", async ({ page })
   await page.getByLabel("Choix 1", { exact: true }).fill("Bien");
   await page.getByLabel("Choix 2", { exact: true }).fill("Bof");
   await page.getByRole("button", { name: "Couleur #c14c8a" }).click();
-  await page.getByRole("button", { name: "Icône heart" }).click();
+  await page.getByRole("button", { name: "Icône heart", exact: true }).click();
   await page.getByRole("button", { name: "Créer", exact: true }).click();
   await page.getByRole("option", { name: "Bof" }).click();
   const row = page.locator(".page-prop", { hasText: "Humeur" });
@@ -94,6 +94,30 @@ test("catégorie : création automatique puis changement à la main", async ({ p
   await page.getByRole("button", { name: "Couleur #1f8f8f" }).click();
   await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
   await expect(page.locator(".page-props .cat-chip")).toHaveAttribute("style", /#1f8f8f/);
+});
+
+test("icône de page : au trait et colorée, à gauche du titre", async ({ page }) => {
+  await openPage(page);
+  await addFromHead(page, "Ajouter une icône");
+  await page.getByRole("button", { name: "Icônes", exact: true }).click();
+  await page.getByRole("button", { name: "Couleur #3fae7a" }).click();
+  await page.getByPlaceholder("Chercher une icône…").fill("vélo");
+  await page.getByRole("button", { name: "Icône bike" }).click();
+  const icon = page.locator(".page-icon");
+  await expect(icon.locator("svg")).toBeVisible();
+  const [i, t] = [(await icon.boundingBox())!, (await page.locator(".page-title").boundingBox())!];
+  expect(i.x + i.width).toBeLessThanOrEqual(t.x);
+  expect(Math.abs(i.y + i.height / 2 - (t.y + t.height / 2))).toBeLessThan(4);
+  await expect(page.locator(".tree-row", { hasText: "Page 0" }).locator(".page-line-icon")).toHaveAttribute("style", /#3fae7a/);
+
+  // Changer la couleur garde le sélecteur ouvert ; un emoji remplace l'icône.
+  await icon.click();
+  await page.getByRole("button", { name: "Couleur #e57fb0" }).click();
+  await expect(icon.locator(".page-line-icon")).toHaveAttribute("style", /#e57fb0/);
+  await page.getByRole("button", { name: "Emojis", exact: true }).click();
+  await page.getByPlaceholder(/coller/).fill("licorne");
+  await page.keyboard.press("Enter");
+  await expect(icon).toHaveText("🦄");
 });
 
 for (const theme of ["light", "dark"] as const)
