@@ -1,3 +1,4 @@
+import { PageIcon } from "./PageIcon";
 import { useMemo, useState } from "react";
 import { create } from "zustand";
 import { api } from "../../api";
@@ -83,7 +84,7 @@ function MoveDialog({ pageId, onClose }: { pageId: string; onClose: () => void }
             </button>
           ) : (
             <button key={t.p.id} className={`move-item${i === sel ? " sel" : ""}`} onMouseEnter={() => setSel(i)} onClick={() => void move(t.p.id)}>
-              {t.p.icon ? <span className="move-emoji">{t.p.icon}</span> : <Icon name={kindIcon(t.p.kind)} size={15} />}
+              {t.p.icon ? <span className="move-emoji"><PageIcon icon={t.p.icon} size={15} /></span> : <Icon name={kindIcon(t.p.kind)} size={15} />}
               <span className="move-title">{displayTitle(t.p)}</span>
               {t.path && <span className="move-path muted">{t.path}</span>}
             </button>

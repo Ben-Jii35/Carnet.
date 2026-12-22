@@ -1,3 +1,4 @@
+import { iconText } from "../common/iconValue";
 import { open } from "@tauri-apps/plugin-dialog";
 import { openUrl, revealItemInDir } from "@tauri-apps/plugin-opener";
 import { getVersion } from "@tauri-apps/api/app";
@@ -415,7 +416,7 @@ function JournalSettings() {
           <option value="">{tl("Journal (intégré)")}</option>
           {templates.map((t) => (
             <option key={t.id} value={t.id}>
-              {t.icon ? `${t.icon} ` : ""}
+              {iconText(t.icon)}
               {t.title.trim() || tl("Sans titre")}
             </option>
           ))}

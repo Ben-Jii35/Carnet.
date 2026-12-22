@@ -1,3 +1,4 @@
+import { PageIcon } from "../common/PageIcon";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../../api";
 import type { TrashContent } from "../../api/types";
@@ -89,7 +90,7 @@ export function TrashView() {
             {trash.pages.map((p) => (
               <li key={p.id} className="list-row">
                 <span className="trash-title">
-                  {p.icon ? <span className="trash-icon">{p.icon}</span> : <Icon name={kindIcon(p.kind)} size={15} className="trash-icon" />}
+                  {p.icon ? <span className="trash-icon"><PageIcon icon={p.icon} size={15} /></span> : <Icon name={kindIcon(p.kind)} size={15} className="trash-icon" />}
                   {displayTitle(p)}
                   <span className="muted small" title={fmtDate(p.trashedAt)}> {t("· supprimée")} {p.trashedAt ? relativeTime(p.trashedAt) : ""}</span>
                 </span>

@@ -1,3 +1,4 @@
+import { InlinePageIcon } from "../common/PageIcon";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../../api";
 import type { PageMeta, SearchHit } from "../../api/types";
@@ -66,7 +67,7 @@ export function Backlinks({ pageId, title }: { pageId: string; title: string }) 
           {links.map((b) => (
             <button key={b.id} className="backlink" onClick={() => openPage(b.id)}>
               <Icon name="link" size={14} />
-              {b.icon ? `${b.icon} ` : ""}
+              <InlinePageIcon icon={b.icon} />
               {displayTitle(b)}
             </button>
           ))}
@@ -88,7 +89,7 @@ export function Backlinks({ pageId, title }: { pageId: string; title: string }) 
               <div key={m.pageId} className="mention-row">
                 <button className="backlink" onClick={() => openPage(m.pageId)}>
                   <span className="mention-title">
-                    {m.icon ? `${m.icon} ` : ""}
+                    <InlinePageIcon icon={m.icon} />
                     {m.title.trim() || tl("Sans titre")}
                   </span>
                   <Snippet text={m.snippet} />

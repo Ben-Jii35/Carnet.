@@ -1,3 +1,4 @@
+import { iconText } from "../common/iconValue";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../../api";
 import { useApp } from "../../stores/app";
@@ -184,7 +185,7 @@ export function GraphView({ focus }: { focus?: string }) {
   const labelText = (n: GNode) => {
     const p = byId.get(n.id);
     const t = displayTitle(p);
-    return (p?.icon ? `${p.icon} ` : "") + (t.length > 32 ? `${t.slice(0, 31)}…` : t);
+    return iconText(p?.icon) + (t.length > 32 ? `${t.slice(0, 31)}…` : t);
   };
   // Titres sans chevauchement : les plus importants d'abord, les autres
   // seulement s'il reste de la place (en coordonnées écran).

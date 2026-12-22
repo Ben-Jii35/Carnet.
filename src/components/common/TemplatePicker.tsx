@@ -1,3 +1,4 @@
+import { PageIcon } from "./PageIcon";
 import { useEffect, useState } from "react";
 import { create } from "zustand";
 import { api } from "../../api";
@@ -115,7 +116,7 @@ function TemplateCard({ page }: { page: PageMeta }) {
           )}
         </span>
         <span className="tpl-name">
-          <span className="tpl-icon" aria-hidden="true">{page.icon ?? <Icon name={kindIcon(page.kind)} size={16} />}</span>
+          <span className="tpl-icon" aria-hidden="true"><PageIcon icon={page.icon} fallback={kindIcon(page.kind)} size={16} /></span>
           <span>{title}</span>
         </span>
       </button>

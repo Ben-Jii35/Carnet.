@@ -1,3 +1,4 @@
+import { PageIcon } from "../common/PageIcon";
 import { useEffect, useState, type ReactNode } from "react";
 import { api } from "../../api";
 import type { AgendaEvent, Occurrence, PageKind, Task } from "../../api/types";
@@ -190,7 +191,7 @@ export function CategoryView({ id }: { id: string }) {
           <div className="cat-pages">
             {catPages.map((p) => (
               <button key={p.id} className="cat-page-card" onClick={() => openPage(p.id)}>
-                <span className="cat-page-icon">{p.icon ?? <Icon name={kindIcon(p.kind)} size={17} />}</span>
+                <span className="cat-page-icon"><PageIcon icon={p.icon} fallback={kindIcon(p.kind)} size={17} /></span>
                 <span className="cat-page-text">
                   <span className="cat-page-title">
                     <span className="ellipsis">{displayTitle(p)}</span>

@@ -1,3 +1,4 @@
+import { InlinePageIcon } from "../../common/PageIcon";
 import type { Editor, Range } from "@tiptap/core";
 import Mention from "@tiptap/extension-mention";
 import { NodeViewWrapper, ReactNodeViewRenderer, ReactRenderer, type ReactNodeViewProps } from "@tiptap/react";
@@ -165,7 +166,7 @@ function LinkPreview({ pageId, at }: { pageId: string; at: DOMRect }) {
   return createPortal(
     <div className="link-preview" style={{ top, left: Math.min(at.left, window.innerWidth - 330) }}>
       <div className="lp-title">
-        {page.icon ? `${page.icon} ` : ""}
+        <InlinePageIcon icon={page.icon} />
         {displayTitle(page)}
       </div>
       {page.isLocked ? (
