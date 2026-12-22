@@ -47,8 +47,8 @@
     <binary>carnet</binary>
   </provides>
   <releases>
-    <release version="1.3.0" date="2026-12-22">
-      <description><p>Carnet reste actif fenêtre fermée, nouvelles versions signalées, IA en arrière-plan, blocs côte à côte, formules et totaux dans les bases, sélection de plusieurs lignes, Ctrl Z dans les bases, icônes au trait pour les pages.</p></description>
+    <release version="1.4.0" date="2026-12-22">
+      <description><p>Sauvegardes protégées par mot de passe, sélection de plusieurs pages, filtres de recherche, vue Jour du calendrier, grandes bases plus rapides. Carnet reste actif fenêtre fermée, nouvelles versions signalées, IA en arrière-plan, blocs côte à côte, formules et totaux dans les bases, sélection de plusieurs lignes, Ctrl Z dans les bases, icônes au trait pour les pages.</p></description>
     </release>
     <release version="1.2.0" date="2026-12-22">
       <description><p>Dictionnaire du correcteur au choix, Kanban en pleine largeur avec colonnes déplaçables, icônes et couleurs des catégories et propriétés, modèles personnels.</p></description>
