@@ -126,6 +126,8 @@ for (const theme of ["light", "dark"] as const)
     await page.evaluate((t) => document.documentElement.setAttribute("data-theme", t), theme);
     await addFromHead(page, "Ajouter une propriété");
     await page.getByRole("button", { name: "Nouvelle propriété…" }).click();
+    // Les boutons de l'en-tête s'effacent en fondu : on mesure les contrastes une fois le fondu fini.
+    await page.evaluate(() => Promise.allSettled(document.getAnimations().map((a) => a.finished)));
     const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
     expect(r.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => `${v.id} ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`)).toEqual([]);
   });
