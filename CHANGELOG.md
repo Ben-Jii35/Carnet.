@@ -4,6 +4,10 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Corrigé
+
+- Paramètres : les libellés ne passent plus sur deux lignes contre leur champ (« Vider automatiquement »), et les champs sont alignés d'une carte à l'autre. En fenêtre étroite, le libellé passe au-dessus du champ et les boutons ne débordent plus de la carte.
+
 ## [1.2.0] — 2026-12-22
 
 ### Modifié

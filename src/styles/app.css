@@ -521,6 +521,9 @@ input[type="date"].input, input[type="time"].input { padding: 5px 8px; color-sch
 .input.big { font-size: 17px; font-weight: 600; padding: 8px 10px; }
 .input.notes { width: 100%; resize: vertical; line-height: 1.5; }
 .form-grid { display: grid; grid-template-columns: 96px 1fr; gap: 8px 12px; align-items: center; font-size: 13.5px; }
+/* Paramètres : libellé sur une ligne, champs alignés d'une carte à l'autre. */
+.settings-content .form-grid { grid-template-columns: minmax(160px, max-content) minmax(0, 280px); }
+.settings-content .form-grid > label { white-space: nowrap; }
 .form-grid > label { color: var(--fg-muted); }
 .form-grid > * { min-width: 0; }
 .form-grid > .input, .form-grid > select, .form-grid > input { width: 100%; box-sizing: border-box; }
@@ -925,7 +928,6 @@ button.chip:hover { color: var(--fg); border-color: var(--accent); }
 .icon-btn.on { background: var(--bg-active); color: var(--fg); }
 .editor .spell-error { text-decoration: underline wavy #d64545 1px; text-decoration-skip-ink: none; text-underline-offset: 3px; }
 .spell-settings { margin: 2px 0 14px 24px; }
-.spell-settings .form-grid { grid-template-columns: 130px minmax(0, 220px); }
 .spell-settings .chip svg { vertical-align: -1px; margin-left: 2px; }
 .editor .find-hit { background: color-mix(in srgb, #f5c542 45%, transparent); border-radius: 2px; }
 .editor .find-hit.current { background: color-mix(in srgb, var(--accent) 55%, transparent); outline: 1px solid var(--accent); }
@@ -1095,6 +1097,10 @@ button.chip:hover { color: var(--fg); border-color: var(--accent); }
   .settings-content { padding: 28px 24px 64px; }
   .appearance-grid { grid-template-columns: 1fr; gap: 6px; }
   .appearance-grid > span:not(:first-child) { margin-top: 8px; }
+  .settings-content .form-grid { grid-template-columns: minmax(0, 280px); gap: 6px; }
+  .settings-content .form-grid > label:not(:first-child) { margin-top: 6px; }
+  .settings-content .row { flex-wrap: wrap; }
+  .settings-content .btn { max-width: 100%; white-space: normal; }
 }
 .task-group .side-heading .group-action { margin-left: auto; font-size: 12px; text-transform: none; letter-spacing: 0; font-weight: 500; }
 .task-group .side-heading { display: flex; align-items: center; gap: 6px; }
