@@ -66,6 +66,29 @@ test("fenêtre : le focus y entre, Tab y reste, il revient à la fermeture", asy
   await expect(btn).toBeFocused();
 });
 
+test("Paramètres → Sauvegardes : fréquence en semaines et en mois", async ({ page }) => {
+  await openApp(page);
+  await page.keyboard.press("Control+,");
+  await page.getByText("Coffre et sauvegardes", { exact: true }).first().click();
+  await page.getByLabel("Sauvegarde automatique").check();
+  const n = page.getByLabel("Fréquence des sauvegardes");
+  const unit = page.getByLabel("Unité de la fréquence");
+  await unit.selectOption("jours");
+  // L'unité choisie reste en place pendant la saisie, même si 7 jours font une semaine.
+  await n.fill("7");
+  await expect(unit).toHaveValue("jours");
+  await n.fill("2");
+  await unit.selectOption("semaines");
+  await expect(n).toHaveValue("2");
+  await unit.selectOption("mois");
+  await expect(n).toHaveValue("2");
+  // Réglage relu à la réouverture des paramètres.
+  await page.getByText("Web clipper", { exact: true }).first().click();
+  await page.getByText("Coffre et sauvegardes", { exact: true }).first().click();
+  await expect(unit).toHaveValue("mois");
+  await expect(n).toHaveValue("2");
+});
+
 test("Tâches : l'interrupteur ajoute les cases des pages, et le choix est retenu", async ({ page }) => {
   await openApp(page, { pages: 2, checkboxes: [{ pageId: "p1", title: "App Carnet", icon: null, index: 0, text: "Relire la page", checked: false }] });
   const openTasks = () => page.locator(".sidebar-actions").getByText("Tâches", { exact: true }).click();
