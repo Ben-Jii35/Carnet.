@@ -8,9 +8,16 @@ export function Popover({
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ left: anchor.left, top: anchor.bottom + 4 });
   useLayoutEffect(() => {
-    const h = ref.current?.offsetHeight ?? 200;
-    const top = anchor.bottom + 4 + h > window.innerHeight ? Math.max(8, anchor.top - h - 4) : anchor.bottom + 4;
-    setPos({ left: Math.max(8, Math.min(anchor.left, window.innerWidth - width - 8)), top });
+    const place = () => {
+      const h = ref.current?.offsetHeight ?? 200;
+      const top = anchor.bottom + 4 + h > window.innerHeight ? Math.max(8, anchor.top - h - 4) : anchor.bottom + 4;
+      setPos({ left: Math.max(8, Math.min(anchor.left, window.innerWidth - width - 8)), top });
+    };
+    place();
+    // Le contenu peut grandir (formulaire ouvert dans le même panneau) : on le garde à l'écran.
+    const ro = new ResizeObserver(place);
+    if (ref.current) ro.observe(ref.current);
+    return () => ro.disconnect();
   }, [anchor, width]);
   useEffect(() => {
     const down = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && onClose();

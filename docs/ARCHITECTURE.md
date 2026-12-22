@@ -238,6 +238,8 @@ clé de page ──XChaCha20-Poly1305──▶ contenu (page_content.format = 'e
 
 - Migration 6 : `categories` (nom unique sans casse, couleur), `item_categories` (rattachement à une page, une tâche ou un événement ; nettoyé par déclencheurs à la suppression de l'élément, y compris en cascade), `page_properties` (définitions communes au coffre) et `page_property_values` (valeurs JSON validées par type).
 - `src-tauri/src/categories.rs` : création, renommage, rattachements, conversion des valeurs quand une propriété change de type (ce qui ne se convertit pas est effacé, après confirmation dans l'interface).
+- Migration 10 : `categories.icon` (NULL = icône déduite du nom). L'icône et la couleur d'une propriété sont dans son JSON `options`. Listes, déduction et classiques : `src/components/categories/look.ts`.
+- `classics_add` crée les classiques dans la langue de l'interface, une seule fois par coffre (`classicsAdded` dans `vault.json`), sans toucher aux noms déjà pris.
 - L'import iCalendar crée ou réutilise les catégories par nom ; l'export écrit `CATEGORIES`.
 
 ### Historique des versions (V9)
