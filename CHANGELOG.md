@@ -25,6 +25,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 - Tâches : un interrupteur « Afficher toutes les tâches » ajoute les cases à cocher des pages à la liste. Il est désactivé par défaut, et ton choix est retenu.
 - Une icône devant chaque entrée des menus : « Nouvelle page », clic droit sur une page, tâches, calendriers, vues de base…
 - Pages de catégorie redessinées : pages en cartes, tâches et événements côte à côte, ajout direct dans la catégorie.
+- Barre latérale : la pastille à côté du nom du coffre disparaît.
 
 ## [1.0.1] — 2026-12-20
 
