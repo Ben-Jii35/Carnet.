@@ -56,6 +56,14 @@ export interface AppConfig {
   askOnStart?: boolean;
   /** Dictionnaire personnel du correcteur. */
   spellWords?: string[];
+  /** Dernière sauvegarde automatique manquée ; effacée à la prochaine réussie. */
+  backupFailure?: BackupFailure | null;
+}
+
+export interface BackupFailure {
+  vaultPath: string;
+  message: string;
+  at: number;
 }
 
 export interface Bootstrap {

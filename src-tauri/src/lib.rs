@@ -71,6 +71,14 @@ fn serve_file(state: &AppState, path: &str) -> Response<Vec<u8>> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        // En premier : relancer Carnet ramène la fenêtre déjà ouverte au lieu d'en créer une seconde.
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
+            if let Some(w) = app.get_webview_window("main") {
+                let _ = w.show();
+                let _ = w.unminimize();
+                let _ = w.set_focus();
+            }
+        }))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
@@ -78,7 +86,7 @@ pub fn run() {
         .setup(|app| {
             let dir = app.path().app_config_dir()?;
             let state = Arc::new(AppState::new(app_config::config_path(dir)));
-            state::spawn_scheduler(state.clone());
+            state::spawn_scheduler(state.clone(), app.handle().clone());
             state::spawn_auto_lock(state.clone(), app.handle().clone());
             app.manage(state);
             Ok(())

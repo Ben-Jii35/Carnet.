@@ -150,6 +150,7 @@ pub fn rename(conn: &Connection, id: &str, title: &str) -> Result<PageMeta> {
         return Err(AppError::NotFound(format!("page {id}")));
     }
     conn.execute("UPDATE pages_fts SET title = ?2 WHERE rowid = (SELECT rowid FROM pages WHERE id = ?1)", params![id, title])?;
+    crate::search::index_relations_to(conn, id)?;
     get(conn, id)
 }
 
@@ -251,6 +252,8 @@ pub fn move_page(conn: &Connection, id: &str, new_parent: Option<&str>, index: u
         "UPDATE pages SET parent_id = ?2, position = ?3, updated_at = ?4 WHERE id = ?1",
         params![id, new_parent, pos, now_ms()],
     )?;
+    // Une ligne sortie de sa base (ou qui y revient) change de colonnes.
+    crate::search::index_props(conn, id)?;
     get(conn, id)
 }
 
@@ -393,6 +396,7 @@ pub fn write_content(conn: &Connection, page: &PageMeta, doc: &Value) -> Result<
         "INSERT INTO pages_fts (rowid, title, text, page_id) VALUES ((SELECT rowid FROM pages WHERE id = ?3), ?1, ?2, ?3)",
         params![page.title, text, id],
     )?;
+    crate::search::index_props(conn, id)?;
     files::set_page_refs(conn, id, &file_ids)?;
     conn.execute("DELETE FROM page_links WHERE source_id = ?1", [id])?;
     for target in &links {

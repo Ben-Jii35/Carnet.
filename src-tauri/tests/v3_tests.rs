@@ -118,6 +118,17 @@ fn annuler_remet_propriete_vue_et_valeurs() {
     databases::restore_property(&mut v.conn, &prix, &vals).unwrap();
     assert_eq!(value(&v, &a), Some(json!(2)));
 
+    // La recherche suit : texte introuvable une fois la propriété supprimée, retrouvé après annulation.
+    let note = databases::add_property(&v.conn, &id, "Note", "text", &json!({})).unwrap();
+    let notes = HashMap::from([(a.clone(), json!("mirabelle"))]);
+    databases::set_values(&mut v.conn, &note.id, &notes).unwrap();
+    let found = |v: &Vault| carnet_lib::search::search(&v.conn, "mirabelle", 10).unwrap().len();
+    assert_eq!(found(&v), 1);
+    databases::delete_property(&v.conn, &note.id).unwrap();
+    assert_eq!(found(&v), 0);
+    databases::restore_property(&mut v.conn, &note, &notes).unwrap();
+    assert_eq!(found(&v), 1);
+
     let vue = databases::add_view(&v.conn, &id, "Kanban", "board", &json!({ "groupBy": null })).unwrap();
     databases::delete_view(&v.conn, &vue.id).unwrap();
     databases::restore_view(&v.conn, &vue).unwrap();

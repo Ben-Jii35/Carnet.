@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { syncWindowTheme } from "./windowChrome";
 import { api, errorMessage } from "../api";
 import { flushAll } from "../components/editor/autosave";
-import type { AppConfig, PageKind, PageMeta, Theme, VaultInfo } from "../api/types";
+import type { AppConfig, BackupFailure, PageKind, PageMeta, Theme, VaultInfo } from "../api/types";
 import { lastPageKey, usePrefs } from "./prefs";
 import { t as tl } from "../i18n";
 
@@ -65,6 +65,7 @@ interface AppStore {
   unlocked: Set<string>;
   setUnlocked: (id: string, open: boolean) => void;
   relockAll: () => Promise<void>;
+  setBackupFailure: (f: BackupFailure | null) => void;
   toggleSidebar: () => void;
   setSidebarPeek: (peek: boolean) => void;
 
@@ -116,6 +117,7 @@ export const useApp = create<AppStore>((set, get) => ({
       else n.delete(id);
       return { unlocked: n };
     }),
+  setBackupFailure: (backupFailure) => set((s) => ({ config: { ...s.config, backupFailure } })),
   relockAll: async () => {
     try {
       await flushAll();
@@ -156,6 +158,7 @@ export const useApp = create<AppStore>((set, get) => ({
       if (b.error) get().toast(b.error, "error");
       await get().setVault(b.vault);
       listenAutoLock();
+      listenBackups();
     } catch (e) {
       get().fail(e);
     } finally {
@@ -294,6 +297,14 @@ export function applyTheme(theme: Theme) {
 }
 
 media?.addEventListener("change", () => applyTheme(currentTheme));
+
+/** Le cœur Rust signale une sauvegarde automatique manquée, puis le retour à la normale (`null`). */
+function listenBackups() {
+  if (!("__TAURI_INTERNALS__" in window)) return;
+  void import("@tauri-apps/api/event").then(({ listen }) =>
+    listen<BackupFailure | null>("backup-status", (e) => useApp.getState().setBackupFailure(e.payload)),
+  );
+}
 
 /** Le cœur Rust reverrouille les pages inactives et prévient l'interface. */
 function listenAutoLock() {

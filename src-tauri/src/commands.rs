@@ -67,6 +67,12 @@ pub fn vault_create(state: St, parent: String, name: String) -> Result<VaultInfo
 
 #[tauri::command]
 pub fn vault_open(state: St, path: String) -> Result<VaultInfo> {
+    // Coffre déjà ouvert ici : rien à rouvrir (il est verrouillé par cette fenêtre).
+    let same = |a: &std::path::Path| a.canonicalize().ok().zip(PathBuf::from(&path).canonicalize().ok()).is_some_and(|(a, b)| a == b);
+    let current = state.vault.lock().map_err(|_| AppError::Invalid("verrou".into()))?.as_ref().filter(|v| same(&v.root)).map(Vault::info);
+    if let Some(info) = current {
+        return Ok(info);
+    }
     let v = Vault::open(&PathBuf::from(path))?;
     set_vault(&state, v)
 }
@@ -431,8 +437,11 @@ pub fn backup_settings_set(state: St, settings: BackupSettings) -> Result<VaultI
 }
 
 #[tauri::command]
-pub fn backup_now(state: St) -> Result<BackupEntry> {
-    let e = state.with_vault(|v| backup::create(v))?;
+pub fn backup_now(state: St, app: tauri::AppHandle) -> Result<BackupEntry> {
+    let (path, e) = state.with_vault(|v| Ok((v.info().path, backup::create(v)?)))?;
+    if crate::state::note_backup(&state, &path, None) {
+        crate::state::emit_backup(&state, &app);
+    }
     *state.last_backup.lock().map_err(|_| AppError::Invalid("verrou".into()))? = Some(crate::util::now_ms());
     Ok(e)
 }
@@ -463,12 +472,14 @@ pub fn backup_restore(state: St, path: String) -> Result<VaultInfo> {
 
 /// Appelé à la fermeture de la fenêtre.
 pub fn on_exit(state: &AppState) {
-    let _ = state.with_vault(|v| {
-        if v.config.settings.backup.enabled && v.config.settings.backup.on_close {
-            backup::create(v)?;
-        }
-        Ok(())
+    let done = state.with_vault(|v| {
+        let s = &v.config.settings.backup;
+        let run = s.enabled && s.on_close;
+        Ok(run.then(|| (v.info().path, backup::create(v).err().map(|e| e.to_string()))))
     });
+    if let Ok(Some((path, error))) = done {
+        crate::state::note_backup(state, &path, error);
+    }
 }
 
 // ---------- Bases de données ----------

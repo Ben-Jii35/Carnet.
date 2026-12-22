@@ -12,6 +12,7 @@ import { openJournal } from "./stores/journal";
 import { findJournal } from "./components/home/format";
 import { CategoryView } from "./components/categories/CategoryView";
 import { Icon } from "./components/common/Icon";
+import { BackupAlert } from "./components/common/BackupAlert";
 import { PromptHost } from "./components/common/prompt";
 import { MoveHost } from "./components/common/MoveDialog";
 import { WhatsNewHost } from "./components/common/WhatsNew";
@@ -43,6 +44,7 @@ function Toasts() {
   const dismiss = useApp((s) => s.dismissToast);
   return (
     <div className="toasts" aria-live="polite">
+      <BackupAlert />
       {toasts.map((t) => (
         <div key={t.id} className={`toast ${t.tone}`}>
           {t.text}
