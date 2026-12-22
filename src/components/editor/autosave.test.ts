@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { flushAll, schedule } from "./autosave";
+import { flush, flushAll, schedule } from "./autosave";
 
 afterEach(() => vi.useRealTimers());
 
@@ -19,5 +19,15 @@ describe("autosave", () => {
     schedule("a", async () => void calls.push("v2"), 10_000);
     await flushAll();
     expect(calls).toEqual(["v2"]);
+  });
+  it("flush attend un envoi déjà parti", async () => {
+    let end = () => {};
+    let done = false;
+    schedule("b", () => new Promise<void>((r) => (end = r)).then(() => void (done = true)), 10_000);
+    void flush("b");
+    const again = flush("b");
+    end();
+    await again;
+    expect(done).toBe(true);
   });
 });

@@ -14,6 +14,7 @@ import { linkWikiRefs } from "../../stores/importLinks";
 import { Icon } from "../common/Icon";
 import { askText } from "../common/prompt";
 import { flush, schedule } from "./autosave";
+import { registerEditor } from "./livePages";
 import { SpellMenu } from "./SpellMenu";
 import { nativeSpellcheck } from "../../stores/spell";
 import { FormatMenu } from "./FormatMenu";
@@ -224,6 +225,8 @@ export function Editor({ pageId, initial, onReady }: { pageId: string; initial: 
       }),
     [editor],
   );
+
+  useEffect(() => (editor && !editor.isDestroyed ? registerEditor(pageId, editor) : undefined), [editor, pageId]);
 
   // Quitter la page = enregistrer tout de suite ce qui est en attente.
   useEffect(() => () => void flush(pageId), [pageId]);
