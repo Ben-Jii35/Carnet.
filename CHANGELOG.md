@@ -24,6 +24,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 - Environ 1 500 emojis au lieu de 120, avec recherche en français et en anglais.
 - Deux fois plus de couleurs pour les catégories, les propriétés et les calendriers, et une couleur libre.
 - Menu « / » : un aperçu montre le bloc choisi, tel qu'il apparaîtra dans la page.
+- **Blocs côte à côte** : « / » puis « 2 colonnes » ou « 3 colonnes », ou glisser un bloc au bord droit d'un autre (4 colonnes au plus). La largeur se règle en tirant l'espace entre deux colonnes. Les exports Markdown et HTML gardent les colonnes. Dans une fenêtre étroite, elles s'empilent. Une version plus ancienne de Carnet ne connaît pas ces blocs : n'y ouvre pas une page qui en contient.
 - **Formules plus simples** dans les bases de données : écris `[Prix] * [Quantité]`, `si(…)`, `arrondi(…)`, `joursEntre(…)`. L'éditeur propose des exemples faits avec tes colonnes, les propriétés à cliquer, et montre le résultat pendant la saisie. L'ancienne écriture (`prop("Prix")`) marche toujours.
 - **Totaux** au bas des colonnes d'un tableau (« Calculer ») : somme, moyenne, médiane, minimum, maximum, cases cochées, cellules remplies… avec un sous-total par groupe. Ils suivent les filtres et la recherche.
 - Résultat d'une formule en euros ou en pourcentage, et filtres adaptés à ce résultat (nombre, date, case).
@@ -42,6 +43,10 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 - Un dossier de sauvegarde introuvable (clé USB retirée) est signalé au lieu d'être recréé ailleurs.
 - Menu « / » : « Sous-page » manquait dans la liste.
 - Menu « / » : une souris immobile ne change plus le bloc choisi au clavier.
+- Accueil : « Rechercher » et « Note du jour » n'y sont plus en double. Leurs boutons ne reviennent que si la barre latérale est repliée ou les masque.
+- Paramètres : les champs des sauvegardes sont alignés avec celui de la corbeille.
+- Graphe : les icônes au trait et leur couleur s'affichent devant les titres, comme les emojis.
+- Correcteur : le menu des corrections ne cache plus la ligne du mot souligné.
 - Paramètres : les libellés ne passent plus sur deux lignes contre leur champ (« Vider automatiquement »), et les champs sont alignés d'une carte à l'autre. En fenêtre étroite, le libellé passe au-dessus du champ et les boutons ne débordent plus de la carte.
 - Renommer une propriété ne casse plus les formules qui l'utilisent.
 - Une formule fausse affiche « Erreur » et sa raison au survol, au lieu d'une cellule vide.

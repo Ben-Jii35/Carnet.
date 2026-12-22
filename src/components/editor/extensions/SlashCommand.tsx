@@ -112,7 +112,7 @@ export const SlashCommand = Extension.create<{ hooks: EditorHooks | null }>({
         startOfLine: false,
         // Pas de menu dans un bloc de code.
         allow: ({ state }) => !state.selection.$from.parent.type.spec.code,
-        items: ({ query }) => filterSlashItems(all, query),
+        items: ({ editor, query }) => filterSlashItems(all, query).filter((it) => it.when?.(editor) ?? true),
         command: ({ editor, range, props }) => props.run(editor, range),
         render: () => {
           let renderer: ReactRenderer<MenuHandle, SuggestionProps<SlashItem>> | null = null;
