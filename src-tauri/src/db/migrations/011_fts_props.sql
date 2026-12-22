@@ -1,8 +1,8 @@
 -- Migration 011 : la recherche couvre aussi les colonnes des bases de données.
 -- `fts_props` donne le texte cherchable des valeurs d'une ligne : noms des choix et titres des
 -- pages liées plutôt que leurs identifiants. Cases à cocher et formules (calculées à l'écran) exclues.
-DROP VIEW IF EXISTS fts_props;
-CREATE VIEW fts_props AS
+-- Vue temporaire : une vue gardée dans le schéma bloquerait les futurs ALTER TABLE.
+CREATE TEMP VIEW fts_props AS
 SELECT v.page_id AS page_id, pr.id AS property_id, pr.position AS position,
   CASE pr.type
     WHEN 'select' THEN (
@@ -34,3 +34,4 @@ INSERT INTO pages_fts (rowid, title, text, page_id, props)
     (SELECT group_concat(txt, ' · ') FROM (SELECT txt FROM fts_props WHERE page_id = c.page_id AND txt <> '' ORDER BY position))
   FROM fts_copy c;
 DROP TABLE fts_copy;
+DROP VIEW fts_props;

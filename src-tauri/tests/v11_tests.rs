@@ -84,7 +84,7 @@ fn migration_indexes_existing_columns() {
     v.conn
         .execute_batch(
             "CREATE TEMP TABLE k AS SELECT rowid AS rid, title, text, page_id FROM pages_fts;
-             DROP VIEW fts_props; DROP TABLE pages_fts;
+             DROP TABLE pages_fts;
              CREATE VIRTUAL TABLE pages_fts USING fts5(title, text, page_id UNINDEXED, tokenize = 'unicode61 remove_diacritics 2');
              INSERT INTO pages_fts (rowid, title, text, page_id) SELECT * FROM k; DROP TABLE k;
              PRAGMA user_version = 10;",

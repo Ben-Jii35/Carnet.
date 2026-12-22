@@ -26,15 +26,38 @@ pub fn build_query(input: &str) -> Option<String> {
     if terms.is_empty() { None } else { Some(terms.join(" ")) }
 }
 
-/// Met à jour le texte cherchable des colonnes d'une ligne de base (vue `fts_props`).
-/// Vide pour une page verrouillée ou qui n'est pas une ligne.
+/// Texte cherchable de chaque colonne d'une ligne (`?1`) : noms des choix et titres des pages liées
+/// plutôt que leurs identifiants. Vide pour une page verrouillée ou qui n'est pas une ligne.
+/// Même lecture que la migration 011, qui a rempli l'index des coffres existants.
+const PROPS_OF_ROW: &str = "
+SELECT pr.position AS position,
+  CASE pr.type
+    WHEN 'select' THEN (
+      SELECT json_extract(c.value, '$.name') FROM json_each(pr.options, '$.choices') c
+      WHERE json_extract(c.value, '$.id') = json_extract(v.value, '$'))
+    WHEN 'multi_select' THEN (
+      SELECT group_concat(json_extract(c.value, '$.name'), ', ') FROM json_each(pr.options, '$.choices') c
+      WHERE json_extract(c.value, '$.id') IN (SELECT value FROM json_each(v.value)))
+    WHEN 'relation' THEN (
+      SELECT group_concat(t.title, ', ') FROM pages t WHERE t.id IN (SELECT value FROM json_each(v.value)))
+    WHEN 'text' THEN json_extract(v.value, '$')
+    WHEN 'url' THEN json_extract(v.value, '$')
+    WHEN 'number' THEN json_extract(v.value, '$')
+    WHEN 'date' THEN json_extract(v.value, '$')
+  END AS txt
+FROM db_values v
+JOIN db_properties pr ON pr.id = v.property_id
+JOIN pages p ON p.id = v.page_id AND p.parent_id = pr.database_id AND p.is_locked = 0
+WHERE v.page_id = ?1";
+
+/// Met à jour dans l'index le texte des colonnes d'une ligne de base.
 pub fn index_props(conn: &Connection, page_id: &str) -> Result<()> {
-    conn.execute(
+    let mut stmt = conn.prepare_cached(&format!(
         "UPDATE pages_fts SET props =
-           (SELECT group_concat(txt, ' · ') FROM (SELECT txt FROM fts_props WHERE page_id = ?1 AND txt <> '' ORDER BY position))
-         WHERE rowid = (SELECT rowid FROM pages WHERE id = ?1)",
-        [page_id],
-    )?;
+           (SELECT group_concat(txt, ' · ') FROM (SELECT txt FROM ({PROPS_OF_ROW}) WHERE txt <> '' ORDER BY position))
+         WHERE rowid = (SELECT rowid FROM pages WHERE id = ?1)"
+    ))?;
+    stmt.execute([page_id])?;
     Ok(())
 }
 

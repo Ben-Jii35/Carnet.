@@ -5,6 +5,7 @@ import { PageView } from "./components/editor/PageView";
 import { Onboarding } from "./components/onboarding/Onboarding";
 import { SearchPalette } from "./components/search/SearchPalette";
 import { Sidebar } from "./components/sidebar/Sidebar";
+import { AiActivity } from "./components/ai/AiActivity";
 import { TitleBar } from "./components/window/TitleBar";
 import { TasksView } from "./components/agenda/TasksView";
 import { openJournal } from "./stores/journal";
@@ -199,6 +200,7 @@ export default function App() {
               </Suspense>
             </ErrorBoundary>
           </main>
+          <AiActivity />
           {searchOpen && <SearchPalette />}
         </div>
       )}

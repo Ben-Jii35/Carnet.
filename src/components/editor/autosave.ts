@@ -6,6 +6,8 @@ type Pending = { timer: ReturnType<typeof setTimeout>; run: () => Promise<void> 
 
 const pending = new Map<string, Pending>();
 const listeners = new Set<(saving: boolean) => void>();
+/** Envois en cours, par clé : `flush` attend aussi leur fin. */
+const running = new Map<string, Promise<void>>();
 let inFlight = 0;
 
 function notify() {
@@ -18,9 +20,17 @@ export function onSavingChange(l: (saving: boolean) => void): () => void {
   return () => listeners.delete(l);
 }
 
-async function execute(key: string) {
+function execute(key: string): Promise<void> {
   const p = pending.get(key);
-  if (!p) return;
+  if (!p) return running.get(key) ?? Promise.resolve();
+  const done = send(key, p).finally(() => {
+    if (running.get(key) === done) running.delete(key);
+  });
+  running.set(key, done);
+  return done;
+}
+
+async function send(key: string, p: Pending) {
   clearTimeout(p.timer);
   pending.delete(key);
   inFlight++;
@@ -46,5 +56,5 @@ export function flush(key: string): Promise<void> {
 }
 
 export async function flushAll(): Promise<void> {
-  await Promise.all([...pending.keys()].map(execute));
+  await Promise.all([...new Set([...pending.keys(), ...running.keys()])].map(execute));
 }

@@ -3,7 +3,7 @@ import { Editor } from "@tiptap/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { buildExtensions } from "../editor/extensions";
 import { docToMarkdown, markdownToDoc } from "../editor/markdown";
-import { applyEdits, parseReply, selectedBlocks } from "./pageEdits";
+import { alignBlocks, applyEdits, parseReply, selectedBlocks } from "./pageEdits";
 
 const editors: Editor[] = [];
 const make = (md: string) => {
@@ -80,6 +80,20 @@ describe("application à la page", () => {
     ed.commands.insertContentAt(0, { type: "paragraph", content: [{ type: "text", text: "nouveau" }] });
     expect(run(ed, '<edit op="replace" block="1">x</edit><edit op="replace" block="3">TROIS</edit>', seen)).toEqual({ applied: 1, skipped: 1 });
     expect(md(ed)).toBe("nouveau\n\nMOI un\n\ndeux\n\nTROIS");
+  });
+  it("page rouverte dans un autre éditeur : les blocs intacts sont retrouvés, les autres laissés", () => {
+    const seen = make("un\n\ndeux\n\ntrois").state.doc;
+    const ed = make("nouveau\n\nMOI un\n\ndeux\n\ntrois");
+    expect(run(ed, '<edit op="replace" block="1">x</edit><edit op="text" block="2"><find>deux</find><put>DEUX</put></edit><edit op="move" block="3" after="0"/>', seen)).toEqual({ applied: 2, skipped: 1 });
+    expect(md(ed)).toBe("trois\n\nnouveau\n\nMOI un\n\nDEUX");
+  });
+  it("page rouverte : deux blocs identiques ne sont pas confondus", () => {
+    const seen = make("a\n\nx\n\nb\n\nx\n\nc").state.doc;
+    // Le premier « x » a été supprimé : le bloc 2 n'existe plus, le bloc 4 si.
+    const now = make("a\n\nb\n\nx\n\nc\n\nfin");
+    const same = now.schema.nodeFromJSON(seen.toJSON());
+    expect(alignBlocks(same, now.state.doc)).toEqual([0, -1, 1, 2, 3]);
+    expect(run(now, '<edit op="replace" block="2">NON</edit>', seen)).toEqual({ applied: 0, skipped: 1 });
   });
   it("n'insère jamais d'image distante", () => {
     const ed = make("un");

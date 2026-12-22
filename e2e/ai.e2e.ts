@@ -61,3 +61,47 @@ test("assistant : une réponse coupée ne touche pas à la page", async ({ page 
   await expect(page.locator(".ai-panel")).toContainText("La réponse a été coupée");
   await expect(page.locator(".ProseMirror")).toContainText("Partir a Rome");
 });
+
+const release = (page: Page) => page.evaluate(() => (window as unknown as { __carnetAiRelease: () => void }).__carnetAiRelease());
+
+test("assistant : la demande continue quand on change de page, et modifie la bonne", async ({ page }) => {
+  await openApp(page, { pages: 3, aiHold: true, aiReplies: ['C\'est corrigé.\n<edit op="text" block="1"><find>a Rome</find><put>à Rome</put></edit>', "Deuxième réponse."] });
+  await write(page);
+  await page.keyboard.press("Control+j");
+  await ask(page, "Corrige");
+  const pill = page.locator(".ai-job");
+  await expect(page.locator(".ai-panel").getByRole("button", { name: "Arrêter" })).toBeVisible();
+  await expect(pill).toHaveCount(0);
+
+  // Autre page : la demande est signalée et n'est pas interrompue.
+  await page.locator(".sidebar").getByText("Page 0", { exact: true }).first().click();
+  await expect(page.locator(".ProseMirror")).toContainText("Note 0");
+  await expect(pill).toContainText("L'IA travaille sur « Voyage »");
+  if (process.env.SHOT_BG) await page.screenshot({ path: `${process.env.SHOT_BG}-1.png` });
+  await release(page);
+  await expect(pill).toContainText("Réponse prête : « Voyage »");
+  await expect(page.locator(".ProseMirror")).not.toContainText("Rome");
+  const axe = await new AxeBuilder({ page }).include(".ai-activity").withTags(["wcag2a", "wcag2aa"]).analyze();
+  expect(axe.violations.map((v) => v.id)).toEqual([]);
+  if (process.env.SHOT_BG) await page.screenshot({ path: `${process.env.SHOT_BG}-2.png` });
+
+  // Un clic ramène à la page et à la réponse.
+  await pill.getByRole("button", { name: "Réponse prête" }).click();
+  const doc = page.locator(".ProseMirror");
+  await expect(doc).toContainText("Partir à Rome");
+  await expect(doc).toContainText("Garder ce bloc");
+  await expect(page.locator(".ai-panel")).toContainText("1 modification faite");
+  await expect(pill).toHaveCount(0);
+  if (process.env.SHOT_BG) await page.screenshot({ path: `${process.env.SHOT_BG}-3.png` });
+  await page.locator(".ai-panel").getByRole("button", { name: "Annuler" }).click();
+  await expect(doc).toContainText("Partir a Rome");
+
+  // Panneau fermé pendant la réponse, puis arrêt depuis l'indicateur.
+  await ask(page, "Encore");
+  await page.keyboard.press("Control+j");
+  await expect(page.locator(".ai-panel")).toHaveCount(0);
+  await pill.getByRole("button", { name: "Arrêter" }).click();
+  await expect(pill).toHaveCount(0);
+  await page.keyboard.press("Control+j");
+  await expect(page.locator(".ai-panel")).toContainText("Réponse arrêtée.");
+});

@@ -1,11 +1,11 @@
 import type { Editor as CoreEditor } from "@tiptap/core";
 import { useEffect, useRef, useState } from "react";
-import { api, errorMessage } from "../../api";
+import { api } from "../../api";
 import type { AiProviders, AiTask, PageMeta } from "../../api/types";
+import { jobKey, useAi, type ToolAction } from "../../stores/ai";
 import { useApp } from "../../stores/app";
 import { displayTitle } from "../../stores/tree";
 import { Icon } from "../common/Icon";
-import { flush } from "../editor/autosave";
 import { markdownToDoc } from "../editor/markdown";
 import { outlineToMindmap } from "../mindmap/model";
 import { AiChat } from "./AiChat";
@@ -13,9 +13,7 @@ import { t } from "../../i18n";
 
 const LANGUAGES = ["anglais", "espagnol", "allemand", "italien", "portugais", "français"];
 
-type Action = "summarize" | "rephrase" | "translate" | "continue" | "ask" | "askVault" | "mindmap";
-
-const LABELS: Record<Action, string> = {
+const LABELS: Record<ToolAction, string> = {
   summarize: t("Résumer"),
   rephrase: t("Reformuler"),
   translate: t("Traduire"),
@@ -25,34 +23,33 @@ const LABELS: Record<Action, string> = {
   mindmap: t("Carte mentale"),
 };
 
-let seq = 0;
-
 export function AiPanel({
   page,
   editor,
   onClose,
-  onRename,
 }: {
   page: PageMeta;
   editor: CoreEditor | null;
   onClose: () => void;
-  onRename: (title: string) => void;
 }) {
   const { setView, upsertPage, openPage, toast, fail } = useApp();
   const [providers, setProviders] = useState<AiProviders | null>(null);
-  const [action, setAction] = useState<Action>("summarize");
-  const [language, setLanguage] = useState("anglais");
-  const [question, setQuestion] = useState("");
-  const [output, setOutput] = useState("");
-  const [running, setRunning] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [usedSelection, setUsedSelection] = useState<{ from: number; to: number } | null>(null);
-  const [lastAction, setLastAction] = useState<Action | null>(null);
+  // Dernière demande faite sur cette page : elle continue et reste là quand on change de page.
+  const key = jobKey(page.id, "tools");
+  const last = useAi((s) => s.tools[page.id]);
+  const job = useAi((s) => s.jobs[key]);
+  const running = job?.status === "running";
+  const output = running ? job.stream : (last?.output ?? "");
+  const lastAction = last?.action ?? null;
+  const [action, setAction] = useState<ToolAction>(last?.action ?? "summarize");
+  const [language, setLanguage] = useState(last?.language || "anglais");
+  const [question, setQuestion] = useState(last?.question ?? "");
   const outRef = useRef<HTMLDivElement>(null);
   const locked = page.isLocked;
   // La conversation modifie le texte de la page : pages de texte seulement.
   const canChat = !locked && page.kind === "document";
-  const [tab, setTab] = useState<"chat" | "tools">("chat");
+  const tab = useAi((s) => s.open[page.id]) ?? "chat";
+  const setTab = useAi((s) => s.setTab);
   const pageActionsAllowed = !locked && page.kind !== "database" && page.kind !== "folder";
 
   useEffect(() => {
@@ -63,24 +60,14 @@ export function AiPanel({
     if (!pageActionsAllowed && action !== "askVault") setAction("askVault");
   }, [pageActionsAllowed, action]);
 
-  // Texte reçu au fil de l'eau.
   useEffect(() => {
-    if (!running || !("__TAURI_INTERNALS__" in window)) return;
-    let stop: (() => void) | undefined;
-    void import("@tauri-apps/api/event").then(({ listen }) =>
-      listen<{ requestId: string; delta: string }>("ai-chunk", (e) => {
-        if (e.payload.requestId !== running) return;
-        setOutput((o) => o + e.payload.delta);
-        requestAnimationFrame(() => outRef.current?.scrollTo(0, outRef.current.scrollHeight));
-      }).then((u) => (stop = u)),
-    );
-    return () => stop?.();
-  }, [running]);
+    if (running) outRef.current?.scrollTo(0, outRef.current.scrollHeight);
+  }, [output, running]);
 
   const active = providers?.providers.find((p) => p.id === providers.active) ?? null;
 
-  const run = async () => {
-    if (!active) return;
+  const run = () => {
+    if (!active || running) return;
     const sel = editor && !editor.state.selection.empty ? editor.state.selection : null;
     const selection = sel ? editor!.state.doc.textBetween(sel.from, sel.to, "\n") : null;
     let task: AiTask;
@@ -99,38 +86,22 @@ export function AiPanel({
       default:
         task = { kind: action };
     }
-    const id = `ai-${Date.now()}-${seq++}`;
-    setOutput("");
-    setError(null);
-    setUsedSelection(sel ? { from: sel.from, to: sel.to } : null);
-    setLastAction(action);
-    setRunning(id);
-    try {
-      // Le texte de la page est relu depuis le coffre : enregistrer d'abord.
-      await flush(page.id);
-      const full = await api.aiRun(id, {
-        task,
-        pageId: action === "askVault" ? null : page.id,
-        selection: action === "askVault" || action === "mindmap" ? null : selection,
-      });
-      setOutput(full);
-    } catch (e) {
-      const m = errorMessage(e);
-      if (m !== t("Annulé")) setError(m);
-    } finally {
-      setRunning(null);
-    }
+    void useAi.getState().runTool(page, task, { action, question, language, selection: sel && { from: sel.from, to: sel.to, text: selection! } });
   };
 
   const insert = (replace: boolean) => {
     if (!editor || !output.trim()) return;
     const content = markdownToDoc(output).content ?? [];
-    if (replace && usedSelection) {
-      editor.chain().focus().insertContentAt(usedSelection, content).run();
-    } else {
-      const at = usedSelection ? usedSelection.to : editor.state.doc.content.size;
-      editor.chain().focus().insertContentAt(at, content).run();
-    }
+    const { doc } = editor.state;
+    const sel = last?.selection;
+    // La page a pu changer pendant la réponse : on ne remplace que le texte d'origine.
+    const intact = !!sel && sel.to <= doc.content.size && doc.textBetween(sel.from, sel.to, "\n") === sel.text;
+    if (replace && !intact) return toast(t("Le passage a changé depuis : insère le texte dans la page à la place."), "error");
+    editor
+      .chain()
+      .focus()
+      .insertContentAt(replace && sel ? { from: sel.from, to: sel.to } : intact && sel ? sel.to : doc.content.size, content)
+      .run();
     toast(replace ? t("Sélection remplacée") : t("Texte inséré dans la page"));
   };
 
@@ -172,14 +143,14 @@ export function AiPanel({
           {canChat && (
             <div className="ai-tabs" role="group" aria-label={t("Assistant IA")}>
               {(["chat", "tools"] as const).map((k) => (
-                <button key={k} className={`chip${tab === k ? " on" : ""}`} aria-pressed={tab === k} onClick={() => setTab(k)}>
+                <button key={k} className={`chip${tab === k ? " on" : ""}`} aria-pressed={tab === k} onClick={() => setTab(page.id, k)}>
                   {k === "chat" ? t("Discuter") : t("Outils")}
                 </button>
               ))}
             </div>
           )}
           {canChat && tab === "chat" ? (
-            <AiChat page={page} editor={editor} provider={active} onRename={onRename} />
+            <AiChat page={page} editor={editor} provider={active} />
           ) : (
         <>
           {locked && (
@@ -188,7 +159,7 @@ export function AiPanel({
             </p>
           )}
           <div className="ai-actions">
-            {(Object.keys(LABELS) as Action[]).map((a) => (
+            {(Object.keys(LABELS) as ToolAction[]).map((a) => (
               <button
                 key={a}
                 className={`chip${action === a ? " on" : ""}`}
@@ -216,7 +187,7 @@ export function AiPanel({
               value={question}
               onChange={(e) => setQuestion(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) void run();
+                if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) run();
               }}
             />
           )}
@@ -235,16 +206,16 @@ export function AiPanel({
           </p>
           <div className="row">
             {running ? (
-              <button className="btn" onClick={() => api.aiCancel(running)}>
+              <button className="btn" onClick={() => useAi.getState().stop(key)}>
                 {t("Arrêter")}
               </button>
             ) : (
-              <button className="btn primary" disabled={!active} onClick={() => void run()}>
+              <button className="btn primary" disabled={!active} onClick={() => run()}>
                 {LABELS[action]}
               </button>
             )}
           </div>
-          {error && <p className="lock-error">{error}</p>}
+          {last?.error && <p className="lock-error">{last.error}</p>}
           {(output || running) && (
             <div className="ai-output" ref={outRef}>
               {output || <span className="muted">…</span>}
@@ -258,7 +229,7 @@ export function AiPanel({
                 </button>
               ) : (
                 <>
-                  {canInsert && (lastAction === "rephrase" || lastAction === "translate") && usedSelection && (
+                  {canInsert && (lastAction === "rephrase" || lastAction === "translate") && last?.selection && (
                     <button className="btn small" onClick={() => insert(true)}>
                       {t("Remplacer la sélection")}
                     </button>
