@@ -21,7 +21,8 @@ import { matchScore } from "./match";
 import { askMove } from "../common/MoveDialog";
 import { setPendingFind } from "../editor/FindBar";
 import { openWhatsNew } from "../common/WhatsNew";
-import { BUILTIN_TEMPLATES, createFromTemplate } from "../../stores/templates";
+import { openTemplatePicker } from "../common/TemplatePicker";
+import { createFromTemplate } from "../../stores/templates";
 import { useReadOnly } from "../../stores/readOnly";
 import { openWeeklyReview } from "../../stores/review";
 import type { Editor } from "@tiptap/core";
@@ -75,7 +76,10 @@ function actions(): Action[] {
     { label: tl("Nouveau dessin"), icon: "pen", run: create("drawing") },
     { label: tl("Nouvelle carte mentale"), icon: "mindmap", run: create("mindmap") },
     { label: tl("Nouveau dossier"), icon: "folder", run: create("folder") },
-    ...BUILTIN_TEMPLATES.filter((t) => t.key !== "journal").map((t) => ({ label: tl("Nouvelle page : {0}", t.title), icon: "template" as IconName, run: () => void createFromTemplate(t) })),
+    { label: tl("Nouvelle page depuis un modèle"), icon: "template", run: openTemplatePicker },
+    ...s.pages
+      .filter((p) => p.isTemplate && p.trashedAt === null)
+      .map((p) => ({ label: tl("Nouvelle page : {0}", displayTitle(p)), icon: "template" as IconName, run: () => void createFromTemplate(p) })),
     { label: tl("Nouvelle page depuis le presse-papiers"), icon: "page", run: () => void pageFromClipboard() },
     { label: tl("Note du jour"), icon: "calendar", hint: shortcutLabel("journal"), run: () => void openJournal() },
     { label: tl("Revue de la semaine"), icon: "calendar", run: () => void openWeeklyReview() },
@@ -254,8 +258,8 @@ export function SearchPalette() {
       .filter((x) => x.score > 0)
       .sort((x, y) => y.score - x.score);
     const actItems = (n: number): Item[] =>
-      acts.slice(0, n).map(({ a }) => ({
-        key: `a:${a.label}`,
+      acts.slice(0, n).map(({ a }, i) => ({
+        key: `a:${i}:${a.label}`,
         section: "Actions",
         label: a.label,
         icon: <Icon name={a.icon} size={15} />,
@@ -398,7 +402,7 @@ export function SearchPalette() {
           {items.map((it, i) => (
             <div key={it.key}>
               {(i === 0 || items[i - 1].section !== it.section) && <div className="palette-section">{tl(it.section)}</div>}
-              <button className={`hit${i === sel ? " selected" : ""}`} onMouseEnter={() => setSel(i)} onClick={it.run}>
+              <button className={`hit${i === sel ? " selected" : ""}`} onMouseMove={() => setSel(i)} onClick={it.run}>
                 <span className="hit-row">
                   <span className="hit-icon">{it.icon}</span>
                   <span className="hit-title">{it.label}</span>

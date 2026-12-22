@@ -4,6 +4,10 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Modifié
+
+- **Modèles** : plus aucun modèle imposé. La fenêtre « Nouvelle page depuis un modèle » ne montre que les tiens, avec un aperçu de leur contenu, et permet d'en créer, d'en modifier ou d'en retirer. La note du jour et la revue de la semaine ne changent pas.
+
 ### Ajouté
 
 - Bouton « Utiliser toute la largeur » en haut des pages, retenu page par page. Les bases de données l'utilisent par défaut.
@@ -22,6 +26,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 - Le texte des boutons et des cartes du Kanban ne se surligne plus en bleu au clic.
 - Le menu « … » d'une page s'ouvre sous son bouton.
 - Base de données : la barre d'outils passe à la ligne dans une fenêtre étroite au lieu de déborder.
+- `Ctrl K` : une souris immobile sous la palette ne change plus le résultat choisi avec Entrée.
 
 ## [1.1.0] — 2026-12-22
 
