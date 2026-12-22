@@ -222,6 +222,24 @@ export function groupRows(db: Database, rows: Row[], propertyId: string | null |
   return groups;
 }
 
+/** Range les groupes dans l'ordre choisi ; ceux que l'ordre ne connaît pas (option récente) restent à la fin. */
+export function orderGroups(groups: Group[], order: string[] | undefined): Group[] {
+  if (!order?.length) return groups;
+  const rank = (g: Group) => {
+    const i = order.indexOf(g.key);
+    return i < 0 ? order.length : i;
+  };
+  return [...groups].sort((a, b) => rank(a) - rank(b));
+}
+
+/** Déplace `key` juste avant ou juste après `target`. */
+export function moveKey(keys: string[], key: string, target: string, after: boolean): string[] {
+  if (key === target || !keys.includes(key) || !keys.includes(target)) return keys;
+  const next = keys.filter((k) => k !== key);
+  next.splice(next.indexOf(target) + (after ? 1 : 0), 0, key);
+  return next;
+}
+
 /** Les propriétés qui peuvent servir à grouper (kanban). */
 export const groupable = (db: Database) => db.properties.filter((p) => ["select", "multi_select", "checkbox"].includes(p.type));
 

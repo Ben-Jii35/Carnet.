@@ -61,6 +61,7 @@ async function svgToPng(svg: string): Promise<Blob> {
 import { docToMarkdown } from "./markdown";
 import { SaveIndicator } from "./SaveIndicator";
 import { FocusCount } from "../outline/FocusCount";
+import { isFullWidth, useFullWidth } from "../../stores/fullWidth";
 import { useReadOnly } from "../../stores/readOnly";
 import { buildHtml, inlineImages } from "./exportHtml";
 import { t as tl } from "../../i18n";
@@ -81,6 +82,8 @@ export function PageView({ id }: { id: string }) {
   const editor = mounted && !mounted.isDestroyed ? mounted : editorState;
   const readOnly = useReadOnly((s) => s.ids.includes(id));
   const toggleReadOnly = useReadOnly((s) => s.toggle);
+  const widthChoices = useFullWidth((s) => s.choices);
+  const setFullWidth = useFullWidth((s) => s.set);
   useEffect(() => {
     if (editorState && !editorState.isDestroyed) editorState.setEditable(!readOnly, false);
     if (editor && editor !== editorState && !editor.isDestroyed) editor.setEditable(!readOnly, false);
@@ -348,6 +351,7 @@ export function PageView({ id }: { id: string }) {
   };
 
   const canvas = page.kind === "drawing" || page.kind === "mindmap";
+  const full = !canvas && isFullWidth(widthChoices, page);
   const folder = page.kind === "folder";
   const isDoc = page.kind === "document" && !locked;
   const items: MenuItem[] = folder
@@ -496,6 +500,17 @@ export function PageView({ id }: { id: string }) {
               <Icon name="outline" size={17} />
             </button>
           )}
+          {!canvas && (
+            <button
+              className={`icon-btn${full ? " on" : ""}`}
+              title={full ? tl("Revenir à la largeur normale") : tl("Utiliser toute la largeur")}
+              aria-label={tl("Utiliser toute la largeur")}
+              aria-pressed={full}
+              onClick={() => setFullWidth(id, !full)}
+            >
+              <Icon name="fullWidth" size={17} />
+            </button>
+          )}
           {!folder && (
             <button className={`icon-btn${aiOpen ? " on" : ""}`} title={withShortcut(tl("Assistant IA"), "ai")} onClick={() => setAiOpen((o) => !o)}>
               <Icon name="sparkle" size={17} />
@@ -506,7 +521,7 @@ export function PageView({ id }: { id: string }) {
             title={tl("Options de la page")}
             onClick={(e) => {
               const r = e.currentTarget.getBoundingClientRect();
-              setMenu({ x: r.right - 220, y: r.bottom + 4 });
+              setMenu({ x: r.right, y: r.bottom + 4 });
             }}
           >
             <Icon name="more" size={18} />
@@ -527,7 +542,7 @@ export function PageView({ id }: { id: string }) {
         </div>
       )}
       <div
-        className={`page-body${page.coverFile && !canvas ? " with-cover" : ""}${page.kind === "database" ? " wide" : ""}${canvas ? " canvas" : ""}`}
+        className={`page-body${page.coverFile && !canvas ? " with-cover" : ""}${page.kind === "database" ? " wide" : ""}${full ? " full" : ""}${canvas ? " canvas" : ""}`}
       >
         <div className="page-head">
           <div className="page-head-actions">
@@ -606,7 +621,7 @@ export function PageView({ id }: { id: string }) {
         {!canvas && !locked && <PageTasks pageId={id} />}
         {!canvas && <Backlinks key={`bl-${id}-${reload}`} pageId={id} title={page.title} />}
       </div>
-      {menu && <ContextMenu {...menu} items={items} onClose={() => setMenu(null)} />}
+      {menu && <ContextMenu {...menu} alignRight items={items} onClose={() => setMenu(null)} />}
       {find && isDoc && editor && (
         <FindBar
           key={`fb-${id}`}

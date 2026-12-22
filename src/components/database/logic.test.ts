@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Database, PageMeta, Property, Row } from "../../api/types";
 import { runFormula } from "./formula";
-import { applyView, groupRows, scalar, searchRows, toCsv } from "./logic";
+import { applyView, groupRows, moveKey, orderGroups, scalar, searchRows, toCsv } from "./logic";
 
 const page = (id: string, title: string, position: number): PageMeta => ({
   id, title, position, parentId: "db", kind: "document", icon: null, isFavorite: false, isLocked: false,
@@ -65,6 +65,19 @@ describe("vues", () => {
     expect(g.map((x) => [x.label, x.rows.length])).toEqual([["Sans statut", 1], ["À faire", 1], ["Fait", 1]]);
     const m = groupRows(db, db.rows, "tg");
     expect(m.find((x) => x.key === "x")!.rows).toHaveLength(2);
+  });
+});
+
+describe("ordre des colonnes du kanban", () => {
+  it("suit l'ordre choisi, les options inconnues à la fin", () => {
+    const g = groupRows(db, db.rows, "st");
+    expect(orderGroups(g, undefined).map((x) => x.key)).toEqual(["", "a", "b"]);
+    expect(orderGroups(g, ["b", "supprimée", ""]).map((x) => x.key)).toEqual(["b", "", "a"]);
+  });
+  it("déplace une colonne avant ou après une autre", () => {
+    expect(moveKey(["", "a", "b"], "", "b", true)).toEqual(["a", "b", ""]);
+    expect(moveKey(["", "a", "b"], "b", "", false)).toEqual(["b", "", "a"]);
+    expect(moveKey(["", "a", "b"], "a", "a", true)).toEqual(["", "a", "b"]);
   });
 });
 

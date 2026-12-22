@@ -4,9 +4,23 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Modifié
+
+- **Modèles** : plus aucun modèle imposé. La fenêtre « Nouvelle page depuis un modèle » ne montre que les tiens, avec un aperçu de leur contenu, et permet d'en créer, d'en modifier ou d'en retirer. La note du jour et la revue de la semaine ne changent pas.
+
 ### Ajouté
 
 - **Dictionnaire du correcteur au choix** (Paramètres → Général → Écriture) : français, anglais (US ou UK) ou espagnol, avec une deuxième langue en même temps si tu veux. Un clic droit sur un mot souligné propose des corrections, l'ajoute à ton dictionnaire ou l'ignore. Par défaut, le correcteur du système reste en service.
+- Bouton « Utiliser toute la largeur » en haut des pages, retenu page par page. Les bases de données l'utilisent par défaut.
+- Kanban : les colonnes se déplacent en glissant leur titre, ou par leur menu « … ». L'ordre est gardé dans la vue.
+
+### Corrigé
+
+- Kanban : les colonnes s'adaptent à la place disponible, la dernière n'est plus coupée quand la page est assez large.
+- Le texte des boutons et des cartes du Kanban ne se surligne plus en bleu au clic.
+- Le menu « … » d'une page s'ouvre sous son bouton.
+- Base de données : la barre d'outils passe à la ligne dans une fenêtre étroite au lieu de déborder.
+- `Ctrl K` : une souris immobile sous la palette ne change plus le résultat choisi avec Entrée.
 
 ## [1.1.0] — 2026-12-22
 

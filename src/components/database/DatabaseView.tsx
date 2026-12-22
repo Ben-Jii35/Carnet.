@@ -92,6 +92,7 @@ export function DatabaseView({ pageId }: { pageId: string }) {
     titles,
     visible: liveDb.properties.filter((p) => !(view.config.hidden ?? []).includes(p.id)),
     setValue: (row: Row, prop: Property, value: unknown) => void saveValue(liveDb, setDb, row, prop, value),
+    saveConfig,
     saveProperty,
     deleteProperty: (id) => {
       setDb({ ...liveDb, properties: liveDb.properties.filter((p) => p.id !== id) });
