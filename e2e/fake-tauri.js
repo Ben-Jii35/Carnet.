@@ -134,7 +134,15 @@
     },
     lock_status: () => ({ unlocked: [], autoLockMinutes: 10 }),
     lock_hint: () => null,
-    ai_providers: () => ({ providers: [], active: null }),
+    // `seed.aiReplies` : réponses successives du modèle ; les requêtes reçues sont dans `__carnetAi`.
+    ai_providers: () =>
+      seed.aiReplies
+        ? { providers: [{ id: "p", kind: "ollama", name: "Ollama", baseUrl: "", model: "test", hasKey: false, needsKey: false, local: true }], active: "p" }
+        : { providers: [], active: null },
+    ai_run: ({ request }) => {
+      (window.__carnetAi ||= []).push(request);
+      return seed.aiReplies.shift() ?? "";
+    },
     categories_assignments: () => ({}),
     page_property_values: () => ({}),
     clipper_status: () => false,
