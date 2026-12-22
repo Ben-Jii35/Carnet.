@@ -288,7 +288,7 @@ pub fn enable(vault: &mut Vault, id: &str, password: &str, hint: Option<&str>, k
     let page_key = Key::random();
 
     // Fichiers en clair de la page → copies chiffrées (les originaux deviennent orphelins).
-    let plain_ids = pages::derive(&content.format, &doc).file_ids;
+    let mut plain_ids = pages::derive(&content.format, &doc).file_ids;
     let mut map = HashMap::new();
     for fid in &plain_ids {
         let Some(info) = files::get(&vault.conn, fid)? else { continue };
@@ -320,13 +320,16 @@ pub fn enable(vault: &mut Vault, id: &str, password: &str, hint: Option<&str>, k
     tx.execute("INSERT INTO pages_fts (rowid, title, text, page_id) VALUES ((SELECT rowid FROM pages WHERE id = ?2), ?1, '', ?2)", params![page.title, id])?;
     tx.execute("DELETE FROM page_links WHERE source_id = ?1", [id])?;
     files::set_page_refs(&tx, id, &BTreeSet::new())?;
+    // Les images de l'historique effacé partent aussi : rien de la page ne reste en clair.
+    plain_ids.extend(crate::versions::used_files(&tx, Some(id))?);
     crate::versions::purge(&tx, id)?;
     tx.commit()?;
     vault.keys.insert(id, page_key);
     // Les originaux en clair qui ne servent à aucune autre page sont effacés tout de
     // suite (sans attendre le vidage de la corbeille).
+    let in_versions = crate::versions::used_files(&vault.conn, None)?;
     for fid in &plain_ids {
-        if files::ref_count(&vault.conn, fid)? == 0 {
+        if files::ref_count(&vault.conn, fid)? == 0 && !in_versions.contains(fid) {
             if let Some(info) = files::get(&vault.conn, fid)? {
                 let _ = std::fs::remove_file(files::file_path(&vault.files_dir(), &info));
                 vault.conn.execute("DELETE FROM files WHERE id = ?1", [fid])?;

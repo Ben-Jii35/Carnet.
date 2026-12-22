@@ -117,12 +117,12 @@ fn export_and_import_markdown_tree() {
     let (_dir, v) = new_vault();
     let out = TempDir::new().unwrap();
     let entries = vec![
-        ExportEntry { path: "Accueil.md".into(), markdown: "# Accueil\n\nBonjour".into() },
-        ExportEntry { path: "Projets/Site.md".into(), markdown: "Le site".into() },
+        ExportEntry { path: "Accueil.md".into(), content: "# Accueil\n\nBonjour".into() },
+        ExportEntry { path: "Projets/Site.md".into(), content: "Le site".into() },
     ];
     assert_eq!(markdown::export_many(&v, out.path(), &entries).unwrap(), 2);
     assert!(out.path().join("Projets/Site.md").is_file());
-    assert!(markdown::export_many(&v, out.path(), &[ExportEntry { path: "../evil.md".into(), markdown: String::new() }]).is_err());
+    assert!(markdown::export_many(&v, out.path(), &[ExportEntry { path: "../evil.md".into(), content: String::new() }]).is_err());
     assert_eq!(markdown::safe_relative("a/./b:c.md").unwrap(), std::path::PathBuf::from("a/b_c.md"));
 
     std::fs::create_dir_all(out.path().join(".obsidian")).unwrap();

@@ -11,6 +11,7 @@ import {
   ACCENTS,
   HOME_BLOCKS,
   ZONE_LABELS,
+  DAY_REMINDER_CHOICES,
   EVENT_REMINDER_CHOICES,
   JOURNAL_REMINDER_CHOICES,
   SPELL_LANGS,
@@ -401,6 +402,14 @@ function RemindersSettings() {
         {tl("Prévenir quand une tâche arrive à son heure")}
       </label>
       <div className="form-grid">
+        <label htmlFor="rem-day">{tl("Tâches sans heure")}</label>
+        <select id="rem-day" value={reminders.dayTasksAt} onChange={(e) => setReminders({ dayTasksAt: e.target.value })}>
+          {DAY_REMINDER_CHOICES.map((h) => (
+            <option key={h} value={h}>
+              {h ? tl("La liste du jour à {0} h", Number(h.slice(0, 2))) : tl("Pas de rappel")}
+            </option>
+          ))}
+        </select>
         <label htmlFor="rem-events">{tl("Événements")}</label>
         <select id="rem-events" value={reminders.eventsBefore} onChange={(e) => setReminders({ eventsBefore: Number(e.target.value) })}>
           {EVENT_REMINDER_CHOICES.map((m) => (
@@ -418,7 +427,7 @@ function RemindersSettings() {
           ))}
         </select>
       </div>
-      <p className="muted small">{tl("Notifications du système, même fenêtre fermée si Carnet reste actif (Paramètres → Général). Seules les tâches avec une heure sont rappelées.")}</p>
+      <p className="muted small">{tl("Notifications du système, même fenêtre fermée si Carnet reste actif (Paramètres → Général).")}</p>
       <div className="row">
         <button className="btn small" onClick={() => void testReminder((t) => useApp.getState().toast(t))}>
           {tl("Envoyer une notification d'essai")}
@@ -463,7 +472,7 @@ function JournalSettings() {
 
 function SidebarSettings() {
   const { sidebar: layout, setSidebar, resetSidebar } = usePrefs();
-  const { sidebarPinned, toggleSidebar } = useApp();
+  const { sidebarWanted, setSidebarWanted } = useApp();
   return (
     <>
       <section className="card">
@@ -528,7 +537,7 @@ function SidebarSettings() {
           {tl("Nombre d'éléments à côté des catégories")}
         </label>
         <label className="check">
-          <input type="checkbox" checked={!sidebarPinned} onChange={toggleSidebar} />
+          <input type="checkbox" checked={!sidebarWanted} onChange={(e) => setSidebarWanted(!e.target.checked)} />
           {tl("Replier la barre (elle apparaît au survol du bord gauche)")} {shortcutLabel("sidebar") && <kbd>{shortcutLabel("sidebar")}</kbd>}
         </label>
         <div className="row">
@@ -817,11 +826,11 @@ function PortabilitySection() {
     <section className="card">
       <h3>{tl("Exporter et importer")}</h3>
       <p className="muted small">
-        {tl("Tes notes restent à toi : exporte tout le coffre en fichiers Markdown (arborescence et images comprises), ou importe un dossier depuis Notion (archive .zip), Obsidian ou un autre outil. Les pages verrouillées ne sont jamais exportées en clair.")}
+        {tl("Tes notes restent à toi : exporte tout le coffre (pages en Markdown, bases en CSV, dessins en SVG, images et arborescence comprises), ou importe un dossier depuis Notion (archive .zip), Obsidian ou un autre outil. Les pages verrouillées ne sont jamais exportées en clair.")}
       </p>
       <div className="row wrap">
         <button className="btn" disabled={busy} onClick={run(exportVault)}>
-          <Icon name="download" size={14} /> {tl("Exporter tout en Markdown…")}
+          <Icon name="download" size={14} /> {tl("Exporter tout le coffre…")}
         </button>
         <button className="btn" disabled={busy} onClick={openImportDialog}>
           <Icon name="upload" size={14} /> {tl("Importer (Notion, Obsidian, Markdown)…")}

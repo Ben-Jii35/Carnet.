@@ -11,6 +11,7 @@ use crate::util::now_ms;
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::Serialize;
 use serde_json::Value;
+use std::collections::HashSet;
 
 pub const SESSION_GAP_MS: i64 = 10 * 60 * 1000;
 pub const KEEP: i64 = 50;
@@ -93,8 +94,8 @@ pub fn snapshot(conn: &Connection, page_id: &str, next: Option<&Value>, force: b
         }
     }
     conn.execute(
-        "INSERT INTO page_versions (page_id, created_at, title, format, data, words) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-        params![page_id, now, page.title, format, data, word_count(&text)],
+        "INSERT INTO page_versions (page_id, created_at, title, format, data, words, files) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+        params![page_id, now, page.title, format, data, word_count(&text), files_of(&format, &data)?],
     )?;
     conn.execute(
         "DELETE FROM page_versions WHERE page_id = ?1 AND id NOT IN
@@ -102,6 +103,32 @@ pub fn snapshot(conn: &Connection, page_id: &str, next: Option<&Value>, force: b
         params![page_id, KEEP],
     )?;
     Ok(())
+}
+
+/// Fichiers du contenu d'une version, en liste JSON.
+fn files_of(format: &str, data: &[u8]) -> Result<String> {
+    let ids = match serde_json::from_slice::<Value>(data) {
+        Ok(doc) => pages::derive(format, &doc).file_ids,
+        Err(_) => Default::default(),
+    };
+    Ok(serde_json::to_string(&ids)?)
+}
+
+/// Fichiers dont une version a besoin : ceux de toutes les pages, ou d'une seule.
+/// Complète au passage les versions enregistrées avant la migration 012.
+pub fn used_files(conn: &Connection, page_id: Option<&str>) -> Result<HashSet<String>> {
+    let pending: Vec<i64> =
+        conn.prepare("SELECT id FROM page_versions WHERE files IS NULL")?.query_map([], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
+    for id in pending {
+        let (format, data): (String, Vec<u8>) =
+            conn.query_row("SELECT format, data FROM page_versions WHERE id = ?1", [id], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        conn.execute("UPDATE page_versions SET files = ?2 WHERE id = ?1", params![id, files_of(&format, &data)?])?;
+    }
+    let mut st = conn.prepare(
+        "SELECT DISTINCT j.value FROM page_versions v, json_each(v.files) j WHERE v.files <> '[]' AND (?1 IS NULL OR v.page_id = ?1)",
+    )?;
+    let ids = st.query_map([page_id], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
+    Ok(ids)
 }
 
 pub fn list(conn: &Connection, page_id: &str) -> Result<Vec<VersionMeta>> {

@@ -1,3 +1,4 @@
+import { addDays, startOfDay, startOfWeek, toDateStr } from "../agenda/dates";
 import type { Database, Filter, Property, Row, Sort, ViewConfig } from "../../api/types";
 import { displayTitle } from "../../stores/tree";
 import { FormulaError, runFormula, type FValue } from "./formula";
@@ -119,6 +120,7 @@ export function filterOps(prop: Property | undefined): { op: string; label: stri
         { op: "eq", label: t("est le"), needsValue: true },
         { op: "before", label: t("avant le"), needsValue: true },
         { op: "after", label: t("après le"), needsValue: true },
+        { op: "within", label: t("tombe"), needsValue: true },
         ...empty,
       ];
     case "checkbox":
@@ -127,14 +129,14 @@ export function filterOps(prop: Property | undefined): { op: string; label: stri
         { op: "unchecked", label: t("n'est pas cochée"), needsValue: false },
       ];
     case "select":
-      return [{ op: "is", label: "est", needsValue: true }, { op: "is_not", label: t("n'est pas"), needsValue: true }, ...empty];
+      return [{ op: "is", label: t("est"), needsValue: true }, { op: "is_not", label: t("n'est pas"), needsValue: true }, ...empty];
     case "multi_select":
-      return [{ op: "has", label: "contient", needsValue: true }, { op: "has_not", label: t("ne contient pas"), needsValue: true }, ...empty];
+      return [{ op: "has", label: t("contient"), needsValue: true }, { op: "has_not", label: t("ne contient pas"), needsValue: true }, ...empty];
     default:
       return [
-        { op: "contains", label: "contient", needsValue: true },
+        { op: "contains", label: t("contient"), needsValue: true },
         { op: "not_contains", label: t("ne contient pas"), needsValue: true },
-        { op: "eq", label: "est", needsValue: true },
+        { op: "eq", label: t("est"), needsValue: true },
         ...empty,
       ];
   }
@@ -142,9 +144,60 @@ export function filterOps(prop: Property | undefined): { op: string; label: stri
 
 const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
+/** Périodes d'un filtre « tombe », toujours comptées depuis aujourd'hui. */
+export const PERIODS: { id: string; label: string }[] = [
+  { id: "today", label: t("aujourd'hui") },
+  { id: "tomorrow", label: t("demain") },
+  { id: "yesterday", label: t("hier") },
+  { id: "past", label: t("avant aujourd'hui (en retard)") },
+  { id: "future", label: t("aujourd'hui ou plus tard") },
+  { id: "this_week", label: t("cette semaine") },
+  { id: "next_week", label: t("la semaine prochaine") },
+  { id: "last_week", label: t("la semaine dernière") },
+  { id: "next_7", label: t("dans les 7 prochains jours") },
+  { id: "last_7", label: t("dans les 7 derniers jours") },
+  { id: "this_month", label: t("ce mois-ci") },
+  { id: "next_month", label: t("le mois prochain") },
+  { id: "last_month", label: t("le mois dernier") },
+];
+
+/** Premier et dernier jour d'une période, tous deux compris ; `null` : sans limite de ce côté. */
+export function periodBounds(id: string, now = new Date()): [string | null, string | null] | null {
+  const day = startOfDay(now);
+  const from = (start: Date, days: number): [string, string] => [toDateStr(start), toDateStr(addDays(start, days - 1))];
+  const week = startOfWeek(day);
+  const month = (n: number): [string, string] => [
+    toDateStr(new Date(day.getFullYear(), day.getMonth() + n, 1)),
+    toDateStr(new Date(day.getFullYear(), day.getMonth() + n + 1, 0)),
+  ];
+  switch (id) {
+    case "today": return from(day, 1);
+    case "tomorrow": return from(addDays(day, 1), 1);
+    case "yesterday": return from(addDays(day, -1), 1);
+    case "past": return [null, toDateStr(addDays(day, -1))];
+    case "future": return [toDateStr(day), null];
+    case "this_week": return from(week, 7);
+    case "next_week": return from(addDays(week, 7), 7);
+    case "last_week": return from(addDays(week, -7), 7);
+    case "next_7": return from(day, 7);
+    case "last_7": return from(addDays(day, -6), 7);
+    case "this_month": return month(0);
+    case "next_month": return month(1);
+    case "last_month": return month(-1);
+  }
+  return null;
+}
+
+const NO_VALUE = new Set(["empty", "not_empty", "checked", "unchecked"]);
+
+/** Un filtre dont la propriété a disparu, ou dont la valeur reste à choisir, ne compte pas. */
+function isComplete(db: Database, f: Filter): boolean {
+  if (f.propertyId !== TITLE && !db.properties.some((p) => p.id === f.propertyId)) return false;
+  return NO_VALUE.has(f.op) || (f.value !== undefined && f.value !== null && f.value !== "");
+}
+
 export function matches(db: Database, row: Row, f: Filter, titles?: Map<string, string>): boolean {
   const prop = f.propertyId === TITLE ? undefined : db.properties.find((p) => p.id === f.propertyId);
-  if (f.propertyId !== TITLE && !prop) return true; // propriété supprimée : filtre ignoré
   const raw = prop ? row.values[prop.id] : row.page.title;
   const v = scalar(db, row, prop, titles);
   const isEmpty = v === null || v === "" || (Array.isArray(raw) && raw.length === 0);
@@ -158,7 +211,12 @@ export function matches(db: Database, row: Row, f: Filter, titles?: Map<string, 
     case "has": return Array.isArray(raw) && raw.includes(f.value);
     case "has_not": return !(Array.isArray(raw) && raw.includes(f.value));
   }
-  if (f.value === undefined || f.value === null || f.value === "") return true; // filtre incomplet
+  if (f.op === "within") {
+    const bounds = periodBounds(String(f.value));
+    if (!bounds) return true;
+    const d = typeof v === "string" ? v.slice(0, 10) : "";
+    return DATE_RE.test(d) && (bounds[0] === null || d >= bounds[0]) && (bounds[1] === null || d <= bounds[1]);
+  }
   const formula = prop?.type === "formula";
   if (prop?.type === "number" || (formula && (typeof v === "number" || ["gt", "lt", "gte", "lte"].includes(f.op)))) {
     const a = typeof v === "number" ? v : NaN;
@@ -216,9 +274,11 @@ export function sortRows(db: Database, rows: Row[], sorts: Sort[], titles?: Map<
   });
 }
 
-/** Lignes visibles d'une vue : filtres (tous doivent passer) puis tris. */
+/** Lignes visibles d'une vue : filtres (tous, ou au moins un si `match` vaut « any ») puis tris. */
 export function applyView(db: Database, config: ViewConfig, titles?: Map<string, string>): Row[] {
-  const filtered = db.rows.filter((r) => (config.filters ?? []).every((f) => matches(db, r, f, titles)));
+  const filters = (config.filters ?? []).filter((f) => isComplete(db, f));
+  const passes = (r: Row) => (f: Filter) => matches(db, r, f, titles);
+  const filtered = !filters.length ? db.rows : db.rows.filter((r) => (config.match === "any" ? filters.some(passes(r)) : filters.every(passes(r))));
   return sortRows(db, filtered, config.sorts ?? [], titles);
 }
 

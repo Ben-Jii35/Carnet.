@@ -68,7 +68,7 @@ export const api = {
   fileOpen: (id: string) => invoke<void>("file_open", { id }),
   markdownExport: (markdown: string, dest: string) => invoke<number>("markdown_export", { markdown, dest }),
   markdownImport: (path: string) => invoke<T.ImportedMarkdown>("markdown_import", { path }),
-  markdownExportVault: (dir: string, entries: { path: string; markdown: string }[]) =>
+  markdownExportVault: (dir: string, entries: { path: string; content: string }[]) =>
     invoke<number>("markdown_export_vault", { dir, entries }),
   webFetch: (url: string) => invoke<{ url: string; html: string }>("web_fetch", { url }),
   fileImportUrl: (url: string) => invoke<T.FileInfo>("file_import_url", { url }),
@@ -151,6 +151,8 @@ export const api = {
   eventRestore: (event: T.AgendaEvent, categories: string[]) => invoke<T.AgendaEvent>("event_restore", { event, categories }),
   eventSkipOccurrence: (id: string, occurrence: string) =>
     invoke<T.AgendaEvent>("event_skip_occurrence", { id, occurrence }),
+  /** Modifie une seule date d'une série : elle devient un événement à part, renvoyé ici. */
+  eventDetach: (id: string, occurrence: string, event: T.EventInput) => invoke<T.AgendaEvent>("event_detach", { id, occurrence, event }),
   agendaRange: (from: string, to: string) => invoke<T.Occurrence[]>("agenda_range", { from, to }),
   icsImport: (path: string) => invoke<T.ImportReport>("ics_import", { path }),
   icsSubscribe: (url: string, name: string | null) => invoke<T.Calendar>("ics_subscribe", { url, name }),

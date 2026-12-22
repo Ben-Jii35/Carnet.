@@ -177,11 +177,16 @@ pub fn mark_orphans(conn: &Connection, file_ids: &[String]) -> Result<()> {
     Ok(())
 }
 
+/// Fichiers qu'aucune page n'utilise, ni dans son contenu ni dans son historique.
 pub fn list_orphans(conn: &Connection) -> Result<Vec<FileInfo>> {
     let mut stmt = conn.prepare(
         "SELECT id FROM files WHERE NOT EXISTS (SELECT 1 FROM file_refs r WHERE r.file_id = files.id)",
     )?;
-    let ids: Vec<String> = stmt.query_map([], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
+    let mut ids: Vec<String> = stmt.query_map([], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
+    if !ids.is_empty() {
+        let kept = crate::versions::used_files(conn, None)?;
+        ids.retain(|id| !kept.contains(id));
+    }
     ids.iter().filter_map(|id| get(conn, id).transpose()).collect()
 }
 

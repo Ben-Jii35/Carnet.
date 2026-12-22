@@ -485,11 +485,21 @@ pub fn event_update(conn: &Connection, id: &str, e: &EventInput) -> Result<Event
     writable_calendar(conn, &old.calendar_id)?;
     validate_event(conn, e)?;
     let (start, end) = normalize(e);
-    // Une série qui change de début ou de règle perd ses exclusions devenues sans objet.
-    let keep_ex = old.start == start && old.rrule == e.rrule;
+    // Même règle à un autre horaire : les dates retirées de la série suivent le décalage.
+    // Une règle changée rend les exclusions sans objet.
+    let exdates: Vec<String> = if old.rrule != e.rrule {
+        vec![]
+    } else {
+        match (ical::parse_floating(&old.start), ical::parse_floating(&start)) {
+            (Some(a), Some(b)) if old.start != start => {
+                old.exdates.iter().filter_map(|x| ical::parse_floating(x)).map(|x| ical::format_floating(x + (b - a), e.all_day)).collect()
+            }
+            _ => old.exdates.clone(),
+        }
+    };
     conn.execute(
         "UPDATE events SET calendar_id = ?2, title = ?3, description = ?4, location = ?5, start = ?6, end = ?7,
-         all_day = ?8, rrule = ?9, page_id = ?10, exdates = CASE WHEN ?11 THEN exdates ELSE '[]' END, updated_at = ?12
+         all_day = ?8, rrule = ?9, page_id = ?10, exdates = ?11, updated_at = ?12
          WHERE id = ?1",
         params![
             id,
@@ -502,7 +512,7 @@ pub fn event_update(conn: &Connection, id: &str, e: &EventInput) -> Result<Event
             e.all_day as i64,
             e.rrule,
             e.page_id,
-            keep_ex,
+            serde_json::to_string(&exdates)?,
             now_ms()
         ],
     )?;
@@ -577,6 +587,21 @@ pub fn event_skip_occurrence(conn: &Connection, id: &str, occurrence: &str) -> R
         params![id, serde_json::to_string(&ev.exdates)?, now_ms()],
     )?;
     event_get(conn, id)
+}
+
+/// Modifie une seule date d'une série : la date est retirée de la série et devient un
+/// événement à part, avec les catégories de la série. Renvoie ce nouvel événement.
+pub fn event_detach(conn: &mut Connection, id: &str, occurrence: &str, e: &EventInput) -> Result<Event> {
+    if event_get(conn, id)?.rrule.is_none() {
+        return Err(AppError::Invalid("Cet événement ne se répète pas.".into()));
+    }
+    let tx = conn.transaction()?;
+    event_skip_occurrence(&tx, id, occurrence)?;
+    let single = event_create(&tx, &EventInput { rrule: None, ..e.clone() })?;
+    let cats = categories::assignments(&tx, ItemType::Event)?.remove(id).unwrap_or_default();
+    categories::set_item_in(&tx, ItemType::Event, &single.id, &cats)?;
+    tx.commit()?;
+    Ok(single)
 }
 
 #[derive(Debug, Clone, Serialize)]

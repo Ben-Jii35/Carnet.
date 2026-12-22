@@ -226,12 +226,31 @@
       assign.event[event.id] = categories;
       return event;
     },
-    agenda_range: ({ from, to }) =>
-      events.filter((e) => e.start.slice(0, 10) >= from && e.start.slice(0, 10) < to).map((e) => ({ eventId: e.id, calendarId: e.calendarId, title: e.title, location: e.location ?? "", start: e.start, end: e.end, allDay: e.allDay, recurring: !!e.rrule, readOnly: false, color: "#3b72c4", pageId: null })),
+    // Seules les séries « chaque semaine » sont dépliées.
+    agenda_range: ({ from, to }) => {
+      const shift = (d, days) => new Date(Date.parse(`${d.slice(0, 10)}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10) + d.slice(10);
+      return events
+        .flatMap((e) => Array.from({ length: e.rrule === "FREQ=WEEKLY" ? 60 : 1 }, (_, i) => ({ e, start: shift(e.start, 7 * i), end: e.end && shift(e.end, 7 * i) })))
+        .filter(({ e, start }) => start.slice(0, 10) >= from && start.slice(0, 10) < to && !e.exdates.includes(start))
+        .map(({ e, start, end }) => ({ eventId: e.id, calendarId: e.calendarId, title: e.title, location: e.location ?? "", start, end, allDay: e.allDay, recurring: !!e.rrule, readOnly: false, color: "#3b72c4", pageId: null }));
+    },
     event_create: ({ event }) => {
       const e = { id: id(), uid: id(), recurrenceId: "", exdates: [], ...event };
       events.push(e);
       return e;
+    },
+    event_update: ({ id: eid, event }) => Object.assign(events.find((e) => e.id === eid), event),
+    event_skip_occurrence: ({ id: eid, occurrence }) => {
+      const i = events.findIndex((e) => e.id === eid);
+      return (events[i] = { ...events[i], exdates: [...events[i].exdates, occurrence] });
+    },
+    event_detach: ({ id: eid, occurrence, event }) => {
+      handlers.event_skip_occurrence({ id: eid, occurrence });
+      return handlers.event_create({ event: { ...event, rrule: null } });
+    },
+    markdown_export_vault: ({ entries }) => {
+      window.__carnetExport = entries;
+      return entries.length;
     },
     // `seed.aiReplies` : réponses successives du modèle ; les requêtes reçues sont dans `__carnetAi`.
     ai_providers: () =>

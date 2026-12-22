@@ -197,6 +197,7 @@ pub fn run() {
             commands::event_delete,
             commands::event_restore,
             commands::event_skip_occurrence,
+            commands::event_detach,
             commands::agenda_range,
             commands::ics_import,
             commands::web_fetch,

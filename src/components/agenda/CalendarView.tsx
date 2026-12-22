@@ -1,6 +1,6 @@
 import { ColorDots } from "../common/ColorDots";
 import { open, save } from "@tauri-apps/plugin-dialog";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type PointerEvent } from "react";
 import { api } from "../../api";
 import type { Calendar, Occurrence, Task } from "../../api/types";
 import { useAgenda } from "../../stores/agenda";
@@ -27,6 +27,7 @@ import {
   weekLabel,
 } from "./dates";
 import { EventDialog, type EventTarget } from "./EventDialog";
+import { reschedule } from "./reschedule";
 import { TaskCheck, TaskDetail } from "./TasksView";
 import { journalTitles } from "../home/format";
 import { t as tl } from "../../i18n";
@@ -70,7 +71,7 @@ function startDrag(e: DragEvent, it: Item) {
   e.dataTransfer.effectAllowed = "move";
 }
 
-const draggable = (it: Item) => !!it.task || (!!it.occ && !it.occ.readOnly && !it.occ.recurring);
+const draggable = (it: Item) => !!it.task || (!!it.occ && !it.occ.readOnly);
 
 /** Heure courte pour la vue mois : « 10h », « 14h30 ». */
 const shortTime = (d: Date) => `${d.getHours()}h${d.getMinutes() ? String(d.getMinutes()).padStart(2, "0") : ""}`;
@@ -201,9 +202,12 @@ function WeekView(props: {
   onOpen: (it: Item) => void;
   onNewAt: (start: Date, allDay: boolean) => void;
   onDrop: (e: DragEvent, day: Date, minutes: number | null) => void;
+  onResize: (it: Item, end: Date) => void;
   onShowDay?: (day: Date) => void;
 }) {
-  const { anchor, single, items, onOpen, onNewAt, onDrop, onShowDay } = props;
+  const { anchor, single, items, onOpen, onNewAt, onDrop, onResize, onShowDay } = props;
+  // Bord du bas tiré à la souris : nouvelle fin, pas encore enregistrée.
+  const [resizing, setResizing] = useState<{ key: string; end: Date } | null>(null);
   const days = single ? [anchor] : Array.from({ length: 7 }, (_, i) => addDays(startOfWeek(anchor), i));
   const scroller = useRef<HTMLDivElement>(null);
   const [now, setNow] = useState(new Date());
@@ -269,7 +273,14 @@ function WeekView(props: {
             const next = addDays(d, 1);
             const timed = items
               .filter((it) => !it.allDay && it.start < next && it.end > d)
-              .map((it) => ({ ...it, start: it.start < d ? d : it.start, end: it.end > next ? next : it.end }));
+              .map((it) => ({ ...it, start: it.start < d ? d : it.start, end: it.end > next ? next : it.end, endsHere: it.end <= next }));
+            const endAt = (e: PointerEvent<HTMLElement>, start: Date) => {
+              const y = e.clientY - e.currentTarget.closest(".cal-day-col")!.getBoundingClientRect().top;
+              const first = (start.getTime() - d.getTime()) / 60_000 + 15;
+              const end = new Date(d);
+              end.setMinutes(Math.max(first, Math.min(24 * 60, Math.round(((y / HOUR_PX) * 60) / 15) * 15)));
+              return end;
+            };
             return (
               <div
                 key={d.toISOString()}
@@ -285,7 +296,8 @@ function WeekView(props: {
               >
                 {layoutDay(timed).map((it) => {
                   const top = ((it.start.getTime() - d.getTime()) / 60_000) * (HOUR_PX / 60);
-                  const h = Math.max(18, ((it.end.getTime() - it.start.getTime()) / 60_000) * (HOUR_PX / 60) - 2);
+                  const end = resizing?.key === it.key ? resizing.end : it.end;
+                  const h = Math.max(18, ((end.getTime() - it.start.getTime()) / 60_000) * (HOUR_PX / 60) - 2);
                   const o = it.occ;
                   return (
                     <div
@@ -308,9 +320,33 @@ function WeekView(props: {
                       {h > 30 && (
                         <span className="cal-block-time">
                           {timeLabel(it.start)}
-                          {o && ` – ${timeLabel(it.end)}`}
+                          {o && ` – ${timeLabel(end)}`}
                           {o?.location ? ` · ${o.location}` : ""}
                         </span>
+                      )}
+                      {o && !o.readOnly && it.endsHere && (
+                        <span
+                          className="cal-resize"
+                          title={tl("Tirer pour changer la durée")}
+                          // Le bloc se déplace par glisser-déposer : il ne doit pas partir avec son bord.
+                          draggable
+                          onDragStart={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                          }}
+                          onClick={(e) => e.stopPropagation()}
+                          onPointerDown={(e) => {
+                            if (e.button !== 0) return;
+                            e.currentTarget.setPointerCapture(e.pointerId);
+                            setResizing({ key: it.key, end: it.end });
+                          }}
+                          onPointerMove={(e) => resizing?.key === it.key && setResizing({ key: it.key, end: endAt(e, it.start) })}
+                          onPointerUp={() => {
+                            if (resizing?.key === it.key && resizing.end.getTime() !== it.end.getTime()) onResize(it, resizing.end);
+                            setResizing(null);
+                          }}
+                          onPointerCancel={() => setResizing(null)}
+                        />
                       )}
                     </div>
                   );
@@ -617,34 +653,13 @@ export function CalendarView() {
         await updateTask(t.id, { due });
         return;
       }
-      if (!data.event) return;
-      const ev = await api.eventGet(data.event);
-      const s = parseLocal(ev.start);
-      const end = ev.end ? parseLocal(ev.end) : null;
-      let ns: Date;
-      if (minutes !== null && !ev.allDay) {
-        ns = new Date(day);
-        ns.setMinutes(minutes);
-      } else {
-        ns = new Date(day);
-        ns.setHours(s.getHours(), s.getMinutes());
-      }
-      if (minutes !== null && ev.allDay) return; // une journée entière ne se pose pas sur une heure
-      const delta = ns.getTime() - s.getTime();
-      if (delta === 0) return;
-      const fmt = (d: Date) => (ev.allDay ? toDateStr(d) : toDateTimeStr(d));
-      await api.eventUpdate(ev.id, {
-        calendarId: ev.calendarId,
-        title: ev.title,
-        description: ev.description,
-        location: ev.location,
-        allDay: ev.allDay,
-        rrule: ev.rrule,
-        pageId: ev.pageId,
-        start: fmt(ns),
-        end: end ? fmt(new Date(end.getTime() + delta)) : null,
-      });
-      bumpEvents();
+      const o = occs.find((x) => x.eventId === data.event && x.start === data.start);
+      if (!o || (minutes !== null && o.allDay)) return; // une journée entière ne se pose pas sur une heure
+      const s = parseLocal(o.start);
+      const ns = new Date(day);
+      if (minutes !== null) ns.setMinutes(minutes);
+      else ns.setHours(s.getHours(), s.getMinutes());
+      await reschedule(o, ns, new Date(ns.getTime() + parseLocal(o.end).getTime() - s.getTime()));
     } catch (err) {
       fail(err);
     }
@@ -720,6 +735,7 @@ export function CalendarView() {
               onOpen={openItem}
               onNewAt={newAt}
               onDrop={onDrop}
+              onResize={(it, end) => void reschedule(it.occ!, parseLocal(it.occ!.start), end).catch(fail)}
               onShowDay={
                 mode === "week"
                   ? (d) => {

@@ -1,23 +1,37 @@
-// Export du coffre entier en Markdown ; import Notion (ZIP ou dossier), Obsidian et Markdown.
+// Export du coffre entier (Markdown, CSV, SVG) ; import Notion (ZIP ou dossier), Obsidian et Markdown.
 import { open } from "@tauri-apps/plugin-dialog";
 import { api } from "../api";
 import { docToMarkdown, markdownToDoc } from "../components/editor/markdown";
 import { ID_REF, linkWikiRefs, rewriteFileLinks, stripFrontmatter, stripNotionProps } from "./importLinks";
 import { databaseFromRows, type CsvDatabase } from "../components/database/importCsv";
 import { parseCsv } from "../components/database/csv";
-import type { ImportedCsv, ImportedFile, ImportedTree } from "../api/types";
+import type { Database, ImportedCsv, ImportedFile, ImportedTree, Row } from "../api/types";
+import { scalar, sortRows, toCsv } from "../components/database/logic";
+import type { DrawingScene } from "../components/drawing/DrawingView";
 import { flushAll } from "../components/editor/autosave";
 import { normalize, toMarkdownList } from "../components/mindmap/model";
 import { useApp } from "./app";
 import { displayTitle } from "./tree";
 import { exportPaths } from "./exportPaths";
-import { t as tl } from "../i18n";
+import { plural, t as tl } from "../i18n";
 
 export interface ExportReport {
   written: number;
-  skipped: { locked: number; other: number };
+  skipped: { locked: number; failed: number };
 }
 
+/** Fiche d'une base : ses valeurs en tête du fichier, dans la forme lue par Obsidian. */
+export function frontMatter(db: Database, row: Row, titles: Map<string, string>): string {
+  const lines = db.properties.flatMap((p) => {
+    const v = scalar(db, row, p, titles);
+    if (v === null || v === "" || (p.type === "checkbox" && row.values[p.id] === undefined)) return [];
+    const key = /^[\p{L}\p{N}_][\p{L}\p{N}_ -]*$/u.test(p.name) ? p.name : JSON.stringify(p.name);
+    return `${key}: ${typeof v !== "string" || p.type === "date" ? v : JSON.stringify(v)}`;
+  });
+  return lines.length ? `---\n${lines.join("\n")}\n---\n\n` : "";
+}
+
+/** Tout le coffre : pages et cartes en Markdown, bases en CSV (et leurs fiches), dessins en SVG. */
 export async function exportVault(): Promise<ExportReport | null> {
   const { pages, fail, toast } = useApp.getState();
   const dir = await open({ directory: true, title: tl("Dossier où exporter le coffre") });
@@ -25,29 +39,51 @@ export async function exportVault(): Promise<ExportReport | null> {
   try {
     await flushAll();
     const paths = exportPaths(pages);
-    const entries: { path: string; markdown: string }[] = [];
-    const skipped = { locked: 0, other: 0 };
+    const titles = new Map(pages.map((p) => [p.id, displayTitle(p)]));
+    const entries: { path: string; content: string }[] = [];
+    const skipped = { locked: 0, failed: 0 };
+    const sheets = new Map<string, { db: Database; row: Row }>();
     for (const p of pages) {
       const path = paths.get(p.id);
-      if (!path || p.kind === "folder") continue;
+      if (!path || p.kind !== "database") continue;
+      const db = await api.dbGet(p.id);
+      const rows = sortRows(db, db.rows.filter((r) => r.page.trashedAt === null), []);
+      for (const row of rows) sheets.set(row.page.id, { db, row });
+      entries.push({ path: `${path}.csv`, content: toCsv(db, rows, db.properties, titles) });
+    }
+    for (const p of pages) {
+      const path = paths.get(p.id);
+      if (!path || p.kind === "folder" || p.kind === "database") continue;
       if (p.isLocked) {
         skipped.locked++;
         continue;
       }
+      const { data } = await api.pageGetContent(p.id);
       if (p.kind === "document") {
-        const c = await api.pageGetContent(p.id);
-        entries.push({ path: `${path}.md`, markdown: `# ${displayTitle(p)}\n\n${docToMarkdown(c.data)}\n` });
+        const body = docToMarkdown(data);
+        const sheet = sheets.get(p.id);
+        // Une fiche sans texte est déjà toute entière dans le CSV.
+        if (sheet && !body.trim()) continue;
+        const head = sheet ? frontMatter(sheet.db, sheet.row, titles) : "";
+        entries.push({ path: `${path}.md`, content: `${head}# ${displayTitle(p)}\n\n${body}\n` });
       } else if (p.kind === "mindmap") {
-        const c = await api.pageGetContent(p.id);
-        const d = normalize(c.data, p.title);
-        entries.push({ path: `${path}.md`, markdown: `# ${d.root.text || displayTitle(p)}\n\n${toMarkdownList(d.root)}\n` });
-      } else skipped.other++;
+        const d = normalize(data, p.title);
+        entries.push({ path: `${path}.md`, content: `# ${d.root.text || displayTitle(p)}\n\n${toMarkdownList(d.root)}\n` });
+      } else {
+        try {
+          const { sceneToSvg } = await import("../components/drawing/svg");
+          const svg = await sceneToSvg(data as Partial<DrawingScene>);
+          entries.push({ path: `${path}.svg`, content: new XMLSerializer().serializeToString(svg) });
+        } catch {
+          skipped.failed++; // un dessin illisible n'empêche pas d'exporter le reste
+        }
+      }
     }
     const written = await api.markdownExportVault(dir, entries);
     toast(
-      tl("{0} page(s) exportée(s)", written) +
+      plural(written, "{0} fichier exporté", "{0} fichiers exportés") +
         (skipped.locked ? tl(" · {0} verrouillée(s) ignorée(s)", skipped.locked) : "") +
-        (skipped.other ? ` · ${skipped.other} base(s) ou dessin(s) non convertis` : ""),
+        (skipped.failed ? ` · ${plural(skipped.failed, "{0} dessin illisible", "{0} dessins illisibles")}` : ""),
     );
     return { written, skipped };
   } catch (e) {

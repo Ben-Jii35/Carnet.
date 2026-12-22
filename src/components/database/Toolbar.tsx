@@ -1,7 +1,7 @@
 import { withShortcut } from "../../stores/shortcutKeys";
 import type { Database, DbView, Filter, Sort, ViewConfig } from "../../api/types";
 import { Popover, usePopover } from "../common/Popover";
-import { filterOps, groupable, TITLE, valueType } from "./logic";
+import { filterOps, groupable, PERIODS, TITLE, valueType } from "./logic";
 import { t as tl } from "../../i18n";
 
 const propName = (db: Database, id: string) => (id === TITLE ? tl("Nom") : db.properties.find((p) => p.id === id)?.name ?? "?");
@@ -32,7 +32,7 @@ function FilterRow({ db, f, onChange, onRemove }: { db: Database; f: Filter; onC
   return (
     <div className="filter-row">
       <PropSelect db={db} value={f.propertyId} onChange={(propertyId) => onChange({ propertyId, op: filterOps(typed(propertyId))[0].op })} />
-      <select value={op.op} onChange={(e) => onChange({ ...f, op: e.target.value })}>
+      <select value={op.op} onChange={(e) => onChange({ ...f, op: e.target.value, ...((f.op === "within") !== (e.target.value === "within") && { value: e.target.value === "within" ? PERIODS[0].id : "" }) })}>
         {ops.map((o) => (
           <option key={o.op} value={o.op}>
             {o.label}
@@ -46,6 +46,14 @@ function FilterRow({ db, f, onChange, onRemove }: { db: Database; f: Filter; onC
             {(prop.options.choices ?? []).map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
+              </option>
+            ))}
+          </select>
+        ) : op.op === "within" ? (
+          <select value={String(f.value ?? "")} aria-label={tl("Période")} onChange={(e) => onChange({ ...f, value: e.target.value })}>
+            {PERIODS.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.label}
               </option>
             ))}
           </select>
@@ -125,7 +133,13 @@ export function Toolbar({
       {fp.anchor && (
         <Popover anchor={fp.anchor} onClose={fp.close} width={480}>
           <div className="stack pad-s">
-            {filters.length === 0 && <p className="muted small">{tl("Aucun filtre. Les lignes doivent passer tous les filtres.")}</p>}
+            {filters.length === 0 && <p className="muted small">{tl("Aucun filtre : toutes les lignes sont affichées.")}</p>}
+            {filters.length > 1 && (
+              <select className="filter-match" aria-label={tl("Lignes affichées")} value={cfg.match ?? "all"} onChange={(e) => onConfig({ ...cfg, match: e.target.value as ViewConfig["match"] })}>
+                <option value="all">{tl("Lignes qui passent tous les filtres")}</option>
+                <option value="any">{tl("Lignes qui passent au moins un filtre")}</option>
+              </select>
+            )}
             {filters.map((f, i) => (
               <FilterRow
                 key={i}

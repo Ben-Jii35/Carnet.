@@ -899,6 +899,11 @@ pub fn event_skip_occurrence(state: St, id: String, occurrence: String) -> Resul
 }
 
 #[tauri::command]
+pub fn event_detach(state: St, id: String, occurrence: String, event: EventInput) -> Result<Event> {
+    state.with_vault(|v| agenda::event_detach(&mut v.conn, &id, &occurrence, &event))
+}
+
+#[tauri::command]
 pub fn agenda_range(state: St, from: String, to: String) -> Result<Vec<Occurrence>> {
     state.with_vault(|v| agenda::range(&v.conn, &from, &to))
 }

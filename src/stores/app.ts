@@ -56,7 +56,12 @@ interface AppStore {
   searchOpen: boolean;
   toasts: Toast[];
   /** Barre latérale épinglée (visible) ou repliée (apparaît au survol du bord gauche). */
+  /** Barre latérale affichée à côté du contenu : voulue, et la fenêtre est assez large. */
   sidebarPinned: boolean;
+  sidebarWanted: boolean;
+  narrow: boolean;
+  setNarrow: (narrow: boolean) => void;
+  setSidebarWanted: (wanted: boolean) => void;
   sidebarPeek: boolean;
   /** Mode focus : barre latérale et barre du haut masquées, écriture seule. */
   focusMode: boolean;
@@ -107,6 +112,14 @@ export const useApp = create<AppStore>((set, get) => ({
   searchOpen: false,
   toasts: [],
   sidebarPinned: localStorage.getItem("carnet.sidebarPinned") !== "0",
+  sidebarWanted: localStorage.getItem("carnet.sidebarPinned") !== "0",
+  narrow: false,
+  setNarrow: (narrow) => set((s) => ({ narrow, sidebarPinned: s.sidebarWanted && !narrow, sidebarPeek: false })),
+  setSidebarWanted: (sidebarWanted) =>
+    set((s) => {
+      localStorage.setItem("carnet.sidebarPinned", sidebarWanted ? "1" : "0");
+      return { sidebarWanted, sidebarPinned: sidebarWanted && !s.narrow, sidebarPeek: false };
+    }),
   sidebarPeek: false,
   focusMode: false,
   setFocusMode: (focusMode) => set({ focusMode, sidebarPeek: false }),
@@ -128,12 +141,12 @@ export const useApp = create<AppStore>((set, get) => ({
     }
   },
 
-  toggleSidebar: () =>
-    set((s) => {
-      const pinned = !s.sidebarPinned;
-      localStorage.setItem("carnet.sidebarPinned", pinned ? "1" : "0");
-      return { sidebarPinned: pinned, sidebarPeek: false };
-    }),
+  // Fenêtre étroite : la barre passe par-dessus le contenu, sans toucher au choix de l'utilisateur.
+  toggleSidebar: () => {
+    const { narrow, sidebarPeek, sidebarWanted, setSidebarWanted } = get();
+    if (narrow) set({ sidebarPeek: !sidebarPeek });
+    else setSidebarWanted(!sidebarWanted);
+  },
   setSidebarPeek: (sidebarPeek) => set({ sidebarPeek }),
 
   vaultPicker: "welcome",

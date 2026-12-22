@@ -163,8 +163,13 @@ fn removing_image_from_page_deletes_file_only_after_trash_is_emptied() {
     assert_eq!(files::ref_count(&v.conn, &f.id).unwrap(), 1);
     assert!(files::get(&v.conn, &f.id).unwrap().unwrap().orphaned_at.is_none());
 
-    // L'image est retirée de la page : fichier orphelin, visible dans la corbeille, encore sur disque.
+    // L'image est retirée de la page, mais une version de l'historique la montre encore : elle est gardée.
     pages::save_content(&mut v.conn, &p.id, &doc_with_images("x", &[])).unwrap();
+    assert_eq!(trash::empty(&mut v).unwrap().files_deleted, 0);
+    assert!(path.is_file());
+
+    // La version disparue, le fichier est orphelin : visible dans la corbeille, encore sur disque.
+    v.conn.execute("DELETE FROM page_versions", []).unwrap();
     assert!(path.is_file());
     assert_eq!(trash::list(&v.conn).unwrap().files.len(), 1);
 

@@ -172,6 +172,8 @@ export interface Sort {
 
 export interface ViewConfig {
   filters?: Filter[];
+  /** « any » : une ligne qui passe un seul filtre suffit. Absent : tous. */
+  match?: "all" | "any";
   sorts?: Sort[];
   groupBy?: string | null;
   dateProperty?: string | null;
