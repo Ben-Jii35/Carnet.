@@ -71,3 +71,20 @@ test("le menu de la page s'ouvre sous son bouton, et rien ne se surligne au doub
   await page.locator(".board-head").nth(1).dblclick();
   expect(await page.evaluate(() => String(getSelection()))).toBe("");
 });
+
+test("fiche ouverte depuis le Kanban : rien de vide, et les ajouts suivent les propriétés de la base", async ({ page }) => {
+  await createKanban(page);
+  await page.locator(".board-col", { hasText: "À faire" }).getByRole("button", { name: "+ Nouvelle" }).click();
+  await page.locator(".modal input").fill("Acheter du pain");
+  await page.keyboard.press("Enter");
+  await page.locator(".board-card").click();
+  await expect(page.locator(".row-props")).toContainText("Statut");
+  await expect(page.locator(".page-props")).toHaveCount(0);
+
+  await page.locator(".page-title").hover();
+  await page.getByRole("button", { name: "Ajouter une catégorie", exact: true }).click();
+  await page.getByPlaceholder("Chercher ou créer…").fill("Courses");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".page-props .cat-chip")).toHaveText("Courses");
+  await expect(page.locator(".row-props")).toHaveCSS("border-bottom-width", "0px");
+});

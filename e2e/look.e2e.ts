@@ -5,13 +5,19 @@ import { openApp } from "./helpers";
 async function openPage(page: Page, seed: object = {}) {
   await openApp(page, { pages: 1, classics: true, ...seed });
   await page.locator(".sidebar").getByText("Page 0", { exact: true }).first().click();
-  await page.locator(".page-props").waitFor();
+  await page.locator(".page-title").waitFor();
+}
+
+/** Ajoute la première propriété ou catégorie depuis l'en-tête de la page. */
+async function addFromHead(page: Page, name: string) {
+  await page.locator(".page-title").hover();
+  await page.getByRole("button", { name, exact: true }).click();
 }
 
 test("classiques : créés d'office, avec leur icône", async ({ page }) => {
   await openPage(page);
   await expect(page.locator(".sidebar .cat-icon svg")).toHaveCount(6);
-  await page.getByRole("button", { name: "Propriété", exact: true }).click();
+  await addFromHead(page, "Ajouter une propriété");
   await expect(page.locator(".prop-option")).toHaveText([/Statut/, /Priorité/, /Échéance/, /Type/, /Responsable/, /Lien/]);
 
   // Ajouter « Statut » ouvre directement ses choix.
@@ -20,9 +26,50 @@ test("classiques : créés d'office, avec leur icône", async ({ page }) => {
   await expect(page.locator(".prop-select .tag")).toHaveText("En cours");
 });
 
+test("page vide : rien sous le titre, ajout par le menu « … »", async ({ page }) => {
+  await openPage(page);
+  await expect(page.locator(".page-props")).toHaveCount(0);
+  await page.getByTitle("Options de la page").click();
+  await page.getByText("Ajouter une catégorie…", { exact: true }).click();
+  await page.locator(".cat-option", { hasText: "Perso" }).getByRole("checkbox").check();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".page-props .cat-chip")).toHaveText("Perso");
+
+  // Retirer la dernière catégorie vide de nouveau la zone.
+  await page.getByRole("button", { name: "Retirer Perso" }).click();
+  await expect(page.locator(".page-props")).toHaveCount(0);
+});
+
+test("barre latérale : flèche seulement avec des sous-pages", async ({ page }) => {
+  await openPage(page);
+  const row = page.locator(".tree-row", { hasText: "Page 0" });
+  await expect(row).toBeVisible();
+  await expect(page.locator(".twisty")).toHaveCount(0);
+  await row.getByTitle("Nouvelle sous-page").click();
+  await expect(row.locator(".twisty")).toBeVisible();
+  await expect(page.locator(".twisty")).toHaveCount(1);
+});
+
+test("verrouillage : indice souple, sauf s'il donne le mot de passe", async ({ page }) => {
+  await openPage(page);
+  await page.getByTitle("Options de la page").click();
+  await page.getByText("Verrouiller avec un mot de passe…").click();
+  const modal = page.locator(".modal");
+  await expect(modal).not.toContainText("Argon2id");
+  await modal.getByLabel(/^Mot de passe/).fill("mon chat 2019");
+  await modal.getByLabel("Confirmer").fill("mon chat 2019");
+  await modal.getByLabel(/^Indice/).fill("Mon chat 2019 !");
+  await modal.getByRole("checkbox").check();
+  await modal.getByRole("button", { name: "Verrouiller", exact: true }).click();
+  await expect(modal).toContainText("L'indice ne doit pas contenir le mot de passe.");
+  await modal.getByLabel(/^Indice/).fill("chat");
+  await modal.getByRole("button", { name: "Verrouiller", exact: true }).click();
+  await expect(page.getByText("L'indice ne doit pas contenir le mot de passe.")).toHaveCount(0);
+});
+
 test("propriété : création avec couleur et icône choisies", async ({ page }) => {
   await openPage(page);
-  await page.getByRole("button", { name: "Propriété", exact: true }).click();
+  await addFromHead(page, "Ajouter une propriété");
   await page.getByRole("button", { name: "Nouvelle propriété…" }).click();
   await page.getByLabel("Nom", { exact: true }).fill("Humeur");
   await page.getByLabel("Choix 1", { exact: true }).fill("Bien");
@@ -38,7 +85,7 @@ test("propriété : création avec couleur et icône choisies", async ({ page })
 
 test("catégorie : création automatique puis changement à la main", async ({ page }) => {
   await openPage(page, { classics: false });
-  await page.locator(".page-props .cat-add").click();
+  await addFromHead(page, "Ajouter une catégorie");
   await page.getByPlaceholder("Chercher ou créer…").fill("Voyage");
   await page.keyboard.press("Enter");
   await expect(page.locator(".page-props .cat-chip")).toHaveText("Voyage");
@@ -53,8 +100,10 @@ for (const theme of ["light", "dark"] as const)
   test(`couleur et icône : accessibilité (${theme})`, async ({ page }) => {
     await openPage(page);
     await page.evaluate((t) => document.documentElement.setAttribute("data-theme", t), theme);
-    await page.getByRole("button", { name: "Propriété", exact: true }).click();
+    await addFromHead(page, "Ajouter une propriété");
     await page.getByRole("button", { name: "Nouvelle propriété…" }).click();
+    // Les boutons de l'en-tête s'effacent en fondu : on mesure les contrastes une fois le fondu fini.
+    await page.evaluate(() => Promise.allSettled(document.getAnimations().map((a) => a.finished)));
     const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
     expect(r.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => `${v.id} ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`)).toEqual([]);
   });
