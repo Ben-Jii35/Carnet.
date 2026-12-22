@@ -175,7 +175,7 @@ input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color:
 .tree-row.drop-after::after { bottom: 0; }
 .twisty { width: 18px; height: 20px; color: var(--fg-muted); font-size: 11px; border-radius: 4px; flex-shrink: 0; }
 .twisty:hover { background: var(--bg-active); }
-.twisty.empty { opacity: 0.35; }
+.twisty-space { width: 18px; flex-shrink: 0; }
 .tree-icon { width: 22px; display: grid; place-items: center; flex-shrink: 0; color: var(--fg-muted); }
 .tree-title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tree-rename { flex: 1; height: 24px; padding: 0 6px !important; }

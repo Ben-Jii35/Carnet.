@@ -12,6 +12,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ### Amélioré
 
+- Barre latérale : plus de flèche devant une page qui n'a pas de sous-page.
 - Les boutons « … » et « + » de la barre latérale sont bien plus visibles, et restent affichés sur la page ouverte.
 
 ## [1.2.0] — 2026-12-22

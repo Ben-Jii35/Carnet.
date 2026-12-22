@@ -479,17 +479,21 @@ function TreeItem(props: {
           }
         }}
       >
-        <button
-          tabIndex={-1}
-          className={`twisty${node.children.length ? "" : " empty"}`}
-          aria-label={isOpen ? tl("Replier") : tl("Déplier")}
-          onClick={(e) => {
-            e.stopPropagation();
-            toggle(p.id);
-          }}
-        >
-          <Icon name={isOpen ? "chevronDown" : "chevronRight"} size={13} />
-        </button>
+        {node.children.length > 0 ? (
+          <button
+            tabIndex={-1}
+            className="twisty"
+            aria-label={isOpen ? tl("Replier") : tl("Déplier")}
+            onClick={(e) => {
+              e.stopPropagation();
+              toggle(p.id);
+            }}
+          >
+            <Icon name={isOpen ? "chevronDown" : "chevronRight"} size={13} />
+          </button>
+        ) : (
+          <span className="twisty-space" />
+        )}
         <span className="tree-icon">{p.icon ?? <Icon name={kindIcon(p.kind)} size={15} />}</span>
         {renaming === p.id ? (
           <input

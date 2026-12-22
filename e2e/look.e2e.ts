@@ -40,6 +40,16 @@ test("page vide : rien sous le titre, ajout par le menu « … »", async ({ pag
   await expect(page.locator(".page-props")).toHaveCount(0);
 });
 
+test("barre latérale : flèche seulement avec des sous-pages", async ({ page }) => {
+  await openPage(page);
+  const row = page.locator(".tree-row", { hasText: "Page 0" });
+  await expect(row).toBeVisible();
+  await expect(page.locator(".twisty")).toHaveCount(0);
+  await row.getByTitle("Nouvelle sous-page").click();
+  await expect(row.locator(".twisty")).toBeVisible();
+  await expect(page.locator(".twisty")).toHaveCount(1);
+});
+
 test("verrouillage : indice souple, sauf s'il donne le mot de passe", async ({ page }) => {
   await openPage(page);
   await page.getByTitle("Options de la page").click();
