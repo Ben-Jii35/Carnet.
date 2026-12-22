@@ -16,6 +16,7 @@ pub mod files;
 pub mod ical;
 pub mod locked;
 pub mod markdown;
+pub mod page_blocks;
 pub mod pages;
 pub mod search;
 pub mod state;
