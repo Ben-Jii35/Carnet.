@@ -475,7 +475,7 @@ export function PageView({ id }: { id: string }) {
   const shiftDay = (n: number) => journalDay && void openJournal(new Date(journalDay.getFullYear(), journalDay.getMonth(), journalDay.getDate() + n));
 
   return (
-    <div className={`page${canvas ? tl(" canvas-page") : ""}${aiOpen && isDoc ? " ai-open" : ""}`}>
+    <div className={`page${canvas ? tl(" canvas-page") : ""}${aiOpen ? " ai-open" : ""}`}>
       <header className="page-topbar">
         <nav className="crumbs">
           {page.isTemplate && <span className="badge">{tl("Modèle")}</span>}

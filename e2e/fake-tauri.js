@@ -289,6 +289,8 @@
       seed.aiReplies
         ? { providers: [{ id: "p", kind: "ollama", name: "Ollama", baseUrl: "", model: "test", hasKey: false, needsKey: false, local: true }], active: "p" }
         : { providers: [], active: null },
+    // Pages proches d'une demande : la page affichée, puis les autres.
+    ai_pages: ({ current: c }) => [c, ...pages.keys()].filter((p, i, all) => p && all.indexOf(p) === i && !pages.get(p).isLocked && !pages.get(p).trashedAt).slice(0, 8),
     ai_run: ({ request }) => {
       (window.__carnetAi ||= []).push(request);
       const reply = seed.aiReplies.shift() ?? "";

@@ -1,123 +1,113 @@
 import type { Editor as CoreEditor } from "@tiptap/core";
+import { useEditorState } from "@tiptap/react";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../../api";
-import type { AiProviders, AiTask, PageMeta } from "../../api/types";
-import { jobKey, useAi, type ToolAction } from "../../stores/ai";
+import type { AiProviders, AiScope, PageKind, PageMeta } from "../../api/types";
+import { canUsePage, scopeOf, useAi, type ChatMessage } from "../../stores/ai";
 import { useApp } from "../../stores/app";
 import { displayTitle } from "../../stores/tree";
 import { Icon } from "../common/Icon";
-import { markdownToDoc } from "../editor/markdown";
-import { outlineToMindmap } from "../mindmap/model";
-import { AiChat } from "./AiChat";
-import { t } from "../../i18n";
+import { parseReply } from "./reply";
+import { plural, t } from "../../i18n";
 
-const LANGUAGES = ["anglais", "espagnol", "allemand", "italien", "portugais", "français"];
+const NONE: ChatMessage[] = [];
 
-const LABELS: Record<ToolAction, string> = {
-  summarize: t("Résumer"),
-  rephrase: t("Reformuler"),
-  translate: t("Traduire"),
-  continue: t("Continuer"),
-  ask: t("Question sur la page"),
-  askVault: t("Question sur le coffre"),
-  mindmap: t("Carte mentale"),
+const HERE: Record<PageKind, string> = {
+  document: t("Cette page"),
+  database: t("Cette base"),
+  drawing: t("Ce dessin"),
+  mindmap: t("Cette carte"),
+  folder: t("Cette page"),
+};
+const SCOPES: { id: AiScope; label: (kind: PageKind) => string }[] = [
+  { id: "page", label: (kind) => HERE[kind] },
+  { id: "vault", label: () => t("Tout le carnet") },
+  { id: "new", label: () => t("Nouvelle page") },
+];
+
+/** Exemples envoyés d'un clic : ils montrent ce qu'on peut demander, le champ accepte tout le reste. */
+function suggestions(scope: AiScope, page: PageMeta): string[] {
+  if (scope === "vault") return [t("Fais le point sur mes notes récentes"), t("Quels sujets reviennent le plus souvent ?"), t("Crée une page qui résume mes projets en cours")];
+  if (scope === "new")
+    return canUsePage(page)
+      ? [t("Résume cette page"), t("Fais-en une carte mentale"), t("Fais-en un schéma"), t("Crée une base pour suivre mon budget")]
+      : [t("Crée une base pour suivre mon budget"), t("Prépare une carte mentale pour un voyage")];
+  switch (page.kind) {
+    case "database":
+      return [t("Remplis les cellules vides que tu peux déduire"), t("Ajoute une colonne calculée utile"), t("Ajoute une vue Kanban"), t("Résume cette base")];
+    case "mindmap":
+      return [t("Complète chaque branche avec trois idées"), t("Réorganise la carte"), t("Résume cette carte")];
+    case "drawing":
+      return [t("Ajoute un schéma en trois étapes"), t("Mets des couleurs cohérentes"), t("Explique ce dessin")];
+    default:
+      return [t("Résume la page"), t("Corrige les fautes"), t("Reformule pour que ce soit plus clair"), t("Traduis la page en anglais"), t("Continue le texte")];
+  }
+}
+
+const PLACEHOLDERS: Record<AiScope, string> = {
+  page: t("Demande ou question sur ce que tu vois…"),
+  vault: t("Demande ou question sur toutes tes notes…"),
+  new: t("Décris la page à créer…"),
 };
 
-export function AiPanel({
-  page,
-  editor,
-  onClose,
-}: {
-  page: PageMeta;
-  editor: CoreEditor | null;
-  onClose: () => void;
-}) {
-  const { setView, upsertPage, openPage, toast, fail } = useApp();
+/** Assistant : une conversation, une portée, une zone de demande. La demande en cours vit dans `stores/ai`. */
+export function AiPanel({ page, editor, onClose }: { page: PageMeta; editor: CoreEditor | null; onClose: () => void }) {
+  const setView = useApp((s) => s.setView);
+  const openPage = useApp((s) => s.openPage);
+  const pages = useApp((s) => s.pages);
+  const fail = useApp((s) => s.fail);
+  const { send: sendRequest, stop, undo, clearChat, setScope } = useAi.getState();
   const [providers, setProviders] = useState<AiProviders | null>(null);
-  // Dernière demande faite sur cette page : elle continue et reste là quand on change de page.
-  const key = jobKey(page.id, "tools");
-  const last = useAi((s) => s.tools[page.id]);
-  const job = useAi((s) => s.jobs[key]);
+  const messages = useAi((s) => s.chats[page.id] ?? NONE);
+  const job = useAi((s) => s.jobs[page.id]);
+  const undoFor = useAi((s) => s.undoable[page.id]);
+  const scope = useAi((s) => scopeOf(page, s.scopes));
+  const [draft, setDraft] = useState("");
+  const listRef = useRef<HTMLDivElement>(null);
+  const hasSelection = useEditorState({ editor, selector: ({ editor }) => !!editor && !editor.isDestroyed && !editor.state.selection.empty });
   const running = job?.status === "running";
-  const output = running ? job.stream : (last?.output ?? "");
-  const lastAction = last?.action ?? null;
-  const [action, setAction] = useState<ToolAction>(last?.action ?? "summarize");
-  const [language, setLanguage] = useState(last?.language || "anglais");
-  const [question, setQuestion] = useState(last?.question ?? "");
-  const outRef = useRef<HTMLDivElement>(null);
-  const locked = page.isLocked;
-  // La conversation modifie le texte de la page : pages de texte seulement.
-  const canChat = !locked && page.kind === "document";
-  const tab = useAi((s) => s.open[page.id]) ?? "chat";
-  const setTab = useAi((s) => s.setTab);
-  const pageActionsAllowed = !locked && page.kind !== "database" && page.kind !== "folder";
+  const live = running ? parseReply(job.stream) : null;
+  const usable = canUsePage(page);
 
   useEffect(() => {
     api.aiProviders().then(setProviders).catch(fail);
   }, [fail]);
-
   useEffect(() => {
-    if (!pageActionsAllowed && action !== "askVault") setAction("askVault");
-  }, [pageActionsAllowed, action]);
+    listRef.current?.scrollTo(0, listRef.current.scrollHeight);
+  }, [messages, job]);
 
-  useEffect(() => {
-    if (running) outRef.current?.scrollTo(0, outRef.current.scrollHeight);
-  }, [output, running]);
+  const provider = providers?.providers.find((p) => p.id === providers.active) ?? null;
+  // Une page de texte encore en ouverture n'a pas d'éditeur à lire.
+  const ready = !!provider && (page.kind !== "document" || !!editor || !usable);
 
-  const active = providers?.providers.find((p) => p.id === providers.active) ?? null;
-
-  const run = () => {
-    if (!active || running) return;
-    const sel = editor && !editor.state.selection.empty ? editor.state.selection : null;
-    const selection = sel ? editor!.state.doc.textBetween(sel.from, sel.to, "\n") : null;
-    let task: AiTask;
-    switch (action) {
-      case "translate":
-        task = { kind: "translate", language };
-        break;
-      case "ask":
-      case "askVault":
-        if (!question.trim()) return;
-        task = { kind: action, question };
-        break;
-      case "rephrase":
-        task = { kind: "rephrase", tone: null };
-        break;
-      default:
-        task = { kind: action };
-    }
-    void useAi.getState().runTool(page, task, { action, question, language, selection: sel && { from: sel.from, to: sel.to, text: selection! } });
+  const send = (text: string) => {
+    if (!text.trim() || !ready || running) return;
+    setDraft("");
+    void sendRequest(page, editor, text);
   };
 
-  const insert = (replace: boolean) => {
-    if (!editor || !output.trim()) return;
-    const content = markdownToDoc(output).content ?? [];
-    const { doc } = editor.state;
-    const sel = last?.selection;
-    // La page a pu changer pendant la réponse : on ne remplace que le texte d'origine.
-    const intact = !!sel && sel.to <= doc.content.size && doc.textBetween(sel.from, sel.to, "\n") === sel.text;
-    if (replace && !intact) return toast(t("Le passage a changé depuis : insère le texte dans la page à la place."), "error");
-    editor
-      .chain()
-      .focus()
-      .insertContentAt(replace && sel ? { from: sel.from, to: sel.to } : intact && sel ? sel.to : doc.content.size, content)
-      .run();
-    toast(replace ? t("Sélection remplacée") : t("Texte inséré dans la page"));
-  };
+  const pageButtons = (ids: string[] | undefined, label: (title: string) => string) =>
+    ids?.map((id) => {
+      const p = pages.find((x) => x.id === id && x.trashedAt === null);
+      return (
+        p && (
+          <button key={id} className="chip" onClick={() => openPage(id)}>
+            {label(displayTitle(p))}
+          </button>
+        )
+      );
+    });
 
-  const createMindmap = async () => {
-    try {
-      const doc = outlineToMindmap(output, displayTitle(page));
-      const p = await api.pageCreate(page.parentId, `${displayTitle(page)} (carte)`, "mindmap");
-      await api.pageSaveContent(p.id, doc);
-      upsertPage(p);
-      openPage(p.id);
-    } catch (e) {
-      fail(e);
-    }
-  };
-
-  const canInsert = !!editor && page.kind === "document" && !locked;
+  const about =
+    scope === "vault"
+      ? t("Les pages les plus proches de ta demande sont envoyées, bases comprises, jamais les pages verrouillées.")
+      : scope === "new"
+        ? usable
+          ? t("La page affichée sert de source, elle ne change pas.")
+          : ""
+        : hasSelection
+          ? t("Porte sur la sélection.")
+          : "";
 
   return (
     <aside className="ai-panel" aria-label={t("Assistant IA")}>
@@ -139,116 +129,112 @@ export function AiPanel({
           </button>
         </div>
       ) : (
-        <>
-          {canChat && (
-            <div className="ai-tabs" role="group" aria-label={t("Assistant IA")}>
-              {(["chat", "tools"] as const).map((k) => (
-                <button key={k} className={`chip${tab === k ? " on" : ""}`} aria-pressed={tab === k} onClick={() => setTab(page.id, k)}>
-                  {k === "chat" ? t("Discuter") : t("Outils")}
+        <div className="ai-chat">
+          <div className="ai-messages" ref={listRef} role="log" aria-label={t("Conversation")} tabIndex={0}>
+            {!messages.length && (
+              <div className="ai-welcome">
+                <p>{t("Écris ce que tu veux : je réponds, je modifie ou je crée selon ta demande.")}</p>
+                {suggestions(scope, page).map((s) => (
+                  <button key={s} className="chip" disabled={!ready} onClick={() => send(s)}>
+                    {s}
+                  </button>
+                ))}
+              </div>
+            )}
+            {messages.map((m) => (
+              <div key={m.id} className={`ai-msg ${m.role}`}>
+                {m.scope && <span className="muted small">{SCOPES.find((x) => x.id === m.scope)!.label(page.kind)}</span>}
+                {m.text && <div className="ai-bubble">{m.text}</div>}
+                {!!(m.applied || m.created?.length) && (
+                  <div className="ai-applied">
+                    <Icon name="check" size={14} />
+                    {m.applied ? plural(m.applied, "{0} modification faite", "{0} modifications faites") : plural(m.created!.length, "{0} page créée", "{0} pages créées")}
+                    {undoFor === m.id && (
+                      <button className="link-btn" onClick={() => void undo(page.id)}>
+                        {t("Annuler")}
+                      </button>
+                    )}
+                  </div>
+                )}
+                {!!(m.created?.length || m.changed?.length) && (
+                  <div className="ai-pages">
+                    {pageButtons(m.created, (x) => t("Ouvrir « {0} »", x))}
+                    {pageButtons(m.changed, (x) => t("Voir « {0} »", x))}
+                  </div>
+                )}
+                {m.note && <p className="muted small ai-note">{m.note}</p>}
+                {m.error && <p className="lock-error">{m.error}</p>}
+                {m.role === "assistant" && m.text && (
+                  <button className="link-btn small ai-copy" onClick={() => void navigator.clipboard.writeText(m.text).then(() => useApp.getState().toast(t("Copié"))).catch(fail)}>
+                    {t("Copier")}
+                  </button>
+                )}
+              </div>
+            ))}
+            {live && (
+              <div className="ai-msg assistant">
+                {live.text && <div className="ai-bubble">{live.text}</div>}
+                <p className="muted small">{live.open || live.tags.length ? t("Prépare les modifications…") : live.text ? "" : t("Réfléchit…")}</p>
+              </div>
+            )}
+          </div>
+          <div className="ai-compose">
+            <div className="segmented ai-scopes" role="group" aria-label={t("Sur quoi porte la demande")}>
+              {SCOPES.map((s) => (
+                <button
+                  key={s.id}
+                  className={scope === s.id ? "on" : ""}
+                  aria-pressed={scope === s.id}
+                  disabled={s.id === "page" && !usable}
+                  title={s.id === "page" && !usable ? t("Cette page est verrouillée : son contenu n'est jamais envoyé à l'IA.") : undefined}
+                  onClick={() => setScope(page.id, s.id)}
+                >
+                  {s.label(page.kind)}
                 </button>
               ))}
             </div>
-          )}
-          {canChat && tab === "chat" ? (
-            <AiChat page={page} editor={editor} provider={active} />
-          ) : (
-        <>
-          {locked && (
-            <p className="ai-locked">
-              <Icon name="lock" size={13} /> {t("Cette page est verrouillée : son contenu n'est jamais envoyé à l'IA.")}
-            </p>
-          )}
-          <div className="ai-actions">
-            {(Object.keys(LABELS) as ToolAction[]).map((a) => (
-              <button
-                key={a}
-                className={`chip${action === a ? " on" : ""}`}
-                disabled={a !== "askVault" && !pageActionsAllowed}
-                onClick={() => setAction(a)}
-              >
-                {LABELS[a]}
-              </button>
-            ))}
-          </div>
-          {action === "translate" && (
-            <select value={language} onChange={(e) => setLanguage(e.target.value)}>
-              {LANGUAGES.map((l) => (
-                <option key={l} value={l}>
-                  en {l}
-                </option>
-              ))}
-            </select>
-          )}
-          {(action === "ask" || action === "askVault") && (
+            {page.isLocked && (
+              <p className="ai-locked">
+                <Icon name="lock" size={13} /> {t("Cette page est verrouillée : son contenu n'est jamais envoyé à l'IA.")}
+              </p>
+            )}
             <textarea
               className="textarea"
-              rows={3}
-              placeholder={action === "ask" ? t("Que veux-tu savoir sur cette page ?") : t("Pose une question à tes notes…")}
-              value={question}
-              onChange={(e) => setQuestion(e.target.value)}
+              rows={2}
+              autoFocus
+              aria-label={t("Message à l'assistant")}
+              placeholder={PLACEHOLDERS[scope]}
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) run();
+                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                  e.preventDefault();
+                  send(draft);
+                }
               }}
             />
-          )}
-          <p className="muted small">
-            {action === "askVault"
-              ? t("Les pages les plus proches de la question sont envoyées (jamais les pages verrouillées).")
-              : editor && !editor.state.selection.empty && action !== "mindmap"
-                ? t("Porte sur la sélection.")
-                : t("Porte sur toute la page.")}{" "}
-            {active && (
-              <>
-                {t("Modèle :")} {active.name} · {active.model || "?"}
-                {active.local ? t(" (local)") : ""}
-              </>
-            )}
-          </p>
-          <div className="row">
-            {running ? (
-              <button className="btn" onClick={() => useAi.getState().stop(key)}>
-                {t("Arrêter")}
-              </button>
-            ) : (
-              <button className="btn primary" disabled={!active} onClick={() => run()}>
-                {LABELS[action]}
-              </button>
-            )}
-          </div>
-          {last?.error && <p className="lock-error">{last.error}</p>}
-          {(output || running) && (
-            <div className="ai-output" ref={outRef}>
-              {output || <span className="muted">…</span>}
-            </div>
-          )}
-          {output && !running && (
-            <div className="row wrap">
-              {lastAction === "mindmap" ? (
-                <button className="btn small" onClick={createMindmap}>
-                  {t("Créer la carte mentale")}
+            <div className="row">
+              {running ? (
+                <button className="btn small" onClick={() => stop(page.id)}>
+                  {t("Arrêter")}
                 </button>
               ) : (
-                <>
-                  {canInsert && (lastAction === "rephrase" || lastAction === "translate") && last?.selection && (
-                    <button className="btn small" onClick={() => insert(true)}>
-                      {t("Remplacer la sélection")}
-                    </button>
-                  )}
-                  {canInsert && (
-                    <button className="btn small" onClick={() => insert(false)}>
-                      {t("Insérer dans la page")}
-                    </button>
-                  )}
-                </>
+                <button className="btn primary small" disabled={!ready || !draft.trim()} onClick={() => send(draft)}>
+                  {t("Envoyer")}
+                </button>
               )}
-              <button className="btn small ghost" onClick={() => navigator.clipboard.writeText(output).then(() => toast(t("Copié")))}>
-                {t("Copier")}
-              </button>
+              {!!messages.length && !running && (
+                <button className="btn small ghost" onClick={() => clearChat(page.id)}>
+                  {t("Nouvelle conversation")}
+                </button>
+              )}
             </div>
-          )}
-        </>
-          )}
-        </>
+            <p className="muted small">
+              {about}
+              {provider && ` ${provider.name} · ${provider.model || "?"}${provider.local ? t(" (local)") : ""}`}
+            </p>
+          </div>
+        </div>
       )}
     </aside>
   );

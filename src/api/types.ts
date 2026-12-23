@@ -250,20 +250,15 @@ export interface AiProviders {
   active: string | null;
 }
 
-export type AiTask =
-  | { kind: "summarize" }
-  | { kind: "rephrase"; tone?: string | null }
-  | { kind: "translate"; language: string }
-  | { kind: "continue" }
-  | { kind: "ask"; question: string }
-  | { kind: "askVault"; question: string }
-  | { kind: "mindmap" }
-  /** Conversation qui peut modifier la page ; `blocks` : blocs sélectionnés, à partir de 1. */
-  | { kind: "chat"; messages: { role: "user" | "assistant"; content: string }[]; blocks: [number, number] | null };
-
+/** Sur quoi porte une demande : la page affichée, tout le carnet, ou une page à créer. */
+export type AiScope = "page" | "vault" | "new";
 export interface AiRequest {
-  task: AiTask;
-  pageId: string | null;
+  messages: { role: "user" | "assistant"; content: string }[];
+  scope: AiScope;
+  /** Pages données au modèle, numérotées dans cet ordre à partir de 1. */
+  pages: string[];
+  /** Blocs sélectionnés dans la première page, à partir de 1. */
+  blocks: [number, number] | null;
   selection: string | null;
 }
 

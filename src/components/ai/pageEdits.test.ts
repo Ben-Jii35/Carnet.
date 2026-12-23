@@ -3,7 +3,14 @@ import { Editor } from "@tiptap/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { buildExtensions } from "../editor/extensions";
 import { docToMarkdown, markdownToDoc } from "../editor/markdown";
-import { alignBlocks, applyEdits, parseReply, selectedBlocks } from "./pageEdits";
+import { alignBlocks, applyEdits, readEdit, selectedBlocks } from "./pageEdits";
+import { parseReply as parse } from "./reply";
+
+const parseReply = (raw: string) => {
+  const { tags, ...rest } = parse(raw);
+  const read = tags.map(readEdit);
+  return { ...rest, edits: read.filter((e) => e !== null), invalid: read.filter((e) => e === null).length };
+};
 
 const editors: Editor[] = [];
 const make = (md: string) => {
@@ -18,13 +25,12 @@ const run = (ed: Editor, reply: string, seen = ed.state.doc) => applyEdits(ed, s
 
 describe("lecture de la réponse", () => {
   it("sépare le texte des modifications", () => {
-    const r = parseReply('Voilà.\n<edit op="replace" block="2" to="3">\n- a\n- b\n</edit>\n<edit op=delete block=4 />\n<edit op="title"> Neuf </edit>');
+    const r = parseReply('Voilà.\n<edit op="replace" block="2" to="3">\n- a\n- b\n</edit>\n<edit op=delete block=4 />');
     expect(r.text).toBe("Voilà.");
     expect(r.open).toBe(false);
     expect(r.edits).toEqual([
       { op: "replace", block: 2, to: 3, markdown: "- a\n- b" },
       { op: "delete", block: 4, to: 4 },
-      { op: "title", title: "Neuf" },
     ]);
   });
   it("réponse en cours ou coupée : balise ouverte, rien d'affiché en trop", () => {

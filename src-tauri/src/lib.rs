@@ -2,6 +2,7 @@
 
 pub mod agenda;
 pub mod ai;
+pub mod ai_pages;
 pub mod app_config;
 pub mod background;
 pub mod backup;
@@ -187,6 +188,7 @@ pub fn run() {
             commands::ai_provider_delete,
             commands::ai_set_active,
             commands::ai_models,
+            commands::ai_pages,
             commands::ai_run,
             commands::ai_cancel,
             commands::tasks_list,

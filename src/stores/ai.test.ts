@@ -20,11 +20,12 @@ const api = {
   pageRename: async (id: string, title: string) => ({ ...page(id), title }),
   aiRun: vi.fn((..._: unknown[]) => new Promise<string>((resolve, reject) => (answer = { resolve, reject }))),
   aiCancel: vi.fn(async (_: string) => {}),
+  aiPages: vi.fn(async (..._: unknown[]): Promise<string[]> => []),
 };
 vi.mock("../api", () => ({ api, errorMessage: (e: unknown) => String(e), fileUrl: (id: string) => id }));
 
 const { useApp } = await import("./app");
-const { useAi, jobKey } = await import("./ai");
+const { useAi } = await import("./ai");
 const { useReadOnly } = await import("./readOnly");
 const { buildExtensions } = await import("../components/editor/extensions");
 const { docToMarkdown, markdownToDoc } = await import("../components/editor/markdown");
@@ -33,7 +34,7 @@ const { openContent, registerEditor } = await import("../components/editor/liveP
 const page = (id: string, extra: Partial<PageMeta> = {}) => ({ id, title: "Voyage", kind: "document", isLocked: false, trashedAt: null, parentId: null, ...extra }) as PageMeta;
 const md = (id: string) => docToMarkdown(stored.get(id) as never).trim();
 const chat = () => useAi.getState().chats.a ?? [];
-const KEY = jobKey("a", "chat");
+const KEY = "a";
 const cleanups: (() => void)[] = [];
 
 /** Affiche la page `id`, comme le fait l'éditeur. */
@@ -52,7 +53,7 @@ function show(id: string) {
 async function ask() {
   const live = show("a");
   api.aiRun.mockClear();
-  const done = useAi.getState().sendChat(page("a"), live.editor, "Fais-le");
+  const done = useAi.getState().send(page("a"), live.editor, "Fais-le");
   await vi.waitFor(() => expect(api.aiRun).toHaveBeenCalled());
   return { ...live, done };
 }
@@ -67,7 +68,7 @@ beforeEach(() => {
   stored.set("a", markdownToDoc("un\n\ndeux"));
   stored.set("b", markdownToDoc("autre page"));
   useApp.setState({ vault: { id: "v", path: "/v" } as never, pages: [page("a"), page("b", { title: "Autre" })], view: { kind: "home" } });
-  useAi.setState({ jobs: {}, chats: {}, tools: {}, open: { a: "chat" }, undoable: {} });
+  useAi.setState({ jobs: {}, chats: {}, scopes: {}, open: { a: true }, undoable: {} });
   useReadOnly.setState({ ids: [] });
 });
 afterEach(() => cleanups.splice(0).forEach((f) => f()));
@@ -113,7 +114,7 @@ describe("IA en arrière-plan", () => {
     await live.done;
     expect(again.editor.state.doc.firstChild!.textContent).toBe("UN");
     expect(saves).toEqual([]);
-    useAi.getState().undo("a");
+    await useAi.getState().undo("a");
     expect(again.editor.state.doc.firstChild!.textContent).toBe("un");
   });
 
@@ -123,7 +124,7 @@ describe("IA en arrière-plan", () => {
     answer.resolve(EDIT);
     await live.done;
     const again = show("a");
-    useAi.getState().undo("a");
+    await useAi.getState().undo("a");
     expect(docToMarkdown(again.editor.getJSON()).trim()).toBe("un\n\ndeux");
     expect(chat().at(-1)?.note).toBe("Modifications annulées.");
   });
@@ -202,13 +203,32 @@ describe("IA en arrière-plan", () => {
     expect(chat().at(-1)?.error).toBe("Ollama ne répond pas");
   });
 
-  it("outils : le résultat attend sur la page", async () => {
+  it("tout le carnet : modifie la page visée par son numéro, et Annuler la rétablit même fermée", async () => {
     api.aiRun.mockClear();
-    const run = useAi.getState().runTool(page("a"), { kind: "summarize" }, { action: "summarize", question: "", language: "anglais", selection: null });
+    api.aiPages.mockResolvedValueOnce(["a", "b", "disparue"]);
+    const { editor } = show("a");
+    useAi.getState().setScope("a", "vault");
+    const done = useAi.getState().send(page("a"), editor, "Corrige l'autre page");
     await vi.waitFor(() => expect(api.aiRun).toHaveBeenCalled());
-    answer.resolve("- résumé");
-    await run;
-    expect(useAi.getState().tools.a).toMatchObject({ action: "summarize", output: "- résumé", error: null });
-    expect(useAi.getState().jobs[jobKey("a", "tools")].status).toBe("done");
+    expect(api.aiRun.mock.calls[0][1]).toMatchObject({ scope: "vault", pages: ["a", "b"], blocks: null, selection: null });
+    answer.resolve('Fait.<edit op="replace" page="2" block="1">AUTRE</edit><edit op="replace" block="1">sans numéro</edit><edit op="replace" page="9" block="1">x</edit>');
+    await done;
+    expect(md("b")).toBe("AUTRE");
+    expect(md("a")).toBe("un\n\ndeux");
+    expect(chat().at(-1)).toMatchObject({ applied: 1, changed: ["b"], note: "2 modifications n'ont pas pu être appliquées." });
+    await useAi.getState().undo("a");
+    expect(md("b")).toBe("autre page");
+    expect(chat().at(-1)).toMatchObject({ applied: 0, note: "Modifications annulées." });
+  });
+
+  it("page verrouillée : seul le reste du carnet est utilisable", async () => {
+    api.aiRun.mockClear();
+    api.aiPages.mockResolvedValueOnce(["a", "b"]);
+    useApp.setState({ pages: [page("a", { isLocked: true }), page("b")] });
+    const done = useAi.getState().send(page("a", { isLocked: true }), null, "Une question");
+    await vi.waitFor(() => expect(api.aiRun).toHaveBeenCalled());
+    expect(api.aiRun.mock.calls[0][1]).toMatchObject({ scope: "vault", pages: ["b"] });
+    answer.resolve("Réponse.");
+    await done;
   });
 });

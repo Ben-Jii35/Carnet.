@@ -1,4 +1,4 @@
-import { jobKey, isShown, useAi } from "../../stores/ai";
+import { isShown, useAi } from "../../stores/ai";
 import { useApp } from "../../stores/app";
 import { displayTitle } from "../../stores/tree";
 import { Icon } from "../common/Icon";
@@ -16,7 +16,7 @@ export function AiActivity() {
   return (
     <div className="ai-activity" role="status">
       {hidden.map((j) => {
-        const key = jobKey(j.pageId, j.tab);
+        const key = j.pageId;
         const running = j.status === "running";
         const title = displayTitle(pages.find((p) => p.id === j.pageId) ?? { title: "" });
         return (

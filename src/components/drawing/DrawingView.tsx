@@ -1,4 +1,4 @@
-import { Excalidraw, MainMenu, exportToBlob, exportToSvg, getSceneVersion } from "@excalidraw/excalidraw";
+import { CaptureUpdateAction, Excalidraw, MainMenu, exportToBlob, exportToSvg, getSceneVersion } from "@excalidraw/excalidraw";
 import "@excalidraw/excalidraw/index.css";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { lang } from "../../i18n";
@@ -6,9 +6,8 @@ import { api, fileUrl } from "../../api";
 import { importFile } from "../../api/importer";
 import { useApp } from "../../stores/app";
 import { scheduleDoc } from "../editor/autosave";
-
-// Polices servies par l'application (voir vite.config.ts) : aucun accès réseau.
-(window as unknown as { EXCALIDRAW_ASSET_PATH: string }).EXCALIDRAW_ASSET_PATH = `${window.location.origin}/excalidraw/`;
+import { registerCanvas } from "../editor/livePages";
+import "./assets";
 
 type AnyObj = Record<string, unknown>;
 /** Image d'un dessin : le contenu est un fichier du coffre, pas un dataURL dans le JSON. */
@@ -90,7 +89,16 @@ export default function DrawingView({
   const stored = useRef<Record<string, StoredFile>>({ ...(scene.files ?? {}) });
   const uploading = useRef(new Map<string, Promise<void>>());
   const lastVersion = useRef<number>(-1);
-  const apiRef = useRef<{ getSceneElements: () => readonly AnyObj[]; getAppState: () => AnyObj; getFiles: () => AnyObj } | null>(null);
+  const apiRef = useRef<{
+    getSceneElements: () => readonly AnyObj[];
+    getSceneElementsIncludingDeleted: () => readonly AnyObj[];
+    getAppState: () => AnyObj;
+    getFiles: () => AnyObj;
+    updateScene: (scene: AnyObj) => void;
+    scrollToContent: (target: readonly AnyObj[], opts: AnyObj) => void;
+  } | null>(null);
+  /** Retire le dessin des pages modifiables par l'assistant ; `null` tant que la scène n'est pas chargée. */
+  const unregister = useRef<(() => void) | null>(null);
 
   // Chargement : les images sont relues depuis le coffre avant d'ouvrir la scène.
   useEffect(() => {
@@ -125,8 +133,36 @@ export default function DrawingView({
   }, []);
   const save = useCallback((delay: number) => scheduleDoc(pageId, read, (doc) => api.pageSaveContent(pageId, doc), delay), [pageId, read]);
 
+  // L'assistant peut modifier le dessin affiché, une fois la scène chargée (premier `onChange`).
+  const register = useCallback(() => {
+    unregister.current ??= registerCanvas(pageId, {
+      get: () => ({ elements: apiRef.current!.getSceneElements(), appState: pickAppState(apiRef.current!.getAppState()), files: stored.current }),
+      set: (doc) => {
+        const a = apiRef.current!;
+        const next = (doc as DrawingScene).elements;
+        const ids = new Set(next.map((e) => e.id));
+        // Un élément retiré est marqué supprimé, sinon Ctrl Z ne saurait pas le rendre.
+        const gone = a.getSceneElementsIncludingDeleted().filter((e) => !ids.has(e.id));
+        a.updateScene({
+          elements: [...next, ...gone.map((e) => (e.isDeleted ? e : { ...e, isDeleted: true, version: Number(e.version) + 1 }))],
+          captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+        });
+        if (a.getSceneElements().length) a.scrollToContent(a.getSceneElements(), { fitToViewport: true, viewportZoomFactor: 0.7, maxZoom: 1 });
+        save(300);
+      },
+    });
+  }, [pageId, save]);
+  useEffect(
+    () => () => {
+      unregister.current?.();
+      unregister.current = null;
+    },
+    [pageId],
+  );
+
   const onChange = useCallback(
     (elements: readonly AnyObj[], _appState: AnyObj, files: AnyObj) => {
+      register();
       // Nouvelles images : copiées dans le coffre (dédupliquées par empreinte).
       for (const [id, f] of Object.entries(files as Record<string, { dataURL?: string; mimeType?: string; created?: number }>)) {
         if (stored.current[id] || uploading.current.has(id) || !f.dataURL) continue;
@@ -144,7 +180,7 @@ export default function DrawingView({
       lastVersion.current = v;
       save(700);
     },
-    [pageId, save, fail],
+    [save, fail, register],
   );
 
   useEffect(() => {

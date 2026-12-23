@@ -1,10 +1,11 @@
-// Modifications de page demandées par l'IA : lecture des balises `<edit>` de sa réponse, puis
-// application en une seule transaction (un seul Ctrl Z annule tout).
+// Modifications d'une page de texte demandées par l'IA, appliquées en une seule transaction
+// (un seul Ctrl Z annule tout).
 import type { Editor, JSONContent } from "@tiptap/core";
 import { closeHistory } from "@tiptap/pm/history";
 import { Fragment, type Node as PMNode } from "@tiptap/pm/model";
 import { linkWikiRefs } from "../../stores/importLinks";
 import { markdownToDoc } from "../editor/markdown";
+import type { ApplyResult, Tag } from "./reply";
 
 /** Numéros de blocs à partir de 1, tels qu'envoyés au modèle ; `after: 0` = début de page. */
 export type PageEdit =
@@ -13,22 +14,10 @@ export type PageEdit =
   | { op: "text"; block: number; find: string; put: string }
   | { op: "insert"; after: number; markdown: string }
   | { op: "delete"; block: number; to: number }
-  | { op: "move"; block: number; to: number; after: number }
-  | { op: "title"; title: string };
+  | { op: "move"; block: number; to: number; after: number };
 
-export interface Reply {
-  /** Ce qui s'affiche dans la conversation (sans les balises). */
-  text: string;
-  edits: PageEdit[];
-  /** Une balise n'est pas refermée : réponse en cours, ou coupée. */
-  open: boolean;
-  /** Balises illisibles, ignorées. */
-  invalid: number;
-}
-
-function readEdit(attrs: string, body: string): PageEdit | null {
-  const a: Record<string, string> = {};
-  for (const m of attrs.matchAll(/(\w+)\s*=\s*["']?([^"'\s>/]+)/g)) a[m[1].toLowerCase()] = m[2];
+/** Lit une balise visant une page de texte ; `null` si elle est illisible. */
+export function readEdit({ attrs: a, body }: Tag): PageEdit | null {
   const num = (v: string | undefined) => (v !== undefined && /^\d+$/.test(v) ? Number(v) : null);
   const block = num(a.block);
   const to = a.to === undefined ? block : num(a.to);
@@ -51,55 +40,9 @@ function readEdit(attrs: string, body: string): PageEdit | null {
       return range && { op: "delete", ...range };
     case "move":
       return range && after !== null ? { op: "move", ...range, after } : null;
-    case "title": {
-      const title = body.replace(/\s+/g, " ").trim();
-      return title ? { op: "title", title } : null;
-    }
     default:
       return null;
   }
-}
-
-/** Sépare le texte et les modifications. Fonctionne aussi sur une réponse en cours d'arrivée. */
-export function parseReply(raw: string): Reply {
-  // Réflexion écrite en clair par certains modèles locaux.
-  const src = raw.replace(/<think>[\s\S]*?(<\/think>|$)/g, "");
-  const edits: PageEdit[] = [];
-  let text = "";
-  let invalid = 0;
-  let open = false;
-  let at = 0;
-  for (;;) {
-    const start = src.slice(at).search(/<edit\b/);
-    if (start < 0) {
-      // Début de balise encore incomplet (« <ed ») : pas affiché.
-      text += src.slice(at).replace(/<(e(d(i(t)?)?)?)?$/, "");
-      break;
-    }
-    text += src.slice(at, at + start);
-    const tagAt = at + start;
-    const tagEnd = src.indexOf(">", tagAt);
-    if (tagEnd < 0) {
-      open = true;
-      break;
-    }
-    const attrs = src.slice(tagAt + 5, tagEnd);
-    let body = "";
-    at = tagEnd + 1;
-    if (!attrs.trimEnd().endsWith("/")) {
-      const close = src.indexOf("</edit>", at);
-      if (close < 0) {
-        open = true;
-        break;
-      }
-      body = src.slice(at, close);
-      at = close + "</edit>".length;
-    }
-    const e = readEdit(attrs, body);
-    if (e) edits.push(e);
-    else invalid++;
-  }
-  return { text: text.replace(/\n{3,}/g, "\n\n").trim(), edits, open, invalid };
 }
 
 /** Blocs sans équivalent Markdown : les réécrire les perdrait. Même liste que `page_blocks.rs`. */
@@ -118,7 +61,7 @@ function isProtected(node: PMNode): boolean {
  * Retire du contenu écrit par le modèle ce qui chargerait une adresse distante à l'affichage
  * (image, contenu intégré) ou viserait un fichier : une adresse web devient un simple lien.
  */
-function withoutRemote(n: JSONContent): JSONContent[] {
+export function withoutRemote(n: JSONContent): JSONContent[] {
   if (n.type && ["image", "fileBlock", "pdfBlock", "databaseBlock", "embed"].includes(n.type)) {
     const url = String(n.attrs?.src ?? n.attrs?.url ?? "");
     if (!/^https?:/i.test(url)) return [];
@@ -171,12 +114,6 @@ export function alignBlocks(a: PMNode, b: PMNode): number[] {
     else j++;
   }
   return out;
-}
-
-export interface ApplyResult {
-  applied: number;
-  /** Modifications impossibles : bloc inconnu, protégé, ou changé entre-temps. */
-  skipped: number;
 }
 
 /**
@@ -243,7 +180,6 @@ export function applyEdits(
   };
 
   const applyOne = (e: PageEdit): boolean => {
-    if (e.op === "title") return false;
     if (e.op === "insert") {
       const pos = afterPos(e.after);
       const nodes = pos === null ? [] : build(e.markdown);
@@ -287,7 +223,6 @@ export function applyEdits(
   let applied = 0;
   let skipped = 0;
   for (const e of edits) {
-    if (e.op === "title") continue;
     let ok = false;
     try {
       ok = applyOne(e);
