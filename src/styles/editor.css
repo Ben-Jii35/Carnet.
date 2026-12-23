@@ -290,7 +290,8 @@ blockquote.pdf-quote { padding-left: 8px; border-left: 3px solid var(--border); 
 @media (hover: none) { .db-block-remove { opacity: 1; } }
 /* Quatre colonnes tiennent dans la largeur d'une page, sans défilement. */
 .db-block .board { gap: 8px; }
-.db-block .board-col { flex-basis: 154px; }
+.db-block .board-col { flex-basis: 154px; min-width: 140px; }
+.db-block .board-add { flex-basis: 24px; }
 .db-picker { border: 1px solid var(--border); border-radius: 8px; padding: 8px; }
 .db-picker-list { max-height: 220px; overflow: auto; margin-top: 4px; }
 .db-picker .picker-row { width: 100%; }
