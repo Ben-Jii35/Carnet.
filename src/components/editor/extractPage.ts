@@ -1,4 +1,5 @@
 import type { Editor, JSONContent } from "@tiptap/core";
+import type { Node as PMNode } from "@tiptap/pm/model";
 import { api } from "../../api";
 import { unwrapSingleColumns } from "./extensions/Columns";
 import { useApp } from "../../stores/app";
@@ -42,6 +43,36 @@ export async function extractSelectionToPage(editor: Editor, pageId: string) {
       .insertContent([{ type: "pageLink", attrs: { pageId: page.id, label: page.title } }, { type: "text", text: " " }])
       .run();
     app.toast(tl("Sélection déplacée dans « {0} »", page.title), "info", { label: tl("Ouvrir"), run: () => useApp.getState().openPage(page.id) });
+  } catch (e) {
+    app.fail(e);
+  }
+}
+
+/** Déplace des blocs entiers dans une nouvelle sous-page ; un lien vers elle prend leur place. */
+export async function extractBlocksToPage(editor: Editor, pageId: string, { from, to }: { from: number; to: number }) {
+  const app = useApp.getState();
+  const { doc } = editor.state;
+  const blocks = doc.slice(from, to).content;
+  const title = extractTitle(doc.textBetween(from, to, "\n")) || tl("Sans titre");
+  try {
+    const page = await api.pageCreate(pageId, title);
+    await api.pageSaveContent(page.id, { type: "doc", content: dropTitleBlock(unwrapSingleColumns(blocks.toJSON() as JSONContent[]), title) });
+    app.upsertPage(page);
+    // La page a pu changer pendant l'enregistrement : on retrouve les blocs, sinon on n'y touche pas.
+    const { state } = editor;
+    let at = -1;
+    state.doc.descendants((n: PMNode, pos) => {
+      if (at < 0 && n === blocks.firstChild) at = pos;
+      return at < 0;
+    });
+    const { pageLink, paragraph } = state.schema.nodes;
+    if (at >= 0 && state.doc.nodeAt(at) && at + blocks.size <= state.doc.content.size && state.doc.slice(at, at + blocks.size).content.eq(blocks))
+      editor.view.dispatch(
+        state.tr
+          .replaceWith(at, at + blocks.size, paragraph.create(null, [pageLink.create({ pageId: page.id, label: page.title }), state.schema.text(" ")]))
+          .setMeta("hideDragHandle", true),
+      );
+    app.toast(tl("Bloc déplacé dans « {0} »", page.title), "info", { label: tl("Ouvrir"), run: () => useApp.getState().openPage(page.id) });
   } catch (e) {
     app.fail(e);
   }

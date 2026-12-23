@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Icon, type IconName } from "./Icon";
 
@@ -14,10 +14,11 @@ export interface MenuItem {
  * ou `transform` (barre latérale repliée) ne peut plus le couper.
  * `alignRight` : `x` est le bord droit du menu, pour l'aligner sous un bouton.
  * `above` : sans place sous `y`, le menu s'ouvre au-dessus de cette ordonnée (ligne à garder visible).
+ * `header` : contenu libre au-dessus des actions.
  */
 export function ContextMenu({
-  x, y, items, onClose, alignRight = false, above,
-}: { x: number; y: number; items: MenuItem[]; onClose: () => void; alignRight?: boolean; above?: number }) {
+  x, y, items, onClose, alignRight = false, above, header,
+}: { x: number; y: number; items: MenuItem[]; onClose: () => void; alignRight?: boolean; above?: number; header?: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ left: x, top: y });
   useLayoutEffect(() => {
@@ -55,6 +56,7 @@ export function ContextMenu({
   }, [onClose]);
   return createPortal(
     <div ref={ref} className="menu" style={pos} role="menu" onContextMenu={(e) => e.preventDefault()}>
+      {header}
       {items.map((it) => (
         <button
           key={it.label}

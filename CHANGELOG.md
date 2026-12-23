@@ -10,11 +10,13 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 - **`Ctrl K` trouve les tâches et les événements**, sans tenir compte des accents. Une série donne sa prochaine date.
 - **Répétitions sur mesure** pour les tâches et les événements : tous les 3 jours, un mardi et un jeudi sur deux… avec un dernier jour facultatif.
 - **Dupliquer une base de données**, avec ses colonnes, ses vues et ses fiches. « Dupliquer » est aussi dans le clic droit de la barre latérale.
+- **Menu d'un bloc** : clique (ou clic droit) sur les points à gauche d'un bloc pour le transformer, le copier, le dupliquer, le déplacer ou le supprimer. Avec plusieurs blocs sélectionnés, l'action porte sur tous.
 - Catégories d'un événement dès sa création.
 - « Mettre à la corbeille » dans le menu « … » d'une page.
 
 ### Corrigé
 
+- La poignée des blocs était presque invisible.
 - Un fichier lâché à côté d'une page ne s'ouvre plus à la place de Carnet.
 - Une base utilisée comme modèle donnait une page vide.
 - Une page dupliquée ou créée depuis un modèle perdait ses catégories, ses propriétés et sa couverture. Une fiche dupliquée perdait ses colonnes.

@@ -9,6 +9,7 @@ import { Placeholder } from "@tiptap/extensions";
 import { Markdown } from "@tiptap/markdown";
 import StarterKit from "@tiptap/starter-kit";
 import { common, createLowlight } from "lowlight";
+import { BlockTarget } from "./BlockActions";
 import { Callout } from "./Callout";
 import { CodeBlock } from "./CodeBlock";
 import { Column, Columns, PageDocument } from "./Columns";
@@ -79,6 +80,7 @@ export function buildExtensions(hooks?: EditorHooks) {
     SpellCheck,
     EditorShortcuts,
     HeadingFold,
+    BlockTarget,
     EmojiSuggest,
     FrenchTypography.configure({ enabled: () => usePrefs.getState().typography }),
     Placeholder.configure({
