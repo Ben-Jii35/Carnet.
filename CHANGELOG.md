@@ -14,7 +14,8 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 - « Mettre à la corbeille » dans le menu « … » d'une page.
 - **Colonnes du Kanban** : le « … » d'une colonne, ou un clic droit, change sa couleur et son nom, la déplace ou la supprime. Ses fiches sont gardées, et la suppression s'annule. Le « + » au bout du tableau ajoute une colonne.
 - **Menu d'une fiche** (clic droit, ou « … » au survol) dans toutes les vues d'une base : ouvrir, renommer, dupliquer, mettre à la corbeille, et changer de colonne dans le Kanban.
-- Couleur, nom et suppression d'une option depuis la liste de choix, y compris dans une fiche ouverte.
+- **Choix des propriétés de page** (Paramètres → Propriétés des pages) : un choix ajouté, renommé ou recoloré arrive aussi dans les colonnes du même nom des bases et Kanban. Un bouton y ajoute ceux qui manquent déjà. Rien n'est retiré des bases. Une nouvelle base reprend les choix de « Statut ».
+- Couleur, nom et suppression d'une option (« … » ou clic droit) depuis la liste de choix, y compris dans une fiche ouverte.
 
 ### Corrigé
 

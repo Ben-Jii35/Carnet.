@@ -1088,6 +1088,11 @@ pub fn page_property_update(state: St, id: String, name: String, kind: String, o
 }
 
 #[tauri::command]
+pub fn page_property_push(state: St, id: String) -> Result<PageProperty> {
+    state.with_vault(|v| categories::property_push(&mut v.conn, &id))
+}
+
+#[tauri::command]
 pub fn page_property_delete(state: St, id: String) -> Result<()> {
     state.with_vault(|v| categories::property_delete(&v.conn, &id))
 }

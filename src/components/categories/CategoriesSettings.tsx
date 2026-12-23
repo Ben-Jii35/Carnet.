@@ -103,6 +103,11 @@ function PropertyRow({ p }: { p: PageProperty }) {
           >
             <Icon name="pen" size={12} /> {tl("Modifier les choix…")}
           </button>
+          {!!p.missing?.length && (
+            <button className="ghost-action" onClick={() => api.pagePropertyPush(p.id).then(loadProperties).catch(fail)}>
+              <Icon name="plus" size={12} /> {tl("Ajouter à mes bases : {0}", p.missing.join(", "))}
+            </button>
+          )}
         </div>
       )}
       {look.anchor && (
@@ -163,7 +168,7 @@ export function CategoriesSettings() {
       </section>
       <section className="card">
         <h3>{tl("Propriétés des pages")}</h3>
-        <p className="muted small">{tl("Champs libres utilisables sur n'importe quelle page (auteur, statut, échéance…). Les bases de données gardent leurs propres colonnes.")}</p>
+        <p className="muted small">{tl("Champs libres utilisables sur n'importe quelle page (auteur, statut, échéance…). Un choix ajouté, renommé ou recoloré ici suit dans les colonnes du même nom de tes bases de données et Kanban. Un choix retiré ici y reste.")}</p>
         {properties.length === 0 && <p className="muted small">{tl("Aucune propriété pour l'instant.")}</p>}
         {properties.map((p) => (
           <PropertyRow key={p.id} p={p} />

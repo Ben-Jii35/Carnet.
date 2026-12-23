@@ -438,7 +438,7 @@ tr:hover .row-rename { opacity: 1; }
 .board-head { display: flex; align-items: center; gap: 8px; min-height: 28px; margin-bottom: 4px; padding: 0 4px; cursor: grab; }
 .board-head:active { cursor: grabbing; }
 .board-none { font-size: 13px; }
-.board-menu { margin-left: auto; opacity: 0.5; }
+.board-menu { margin-left: auto; opacity: 0.75; }
 .board-col:hover .board-menu, .board-menu:focus-visible { opacity: 1; }
 .board-add { position: sticky; right: 0; z-index: 1; background: var(--bg); display: grid; place-items: center; flex: 0 0 34px; height: 34px; border-radius: 8px; color: var(--fg-muted); }
 .board-add:hover { background: var(--bg-hover); color: var(--fg); }
@@ -451,7 +451,7 @@ tr:hover .row-rename { opacity: 1; }
 .color-dot.on { box-shadow: 0 0 0 2px var(--bg-elev), 0 0 0 4px var(--tag); }
 .picker-line { display: flex; align-items: center; gap: 2px; }
 .picker-line .picker-row { flex: 1; min-width: 0; }
-.picker-line .icon-btn { flex: none; opacity: 0.5; }
+.picker-line .icon-btn { flex: none; opacity: 0.75; }
 .picker-line .icon-btn:hover, .picker-line .icon-btn:focus-visible { opacity: 1; }
 .row-more { opacity: 0; flex: none; }
 .board-card, .gallery-card { position: relative; }

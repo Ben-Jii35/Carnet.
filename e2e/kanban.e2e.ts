@@ -183,3 +183,26 @@ test("choisir une option depuis une carte n'ouvre pas la fiche", async ({ page }
   await expect(page.locator(".board")).toBeVisible();
   await expect(page.locator(".board-card .tag")).toHaveCount(0);
 });
+
+test("choix des paramètres absents d'une base : un bouton les ajoute, clic droit pour en supprimer un", async ({ page }) => {
+  await createKanban(page);
+  await page.evaluate(async () => {
+    const { invoke } = (window as unknown as { __TAURI_INTERNALS__: { invoke: (c: string, a: object) => Promise<unknown> } }).__TAURI_INTERNALS__;
+    await invoke("page_property_create", { name: "Statut", kind: "select", options: { choices: [{ id: "x", name: "En attente", color: "orange" }] } });
+  });
+  await page.locator(".sidebar").getByText("Paramètres").click();
+  await page.getByRole("button", { name: "Catégories et propriétés" }).click();
+  await page.getByRole("button", { name: "Ajouter à mes bases : En attente" }).click();
+  await expect(page.getByRole("button", { name: /Ajouter à mes bases/ })).toHaveCount(0);
+  await page.locator(".sidebar").getByText("Sans titre").first().click();
+  await expect(heads(page)).toHaveText(["Sans statut", "À faire", "En cours", "Terminé", "En attente"]);
+
+  await addCard(page, "En attente", "Test");
+  await page.locator(".board-card").click();
+  await page.locator(".row-props .cell-btn").first().click();
+  await page.locator(".picker-line", { hasText: "En cours" }).click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Supprimer l'option" }).click();
+  await expect(page.locator(".picker-line")).toHaveText(["À faire", "Terminé", /En attente/]);
+  await page.getByRole("button", { name: "Annuler" }).click();
+  await expect(page.locator(".row-props .tag")).toHaveText("En attente");
+});

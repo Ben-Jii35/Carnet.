@@ -106,3 +106,35 @@ fn a_series_stops_at_its_last_day() {
     assert_eq!(next("2027-01-07").as_deref(), Some("2027-01-10"));
     assert_eq!(next("2027-01-10"), None);
 }
+
+#[test]
+fn page_property_choices_reach_databases() {
+    let names = |c: &rusqlite::Connection, db: &str| -> Vec<String> {
+        databases::get(c, db).unwrap().properties[0].options["choices"].as_array().unwrap().iter().map(|x| x["name"].as_str().unwrap().to_string()).collect()
+    };
+    let (_d, v) = new_vault();
+    let mut c = v.conn;
+    let db = databases::create(&mut c, None, "Projets").unwrap().page.id;
+    let row = {
+        let id = databases::get(&c, &db).unwrap().properties[0].options["choices"][2]["id"].clone();
+        let prop = databases::get(&c, &db).unwrap().properties[0].id.clone();
+        databases::add_row(&mut c, &db, "Fiche", &[(prop, id)].into()).unwrap()
+    };
+    let opts = |list: &[(&str, &str, &str)]| json!({ "choices": list.iter().map(|(i, n, col)| json!({ "id": i, "name": n, "color": col })).collect::<Vec<_>>() });
+    let p = categories::property_create(&c, "statut", "select", &opts(&[("1", "À faire", "gray"), ("2", "En attente", "orange"), ("3", "Terminé", "green")])).unwrap();
+    assert_eq!(p.missing, ["En attente"]);
+    assert_eq!(names(&c, &db), ["À faire", "En cours", "Terminé"]);
+    assert!(categories::property_push(&mut c, &p.id).unwrap().missing.is_empty());
+    assert_eq!(names(&c, &db), ["À faire", "En cours", "Terminé", "En attente"]);
+
+    // Ajouté, renommé et recoloré : la base suit. Retiré : elle garde le sien, et la valeur de la fiche.
+    categories::property_update(&mut c, &p.id, "statut", "select", &opts(&[("1", "À prévoir", "gray"), ("2", "En attente", "red"), ("4", "Annulé", "pink")])).unwrap();
+    assert_eq!(names(&c, &db), ["À prévoir", "En cours", "Terminé", "En attente", "Annulé"]);
+    let base = databases::get(&c, &db).unwrap();
+    assert_eq!(base.properties[0].options["choices"][3]["color"], "red");
+    assert_eq!(base.rows[0].values, row.values);
+
+    // Une nouvelle base part des mêmes choix.
+    let other = databases::create(&mut c, None, "Autre").unwrap().page.id;
+    assert_eq!(names(&c, &other), ["À prévoir", "En attente", "Annulé"]);
+}

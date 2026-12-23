@@ -114,6 +114,8 @@
   let cb = 0;
   const callbacks = new Map();
 
+  const columnsNamed = (name) => [...databases.values()].flatMap((d) => d.properties).filter((c) => c.name === name && c.options.choices);
+
   const handlers = {
     bootstrap: () => ({ config: { ...config }, vault: current, error: null }),
     vault_open: ({ path }) => {
@@ -239,13 +241,19 @@
       newProps.forEach((p) => props.push({ id: id(), used: 0, ...p }));
       return newCats.length + newProps.length;
     },
-    page_properties_list: () => props,
+    page_properties_list: () => props.map((p) => ({ ...p, missing: (p.options.choices || []).map((c) => c.name).filter((n) => columnsNamed(p.name).some((c) => !c.options.choices.some((y) => y.name === n))) })),
     page_property_create: ({ name, kind, options }) => {
       const p = { id: id(), name, type: kind, options, used: 0 };
       props.push(p);
       return p;
     },
     page_property_update: ({ id: pid, name, kind, options }) => Object.assign(props.find((p) => p.id === pid), { name, type: kind, options }),
+    page_property_push: ({ id: pid }) => {
+      const p = props.find((x) => x.id === pid);
+      for (const c of columnsNamed(p.name))
+        for (const x of p.options.choices) if (!c.options.choices.some((y) => y.name === x.name)) c.options.choices.push({ ...x, id: id() });
+      return p;
+    },
     page_property_set: ({ pageId, propertyId, value }) => {
       const v = (values[pageId] ||= {});
       if (value === null) delete v[propertyId];

@@ -192,7 +192,14 @@ function ChoicePicker({ prop, row, onChange, onPropertyChange }: CellProps) {
         }}
       />
       {shown.map((c) => (
-        <div key={c.id} className="picker-line">
+        <div
+          key={c.id}
+          className="picker-line"
+          onContextMenu={(e) => {
+            e.preventDefault();
+            setEditing({ id: c.id, anchor: new DOMRect(e.clientX, e.clientY) });
+          }}
+        >
           <button className={`picker-row${selected.has(c.id) ? " on" : ""}`} onClick={() => toggle(c.id)}>
             <Tag choice={c} />
             {selected.has(c.id) && <span className="check-mark">✓</span>}
