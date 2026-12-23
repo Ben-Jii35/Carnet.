@@ -126,3 +126,122 @@ test("tâche : la répétition sur mesure tient dans le panneau", async ({ page 
   }
   await page.screenshot({ path: "test-results/tache-repetee.png" });
 });
+
+test("événement : rappel propre, et un clic à côté ne perd pas la saisie", async ({ page }) => {
+  await page.clock.setFixedTime(NOW);
+  await openApp(page, { calendars: [cal] });
+  await page.locator(".sidebar").getByRole("button", { name: "Calendrier" }).click();
+  const add = page.locator(".cal-toolbar").getByRole("button", { name: "Événement" });
+  const form = page.locator(".event-form");
+  const beside = () => page.mouse.click(300, 790);
+  // Rien de saisi : un clic à côté ferme, comme avant.
+  await add.click();
+  await form.waitFor();
+  await beside();
+  await expect(form).toHaveCount(0);
+
+  await add.click();
+  await form.getByPlaceholder("Titre").fill("Anniversaire de Léa");
+  await beside();
+  await page.keyboard.press("Escape");
+  await expect(form.getByRole("alert")).toBeVisible();
+  await form.getByLabel("Journée entière").check();
+  await expect(form.locator("#ev-reminder option:checked")).toHaveText("Par défaut (le jour même à 9 h)");
+  await form.locator("#ev-reminder").selectOption({ label: "La veille à 9 h" });
+  await page.screenshot({ path: "test-results/rappel.png" });
+  await form.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(form).toHaveCount(0);
+  expect(await page.evaluate(() => (window as unknown as { __carnetAgenda: { events: { reminder: number }[] } }).__carnetAgenda.events[0].reminder)).toBe(900);
+});
+
+test("base de données affichée dans une page : la choisir, changer de vue, modifier, annuler", async ({ page }) => {
+  await openApp(page, { rows: 4 });
+  await page.locator(".sidebar").getByRole("button", { name: "Nouvelle page", exact: true }).click();
+  await page.locator(".page-title").fill("Tableau de bord");
+  const text = page.locator(".editor .ProseMirror");
+  await text.click();
+  await page.keyboard.type("Mes chiffres");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("/base");
+  await page.screenshot({ path: "test-results/base-menu.png" });
+  await page.keyboard.press("Enter");
+  await expect(page.getByLabel("Quelle base afficher ?")).toBeFocused();
+  await page.keyboard.type("grosse");
+  await page.keyboard.press("Enter");
+  const block = page.locator(".db-block");
+  await expect(block.locator(".db-table tbody tr")).toHaveCount(4);
+  // Le curseur passe sous la base.
+  await page.keyboard.type("Suite");
+  await expect(text.locator(":scope > p").last()).toHaveText("Suite");
+  await page.screenshot({ path: "test-results/base-page.png" });
+
+  // Modifier une valeur, puis Ctrl Z depuis le bloc : la base revient, pas le texte.
+  const city = block.locator(".db-table tbody tr").first().locator("td").nth(2);
+  await city.locator(".cell-text").click();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type("Annecy");
+  await page.keyboard.press("Enter");
+  await expect(city).toHaveText("Annecy");
+  await block.locator(".db-block-head").click({ position: { x: 300, y: 10 } });
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(city).toHaveText("Ville 0");
+  await expect(text).toContainText("Mes chiffres");
+
+  // La vue choisie est gardée par la page.
+  await block.locator(".view-tab", { hasText: "list" }).click();
+  await expect(block.locator(".db-list")).toBeVisible();
+  await block.getByRole("button", { name: "Grosse base" }).click();
+  await expect(page.locator(".db-block")).toHaveCount(0);
+  await expect(page.locator(".view-tab.on")).toHaveText("table");
+  await page.locator(".sidebar").getByText("Tableau de bord").click();
+  await expect(block.locator(".view-tab.on")).toHaveText("list");
+
+  await block.hover();
+  await block.getByRole("button", { name: "Retirer de la page (la base est gardée)" }).click();
+  await expect(block).toHaveCount(0);
+  await expect(page.locator(".sidebar").getByText("Grosse base")).toBeVisible();
+});
+
+test("base créée dans une page : Kanban par glisser-déposer, deux blocs restent d'accord", async ({ page }) => {
+  await openApp(page);
+  await page.locator(".sidebar").getByRole("button", { name: "Nouvelle page", exact: true }).click();
+  await page.locator(".page-title").fill("Projet");
+  const text = page.locator(".editor .ProseMirror");
+  await text.click();
+  await page.keyboard.type("/base");
+  await page.keyboard.press("Enter");
+  await expect(page.getByLabel("Quelle base afficher ?")).toBeFocused();
+  await page.keyboard.type("Courses");
+  await page.keyboard.press("Enter");
+  await page.locator(".modal").getByRole("button", { name: "Créer" }).click();
+  const [first, second] = [page.locator(".db-block").first(), page.locator(".db-block").nth(1)];
+  await first.getByRole("button", { name: "+ Nouvelle ligne" }).click();
+  await page.locator(".modal input").fill("Acheter du pain");
+  await page.keyboard.press("Enter");
+  await expect(first.locator(".row-open")).toHaveText("Acheter du pain");
+
+  // Une seconde fois la même base, plus bas.
+  await text.locator(":scope > p").last().click();
+  await page.waitForFunction(() => getSelection()?.anchorNode?.nodeName === "P");
+  await page.keyboard.type("/base");
+  await page.keyboard.press("Enter");
+  await expect(page.getByLabel("Quelle base afficher ?")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(second.locator(".row-open")).toHaveText("Acheter du pain");
+
+  await first.getByTitle("Ajouter une vue").click();
+  await page.locator(".menu").getByText("Kanban").click();
+  const done = first.locator(".board-col", { hasText: "En cours" });
+  await first.locator(".board-card").dragTo(done);
+  await expect(done.locator(".board-card")).toHaveText(/Acheter du pain/);
+  await expect(second.locator("td.col-select")).toHaveText("En cours");
+  await expect(second.locator(".view-tab.on")).toHaveText("Tableau");
+  await page.screenshot({ path: "test-results/base-kanban-page.png" });
+  expect(await text.locator(":scope > p").allTextContents()).not.toContain("Acheter du pain");
+
+  // Base mise à la corbeille : la page le dit, sans erreur.
+  await page.locator(".tree-row", { hasText: "Projet" }).locator("button").first().click();
+  await page.locator(".sidebar").getByText("Courses").click({ button: "right" });
+  await page.locator(".menu").getByText("Mettre à la corbeille").click();
+  await expect(page.locator(".db-block").first()).toContainText("La base « Courses » est dans la corbeille.");
+});

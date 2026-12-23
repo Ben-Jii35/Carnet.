@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { api } from "../../api";
 import type { AgendaEvent, EventInput } from "../../api/types";
 import { useAgenda } from "../../stores/agenda";
@@ -6,6 +6,8 @@ import { useApp } from "../../stores/app";
 import { displayTitle } from "../../stores/tree";
 import { Modal } from "../common/Modal";
 import { useCategories } from "../../stores/categories";
+import { usePrefs } from "../../stores/prefs";
+import { NO_REMINDER, reminderChoices } from "./eventReminder";
 import { matchUntil } from "./repeat";
 import { RepeatField } from "./RepeatField";
 import { CategoryPicker } from "../categories/CategoryPicker";
@@ -29,6 +31,7 @@ interface Form {
   endTime: string;
   rrule: string | null;
   pageId: string | null;
+  reminder: number | null;
 }
 
 function toForm(e: Pick<EventInput, "start" | "end" | "allDay">): Pick<Form, "allDay" | "startDate" | "startTime" | "endDate" | "endTime"> {
@@ -57,6 +60,7 @@ function fromForm(f: Form): EventInput {
     end,
     rrule: matchUntil(f.rrule, !f.allDay),
     pageId: f.pageId,
+    reminder: f.reminder,
   };
 }
 
@@ -74,34 +78,43 @@ export function EventDialog({ target, categoryId, onClose }: { target: EventTarg
   const [event, setEvent] = useState<AgendaEvent | null>(null);
   const [form, setForm] = useState<Form | null>(null);
   // Événement répété : on modifie la date ouverte, ou toute la série.
+  /** Formulaire tel qu'il s'est ouvert : tout changement empêche un clic à côté de le fermer. */
+  const opened = useRef<Form | null>(null);
+  const [blocked, setBlocked] = useState(false);
+  const general = usePrefs((s) => s.reminders);
   const [scope, setScope] = useState<"one" | "all">("all");
   // Catégories d'un événement pas encore enregistré.
   const [newCats, setNewCats] = useState<string[]>(categoryId ? [categoryId] : []);
   const writable = calendars.filter((c) => !c.readOnly);
 
-  const formOf = (e: AgendaEvent): Form => ({ calendarId: e.calendarId, title: e.title, location: e.location, description: e.description, rrule: e.rrule, pageId: e.pageId, ...toForm(e) });
+  const formOf = (e: AgendaEvent): Form => ({ calendarId: e.calendarId, title: e.title, location: e.location, description: e.description, rrule: e.rrule, pageId: e.pageId, reminder: e.reminder, ...toForm(e) });
   /** Jours entre le début de la série et la date ouverte. */
   const offset = (e: AgendaEvent) =>
     target.mode === "edit" ? Math.round((parseLocal(target.occurrence.slice(0, 10)).getTime() - parseLocal(e.start.slice(0, 10)).getTime()) / 86_400_000) : 0;
 
   useEffect(() => {
     if (target.mode === "new") {
-      setForm({
+      const f: Form = {
         calendarId: writable.find((c) => c.visible)?.id ?? writable[0]?.id ?? "",
         title: "",
         location: "",
         description: "",
         rrule: null,
         pageId: null,
+        reminder: null,
         ...toForm(target),
-      });
+      };
+      setForm(f);
+      opened.current = f;
     } else {
       api
         .eventGet(target.eventId)
         .then((e) => {
           setEvent(e);
           const f = formOf(e);
-          setForm(e.rrule ? shifted(f, offset(e)) : f);
+          const shown = e.rrule ? shifted(f, offset(e)) : f;
+          setForm(shown);
+          opened.current = shown;
           setScope(e.rrule ? "one" : "all");
         })
         .catch((e) => {
@@ -118,6 +131,10 @@ export function EventDialog({ target, categoryId, onClose }: { target: EventTarg
   const onlyThis = recurring && scope === "one";
   const set = (patch: Partial<Form>) => setForm({ ...form, ...patch });
   const page = form.pageId ? pages.find((p) => p.id === form.pageId && p.trashedAt === null) : undefined;
+
+  // La série et la date seule ne montrent pas les mêmes jours : seul le reste compte alors.
+  const typed = (f: Form) => JSON.stringify(recurring ? { ...f, startDate: "", endDate: "" } : f);
+  const dirty = !readOnly && !!opened.current && typed(form) !== typed(opened.current);
 
   const changeScope = (next: "one" | "all") => {
     if (!event || next === scope) return;
@@ -179,7 +196,7 @@ export function EventDialog({ target, categoryId, onClose }: { target: EventTarg
   };
 
   return (
-    <Modal title={event ? (readOnly ? t("Événement") : t("Modifier l'événement")) : t("Nouvel événement")} onClose={onClose}>
+    <Modal title={event ? (readOnly ? t("Événement") : t("Modifier l'événement")) : t("Nouvel événement")} onClose={() => (dirty ? setBlocked(true) : onClose())}>
       <form
         className="event-form"
         onSubmit={(e) => {
@@ -217,7 +234,7 @@ export function EventDialog({ target, categoryId, onClose }: { target: EventTarg
           </select>
           <span />
           <label className="check">
-            <input type="checkbox" checked={form.allDay} disabled={readOnly} onChange={(e) => set({ allDay: e.target.checked })} />
+            <input type="checkbox" checked={form.allDay} disabled={readOnly} onChange={(e) => set({ allDay: e.target.checked, reminder: form.reminder === NO_REMINDER ? NO_REMINDER : null })} />
             {t("Journée entière")}
           </label>
           <label htmlFor="ev-start">{t("Début")}</label>
@@ -263,6 +280,14 @@ export function EventDialog({ target, categoryId, onClose }: { target: EventTarg
               )}
             </>
           )}
+          <label htmlFor="ev-reminder">{t("Rappel")}</label>
+          <select id="ev-reminder" className="input" value={form.reminder ?? ""} disabled={readOnly} onChange={(e) => set({ reminder: e.target.value === "" ? null : Number(e.target.value) })}>
+            {reminderChoices(form.allDay, form.reminder, general).map(([v, l]) => (
+              <option key={v ?? "default"} value={v ?? ""}>
+                {l}
+              </option>
+            ))}
+          </select>
           <label htmlFor="ev-loc">{t("Lieu")}</label>
           <input id="ev-loc" className="input" value={form.location} disabled={readOnly} onChange={(e) => set({ location: e.target.value })} />
           <label htmlFor="ev-page">{t("Note liée")}</label>
@@ -288,6 +313,11 @@ export function EventDialog({ target, categoryId, onClose }: { target: EventTarg
           disabled={readOnly}
           onChange={(e) => set({ description: e.target.value })}
         />
+        {blocked && dirty && (
+          <p className="form-warning" role="alert">
+            {t("Des changements ne sont pas enregistrés : enregistre, ou annule pour les abandonner.")}
+          </p>
+        )}
         <div className="row spread">
           <div className="row">
             {event && !readOnly && (

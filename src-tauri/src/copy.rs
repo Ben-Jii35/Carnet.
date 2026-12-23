@@ -73,6 +73,10 @@ fn copy_database(conn: &Connection, src: &str, copy: &str, ids: &mut Ids) -> Res
     for p in &db.properties {
         ids.insert(p.id.clone(), new_id());
     }
+    // Une fiche peut afficher sa propre base : la copie garde la vue choisie.
+    for v in &db.views {
+        ids.insert(v.id.clone(), new_id());
+    }
     for r in &copied {
         ids.insert(r.page.id.clone(), pages::create(conn, Some(copy), &r.page.title, &r.page.kind)?.id);
     }
@@ -85,7 +89,7 @@ fn copy_database(conn: &Connection, src: &str, copy: &str, ids: &mut Ids) -> Res
     for v in &db.views {
         conn.execute(
             "INSERT INTO db_views (id, database_id, name, type, config, position) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-            params![new_id(), copy, v.name, v.kind, renumber(&v.config, ids).to_string(), v.position],
+            params![ids[&v.id], copy, v.name, v.kind, renumber(&v.config, ids).to_string(), v.position],
         )?;
     }
     for r in &copied {

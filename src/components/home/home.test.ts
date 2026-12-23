@@ -22,7 +22,7 @@ describe("agenda de l'accueil", () => {
     id, uid: id, title: id, notes: "", done, priority: 0, due, pageId: null, position: 0, createdAt: 0, updatedAt: 0, completedAt: null, parentId: null, rrule: null,
   });
   const ev = (id: string, start: string, end: string, allDay = false) => ({
-    eventId: id, calendarId: "c", title: id, location: "", start, end, allDay, recurring: false, readOnly: false, color: "#000", pageId: null,
+    eventId: id, calendarId: "c", title: id, location: "", start, end, allDay, recurring: false, readOnly: false, color: "#000", pageId: null, reminder: null,
   });
   it("regroupe par jour, sépare le retard et omet les jours vides", () => {
     const r = agendaDays(
