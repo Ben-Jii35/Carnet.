@@ -105,6 +105,11 @@ export function flush(key: string): Promise<void> {
   return execute(key);
 }
 
+/** Pages dont le titre tapé n'est pas encore écrit dans le coffre. */
+export function unsavedTitles(): Set<string> {
+  return new Set([...pending.keys(), ...running.keys()].filter((k) => k.startsWith("title:")).map((k) => k.slice(6)));
+}
+
 export async function flushAll(): Promise<void> {
   await Promise.all([...new Set([...pending.keys(), ...running.keys()])].map(execute));
 }

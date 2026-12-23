@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { syncWindowTheme } from "./windowChrome";
 import { api, errorMessage } from "../api";
-import { flushAll } from "../components/editor/autosave";
+import { flushAll, unsavedTitles } from "../components/editor/autosave";
 import type { AppConfig, BackupFailure, PageKind, PageMeta, Theme, VaultInfo } from "../api/types";
 import { lastPageKey, usePrefs } from "./prefs";
 import { t as tl } from "../i18n";
@@ -203,7 +203,12 @@ export const useApp = create<AppStore>((set, get) => ({
 
   refreshPages: async () => {
     try {
-      set({ pages: await api.pagesList() });
+      // Un titre qu'on vient de taper n'est pas encore dans le coffre : la liste relue porterait l'ancien.
+      const typing = unsavedTitles();
+      const list = await api.pagesList();
+      unsavedTitles().forEach((id) => typing.add(id));
+      const titles = new Map(get().pages.filter((p) => typing.has(p.id)).map((p) => [p.id, p.title]));
+      set({ pages: list.map((p) => ({ ...p, title: titles.get(p.id) ?? p.title })) });
     } catch (e) {
       get().fail(e);
     }

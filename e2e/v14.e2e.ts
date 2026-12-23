@@ -231,6 +231,8 @@ test("base créée dans une page : Kanban par glisser-déposer, deux blocs reste
 
   await first.getByTitle("Ajouter une vue").click();
   await page.locator(".menu").getByText("Kanban").click();
+  // Les quatre colonnes de départ tiennent dans la page, sans défilement.
+  expect(await first.locator(".board").evaluate((el) => [el.querySelectorAll(".board-col").length, el.scrollWidth - el.clientWidth])).toEqual([4, 0]);
   const done = first.locator(".board-col", { hasText: "En cours" });
   await first.locator(".board-card").dragTo(done);
   await expect(done.locator(".board-card")).toHaveText(/Acheter du pain/);
