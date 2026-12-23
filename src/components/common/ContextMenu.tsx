@@ -55,9 +55,9 @@ export function ContextMenu({
   }, [onClose]);
   return createPortal(
     <div ref={ref} className="menu" style={pos} role="menu" onContextMenu={(e) => e.preventDefault()}>
-      {items.map((it) => (
+      {items.map((it, i) => (
         <button
-          key={it.label}
+          key={i}
           role="menuitem"
           className={`menu-item${it.danger ? " danger" : ""}`}
           onClick={() => {

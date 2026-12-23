@@ -1,5 +1,5 @@
 import { addDays, startOfDay, startOfWeek, toDateStr } from "../agenda/dates";
-import type { Database, Filter, Property, Row, Sort, ViewConfig } from "../../api/types";
+import type { Choice, Database, Filter, Property, Row, Sort, ViewConfig } from "../../api/types";
 import { displayTitle } from "../../stores/tree";
 import { FormulaError, runFormula, type FValue } from "./formula";
 import { locale, t } from "../../i18n";
@@ -19,6 +19,30 @@ export const TYPE_LABELS: Record<Property["type"], string> = {
 };
 
 export const COLORS = ["gray", "brown", "orange", "yellow", "green", "blue", "purple", "pink", "red"] as const;
+export const COLOR_LABELS: Record<(typeof COLORS)[number], string> = {
+  gray: t("Gris"),
+  brown: t("Marron"),
+  orange: t("Orange"),
+  yellow: t("Jaune"),
+  green: t("Vert"),
+  blue: t("Bleu"),
+  purple: t("Violet"),
+  pink: t("Rose"),
+  red: t("Rouge"),
+};
+
+/** Nouvelle option d'une sélection, d'une couleur pas encore prise tant qu'il en reste. */
+export const newChoice = (name: string, existing: Choice[]): Choice => ({
+  id: crypto.randomUUID(),
+  name,
+  color: COLORS.find((c) => !existing.some((x) => x.color === c)) ?? COLORS[existing.length % COLORS.length],
+});
+
+/** La propriété avec une option remplacée, ou retirée (`null`). */
+export const withChoice = (prop: Property, id: string, choice: Choice | null): Property => ({
+  ...prop,
+  options: { ...prop.options, choices: (prop.options.choices ?? []).flatMap((c) => (c.id !== id ? [c] : choice ? [choice] : [])) },
+});
 
 export const choiceName = (p: Property, id: unknown) => p.options.choices?.find((c) => c.id === id)?.name ?? "";
 

@@ -12,6 +12,9 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 - **Dupliquer une base de données**, avec ses colonnes, ses vues et ses fiches. « Dupliquer » est aussi dans le clic droit de la barre latérale.
 - Catégories d'un événement dès sa création.
 - « Mettre à la corbeille » dans le menu « … » d'une page.
+- **Colonnes du Kanban** : le « … » d'une colonne, ou un clic droit, change sa couleur et son nom, la déplace ou la supprime. Ses fiches sont gardées, et la suppression s'annule. Le « + » au bout du tableau ajoute une colonne.
+- **Menu d'une fiche** (clic droit, ou « … » au survol) dans toutes les vues d'une base : ouvrir, renommer, dupliquer, mettre à la corbeille, et changer de colonne dans le Kanban.
+- Couleur, nom et suppression d'une option depuis la liste de choix, y compris dans une fiche ouverte.
 
 ### Corrigé
 
@@ -21,6 +24,9 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 - Ajouter une catégorie à un événement fermait sa fenêtre.
 - `Échap` dans le choix des catégories fermait aussi la fenêtre de l'événement.
 - Calendrier : la première heure affichée en vue Semaine et Jour n'est plus coupée.
+- Kanban, liste et galerie : choisir une option sur une carte n'ouvre plus la fiche.
+- Une nouvelle option prend une couleur pas encore utilisée.
+- Mettre à la corbeille la page ouverte ramène à la page qui la contient, au lieu de l'accueil.
 
 ## [1.4.0] — 2026-12-22
 

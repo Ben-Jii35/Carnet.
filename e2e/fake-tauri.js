@@ -46,6 +46,10 @@
     p.coverFile = src.coverFile;
     assign.page[p.id] = [...(assign.page[from] ?? [])];
     content.set(p.id, structuredClone(content.get(from)));
+    // Une fiche garde ses valeurs dans sa base.
+    const base = databases.get(src.parentId);
+    const row = parentId === src.parentId && base?.rows.find((r) => r.page.id === from);
+    if (row) base.rows.push({ page: p, values: { ...row.values } });
     const db = databases.get(from);
     if (db) {
       const rows = db.rows.map((r) => ({ page: create(p.id, r.page.title), values: { ...r.values } }));
