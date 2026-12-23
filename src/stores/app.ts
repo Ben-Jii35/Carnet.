@@ -263,7 +263,9 @@ export const useApp = create<AppStore>((set, get) => ({
       if (v.kind === "page") {
         const cur = get().pages.find((p) => p.id === v.id);
         if (!cur || cur.trashedAt !== null) {
-          set({ view: { kind: "home" } });
+          // Retour à la page qui la contenait (la base d'une fiche), sinon à l'accueil.
+          const parent = get().pages.find((p) => p.id === cur?.parentId && p.trashedAt === null);
+          set({ view: parent ? { kind: "page", id: parent.id } : { kind: "home" } });
           left = true;
         }
       }

@@ -390,6 +390,8 @@ export interface PageProperty {
   /** `icon` absente : déduite du nom ou du type. */
   options: { choices?: PagePropertyChoice[]; icon?: string; color?: string };
   used: number;
+  /** Choix absents d'une colonne du même nom dans une base de données. */
+  missing?: string[];
 }
 
 export interface VersionMeta {

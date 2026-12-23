@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Database, PageMeta } from "../../api/types";
 import { docToHtml, docToMarkdown, htmlToDoc } from "../editor/markdown";
-import { databaseChanged, databaseTable, onDatabaseChange } from "./embedded";
+import { allDatabasesChanged, databaseChanged, databaseTable, onDatabaseChange } from "./embedded";
 
 const page = (id: string, title: string, trashedAt: number | null = null) => ({ id, title, trashedAt }) as PageMeta;
 const db = {
@@ -42,8 +42,10 @@ describe("base affichée dans une page", () => {
     const off = [onDatabaseChange("d", a), onDatabaseChange("d", b), onDatabaseChange("e", other)];
     databaseChanged("d", a);
     expect([a, b, other].map((f) => f.mock.calls.length)).toEqual([0, 1, 0]);
+    allDatabasesChanged();
+    expect([a, b, other].map((f) => f.mock.calls.length)).toEqual([1, 2, 1]);
     off.forEach((f) => f());
     databaseChanged("d", a);
-    expect(b).toHaveBeenCalledTimes(1);
+    expect(b).toHaveBeenCalledTimes(2);
   });
 });

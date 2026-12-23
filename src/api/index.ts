@@ -175,6 +175,7 @@ export const api = {
     invoke<T.PageProperty>("page_property_create", { name, kind, options }),
   pagePropertyUpdate: (id: string, name: string, kind: T.PagePropertyType, options: T.PageProperty["options"]) =>
     invoke<T.PageProperty>("page_property_update", { id, name, kind, options }),
+  pagePropertyPush: (id: string) => invoke<T.PageProperty>("page_property_push", { id }),
   pagePropertyDelete: (id: string) => invoke<void>("page_property_delete", { id }),
   pagePropertyValues: (pageId: string) => invoke<Record<string, unknown>>("page_property_values", { pageId }),
   pagePropertySet: (pageId: string, propertyId: string, value: unknown) =>

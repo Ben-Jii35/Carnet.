@@ -1,11 +1,13 @@
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { api } from "../../api";
 import type { Choice, Database, Property, Row } from "../../api/types";
 import { useApp } from "../../stores/app";
 import { displayTitle } from "../../stores/tree";
 import { Popover, usePopover } from "../common/Popover";
-import { COLORS, formatScalar, formulaResult, scalar } from "./logic";
+import { Icon } from "../common/Icon";
+import { ChoiceEditor } from "./Choices";
+import { formatScalar, formulaResult, newChoice, scalar, withChoice } from "./logic";
 import { t } from "../../i18n";
 
 export function Tag({ choice }: { choice?: Choice }) {
@@ -13,19 +15,14 @@ export function Tag({ choice }: { choice?: Choice }) {
   return <span className={`tag tag-${choice.color}`}>{choice.name}</span>;
 }
 
-export const newChoice = (name: string, existing: Choice[]): Choice => ({
-  id: crypto.randomUUID(),
-  name,
-  color: COLORS[existing.length % COLORS.length],
-});
-
 interface CellProps {
   db: Database;
   prop: Property;
   row: Row;
   titles: Map<string, string>;
   onChange: (value: unknown) => void;
-  onPropertyChange: (p: Property) => void;
+  /** `undoText` : message affiché avec un bouton « Annuler ». */
+  onPropertyChange: (p: Property, undoText?: string) => void;
   compact?: boolean;
   /** Texte d'une cellule sans valeur (« Vide » par défaut). */
   emptyLabel?: string;
@@ -157,6 +154,7 @@ function CellChips({ prop, row, titles, emptyLabel }: CellProps) {
 
 function ChoicePicker({ prop, row, onChange, onPropertyChange }: CellProps) {
   const [q, setQ] = useState("");
+  const [editing, setEditing] = useState<{ id: string; anchor: DOMRect } | null>(null);
   const raw = row.values[prop.id];
   const multi = prop.type === "multi_select";
   const selected = new Set(Array.isArray(raw) ? raw.map(String) : raw ? [String(raw)] : []);
@@ -176,6 +174,8 @@ function ChoicePicker({ prop, row, onChange, onPropertyChange }: CellProps) {
     toggle(c.id);
     setQ("");
   };
+  const edited = choices.find((c) => c.id === editing?.id);
+  const closeEditor = useCallback(() => setEditing(null), []);
   return (
     <div className="picker">
       <input
@@ -192,14 +192,44 @@ function ChoicePicker({ prop, row, onChange, onPropertyChange }: CellProps) {
         }}
       />
       {shown.map((c) => (
-        <button key={c.id} className={`picker-row${selected.has(c.id) ? " on" : ""}`} onClick={() => toggle(c.id)}>
-          <Tag choice={c} />
-          {selected.has(c.id) && <span className="check-mark">✓</span>}
-        </button>
+        <div
+          key={c.id}
+          className="picker-line"
+          onContextMenu={(e) => {
+            e.preventDefault();
+            setEditing({ id: c.id, anchor: new DOMRect(e.clientX, e.clientY) });
+          }}
+        >
+          <button className={`picker-row${selected.has(c.id) ? " on" : ""}`} onClick={() => toggle(c.id)}>
+            <Tag choice={c} />
+            {selected.has(c.id) && <span className="check-mark">✓</span>}
+          </button>
+          <button
+            className="icon-btn small"
+            title={t("Couleur, nom, suppression")}
+            aria-label={t("Modifier l'option {0}", c.name)}
+            onClick={(e) => setEditing({ id: c.id, anchor: e.currentTarget.getBoundingClientRect() })}
+          >
+            <Icon name="more" size={15} />
+          </button>
+        </div>
       ))}
+      {edited && editing && (
+        <Popover anchor={editing.anchor} onClose={closeEditor} width={230}>
+          <ChoiceEditor
+            choice={edited}
+            deleteLabel={t("Supprimer l'option")}
+            onSave={(c) => onPropertyChange(withChoice(prop, c.id, c))}
+            onDelete={() => {
+              setEditing(null);
+              onPropertyChange(withChoice(prop, edited.id, null), t("Option « {0} » supprimée", edited.name));
+            }}
+          />
+        </Popover>
+      )}
       {q.trim() && !choices.some((c) => c.name.toLowerCase() === q.trim().toLowerCase()) && (
         <button className="picker-row" onClick={create}>
-          {t("Créer")} <Tag choice={{ id: "", name: q.trim(), color: COLORS[choices.length % COLORS.length] }} />
+          {t("Créer")} <Tag choice={newChoice(q.trim(), choices)} />
         </button>
       )}
     </div>

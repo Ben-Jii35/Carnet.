@@ -42,7 +42,8 @@ export function Popover({
     };
   }, [onClose]);
   return createPortal(
-    <div ref={ref} className={`popover ${className}`} style={{ ...pos, width }}>
+    // Pour React, un clic ici remonte aussi à l'élément qui a ouvert le panneau (une carte du kanban s'ouvrirait).
+    <div ref={ref} className={`popover ${className}`} style={{ ...pos, width }} onClick={(e) => e.stopPropagation()} onContextMenu={(e) => e.stopPropagation()}>
       {children}
     </div>,
     document.body,

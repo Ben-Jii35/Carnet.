@@ -22,6 +22,11 @@ export function databaseChanged(id: string, source: () => void) {
   listeners.get(id)?.forEach((reload) => reload !== source && reload());
 }
 
+/** Un choix changé dans les propriétés de page touche plusieurs bases : tout ce qui est affiché se relit. */
+export function allDatabasesChanged() {
+  for (const set of listeners.values()) set.forEach((reload) => reload());
+}
+
 // --- Export d'une page : la base affichée y devient un tableau. ---
 
 const text = (s: string): JSONContent[] => (s ? [{ type: "text", text: s }] : []);

@@ -70,16 +70,100 @@ fn check_db(conn: &Connection, id: &str) -> Result<PageMeta> {
 pub fn create(conn: &mut Connection, parent_id: Option<&str>, title: &str) -> Result<Database> {
     let tx = conn.transaction()?;
     let page = pages::create(&tx, parent_id, title, KIND)?;
-    let status_opts = serde_json::json!({ "choices": [
-        { "id": new_id(), "name": "À faire", "color": "gray" },
-        { "id": new_id(), "name": "En cours", "color": "blue" },
-        { "id": new_id(), "name": "Terminé", "color": "green" }
-    ]});
+    // Les choix du « Statut » des paramètres s'il existe, sinon les trois habituels.
+    let mut status = status_choices(&tx)?;
+    if status.is_empty() {
+        status = [("À faire", "gray"), ("En cours", "blue"), ("Terminé", "green")].map(|(n, c)| choice(n, c)).to_vec();
+    }
+    let status_opts = serde_json::json!({ "choices": status });
     insert_property(&tx, &page.id, "Statut", "select", &status_opts)?;
     insert_property(&tx, &page.id, "Date", "date", &serde_json::json!({}))?;
     insert_view(&tx, &page.id, "Tableau", "table", &serde_json::json!({}))?;
     tx.commit()?;
     get(conn, &page.id)
+}
+
+fn choice(name: &str, color: &str) -> Value {
+    serde_json::json!({ "id": new_id(), "name": name, "color": color })
+}
+
+fn status_choices(conn: &Connection) -> Result<Vec<Value>> {
+    let options: Option<String> = conn
+        .query_row("SELECT options FROM page_properties WHERE name = 'Statut' COLLATE NOCASE AND type = 'select'", [], |r| r.get(0))
+        .optional()?;
+    let options: Value = options.and_then(|o| serde_json::from_str(&o).ok()).unwrap_or(Value::Null);
+    Ok(choices(&options).iter().map(|c| choice(text(c, "name"), text(c, "color"))).collect())
+}
+
+fn choices(options: &Value) -> &[Value] {
+    options["choices"].as_array().map_or(&[], Vec::as_slice)
+}
+
+fn text<'a>(c: &'a Value, key: &str) -> &'a str {
+    c[key].as_str().unwrap_or_default()
+}
+
+fn same_name(a: &str, b: &str) -> bool {
+    a.trim().to_lowercase() == b.trim().to_lowercase()
+}
+
+/// Colonnes à choix de toutes les bases, hors corbeille.
+pub fn choice_columns(conn: &Connection) -> Result<Vec<Property>> {
+    let mut stmt = conn.prepare(
+        "SELECT DISTINCT d.database_id FROM db_properties d JOIN pages p ON p.id = d.database_id
+         WHERE d.type IN ('select', 'multi_select') AND p.trashed_at IS NULL",
+    )?;
+    let dbs = stmt.query_map([], |r| r.get::<_, String>(0))?.collect::<rusqlite::Result<Vec<_>>>()?;
+    let mut out = vec![];
+    for db in dbs {
+        out.extend(properties(conn, &db)?.into_iter().filter(|p| matches!(p.kind.as_str(), "select" | "multi_select")));
+    }
+    Ok(out)
+}
+
+/// Choix de `options` absents d'au moins une colonne du même nom.
+pub fn missing_choices(columns: &[Property], name: &str, options: &Value) -> Vec<String> {
+    let columns: Vec<_> = columns.iter().filter(|p| same_name(&p.name, name)).collect();
+    choices(options)
+        .iter()
+        .map(|c| text(c, "name"))
+        .filter(|n| columns.iter().any(|p| !choices(&p.options).iter().any(|x| same_name(text(x, "name"), n))))
+        .map(String::from)
+        .collect()
+}
+
+/// Reporte un changement de choix (`old` → `new`) dans les colonnes du même nom. Rien n'est jamais retiré :
+/// une fiche peut utiliser le choix. Une couleur changée dans la base est respectée.
+pub fn follow_choices(conn: &Connection, name: &str, old: &Value, new: &Value) -> Result<()> {
+    for p in choice_columns(conn)?.into_iter().filter(|p| same_name(&p.name, name)) {
+        let mut list = choices(&p.options).to_vec();
+        for c in choices(new) {
+            let (name, color) = (text(c, "name"), text(c, "color"));
+            let taken = list.iter().any(|x| same_name(text(x, "name"), name));
+            let Some(before) = choices(old).iter().find(|o| o["id"] == c["id"]) else {
+                if !taken {
+                    list.push(choice(name, color));
+                }
+                continue;
+            };
+            if before == c {
+                continue;
+            }
+            let Some(own) = list.iter_mut().find(|x| same_name(text(x, "name"), text(before, "name"))) else { continue };
+            if !taken || same_name(text(before, "name"), name) {
+                own["name"] = name.into();
+            }
+            if own["color"] == before["color"] {
+                own["color"] = color.into();
+            }
+        }
+        if list != choices(&p.options) {
+            let mut options = p.options.clone();
+            options["choices"] = list.into();
+            update_property(conn, &p.id, &p.name, &p.kind, &options)?;
+        }
+    }
+    Ok(())
 }
 
 fn next_pos(conn: &Connection, table: &str, db: &str) -> Result<f64> {

@@ -3,7 +3,9 @@ import type { Choice, Database, Property, PropertyType } from "../../api/types";
 import { useApp } from "../../stores/app";
 import { displayTitle } from "../../stores/tree";
 import { FormulaEditor } from "./FormulaEditor";
-import { COLORS, TYPE_LABELS } from "./logic";
+import { Popover } from "../common/Popover";
+import { ChoiceColors } from "./Choices";
+import { newChoice, TYPE_LABELS } from "./logic";
 import { t as tl } from "../../i18n";
 
 const TYPES = Object.keys(TYPE_LABELS) as PropertyType[];
@@ -15,6 +17,8 @@ export function PropertyMenu({
   const pages = useApp((s) => s.pages);
   const [name, setName] = useState(prop.name);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [coloring, setColoring] = useState<{ id: string; anchor: DOMRect } | null>(null);
+  const colored = prop.options.choices?.find((c) => c.id === coloring?.id);
   const databases = pages.filter((p) => p.kind === "database" && p.trashedAt === null);
 
   const save = (patch: Partial<Property>) => onSave({ ...prop, name: name.trim() || prop.name, ...patch });
@@ -83,9 +87,8 @@ export function PropertyMenu({
               <button
                 className={`color-dot tag-${c.color}`}
                 title={tl("Changer la couleur")}
-                onClick={() =>
-                  setChoices(all.map((x) => (x.id === c.id ? { ...x, color: COLORS[(COLORS.indexOf(x.color as never) + 1) % COLORS.length] } : x)))
-                }
+                aria-label={`${tl("Changer la couleur")} ${c.name}`}
+                onClick={(e) => setColoring({ id: c.id, anchor: e.currentTarget.getBoundingClientRect() })}
               />
               <input
                 defaultValue={c.name}
@@ -100,11 +103,22 @@ export function PropertyMenu({
             className="btn small ghost"
             onClick={() => {
               const all = prop.options.choices ?? [];
-              setChoices([...all, { id: crypto.randomUUID(), name: tl("Option {0}", all.length + 1), color: COLORS[all.length % COLORS.length] }]);
+              setChoices([...all, newChoice(tl("Option {0}", all.length + 1), all)]);
             }}
           >
             {tl("+ Ajouter une option")}
           </button>
+          {coloring && colored && (
+            <Popover anchor={coloring.anchor} onClose={() => setColoring(null)} width={230}>
+              <ChoiceColors
+                color={colored.color}
+                onColor={(color) => {
+                  setColoring(null);
+                  setChoices((prop.options.choices ?? []).map((x) => (x.id === colored.id ? { ...x, color } : x)));
+                }}
+              />
+            </Popover>
+          )}
         </div>
       )}
       <div className="prop-menu-footer">

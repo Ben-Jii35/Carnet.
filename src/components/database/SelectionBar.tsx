@@ -11,7 +11,7 @@ interface Props {
   rows: Row[];
   titles: Map<string, string>;
   onValues: (prop: Property, values: Record<string, unknown>) => void;
-  onPropertyChange: (p: Property) => void;
+  onPropertyChange: (p: Property, undoText?: string) => void;
   onTrash: () => void;
   onClear: () => void;
 }
