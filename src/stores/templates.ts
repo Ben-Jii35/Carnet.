@@ -2,6 +2,7 @@ import type { JSONContent } from "@tiptap/core";
 import { api } from "../api";
 import type { PageMeta } from "../api/types";
 import { useApp } from "./app";
+import { useCategories } from "./categories";
 import { flushAll } from "../components/editor/autosave";
 import { t as tl } from "../i18n";
 
@@ -69,17 +70,19 @@ export function fillDoc<T>(doc: T, vars: Record<string, string>): T {
 
 /** Crée une page à partir d'un modèle (une page marquée comme telle). */
 export async function createFromTemplate(tpl: PageMeta, parentId: string | null = null) {
-  const { upsertPage, openPage, fail } = useApp.getState();
+  const { upsertPage, openPage, refreshPages, fail } = useApp.getState();
   try {
     await flushAll();
     const vars = templateVars();
-    const doc = fillDoc((await api.pageGetContent(tpl.id)).data, vars);
-    // Un modèle garde son type (dessin, carte mentale) ; une base sert de page texte.
-    let page = await api.pageCreate(parentId, fillText(tpl.title, vars), tpl.kind === "database" ? "document" : tpl.kind);
-    await api.pageSaveContent(page.id, doc);
-    if (tpl.icon) page = await api.pageSetIcon(page.id, tpl.icon);
+    // Une copie complète : couverture, catégories, propriétés, et pour une base ses colonnes, vues et fiches.
+    const page = await api.pageFromTemplate(tpl.id, parentId, fillText(tpl.title, vars));
+    const { data } = await api.pageGetContent(page.id);
+    const doc = fillDoc(data, vars);
+    if (JSON.stringify(doc) !== JSON.stringify(data)) await api.pageSaveContent(page.id, doc);
     upsertPage(page);
     openPage(page.id);
+    void refreshPages();
+    void useCategories.getState().load();
   } catch (e) {
     fail(e);
   }

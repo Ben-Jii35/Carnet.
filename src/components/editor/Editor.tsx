@@ -8,7 +8,7 @@ import type { Node as PMNode } from "@tiptap/pm/model";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { NodeSelection } from "@tiptap/pm/state";
 import { api, fileUrl } from "../../api";
-import { importFile, importPath } from "../../api/importer";
+import { importPath } from "../../api/importer";
 import { useApp } from "../../stores/app";
 import { openExternal } from "../common/openExternal";
 import { openLightbox } from "../common/lightbox";
@@ -16,6 +16,7 @@ import { linkWikiRefs } from "../../stores/importLinks";
 import { Icon } from "../common/Icon";
 import { askText } from "../common/prompt";
 import { flush, scheduleDoc } from "./autosave";
+import { insertFiles } from "./dropFiles";
 import { registerEditor } from "./livePages";
 import { SpellMenu } from "./SpellMenu";
 import { nativeSpellcheck } from "../../stores/spell";
@@ -23,7 +24,7 @@ import { FormatMenu } from "./FormatMenu";
 import { looksLikeMarkdown, markdownToDoc } from "./markdown";
 import { buildExtensions, type EditorHooks } from "./extensions";
 import { isPdf } from "./extensions/PdfBlock";
-import { insertImageFiles, insertImageNode, isImageFile } from "./extensions/VaultImage";
+import { insertImageNode, isImageFile } from "./extensions/VaultImage";
 import { usePrefs } from "../../stores/prefs";
 import { t as tl } from "../../i18n";
 
@@ -152,9 +153,11 @@ export function Editor({ pageId, initial, onReady }: { pageId: string; initial: 
           return true;
         },
         handlePaste: (view, event) => {
-          const files = Array.from(event.clipboardData?.files ?? []).filter(isImageFile);
+          const all = Array.from(event.clipboardData?.files ?? []);
+          // Avec du texte à côté (copie depuis un tableur, Word…), seules les images comptent.
+          const files = event.clipboardData?.types.some((x) => x.startsWith("text/")) ? all.filter(isImageFile) : all;
           if (files.length) {
-            void insertImageFiles(view, files, undefined, fail);
+            void insertFiles(view, files, undefined, fail);
             return true;
           }
           // Markdown collé en texte brut (depuis un éditeur, ChatGPT, GitHub…) : on le met en forme.
@@ -190,21 +193,10 @@ export function Editor({ pageId, initial, onReady }: { pageId: string; initial: 
             view.focus();
             return true;
           }
-          const all = Array.from(event.dataTransfer?.files ?? []);
-          const files = all.filter(isImageFile);
-          const pdfs = all.filter((f) => isPdf(f.name, f.type));
-          if (!files.length && !pdfs.length) return false;
+          const files = Array.from(event.dataTransfer?.files ?? []);
+          if (!files.length) return false;
           event.preventDefault();
-          const pos = view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos;
-          if (files.length) void insertImageFiles(view, files, pos, fail);
-          for (const f of pdfs) {
-            importFile(f)
-              .then((info) => {
-                const node = view.state.schema.nodes.pdfBlock?.create({ fileId: info.id, name: f.name, size: info.size });
-                if (node) view.dispatch(pos === undefined ? view.state.tr.replaceSelectionWith(node) : view.state.tr.insert(Math.min(pos, view.state.doc.content.size), node));
-              })
-              .catch(fail);
-          }
+          void insertFiles(view, files, view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos, fail);
           return true;
         },
       },

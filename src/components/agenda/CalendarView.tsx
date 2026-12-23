@@ -281,7 +281,7 @@ function WeekView(props: {
   const scroller = useRef<HTMLDivElement>(null);
   const [now, setNow] = useState(new Date());
   useLayoutEffect(() => {
-    if (scroller.current) scroller.current.scrollTop = 7 * HOUR_PX;
+    if (scroller.current) scroller.current.scrollTop = 7 * HOUR_PX - 10; // l'heure est centrée sur sa ligne : on la garde entière
   }, []);
   useEffect(() => {
     const t = window.setInterval(() => setNow(new Date()), 60_000);
@@ -635,6 +635,14 @@ export function CalendarView() {
     setShowTasksState(v);
   };
 
+  // Événement choisi dans la recherche : on va à sa date et on l'ouvre.
+  const view = useApp((s) => s.view);
+  useEffect(() => {
+    if (view.kind !== "calendar" || !view.event) return;
+    setAnchor(startOfDay(parseLocal(view.event.start)));
+    setDialog({ mode: "edit", eventId: view.event.id, occurrence: view.event.start });
+  }, [view]);
+
   useEffect(() => {
     localStorage.setItem("carnet.calMode", mode);
   }, [mode]);
@@ -841,7 +849,7 @@ export function CalendarView() {
         </div>
         <CalendarsPanel open={sideOpen} showTasks={showTasks} setShowTasks={setShowTasks} />
       </div>
-      {dialog && <EventDialog target={dialog} onClose={() => setDialog(null)} />}
+      {dialog && <EventDialog key={dialog.mode === "edit" ? dialog.eventId + dialog.occurrence : "new"} target={dialog} onClose={() => setDialog(null)} />}
       {openTask && <TaskDetail task={openTask} onClose={() => setTaskOpen(null)} />}
     </div>
   );

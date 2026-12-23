@@ -49,6 +49,7 @@ export const api = {
   versionsList: (pageId: string) => invoke<T.VersionMeta[]>("versions_list", { pageId }),
   versionGet: (id: number) => invoke<T.PageContent>("version_get", { id }),
   versionRestore: (id: number) => invoke<string>("version_restore", { id }),
+  pageFromTemplate: (id: string, parentId: string | null, title: string) => invoke<T.PageMeta>("page_from_template", { id, parentId, title }),
   pageDuplicate: (id: string) => invoke<T.PageMeta>("page_duplicate", { id }),
 
   trashList: () => invoke<T.TrashContent>("trash_list"),
@@ -143,6 +144,7 @@ export const api = {
   calendarUpdate: (id: string, name: string, color: string, visible: boolean) =>
     invoke<T.Calendar>("calendar_update", { id, name, color, visible }),
   calendarDelete: (id: string) => invoke<void>("calendar_delete", { id }),
+  eventsSearch: (query: string) => invoke<T.Occurrence[]>("events_search", { query }),
   eventGet: (id: string) => invoke<T.AgendaEvent>("event_get", { id }),
   eventCreate: (event: T.EventInput) => invoke<T.AgendaEvent>("event_create", { event }),
   eventUpdate: (id: string, event: T.EventInput) => invoke<T.AgendaEvent>("event_update", { id, event }),

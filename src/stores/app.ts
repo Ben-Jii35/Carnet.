@@ -35,8 +35,8 @@ export type View =
   | { kind: "trash" }
   | { kind: "settings"; tab?: SettingsTab }
   | { kind: "home" }
-  | { kind: "tasks" }
-  | { kind: "calendar" }
+  | { kind: "tasks"; id?: string }
+  | { kind: "calendar"; event?: { id: string; start: string } }
   | { kind: "graph"; focus?: string }
   | { kind: "category"; id: string };
 

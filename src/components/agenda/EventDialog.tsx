@@ -5,19 +5,13 @@ import { useAgenda } from "../../stores/agenda";
 import { useApp } from "../../stores/app";
 import { displayTitle } from "../../stores/tree";
 import { Modal } from "../common/Modal";
+import { useCategories } from "../../stores/categories";
+import { matchUntil } from "./repeat";
+import { RepeatField } from "./RepeatField";
 import { CategoryPicker } from "../categories/CategoryPicker";
 import { addDays, parseLocal, toDateStr } from "./dates";
 import { detachWithUndo } from "./reschedule";
 import { t } from "../../i18n";
-
-const REPEATS: { label: string; rule: string | null }[] = [
-  { label: t("Ne se répète pas"), rule: null },
-  { label: t("Chaque jour"), rule: "FREQ=DAILY" },
-  { label: t("Chaque semaine"), rule: "FREQ=WEEKLY" },
-  { label: t("Chaque mois"), rule: "FREQ=MONTHLY" },
-  { label: t("Chaque année"), rule: "FREQ=YEARLY" },
-  { label: t("Du lundi au vendredi"), rule: "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR" },
-];
 
 export type EventTarget =
   | { mode: "new"; start: string; end: string; allDay: boolean }
@@ -61,7 +55,7 @@ function fromForm(f: Form): EventInput {
     allDay: f.allDay,
     start,
     end,
-    rrule: f.rrule,
+    rrule: matchUntil(f.rrule, !f.allDay),
     pageId: f.pageId,
   };
 }
@@ -81,6 +75,8 @@ export function EventDialog({ target, categoryId, onClose }: { target: EventTarg
   const [form, setForm] = useState<Form | null>(null);
   // Événement répété : on modifie la date ouverte, ou toute la série.
   const [scope, setScope] = useState<"one" | "all">("all");
+  // Catégories d'un événement pas encore enregistré.
+  const [newCats, setNewCats] = useState<string[]>(categoryId ? [categoryId] : []);
   const writable = calendars.filter((c) => !c.readOnly);
 
   const formOf = (e: AgendaEvent): Form => ({ calendarId: e.calendarId, title: e.title, location: e.location, description: e.description, rrule: e.rrule, pageId: e.pageId, ...toForm(e) });
@@ -122,7 +118,6 @@ export function EventDialog({ target, categoryId, onClose }: { target: EventTarg
   const onlyThis = recurring && scope === "one";
   const set = (patch: Partial<Form>) => setForm({ ...form, ...patch });
   const page = form.pageId ? pages.find((p) => p.id === form.pageId && p.trashedAt === null) : undefined;
-  const knownRepeat = REPEATS.some((r) => r.rule === form.rrule);
 
   const changeScope = (next: "one" | "all") => {
     if (!event || next === scope) return;
@@ -140,7 +135,7 @@ export function EventDialog({ target, categoryId, onClose }: { target: EventTarg
       } else if (event) await api.eventUpdate(event.id, input);
       else {
         const created = await api.eventCreate(input);
-        if (categoryId) await api.itemCategoriesSet("event", created.id, [categoryId]);
+        if (newCats.length) await useCategories.getState().setItem("event", created.id, newCats);
       }
       bumpEvents();
       onClose();
@@ -255,26 +250,17 @@ export function EventDialog({ target, categoryId, onClose }: { target: EventTarg
           {!(onlyThis && !readOnly) && (
             <>
               <label htmlFor="ev-repeat">{t("Répétition")}</label>
-              <select
-                id="ev-repeat"
-                className="input"
-                value={knownRepeat ? (form.rrule ?? "") : "custom"}
-                disabled={readOnly}
-                onChange={(e) => e.target.value !== "custom" && set({ rrule: e.target.value || null })}
-              >
-                {REPEATS.map((r) => (
-                  <option key={r.label} value={r.rule ?? ""}>
-                    {r.label}
-                  </option>
-                ))}
-                {!knownRepeat && <option value="custom">{t("Personnalisée (")}{form.rrule})</option>}
-              </select>
+              <RepeatField id="ev-repeat" rule={form.rrule} date={form.startDate} timed={!form.allDay} disabled={readOnly} onChange={(rrule) => set({ rrule })} />
             </>
           )}
-          {event && !(onlyThis && !readOnly) && (
+          {!(onlyThis && !readOnly) && (
             <>
               <label>{t("Catégories")}</label>
-              <CategoryPicker itemType="event" itemId={event.id} label={t("Ajouter")} />
+              {event ? (
+                <CategoryPicker itemType="event" itemId={event.id} label={t("Ajouter")} />
+              ) : (
+                <CategoryPicker itemType="event" value={newCats} onChange={setNewCats} label={t("Ajouter")} />
+              )}
             </>
           )}
           <label htmlFor="ev-loc">{t("Lieu")}</label>

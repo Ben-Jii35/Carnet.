@@ -2,6 +2,7 @@
 
 use crate::app_config::{AppConfig, KnownVault};
 use crate::backup::{self, BackupEntry};
+use crate::copy;
 use crate::error::{AppError, Result};
 use crate::files::{self, CleanupReport, FileInfo};
 use crate::locked;
@@ -261,7 +262,12 @@ pub fn version_restore(state: St, id: i64) -> Result<String> {
 
 #[tauri::command]
 pub fn page_duplicate(state: St, id: String) -> Result<PageMeta> {
-    state.with_vault(|v| pages::duplicate(&mut v.conn, &id))
+    state.with_vault(|v| copy::duplicate(&mut v.conn, &id))
+}
+
+#[tauri::command]
+pub fn page_from_template(state: St, id: String, parent_id: Option<String>, title: String) -> Result<PageMeta> {
+    state.with_vault(|v| copy::from_template(&mut v.conn, &id, parent_id.as_deref(), &title))
 }
 
 #[tauri::command]
@@ -906,6 +912,11 @@ pub fn calendar_delete(state: St, id: String) -> Result<()> {
 #[tauri::command]
 pub fn event_get(state: St, id: String) -> Result<Event> {
     state.with_vault(|v| agenda::event_get(&v.conn, &id))
+}
+
+#[tauri::command]
+pub fn events_search(state: St, query: String) -> Result<Vec<Occurrence>> {
+    state.with_vault(|v| agenda::search(&v.conn, &query, 6))
 }
 
 #[tauri::command]

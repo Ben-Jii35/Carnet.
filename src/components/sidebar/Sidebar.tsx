@@ -12,6 +12,7 @@ import { useApp } from "../../stores/app";
 import { buildTree, displayTitle, isSelfOrDescendant, type TreeNode } from "../../stores/tree";
 import { movePages } from "../../stores/movePages";
 import { selectedPages, usePageSelection } from "../../stores/pageSelection";
+import { duplicatePage } from "../../stores/duplicate";
 import { askMove } from "../common/MoveDialog";
 import { ContextMenu, type MenuItem } from "../common/ContextMenu";
 import { Icon, kindIcon } from "../common/Icon";
@@ -392,6 +393,7 @@ function PageMenu({
         ]),
     { icon: "rename", label: tl("Renommer"), onClick: onRename },
     { icon: "move", label: tl("Déplacer vers…"), onClick: () => askMove(page.id) },
+    ...(page.isLocked || page.kind === "folder" ? [] : [{ icon: "copy" as const, label: tl("Dupliquer"), onClick: () => void duplicatePage(page.id) }]),
     ...(childCount > 1 ? [{ icon: "sort" as const, label: tl("Trier les sous-pages de A à Z"), onClick: () => void sortChildren(page.id) }] : []),
     {
       icon: "star",

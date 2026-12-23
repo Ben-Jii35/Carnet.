@@ -466,7 +466,7 @@ pub struct RRule {
     freq: Freq,
     interval: i64,
     count: Option<usize>,
-    until: Option<NaiveDateTime>,
+    pub until: Option<NaiveDateTime>,
     by_day: Vec<(i64, Weekday)>,
     by_month_day: Vec<i64>,
     by_month: Vec<u32>,

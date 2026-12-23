@@ -11,6 +11,7 @@ pub mod categories;
 pub mod checklist;
 pub mod clipper;
 pub mod commands;
+pub mod copy;
 pub mod crypto;
 pub mod databases;
 pub mod db;
@@ -151,6 +152,7 @@ pub fn run() {
             commands::version_get,
             commands::version_restore,
             commands::page_duplicate,
+            commands::page_from_template,
             commands::trash_list,
             commands::trash_empty,
             commands::trash_purge_older,
@@ -197,6 +199,7 @@ pub fn run() {
             commands::calendar_update,
             commands::calendar_delete,
             commands::event_get,
+            commands::events_search,
             commands::event_create,
             commands::event_update,
             commands::event_delete,

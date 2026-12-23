@@ -38,6 +38,21 @@
     for (const c of node.content || []) s += textOf(c) + " ";
     return s;
   };
+  // Copie d'une page, ou d'une base avec ses colonnes, ses vues et ses fiches.
+  function copyPage(from, parentId, title) {
+    const src = pages.get(from);
+    const p = create(parentId, title, src.kind);
+    p.icon = src.icon;
+    p.coverFile = src.coverFile;
+    assign.page[p.id] = [...(assign.page[from] ?? [])];
+    content.set(p.id, structuredClone(content.get(from)));
+    const db = databases.get(from);
+    if (db) {
+      const rows = db.rows.map((r) => ({ page: create(p.id, r.page.title), values: { ...r.values } }));
+      databases.set(p.id, { ...structuredClone(db), page: p, rows });
+    }
+    return { ...p };
+  }
   function create(parentId, title, kind = "document") {
     const siblings = [...pages.values()].filter((p) => p.parentId === parentId);
     const p = {
@@ -139,11 +154,12 @@
       content.set(id, doc);
       touch(id, {});
     },
-    page_duplicate: ({ id }) => {
-      const src = pages.get(id);
-      const p = create(src.parentId, `${src.title} (copie)`, src.kind);
-      content.set(p.id, structuredClone(content.get(id)));
-      return { ...p };
+    file_import_bytes: (bytes) => ({ id: id(), size: bytes.length, ext: "bin", mime: "application/octet-stream", originalName: null }),
+    page_duplicate: ({ id }) => copyPage(id, pages.get(id).parentId, `${pages.get(id).title} (copie)`),
+    page_from_template: ({ id, parentId, title }) => copyPage(id, parentId ?? null, title),
+    events_search: ({ query }) => {
+      const q = query.toLowerCase();
+      return events.filter((e) => e.title.toLowerCase().includes(q)).map((e) => ({ eventId: e.id, calendarId: e.calendarId, title: e.title, location: "", start: e.start, end: e.end, allDay: e.allDay, recurring: !!e.rrule, readOnly: false, color: "#3b72c4", pageId: null }));
     },
     // `seed.versions` : contenus gardés dans l'historique de chaque page.
     versions_list: ({ pageId }) => (seed.versions || []).map((_, i) => ({ id: i + 1, pageId, createdAt: now(), title: pages.get(pageId).title, words: 0 })),
@@ -359,6 +375,7 @@
   const LISTS = new Set("pages_list page_backlinks page_unlinked_mentions page_links_all versions_list ai_models tasks_list calendars_list agenda_range categories_list page_properties_list search backup_list".split(" "));
   const calls = [];
   window.__carnetCalls = calls;
+  window.__carnetAgenda = { events, assign };
   window.__TAURI_INTERNALS__ = {
     metadata: { currentWindow: { label: "main" }, currentWebview: { windowLabel: "main", label: "main" } },
     plugins: {},
