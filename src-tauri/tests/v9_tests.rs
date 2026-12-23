@@ -26,7 +26,7 @@ fn age(v: &Vault) {
 #[test]
 fn v8_vault_migrates() {
     let (_dir, v) = new_vault();
-    v.conn.execute_batch("DROP INDEX idx_tasks_parent; ALTER TABLE tasks DROP COLUMN parent_id; ALTER TABLE tasks DROP COLUMN rrule; DROP TABLE page_versions; ALTER TABLE categories DROP COLUMN icon; PRAGMA user_version = 6;").unwrap();
+    v.conn.execute_batch("ALTER TABLE events DROP COLUMN reminder; DROP INDEX idx_tasks_parent; ALTER TABLE tasks DROP COLUMN parent_id; ALTER TABLE tasks DROP COLUMN rrule; DROP TABLE page_versions; ALTER TABLE categories DROP COLUMN icon; PRAGMA user_version = 6;").unwrap();
     let root = v.root.clone();
     drop(v);
     let v = Vault::open(&root).unwrap();

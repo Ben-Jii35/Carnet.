@@ -275,3 +275,8 @@ clé de page ──XChaCha20-Poly1305──▶ contenu (page_content.format = 'e
 - Tableaux : au-delà de 120 lignes, `virtual.tsx` les découpe en `<tbody>` de 40 qui n'existent que près de l'écran (`IntersectionObserver`), ou tous avant une impression. Des lignes invisibles portent le contenu le plus long de chaque colonne : la largeur automatique ne bouge pas au défilement.
 - Rappels : l'instant du dernier passage est gardé par coffre dans `localStorage` ; au démarrage, la première vérification couvre l'intervalle (7 jours au plus).
 - `event_restore` remet un événement tel qu'il était (même identifiant, dates exclues, catégories) ; il sert au bouton « Annuler ».
+
+### Base dans une page, rappels par événement (V15)
+
+- Bloc `databaseBlock` : seulement `pageId` (la base, donc un lien indexé comme les autres), `viewId` et le nom. Il affiche `DatabaseView` en mode `embedded` ; les données restent dans la base. `src/components/database/embedded.ts` recharge les autres vues de la même base à l'écran et transforme le bloc en tableau pour les exports. L'IA ne reçoit que le nom de la base.
+- Migration 13 : `events.reminder`, en minutes avant le début (avant minuit pour une journée entière, donc négatif pour « le jour même à 9 h ») ; NULL suit le réglage général, -1 = aucun rappel. Lu et écrit en `VALARM` dans les `.ics`.

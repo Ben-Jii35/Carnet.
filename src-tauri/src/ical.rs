@@ -22,6 +22,8 @@ pub struct IcsEvent {
     pub rrule: Option<String>,
     pub exdates: Vec<String>,
     pub categories: Vec<String>,
+    /// Minutes avant le début (première alarme de l'événement).
+    pub reminder: Option<i64>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -227,7 +229,10 @@ pub fn format_floating(dt: NaiveDateTime, all_day: bool) -> String {
     }
 }
 
-/// Analyse un fichier .ics. Les composants inconnus (VTIMEZONE, VALARM…) sont ignorés.
+/// Rappel le plus lointain : quatre semaines avant.
+const MAX_REMINDER: i64 = 28 * 24 * 60;
+
+/// Analyse un fichier .ics. Les composants inconnus (VTIMEZONE…) sont ignorés.
 pub fn parse(text: &str) -> IcsCalendar {
     let mut cal = IcsCalendar::default();
     let mut stack: Vec<String> = Vec::new();
@@ -282,6 +287,12 @@ pub fn parse(text: &str) -> IcsCalendar {
             _ => {}
         }
         let depth_ok = stack.len() == 2;
+        // Alarme d'un événement : la première donne le rappel, si elle se compte depuis le début.
+        if let (Some(e), Some("VALARM"), 3, "TRIGGER") = (ev.as_mut(), stack.last().map(String::as_str), stack.len(), p.name.as_str()) {
+            if e.reminder.is_none() && !p.param("RELATED").is_some_and(|r| r.eq_ignore_ascii_case("END")) {
+                e.reminder = parse_duration(p.value.trim()).map(|d| -d.num_minutes()).filter(|m| *m != -1 && (-24 * 60..=MAX_REMINDER).contains(m));
+            }
+        }
         if stack.len() == 1 && p.name == "X-WR-CALNAME" {
             cal.name = Some(unescape(&p.value));
         }
@@ -413,6 +424,13 @@ pub fn write(name: &str, events: &[IcsEvent], todos: &[IcsTodo]) -> String {
         }
         if !e.categories.is_empty() {
             lines.push(format!("CATEGORIES:{}", e.categories.iter().map(|c| escape(c)).collect::<Vec<_>>().join(",")));
+        }
+        if let Some(m) = e.reminder {
+            lines.push("BEGIN:VALARM".into());
+            lines.push("ACTION:DISPLAY".into());
+            lines.push(format!("DESCRIPTION:{}", escape(&e.summary)));
+            lines.push(format!("TRIGGER:{}PT{}M", if m > 0 { "-" } else { "" }, m.abs()));
+            lines.push("END:VALARM".into());
         }
         lines.push("END:VEVENT".into());
     }

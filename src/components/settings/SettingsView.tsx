@@ -403,7 +403,7 @@ function RemindersSettings() {
         {tl("Prévenir quand une tâche arrive à son heure")}
       </label>
       <div className="form-grid">
-        <label htmlFor="rem-day">{tl("Tâches sans heure")}</label>
+        <label htmlFor="rem-day">{tl("Tâches et journées entières")}</label>
         <select id="rem-day" value={reminders.dayTasksAt} onChange={(e) => setReminders({ dayTasksAt: e.target.value })}>
           {DAY_REMINDER_CHOICES.map((h) => (
             <option key={h} value={h}>
@@ -411,7 +411,7 @@ function RemindersSettings() {
             </option>
           ))}
         </select>
-        <label htmlFor="rem-events">{tl("Événements")}</label>
+        <label htmlFor="rem-events">{tl("Événements à heure fixe")}</label>
         <select id="rem-events" value={reminders.eventsBefore} onChange={(e) => setReminders({ eventsBefore: Number(e.target.value) })}>
           {EVENT_REMINDER_CHOICES.map((m) => (
             <option key={m} value={m}>

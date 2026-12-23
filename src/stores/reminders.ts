@@ -4,6 +4,7 @@ import { onBackgroundTick } from "./backgroundTick";
 import { withShortcut } from "./shortcutKeys";
 import type { Occurrence, Task } from "../api/types";
 import { dueLabel, hasTime, parseLocal, timeLabel, toDateStr } from "../components/agenda/dates";
+import { NO_REMINDER } from "../components/agenda/eventReminder";
 import { plural, t as tl } from "../i18n";
 
 export interface Reminder {
@@ -18,6 +19,21 @@ export interface ReminderOptions {
   /** Heure (« 09:00 ») où annoncer les tâches du jour sans heure ; vide : jamais. */
   dayTasksAt?: string;
   journalAt?: string;
+}
+
+/**
+ * Instant du rappel d'un événement, ou `null` s'il n'en a pas. Sans choix propre à l'événement, le réglage
+ * général s'applique ; une journée entière prévient alors le matin, sauf si elle vient d'un abonnement
+ * (jours fériés, vacances scolaires…).
+ */
+function eventReminderAt(o: Occurrence, start: Date, opts: ReminderOptions): number | null {
+  if (o.reminder === NO_REMINDER) return null;
+  if (o.reminder != null) return start.getTime() - o.reminder * 60_000;
+  if (opts.eventsBefore <= 0) return null;
+  if (!o.allDay) return start.getTime() - opts.eventsBefore * 60_000;
+  if (!opts.dayTasksAt || o.readOnly) return null;
+  const [h, m] = opts.dayTasksAt.split(":").map(Number);
+  return new Date(start).setHours(h, m, 0, 0);
 }
 
 /** Instant d'aujourd'hui à cette heure, s'il tombe dans ]since, now]. */
@@ -64,18 +80,25 @@ export function dueReminders(
       if (at > since && at <= now) out.push({ key: `t:${t.id}:${t.due}`, title: t.title, body: now - at > LATE ? tl("Rappel manqué : prévu {0}", dueLabel(t.due, new Date(now))) : tl("Tâche prévue à {0}", timeLabel(parseLocal(t.due))) });
     }
   }
-  if (opts.eventsBefore > 0) {
-    for (const o of events) {
-      if (o.allDay) continue;
-      const start = parseLocal(o.start);
-      const at = start.getTime() - opts.eventsBefore * 60_000;
-      if (at > since && at <= now) {
-        const where = o.location ? ` · ${o.location}` : "";
-        const left = Math.ceil((start.getTime() - now) / 60_000);
-        const body = left > 0 ? tl("À {0} (dans {1} min){2}", timeLabel(start), left, where) : tl("Rappel manqué : prévu {0}", dueLabel(o.start, new Date(now))) + where;
-        out.push({ key: `e:${o.eventId}:${o.start}`, title: o.title, body });
-      }
-    }
+  for (const o of events) {
+    const start = parseLocal(o.start);
+    const at = eventReminderAt(o, start, opts);
+    if (at === null || at <= since || at > now) continue;
+    const where = o.location ? ` · ${o.location}` : "";
+    const left = Math.ceil((start.getTime() - now) / 60_000);
+    const when = dueLabel(o.start, new Date(now));
+    // Une journée entière n'est manquée que le lendemain.
+    const missed = o.allDay ? toDateStr(today) > o.start.slice(0, 10) : left <= 0 && now - at > LATE;
+    const body = missed
+      ? tl("Rappel manqué : prévu {0}", when)
+      : o.allDay
+        ? tl("Journée entière, {0}", when)
+        : left > 60
+          ? tl("Prévu {0}", when)
+          : left > 0
+            ? tl("À {0} (dans {1} min){2}", timeLabel(start), left, where)
+            : tl("C'est maintenant");
+    out.push({ key: `e:${o.eventId}:${o.start}`, title: o.title, body: left > 0 && left <= 60 && !missed && !o.allDay ? body : body + where });
   }
   return out;
 }
@@ -95,6 +118,8 @@ export function summarize(list: Reminder[]): Reminder[] {
 
 const TICK = 30_000;
 const EVENTS_REFRESH = 5 * 60_000;
+/** Un rappel tombe au plus quatre semaines avant son événement. */
+const AHEAD_DAYS = 29;
 
 async function notify(r: Reminder, fallback: (text: string) => void) {
   try {
@@ -120,6 +145,8 @@ export function startReminders(deps: {
   ready: Promise<unknown>;
   tasks: () => Task[];
   events: (from: string, to: string) => Promise<Occurrence[]>;
+  /** Change à chaque modification de l'agenda. */
+  eventsVersion?: () => number;
   options: () => ReminderOptions;
   toast: (text: string) => void;
   /** Vrai si la note du jour existe déjà. */
@@ -132,6 +159,7 @@ export function startReminders(deps: {
   let busy = false;
   let events: Occurrence[] = [];
   let eventsAt = 0;
+  let seen = 0;
   const sent = new Set<string>();
   const pad = (n: number) => String(n).padStart(2, "0");
   const day = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -139,11 +167,14 @@ export function startReminders(deps: {
   const check = async () => {
     const now = Date.now();
     const opts = deps.options();
-    if (opts.eventsBefore > 0 && now - eventsAt > EVENTS_REFRESH) {
+    // Un événement ajouté ou modifié est relu tout de suite : son rappel peut tomber dans la minute.
+    const version = deps.eventsVersion?.() ?? 0;
+    if (version !== seen || now - eventsAt > EVENTS_REFRESH) {
       const d = new Date(now);
       try {
-        events = await deps.events(day(new Date(Math.min(since, now))), day(new Date(d.getFullYear(), d.getMonth(), d.getDate() + 2)));
+        events = await deps.events(day(new Date(Math.min(since, now))), day(new Date(d.getFullYear(), d.getMonth(), d.getDate() + AHEAD_DAYS)));
         eventsAt = now;
+        seen = version;
       } catch {
         /* agenda illisible : on réessaiera au prochain passage */
       }

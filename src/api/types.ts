@@ -327,6 +327,7 @@ export interface AgendaEvent {
   rrule: string | null;
   exdates: string[];
   pageId: string | null;
+  reminder: number | null;
 }
 
 export interface EventInput {
@@ -339,6 +340,8 @@ export interface EventInput {
   allDay: boolean;
   rrule: string | null;
   pageId: string | null;
+  /** Minutes avant le début ; -1 : aucun, `null` : réglage général. */
+  reminder: number | null;
 }
 
 export interface Occurrence {
@@ -353,6 +356,7 @@ export interface Occurrence {
   readOnly: boolean;
   color: string;
   pageId: string | null;
+  reminder: number | null;
 }
 
 export interface ImportReport {

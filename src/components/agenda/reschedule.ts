@@ -32,6 +32,7 @@ export async function reschedule(o: Occurrence, start: Date, end: Date): Promise
     allDay: ev.allDay,
     rrule: ev.rrule,
     pageId: ev.pageId,
+    reminder: ev.reminder,
     start: fmt(start),
     end: fmt(end),
   };

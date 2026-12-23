@@ -80,6 +80,7 @@ fn weekly(cal: &str) -> EventInput {
         all_day: false,
         rrule: Some("FREQ=WEEKLY".into()),
         page_id: None,
+        reminder: None,
     }
 }
 
