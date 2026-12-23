@@ -14,6 +14,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 - **`Ctrl K` trouve les tâches et les événements**, sans tenir compte des accents. Une série donne sa prochaine date.
 - **Répétitions sur mesure** pour les tâches et les événements : tous les 3 jours, un mardi et un jeudi sur deux… avec un dernier jour facultatif.
 - **Dupliquer une base de données**, avec ses colonnes, ses vues et ses fiches. « Dupliquer » est aussi dans le clic droit de la barre latérale.
+- **Menu d'un bloc** : clique (ou clic droit) sur les points à gauche d'un bloc pour le transformer, le copier, le dupliquer, le déplacer ou le supprimer. Avec plusieurs blocs sélectionnés, l'action porte sur tous.
 - **Une base de données dans une page** : tape « / » puis « Base de données ». La page garde la vue choisie, et les exports Markdown et HTML y mettent un tableau.
 - **Un rappel pour chaque événement** : 10 minutes, une heure ou la veille, ou aucun. Les journées entières préviennent aussi, le matin. Les alarmes des fichiers `.ics` sont lues et écrites.
 - Catégories d'un événement dès sa création.
@@ -25,6 +26,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ### Corrigé
 
+- La poignée des blocs était presque invisible.
 - Cliquer à côté de la fenêtre d'un événement ne perd plus ce qui était saisi.
 - Un événement ajouté juste avant son rappel ne prévenait pas toujours.
 - Un fichier lâché à côté d'une page ne s'ouvre plus à la place de Carnet.
