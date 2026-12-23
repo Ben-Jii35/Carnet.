@@ -4,9 +4,12 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+## [1.5.0] — 2026-12-23
+
 ### À savoir avant de mettre à jour
 
 - Une page qui affiche une base de données ne doit pas être rouverte dans une ancienne version de Carnet.
+- **IA** : le contenu des bases de données est maintenant envoyé à l'assistant quand ta demande porte sur une base ou sur tout le carnet. Les fiches et les pages verrouillées ne sont jamais envoyées.
 
 ### Ajouté
 

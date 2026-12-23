@@ -5,19 +5,17 @@ import { Modal } from "./Modal";
 import { t } from "../../i18n";
 
 /** À changer à chaque lot de nouveautés qui mérite d'être montré. */
-const NEWS_ID = "2026-12-v14";
+const NEWS_ID = "2026-12-v15";
 const KEY = "carnet.newsSeen";
 
 const NEWS: { title: string; text: string }[] = [
-  { title: t("Une page perdue ?"), text: t("Paramètres → Coffre et sauvegardes → Restaurer : « Récupérer une seule page » la remet dans le coffre, sans toucher au reste.") },
-  { title: t("Sauvegardes avec mot de passe"), text: t("Au choix, pour les copies gardées sur une clé USB ou dans le cloud. Un mot de passe oublié les rend illisibles pour tout le monde.") },
-  { title: t("Carnet reste actif"), text: t("Fermer la fenêtre garde les rappels, les sauvegardes et l'IA. Pour quitter : clic droit sur l'icône près de l'horloge. Ça se change dans Paramètres → Général.") },
-  { title: t("Calendrier"), text: t("Vue Jour, durée à la souris, longs événements en une seule barre. Un événement répété se modifie pour une seule date ou toute la série.") },
-  { title: t("Rappels"), text: t("Le matin, une notification avec les tâches du jour sans heure. Les rappels manqués s'affichent au retour.") },
-  { title: t("Bases de données"), text: t("Formules plus simples, totaux, colonnes redimensionnables, sélection de plusieurs lignes, Ctrl Z, et filtres comme « cette semaine » ou « au moins un filtre ».") },
-  { title: t("Blocs côte à côte"), text: t("« / » puis « 2 colonnes », ou glisse un bloc au bord droit d'un autre.") },
-  { title: t("Retrouver et ranger"), text: t("Ctrl K filtre par type, catégorie ou date, et cherche dans les bases. Ctrl + clic choisit plusieurs pages dans la barre latérale.") },
-  { title: t("Icônes et couleurs"), text: t("250 icônes au trait et 1 500 emojis, avec recherche, pour les pages, catégories et propriétés.") },
+  { title: t("L'assistant IA fait plus"), text: t("Un seul champ : « Cette page », « Tout le carnet » ou « Nouvelle page ». Il modifie aussi les bases, les dessins et les cartes mentales, et Ctrl Z annule tout.") },
+  { title: t("Une base dans une page"), text: t("« / » puis « Base de données » : la base s'affiche au milieu de ton texte, avec la vue de ton choix.") },
+  { title: t("Kanban plus pratique"), text: t("Le « … » d'une colonne change sa couleur, son nom ou sa place. Clic droit sur une fiche pour la renommer, la dupliquer ou la déplacer.") },
+  { title: t("Menu d'un bloc"), text: t("Clique sur les points à gauche d'un bloc pour le transformer, le copier, le dupliquer, le déplacer ou le supprimer.") },
+  { title: t("Répétitions sur mesure"), text: t("Tous les 3 jours, un mardi et un jeudi sur deux… pour les tâches et les événements, avec un dernier jour si tu veux.") },
+  { title: t("Rappels des événements"), text: t("10 minutes, une heure ou la veille, au choix pour chaque événement.") },
+  { title: t("Fichiers et recherche"), text: t("Glisse n'importe quel fichier dans une page. Ctrl K trouve aussi les tâches et les événements.") },
 ];
 
 const useNews = create<{ open: boolean }>(() => ({ open: false }));

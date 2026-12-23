@@ -47,6 +47,9 @@
     <binary>carnet</binary>
   </provides>
   <releases>
+    <release version="1.5.0" date="2026-12-23">
+      <description><p>Assistant IA qui agit sur les bases, dessins et cartes mentales, bases de données dans une page, Kanban plus pratique, menu des blocs, répétitions sur mesure, rappel par événement, fichiers glissés dans une page.</p></description>
+    </release>
     <release version="1.4.0" date="2026-12-22">
       <description><p>Sauvegardes protégées par mot de passe, sélection de plusieurs pages, filtres de recherche, vue Jour du calendrier, grandes bases plus rapides. Carnet reste actif fenêtre fermée, nouvelles versions signalées, IA en arrière-plan, blocs côte à côte, formules et totaux dans les bases, sélection de plusieurs lignes, Ctrl Z dans les bases, icônes au trait pour les pages.</p></description>
     </release>
