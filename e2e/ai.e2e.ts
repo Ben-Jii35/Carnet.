@@ -49,8 +49,8 @@ test("assistant : la conversation modifie la page, Annuler rétablit tout", asyn
   await ask(page, "Combien coûte le train ?");
   await expect(panel).toContainText("Le train coûte 120.");
   expect(await doc.innerHTML()).toBe(before);
-  const sent = await page.evaluate(() => (window as unknown as { __carnetAi: { task: { messages: { role: string }[] } }[] }).__carnetAi);
-  expect(sent[1].task.messages.map((m) => m.role)).toEqual(["user", "assistant", "user"]);
+  const sent = await page.evaluate(() => (window as unknown as { __carnetAi: { messages: { role: string }[] }[] }).__carnetAi);
+  expect(sent[1].messages.map((m) => m.role)).toEqual(["user", "assistant", "user"]);
 });
 
 test("assistant : une réponse coupée ne touche pas à la page", async ({ page }) => {
@@ -104,4 +104,102 @@ test("assistant : la demande continue quand on change de page, et modifie la bon
   await expect(pill).toHaveCount(0);
   await page.keyboard.press("Control+j");
   await expect(page.locator(".ai-panel")).toContainText("Réponse arrêtée.");
+});
+
+const panel = (page: Page) => page.locator(".ai-panel");
+
+test("assistant : modifie une base, Annuler et Ctrl Z la rétablissent", async ({ page }) => {
+  await openApp(page, {
+    rows: 3,
+    aiReplies: [
+      'C\'est fait.\n<edit op="add-row">[{"title":"Avion","Prix":250,"Ville":"Rome"}]</edit><edit op="row" row="1">{"Prix":42}</edit><edit op="add-column">{"name":"Double","type":"formula","formula":"[Prix] * 2"}</edit>',
+      '<edit op="delete-row" row="1-3"/>',
+    ],
+  });
+  await page.locator(".sidebar").getByText("Grosse base").click();
+  await page.keyboard.press("Control+j");
+  await expect(panel(page).getByRole("button", { name: "Cette base", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await ask(page, "Ajoute l'avion");
+  const db = page.locator(".database");
+  await expect(db).toContainText("Avion");
+  await expect(db).toContainText("500");
+  await expect(db).toContainText("84");
+  await expect(panel(page)).toContainText("3 modifications faites");
+  if (process.env.SHOT_ALL) await page.screenshot({ path: `${process.env.SHOT_ALL}/base.png` });
+  await panel(page).getByRole("button", { name: "Annuler" }).click();
+  await expect(db).not.toContainText("Avion");
+  await expect(db).not.toContainText("Double");
+  await ask(page, "Vide la base");
+  await expect(db).not.toContainText("Ligne 1");
+  await db.click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press("Control+z");
+  await expect(db).toContainText("Ligne 1");
+});
+
+test("assistant : crée puis complète une carte mentale et un dessin", async ({ page }) => {
+  await openApp(page, {
+    aiReplies: [
+      'Voilà.<edit op="create" kind="mindmap" title="Rome">- Rome\n  - Visites\n  - Budget</edit><edit op="create" kind="drawing" title="Processus">[{"id":"a","type":"rectangle","x":0,"y":0,"width":200,"height":80,"text":"Début"},{"id":"b","type":"diamond","x":400,"y":-20,"width":220,"height":120,"text":"Valide ?"},{"type":"arrow","from":"a","to":"b","text":"puis"}]</edit>',
+      'Ajouté.<edit op="add" node="2">- Colisée\n- Forum</edit>',
+      'Ajouté.<edit op="add">[{"id":"c","type":"ellipse","x":800,"y":0,"width":180,"height":80,"text":"Terminé","background":"#b2f2bb"},{"type":"arrow","from":2,"to":"c"}]</edit><edit op="change" shape="1">{"text":"Départ"}</edit>',
+    ],
+  });
+  await write(page);
+  await page.keyboard.press("Control+j");
+  await panel(page).getByRole("button", { name: "Nouvelle page" }).click();
+  if (process.env.SHOT_ALL) await page.screenshot({ path: `${process.env.SHOT_ALL}/nouvelle.png` });
+  await ask(page, "Une carte et un schéma");
+  await expect(panel(page)).toContainText("2 pages créées");
+  const sent = () => page.evaluate(() => (window as unknown as { __carnetAi: { scope: string; pages: string[] }[] }).__carnetAi.at(-1)!);
+  expect(await sent()).toMatchObject({ scope: "new" });
+  expect((await sent()).pages).toHaveLength(1);
+  if (process.env.SHOT_ALL) await page.screenshot({ path: `${process.env.SHOT_ALL}/creees.png` });
+
+  await panel(page).getByRole("button", { name: "Ouvrir « Rome »" }).click();
+  const map = page.locator(".mindmap");
+  await expect(map).toContainText("Visites");
+  await page.keyboard.press("Control+j");
+  await ask(page, "Complète les visites");
+  await expect(map).toContainText("Colisée");
+  if (process.env.SHOT_ALL) await page.screenshot({ path: `${process.env.SHOT_ALL}/carte.png` });
+  await panel(page).getByRole("button", { name: "Annuler" }).click();
+  await expect(map).not.toContainText("Colisée");
+
+  // La conversation est restée sur la page de départ.
+  await page.locator(".sidebar").getByText("Voyage").click();
+  await page.keyboard.press("Control+j");
+  await panel(page).getByRole("button", { name: "Ouvrir « Processus »" }).click();
+  await expect(page.locator(".excalidraw canvas").first()).toBeVisible();
+  await page.keyboard.press("Control+j");
+  await ask(page, "Ajoute la fin");
+  await expect(panel(page)).toContainText("3 modifications faites");
+  const texts = () =>
+    page.evaluate(async () => {
+      const core = (window as unknown as { __TAURI_INTERNALS__: { invoke: (c: string, a?: object) => Promise<unknown> } }).__TAURI_INTERNALS__;
+      const list = (await core.invoke("pages_list")) as { id: string; title: string }[];
+      const c = (await core.invoke("page_get_content", { id: list.find((p) => p.title === "Processus")!.id })) as { data: { elements: { text?: string; isDeleted?: boolean }[] } };
+      return c.data.elements.filter((e) => !e.isDeleted && e.text).map((e) => e.text!.replace(/\s+/g, " ")).sort();
+    });
+  await expect.poll(texts).toEqual(["Départ", "Terminé", "Valide ?", "puis"]);
+  await page.waitForTimeout(400);
+  if (process.env.SHOT_ALL) await page.screenshot({ path: `${process.env.SHOT_ALL}/dessin.png` });
+  await panel(page).getByRole("button", { name: "Annuler" }).click();
+  await expect(panel(page)).toContainText("Modifications annulées.");
+  await expect.poll(texts).toEqual(["Début", "Valide ?", "puis"]);
+});
+
+test("assistant : tout le carnet modifie une page fermée et la signale", async ({ page }) => {
+  await openApp(page, { pages: 3, aiReplies: ['Corrigé.<edit op="replace" page="2" block="1">Note sur les ruches.</edit>'] });
+  await page.locator(".sidebar").getByText("Page 0", { exact: true }).first().click();
+  await expect(page.locator(".ProseMirror")).toContainText("Note 0");
+  await page.keyboard.press("Control+j");
+  await panel(page).getByRole("button", { name: "Tout le carnet" }).click();
+  await expect(panel(page)).toContainText("jamais les pages verrouillées");
+  await ask(page, "Parle des ruches");
+  await expect(page.locator(".ProseMirror")).toContainText("Note 0");
+  if (process.env.SHOT_ALL) await page.screenshot({ path: `${process.env.SHOT_ALL}/carnet.png` });
+  const axe = await new AxeBuilder({ page }).include(".ai-panel").withTags(["wcag2a", "wcag2aa"]).analyze();
+  expect(axe.violations.map((v) => v.id)).toEqual([]);
+  await panel(page).getByRole("button", { name: "Voir « Page 1 »" }).click();
+  await expect(page.locator(".ProseMirror")).toContainText("Note sur les ruches.");
 });

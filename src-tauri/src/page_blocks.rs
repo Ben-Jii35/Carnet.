@@ -145,7 +145,7 @@ fn block(n: &Value) -> String {
         "image" => format!("Image : {}", attr(n, "alt")),
         "fileBlock" => format!("Fichier : {}", attr(n, "name")),
         "pdfBlock" => format!("PDF : {}", attr(n, "name")),
-        // Le nom seulement : les valeurs d'une base ne sont jamais données à l'IA.
+        // Le nom seulement : son contenu est donné à part, par `ai_pages`.
         "databaseBlock" => format!("Base de données : {}", attr(n, "label")),
         "embed" => format!("Contenu intégré : {}", attr(n, "url")),
         "tableOfContents" => "Table des matières".into(),

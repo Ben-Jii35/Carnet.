@@ -10,6 +10,9 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ### Ajouté
 
+- **L'assistant IA agit sur toutes les pages** : bases de données (lignes, colonnes, formules, vues), dessins (formes, textes, flèches) et cartes mentales. « Annuler » et `Ctrl Z` rétablissent tout.
+- **Un seul champ pour l'assistant** : choisis « Cette page », « Tout le carnet » ou « Nouvelle page », puis écris ta demande. Il répond, modifie ou crée la page qui convient. Résumer, traduire ou reformuler se demandent en toutes lettres, les anciens boutons disparaissent.
+- L'assistant peut modifier plusieurs pages du carnet d'un coup, même fermées, et donne un lien vers chacune.
 - **Glisser n'importe quel fichier dans une page** : un document Word, un texte ou une archive devient une pièce jointe. Coller un fichier copié marche aussi.
 - **`Ctrl K` trouve les tâches et les événements**, sans tenir compte des accents. Une série donne sa prochaine date.
 - **Répétitions sur mesure** pour les tâches et les événements : tous les 3 jours, un mardi et un jeudi sur deux… avec un dernier jour facultatif.
@@ -23,6 +26,10 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 - **Menu d'une fiche** (clic droit, ou « … » au survol) dans toutes les vues d'une base : ouvrir, renommer, dupliquer, mettre à la corbeille, et changer de colonne dans le Kanban.
 - **Choix des propriétés de page** (Paramètres → Propriétés des pages) : un choix ajouté, renommé ou recoloré arrive aussi dans les colonnes du même nom des bases et Kanban. Un bouton y ajoute ceux qui manquent déjà. Rien n'est retiré des bases. Une nouvelle base reprend les choix de « Statut ».
 - Couleur, nom et suppression d'une option (« … » ou clic droit) depuis la liste de choix, y compris dans une fiche ouverte.
+
+### Modifié
+
+- Le contenu des bases de données est maintenant transmis à l'IA quand la demande porte dessus ou sur tout le carnet. Les fiches et pages verrouillées ne le sont toujours jamais.
 
 ### Corrigé
 

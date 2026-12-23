@@ -48,7 +48,7 @@ Carnet garde tout sur ton ordinateur : pas de compte, pas de cloud, pas d'abonne
 - **Import** Notion, Obsidian, Markdown, CSV ; **export** Markdown, HTML, PDF, CSV, et le coffre entier (pages, bases, dessins).
 - **[Web clipper](clipper/README.md)** pour Firefox, Chrome, Edge et Brave : l'article part droit dans Carnet, sans passer par internet.
 - **Tout au clavier** avec `Ctrl K`, raccourcis personnalisables, thème sombre, interface en français ou en anglais.
-- **Assistant IA** optionnel (Anthropic, OpenAI, Mistral ou modèle local) : discute avec lui, il modifie la page, même si tu passes à autre chose pendant qu'il travaille. Les pages verrouillées ne lui sont jamais envoyées.
+- **Assistant IA** optionnel (Anthropic, OpenAI, Mistral ou modèle local) : écris ce que tu veux sur cette page, tout le carnet ou une nouvelle page. Il répond, modifie ou crée des textes, bases, dessins et cartes mentales, même si tu passes à autre chose pendant qu'il travaille. Les pages verrouillées ne lui sont jamais envoyées.
 - **Toujours là** : fermer la fenêtre laisse Carnet actif, avec une icône près de l'horloge. Les rappels sonnent, les sauvegardes et l'IA continuent. On peut revenir à une vraie fermeture dans Paramètres → Général.
 - Les nouvelles versions sont signalées dans la barre latérale (vérification désactivable, rien de tes notes n'est envoyé).
 

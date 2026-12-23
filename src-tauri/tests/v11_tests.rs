@@ -3,7 +3,7 @@
 use carnet_lib::crypto::KdfParams;
 use carnet_lib::app_config::AppConfig;
 use carnet_lib::state::{backup_if_due, note_backup, AppState};
-use carnet_lib::{ai, databases, db, locked, pages, search, vault::Vault};
+use carnet_lib::{ai_pages, databases, db, locked, pages, search, vault::Vault};
 use rusqlite::Connection;
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -45,8 +45,8 @@ fn search_covers_database_columns() {
     let doc = json!({"type": "doc", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "relance envoyée"}]}]});
     pages::save_content(c, &row, &doc).unwrap();
     assert_eq!(found(c, "relance orleans"), ["F-1"]);
-    // Les valeurs ne partent pas à l'IA et ne comptent pas comme mention d'une page.
-    assert!(ai::vault_context(c, "Orléans").unwrap().is_empty());
+    // Une valeur amène la base, puis sa fiche qui a du texte ; elle ne compte pas comme mention d'une page.
+    assert_eq!(ai_pages::relevant(c, "Orléans", None).unwrap(), [base.clone(), row.clone()]);
     assert!(search::unlinked_mentions(c, &client.id, 5).unwrap().is_empty());
 
     // Choix renommé, page liée renommée, valeur effacée, propriété supprimée.

@@ -9,6 +9,12 @@ import { flush } from "./autosave";
 import { buildExtensions } from "./extensions";
 
 const editors = new Map<string, Editor>();
+/** Carte mentale ou dessin affiché : son contenu, et de quoi le remplacer (une étape de Ctrl Z). */
+export interface LiveCanvas {
+  get: () => unknown;
+  set: (doc: unknown) => void;
+}
+const canvases = new Map<string, LiveCanvas>();
 const titles = new Map<string, (title: string) => void>();
 /** Pages dont le contenu est en cours de lecture pour être affiché. */
 const opening = new Map<string, symbol>();
@@ -32,6 +38,18 @@ export function registerEditor(pageId: string, editor: Editor): () => void {
   changed();
   return () => {
     if (editors.get(pageId) === editor) editors.delete(pageId);
+    changed();
+  };
+}
+
+export const liveCanvas = (pageId: string): LiveCanvas | null => canvases.get(pageId) ?? null;
+
+export function registerCanvas(pageId: string, canvas: LiveCanvas): () => void {
+  canvases.set(pageId, canvas);
+  opening.delete(pageId);
+  changed();
+  return () => {
+    if (canvases.get(pageId) === canvas) canvases.delete(pageId);
     changed();
   };
 }
@@ -71,35 +89,23 @@ export function openContent<T>(pageId: string, read: () => Promise<T>): { conten
   };
 }
 
-/**
- * Exécute `change` sur la page : dans son éditeur si elle est affichée, sinon dans un éditeur
- * invisible dont le résultat est enregistré. `change` renvoie `false` s'il n'a rien modifié.
- */
-export async function editPage(pageId: string, change: (editor: Editor) => boolean): Promise<void> {
+/** Une seule écriture à la fois : `live` si la page est affichée, sinon `stored`, qui écrit dans le coffre. */
+async function exclusive<T>(pageId: string, find: () => T | null, live: (shown: T) => Promise<void>, stored: () => Promise<void>): Promise<void> {
   for (;;) {
-    // Avant l'éditeur affiché : une page qui se recharge (version restaurée) va le remplacer.
+    // Avant la page affichée : une page qui se recharge (version restaurée) va la remplacer.
     if (opening.has(pageId)) {
       await new Promise<void>((r) => waiters.add(r));
       continue;
     }
-    const live = liveEditor(pageId);
-    if (live) {
-      if (change(live)) await flush(pageId);
-      return;
-    }
+    const shown = find();
+    if (shown) return live(shown);
     if (!writing.has(pageId)) break;
     await writing.get(pageId)!.catch(() => {});
   }
   const job = (async () => {
     // Dernières frappes de la page quittée.
     await flush(pageId);
-    const { data } = await api.pageGetContent(pageId);
-    const editor = new Editor({ extensions: buildExtensions(), content: data as object });
-    try {
-      if (change(editor)) await api.pageSaveContent(pageId, editor.getJSON());
-    } finally {
-      editor.destroy();
-    }
+    await stored();
   })();
   writing.set(pageId, job);
   try {
@@ -107,4 +113,45 @@ export async function editPage(pageId: string, change: (editor: Editor) => boole
   } finally {
     writing.delete(pageId);
   }
+}
+
+/**
+ * Exécute `change` sur la page : dans son éditeur si elle est affichée, sinon dans un éditeur
+ * invisible dont le résultat est enregistré. `change` renvoie `false` s'il n'a rien modifié.
+ */
+export function editPage(pageId: string, change: (editor: Editor) => boolean): Promise<void> {
+  return exclusive(
+    pageId,
+    () => liveEditor(pageId),
+    async (live) => {
+      if (change(live)) await flush(pageId);
+    },
+    async () => {
+      const { data } = await api.pageGetContent(pageId);
+      const editor = new Editor({ extensions: buildExtensions(), content: data as object });
+      try {
+        if (change(editor)) await api.pageSaveContent(pageId, editor.getJSON());
+      } finally {
+        editor.destroy();
+      }
+    },
+  );
+}
+
+/** Même chose pour une carte mentale ou un dessin. `change` renvoie le nouveau contenu, ou `null`. */
+export function editCanvas(pageId: string, change: (doc: unknown) => unknown): Promise<void> {
+  return exclusive(
+    pageId,
+    () => liveCanvas(pageId),
+    async (live) => {
+      const next = change(live.get());
+      if (next === null) return;
+      live.set(next);
+      await flush(pageId);
+    },
+    async () => {
+      const next = change((await api.pageGetContent(pageId)).data);
+      if (next !== null) await api.pageSaveContent(pageId, next as object);
+    },
+  );
 }

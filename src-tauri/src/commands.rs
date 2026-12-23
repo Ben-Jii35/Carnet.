@@ -822,7 +822,13 @@ struct AiChunk<'a> {
     delta: &'a str,
 }
 
-/// Lance une tâche d'IA. Le texte arrive par l'événement `ai-chunk` ; la réponse
+/// Pages à donner à l'IA pour une demande sur tout le carnet (jamais verrouillées).
+#[tauri::command]
+pub fn ai_pages(state: St, query: String, current: Option<String>) -> Result<Vec<String>> {
+    state.with_vault(|v| crate::ai_pages::relevant(&v.conn, &query, current.as_deref()))
+}
+
+/// Envoie une demande à l'IA. Le texte arrive par l'événement `ai-chunk` ; la réponse
 /// complète est renvoyée à la fin. Le contenu envoyé est construit ici, depuis la base.
 #[tauri::command]
 pub async fn ai_run(

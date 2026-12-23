@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import { api } from "../../api";
 import { scheduleDoc } from "../editor/autosave";
+import { registerCanvas } from "../editor/livePages";
 import {
   BRANCH_COLORS,
   addChild,
@@ -102,6 +103,20 @@ export function MindMapView({
       save(next);
     },
     [save],
+  );
+
+  // L'assistant peut modifier la carte affichée.
+  useEffect(
+    () =>
+      registerCanvas(pageId, {
+        get: () => docRef.current,
+        set: (d) => {
+          const next = normalize(d);
+          commit(next);
+          docRef.current = next;
+        },
+      }),
+    [pageId, commit],
   );
 
   const undo = () => {

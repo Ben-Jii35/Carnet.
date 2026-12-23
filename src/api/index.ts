@@ -130,6 +130,8 @@ export const api = {
   aiProviderDelete: (id: string) => invoke<T.AiProviders>("ai_provider_delete", { id }),
   aiSetActive: (id: string) => invoke<T.AiProviders>("ai_set_active", { id }),
   aiModels: (id: string) => invoke<string[]>("ai_models", { id }),
+  /** Pages liées à une demande sur tout le carnet, `current` d'abord. */
+  aiPages: (query: string, current: string | null) => invoke<string[]>("ai_pages", { query, current }),
   aiRun: (requestId: string, request: T.AiRequest, providerId: string | null = null) =>
     invoke<string>("ai_run", { requestId, providerId, request }),
   aiCancel: (requestId: string) => invoke<void>("ai_cancel", { requestId }),

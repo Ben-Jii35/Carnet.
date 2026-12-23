@@ -1,87 +1,68 @@
 // Demandes faites à l'assistant IA. Elles vivent ici, pas dans le panneau : changer de page, fermer
 // le panneau ou réduire la fenêtre ne les interrompt pas. En mémoire seulement : rien n'est écrit
 // dans le coffre, sauf les modifications demandées.
-import type { Editor, JSONContent } from "@tiptap/core";
-import type { Node as PMNode } from "@tiptap/pm/model";
+import type { Editor } from "@tiptap/core";
 import { create } from "zustand";
 import { api, errorMessage } from "../api";
-import type { AiTask, PageMeta } from "../api/types";
-import { applyEdits, parseReply, selectedBlocks, type PageEdit } from "../components/ai/pageEdits";
+import type { AiScope, PageMeta } from "../api/types";
+import { selectedBlocks } from "../components/ai/pageEdits";
+import { parseReply, type Tag } from "../components/ai/reply";
+import { createPage, openTarget, titleOf, type Target } from "../components/ai/targets";
 import { flush } from "../components/editor/autosave";
-import { editPage, liveEditor, liveRename } from "../components/editor/livePages";
+import { liveRename } from "../components/editor/livePages";
 import { plural, t } from "../i18n";
 import { useApp } from "./app";
 import { useReadOnly } from "./readOnly";
-
-/** Onglet du panneau d'où part la demande. */
-export type AiTab = "chat" | "tools";
-export type ToolAction = "summarize" | "rephrase" | "translate" | "continue" | "ask" | "askVault" | "mindmap";
 
 export interface ChatMessage {
   id: number;
   role: "user" | "assistant";
   text: string;
-  /** Modifications faites dans la page. */
+  /** Portée de la demande, si ce n'est pas la page affichée. */
+  scope?: AiScope;
+  /** Modifications faites. */
   applied?: number;
+  /** Autres pages que celle de la conversation, modifiées ou créées. */
+  changed?: string[];
+  created?: string[];
   note?: string;
   error?: string;
-}
-
-/** Dernier résultat des « Outils » pour une page. */
-export interface ToolRun {
-  action: ToolAction;
-  question: string;
-  language: string;
-  /** Texte sélectionné au moment de la demande, et sa place. */
-  selection: { from: number; to: number; text: string } | null;
-  output: string;
-  error: string | null;
 }
 
 export interface AiJob {
   id: string;
   pageId: string;
-  tab: AiTab;
   /** `done` et `failed` : terminée sans avoir été vue. */
   status: "running" | "done" | "failed";
   stream: string;
 }
 
 interface AiStore {
-  /** Une demande au plus par page et par onglet (voir [`jobKey`]). */
+  /** Une demande au plus par page : celle où se tient la conversation. */
   jobs: Record<string, AiJob>;
   chats: Record<string, ChatMessage[]>;
-  tools: Record<string, ToolRun>;
-  /** Pages dont le panneau est ouvert, et sur quel onglet. */
-  open: Record<string, AiTab>;
+  /** Portée choisie dans chaque conversation ; absente : la page. */
+  scopes: Record<string, AiScope>;
+  /** Pages dont le panneau est ouvert. */
+  open: Record<string, true>;
   /** Message dont les modifications peuvent encore être annulées, par page. */
   undoable: Record<string, number>;
   toggle: (pageId: string) => void;
-  setTab: (pageId: string, tab: AiTab) => void;
-  sendChat: (page: PageMeta, editor: Editor, text: string) => Promise<void>;
-  runTool: (page: PageMeta, task: AiTask, run: Omit<ToolRun, "output" | "error">) => Promise<void>;
-  stop: (key: string) => void;
+  setScope: (pageId: string, scope: AiScope) => void;
+  send: (page: PageMeta, editor: Editor | null, text: string) => Promise<void>;
+  stop: (pageId: string) => void;
   /** Ouvre la page et le panneau sur la demande. */
-  show: (key: string) => void;
-  dismiss: (key: string) => void;
-  undo: (pageId: string) => void;
+  show: (pageId: string) => void;
+  dismiss: (pageId: string) => void;
+  undo: (pageId: string) => Promise<void>;
   clearChat: (pageId: string) => void;
 }
-
-export const jobKey = (pageId: string, tab: AiTab) => `${tab}:${pageId}`;
 
 let seq = 0;
 /** Demandes arrêtées : un morceau qui arrive encore veut dire que l'arrêt est passé trop tôt. */
 const stopped = new Set<string>();
-interface Undo {
-  /** Éditeur où la modification a été faite, s'il était à l'écran. */
-  editor: Editor | null;
-  before: JSONContent;
-  after: JSONContent;
-  changed: boolean;
-  title: { from: string; to: string } | null;
-}
-const undos = new Map<string, Undo>();
+/** Une étape par page touchée ; `false` si la page a changé depuis. */
+const undos = new Map<string, (() => Promise<boolean>)[]>();
 
 const omit = <T>(o: Record<string, T>, key: string): Record<string, T> => {
   if (!(key in o)) return o;
@@ -90,27 +71,16 @@ const omit = <T>(o: Record<string, T>, key: string): Record<string, T> => {
 };
 
 const findPage = (id: string) => useApp.getState().pages.find((p) => p.id === id);
-const canChat = (p: PageMeta | undefined) => p?.kind === "document" && !p.isLocked;
-
-const pageByTitle = (title: string) => {
-  const p = useApp.getState().pages.find((p) => p.trashedAt === null && p.kind !== "folder" && p.title.toLowerCase() === title.toLowerCase());
-  return p ? { id: p.id, title: p.title } : null;
+/** Une page verrouillée ou un dossier ne sont jamais donnés à l'IA : la conversation porte alors sur le carnet. */
+export const canUsePage = (p: PageMeta | undefined) => !!p && p.kind !== "folder" && !p.isLocked;
+export const scopeOf = (page: PageMeta, scopes = useAi.getState().scopes): AiScope => {
+  const scope = scopes[page.id] ?? "page";
+  return scope === "page" && !canUsePage(page) ? "vault" : scope;
 };
 
-/** La demande est-elle sous les yeux de l'utilisateur (page affichée, panneau ouvert, bon onglet) ? */
-export function isShown(job: Pick<AiJob, "pageId" | "tab">, open = useAi.getState().open, view = useApp.getState().view): boolean {
-  return view.kind === "page" && view.id === job.pageId && open[job.pageId] === job.tab;
-}
-
-/** Le document enregistré doit avoir les mêmes blocs que l'éditeur : c'est lui que Rust numérote. */
-async function syncStored(pageId: string, doc: object) {
-  await flush(pageId);
-  const types = (d: unknown) => ((d as { content?: { type: string }[] })?.content ?? []).map((n) => n.type).join();
-  const stored = await api.pageGetContent(pageId);
-  if (types(stored.data) === types(doc)) return;
-  // Page quittée entre-temps : le contenu enregistré est le plus récent, on ne l'écrase pas.
-  if (!liveEditor(pageId)) throw new Error(t("La page vient de changer : renvoie ta demande."));
-  await api.pageSaveContent(pageId, doc);
+/** La demande est-elle sous les yeux de l'utilisateur (page affichée, panneau ouvert) ? */
+export function isShown(job: Pick<AiJob, "pageId">, open = useAi.getState().open, view = useApp.getState().view): boolean {
+  return view.kind === "page" && view.id === job.pageId && !!open[job.pageId];
 }
 
 async function rename(pageId: string, title: string) {
@@ -120,173 +90,228 @@ async function rename(pageId: string, title: string) {
   useApp.getState().upsertPage(await api.pageRename(pageId, title));
 }
 
-/** Applique la réponse à la page d'où vient la demande, affichée ou non. */
-async function applyReply(pageId: string, reply: ChatMessage, seen: PMNode, title: string, edits: PageEdit[], invalid: number, current: () => boolean) {
-  const nothing = t("Rien n'a été modifié.");
-  const page = findPage(pageId);
-  if (!page || page.trashedAt !== null) return void (reply.note = `${t("La page est dans la corbeille ou supprimée.")} ${nothing}`);
-  if (useReadOnly.getState().ids.includes(pageId)) return void (reply.note = t("Page en lecture seule : rien n'a été modifié."));
-  let skipped = invalid;
+/** Bases affichées dans une page de texte : elles font partie de ce que l'utilisateur voit. */
+function shownDatabases(editor: Editor | null): string[] {
+  const ids = new Set<string>();
+  if (editor && !editor.isDestroyed) editor.state.doc.descendants((n) => void (n.type.name === "databaseBlock" && ids.add(String(n.attrs.pageId))));
+  return [...ids];
+}
+
+/** Pages données au modèle, dans l'ordre des numéros qu'il verra. */
+async function pagesFor(scope: AiScope, page: PageMeta, editor: Editor | null, query: string): Promise<PageMeta[]> {
+  const ids =
+    scope === "vault"
+      ? await api.aiPages(query, page.id)
+      : canUsePage(page)
+        ? [page.id, ...(scope === "page" ? shownDatabases(editor) : [])]
+        : [];
+  return ids.map(findPage).filter((p): p is PageMeta => canUsePage(p) && p!.trashedAt === null);
+}
+
+/** Où ranger une nouvelle page : sous la page de texte affichée, à côté d'une autre, à la racine pour le carnet. */
+function parentFor(scope: AiScope, page: PageMeta): string | null {
+  if (scope === "vault") return null;
+  const parent = page.kind === "document" && !page.isLocked && !page.isTemplate && !page.trashedAt ? page.id : page.parentId;
+  return parent && canUseParent(parent) ? parent : null;
+}
+const canUseParent = (id: string) => {
+  const p = findPage(id);
+  return !!p && !p.isLocked && p.kind !== "database" && p.trashedAt === null;
+};
+
+/** Applique les balises de la réponse aux pages d'où elles viennent, affichées ou non. */
+async function applyReply(conversation: PageMeta, scope: AiScope, reply: ChatMessage, targets: { target: Target; title: string }[], tags: Tag[], current: () => boolean) {
+  const steps: (() => Promise<boolean>)[] = [];
+  const notes = new Set<string>();
   let applied = 0;
-  let done = false;
-  const undo: Undo = { editor: null, before: {}, after: {}, changed: false, title: null };
-  await editPage(pageId, (editor) => {
+  let skipped = 0;
+  const groups = new Map<number, Tag[]>();
+  const creations: Tag[] = [];
+  for (const tag of tags) {
+    if (tag.attrs.op === "create") creations.push(tag);
+    else {
+      // Sans numéro, c'est la seule page possible, ou celle qui est affichée.
+      const n = tag.attrs.page === undefined ? (scope === "vault" && targets.length > 1 ? 0 : 1) : Number(tag.attrs.page);
+      // « Nouvelle page » : la page affichée n'est qu'une source.
+      if (scope !== "new" && targets[n - 1]) groups.set(n, [...(groups.get(n) ?? []), tag]);
+      else skipped++;
+    }
+  }
+  for (const [n, list] of groups) {
+    const { target, title } = targets[n - 1];
+    const { id } = target.page;
+    const readOnly = () => useReadOnly.getState().ids.includes(id);
+    const page = findPage(id);
+    if (!page || page.trashedAt !== null) {
+      notes.add(`${t("La page est dans la corbeille ou supprimée.")} ${t("Rien n'a été modifié.")}`);
+      continue;
+    }
     // L'attente a pu durer : arrêt demandé, page verrouillée ou passée en lecture seule entre-temps.
-    if (!current() || findPage(pageId)?.isLocked || useReadOnly.getState().ids.includes(pageId)) return false;
-    done = true;
-    const before = editor.state.doc;
-    const res = applyEdits(editor, seen, edits, pageByTitle);
-    applied = res.applied;
-    skipped += res.skipped;
-    undo.editor = liveEditor(pageId) === editor ? editor : null;
-    undo.before = before.toJSON() as JSONContent;
-    undo.after = editor.state.doc.toJSON() as JSONContent;
-    undo.changed = !editor.state.doc.eq(before);
-    return undo.changed;
-  });
-  if (!done) return void (reply.note = t("Page en lecture seule : rien n'a été modifié."));
-  const wanted = edits.filter((e) => e.op === "title").at(-1);
-  if (wanted && current()) {
-    // Titre changé par l'utilisateur pendant la réponse : le sien reste.
-    if ((findPage(pageId)?.title ?? "") === title) {
-      await rename(pageId, wanted.title);
-      undo.title = { from: title, to: wanted.title };
-      applied++;
-    } else skipped++;
+    const allowed = () => current() && !findPage(id)?.isLocked && !readOnly();
+    if (!current()) break;
+    const renames = list.filter((x) => x.attrs.op === "title");
+    const edits = list.filter((x) => x.attrs.op !== "title");
+    let count = 0;
+    if (edits.length || !allowed()) {
+      const out = allowed() ? await target.apply(edits, allowed) : null;
+      if (!out) {
+        notes.add(t("Page en lecture seule : rien n'a été modifié."));
+        continue;
+      }
+      count += out.applied;
+      skipped += out.skipped;
+      out.problems?.forEach((p) => notes.add(p));
+      if (out.undo) steps.push(out.undo);
+    }
+    const wanted = renames.at(-1)?.body.replace(/\s+/g, " ").trim();
+    if (wanted && allowed()) {
+      // Titre changé par l'utilisateur pendant la réponse : le sien reste.
+      if ((findPage(id)?.title ?? "") === title) {
+        await rename(id, wanted);
+        steps.push(async () => {
+          if (findPage(id)?.title === wanted) await rename(id, title);
+          return true;
+        });
+        count++;
+      } else skipped++;
+    } else if (renames.length) skipped++;
+    applied += count;
+    if (count && id !== conversation.id) reply.changed = [...(reply.changed ?? []), id];
+  }
+  for (const tag of creations) {
+    if (!current()) break;
+    try {
+      const { page, problems } = await createPage(tag, parentFor(scope, findPage(conversation.id) ?? conversation));
+      await useApp.getState().refreshPages();
+      reply.created = [...(reply.created ?? []), page.id];
+      problems.forEach((p) => notes.add(p));
+      steps.push(async () => {
+        await api.pageTrash(page.id);
+        await useApp.getState().refreshPages();
+        return true;
+      });
+    } catch (e) {
+      notes.add(errorMessage(e));
+    }
   }
   reply.applied = applied;
-  if (skipped) reply.note = plural(skipped, "{0} modification n'a pas pu être appliquée.", "{0} modifications n'ont pas pu être appliquées.");
-  if (applied) {
-    undos.set(pageId, undo);
-    useAi.setState((s) => ({ undoable: { ...s.undoable, [pageId]: reply.id } }));
+  if (skipped) notes.add(plural(skipped, "{0} modification n'a pas pu être appliquée.", "{0} modifications n'ont pas pu être appliquées."));
+  if (notes.size) reply.note = [...notes].join("\n");
+  if (steps.length) {
+    undos.set(conversation.id, steps);
+    useAi.setState((s) => ({ undoable: { ...s.undoable, [conversation.id]: reply.id } }));
   }
+}
+
+/** Ce que le modèle relit d'un échange passé : aussi ce qu'il a fait, et ce qui a échoué. */
+function recall(m: ChatMessage): string {
+  const did = [
+    m.applied ? `(${t("Page modifiée")}${m.changed ? ` : ${m.changed.map(titleOf).join(", ")}` : ""})` : "",
+    m.created ? `(${t("Page créée")} : ${m.created.map(titleOf).join(", ")})` : "",
+    m.note ? `(${m.note})` : "",
+  ];
+  return [m.text, ...did].filter(Boolean).join("\n");
 }
 
 export const useAi = create<AiStore>((set, get) => {
   const addMessage = (pageId: string, m: ChatMessage) => set((s) => ({ chats: { ...s.chats, [pageId]: [...(s.chats[pageId] ?? []), m] } }));
-  const start = (pageId: string, tab: AiTab): { key: string; id: string; current: () => boolean } | null => {
-    const key = jobKey(pageId, tab);
-    if (get().jobs[key]?.status === "running") return null;
-    listenChunks();
-    const id = `ai-${Date.now()}-${seq++}`;
-    set((s) => ({ jobs: { ...s.jobs, [key]: { id, pageId, tab, status: "running", stream: "" } } }));
-    return { key, id, current: () => get().jobs[key]?.id === id };
-  };
-  /** Fin d'une demande : elle disparaît si son résultat est à l'écran, sinon elle attend d'être vue. */
-  const finish = (key: string, failed: boolean) =>
-    set((s) => {
-      const job = s.jobs[key];
-      return { jobs: isShown(job, s.open) ? omit(s.jobs, key) : { ...s.jobs, [key]: { ...job, status: failed ? "failed" : "done", stream: "" } } };
-    });
 
   return {
     jobs: {},
     chats: {},
-    tools: {},
+    scopes: {},
     open: {},
     undoable: {},
 
-    toggle: (pageId) => set((s) => ({ open: s.open[pageId] ? omit(s.open, pageId) : { ...s.open, [pageId]: canChat(findPage(pageId)) ? "chat" : "tools" } })),
-    setTab: (pageId, tab) => set((s) => ({ open: { ...s.open, [pageId]: tab } })),
+    toggle: (pageId) => set((s) => ({ open: s.open[pageId] ? omit(s.open, pageId) : { ...s.open, [pageId]: true } })),
+    setScope: (pageId, scope) => set((s) => ({ scopes: { ...s.scopes, [pageId]: scope } })),
 
-    sendChat: async (page, editor, raw) => {
+    send: async (page, editor, raw) => {
       const text = raw.trim();
-      if (!text || editor.isDestroyed || !canChat(page)) return;
-      const job = start(page.id, "chat");
-      if (!job) return;
-      const seen = editor.state.doc;
-      const blocks = selectedBlocks(editor);
-      const { from, to } = editor.state.selection;
-      const selection = blocks ? seen.textBetween(from, to, "\n") : null;
-      const title = findPage(page.id)?.title ?? "";
-      const history = (get().chats[page.id] ?? [])
-        .filter((m) => !m.error)
-        .map((m) => ({ role: m.role, content: [m.text, m.applied ? `(${t("Page modifiée")})` : "", m.note ? `(${m.note})` : ""].filter(Boolean).join("\n") }));
-      addMessage(page.id, { id: seq++, role: "user", text });
+      if (!text || get().jobs[page.id]?.status === "running") return;
+      listenChunks();
+      const id = `ai-${Date.now()}-${seq++}`;
+      const current = () => get().jobs[page.id]?.id === id;
+      set((s) => ({ jobs: { ...s.jobs, [page.id]: { id, pageId: page.id, status: "running", stream: "" } } }));
+
+      const scope = scopeOf(page);
+      const shown = editor && !editor.isDestroyed && canUsePage(page) ? editor : null;
+      const blocks = shown && scope !== "vault" ? selectedBlocks(shown) : null;
+      const selection = blocks && shown ? shown.state.doc.textBetween(shown.state.selection.from, shown.state.selection.to, "\n") : null;
+      const past = (get().chats[page.id] ?? []).filter((m) => !m.error);
+      const history = past.map((m) => ({ role: m.role, content: recall(m) }));
+      addMessage(page.id, { id: seq++, role: "user", text, ...(scope !== "page" && { scope }) });
       const reply: ChatMessage = { id: seq++, role: "assistant", text: "" };
       try {
-        await syncStored(page.id, seen.toJSON());
-        if (!job.current()) return;
-        const full = await api.aiRun(job.id, { task: { kind: "chat", messages: [...history, { role: "user", content: text }], blocks }, pageId: page.id, selection });
-        if (!job.current()) return;
-        const r = parseReply(full);
+        // « Et le mois dernier ? » : la question précédente aide à retrouver les mêmes pages.
+        const before = past.filter((m) => m.role === "user").at(-1)?.text ?? "";
+        const targets: { target: Target; title: string }[] = [];
+        for (const p of await pagesFor(scope, page, shown, `${text} ${before}`)) targets.push({ title: p.title, target: await openTarget(p) });
+        if (!current()) return;
+        const request = { messages: [...history, { role: "user" as const, content: text }], scope, pages: targets.map((x) => x.target.page.id), blocks, selection };
+        const r = parseReply(await api.aiRun(id, request));
+        if (!current()) return;
         reply.text = r.text;
         if (r.open) reply.note = t("La réponse a été coupée : rien n'a été modifié. Redemande en visant une partie de la page.");
-        else if (r.edits.length || r.invalid) await applyReply(page.id, reply, seen, title, r.edits, r.invalid, job.current);
-        if (!reply.text && !reply.applied && !reply.note) reply.error = t("Le modèle n'a rien répondu.");
+        else if (r.tags.length) await applyReply(page, scope, reply, targets, r.tags, current);
+        if (!reply.text && !reply.applied && !reply.created && !reply.note) reply.error = t("Le modèle n'a rien répondu.");
       } catch (e) {
         reply.error = errorMessage(e);
       }
       // Arrêtée trop tard, une fois la page modifiée : on le dit quand même.
-      if (reply.applied || job.current()) addMessage(page.id, reply);
-      if (!job.current()) return;
-      finish(job.key, !!reply.error);
+      if (reply.applied || reply.created || current()) addMessage(page.id, reply);
+      if (!current()) return;
+      // La demande disparaît si son résultat est à l'écran, sinon elle attend d'être vue.
+      set((s) => {
+        const job = s.jobs[page.id];
+        return { jobs: isShown(job, s.open) ? omit(s.jobs, page.id) : { ...s.jobs, [page.id]: { ...job, status: reply.error ? "failed" : "done", stream: "" } } };
+      });
     },
 
-    runTool: async (page, task, run) => {
-      const job = start(page.id, "tools");
-      if (!job) return;
-      const put = (r: Partial<ToolRun>) => set((s) => ({ tools: { ...s.tools, [page.id]: { ...run, output: "", error: null, ...r } } }));
-      put({});
-      let error: string | null = null;
-      try {
-        // Le texte de la page est relu depuis le coffre : enregistrer d'abord.
-        await flush(page.id);
-        if (!job.current()) return;
-        const output = await api.aiRun(job.id, {
-          task,
-          pageId: task.kind === "askVault" ? null : page.id,
-          selection: task.kind === "askVault" || task.kind === "mindmap" ? null : (run.selection?.text ?? null),
-        });
-        if (!job.current()) return;
-        put({ output });
-      } catch (e) {
-        if (!job.current()) return;
-        error = errorMessage(e);
-        put({ output: get().jobs[job.key].stream, error });
-      }
-      finish(job.key, !!error);
-    },
-
-    stop: (key) => {
-      const job = get().jobs[key];
+    stop: (pageId) => {
+      const job = get().jobs[pageId];
       if (job?.status !== "running") return;
       stopped.add(job.id);
       void api.aiCancel(job.id).catch(() => {});
-      set((s) => ({ jobs: omit(s.jobs, key) }));
-      if (job.tab === "chat") addMessage(job.pageId, { id: seq++, role: "assistant", text: "", error: t("Réponse arrêtée.") });
-      else set((s) => (s.tools[job.pageId] ? { tools: { ...s.tools, [job.pageId]: { ...s.tools[job.pageId], output: job.stream } } } : {}));
+      set((s) => ({ jobs: omit(s.jobs, pageId) }));
+      addMessage(pageId, { id: seq++, role: "assistant", text: "", error: t("Réponse arrêtée.") });
     },
 
-    show: (key) => {
-      const job = get().jobs[key];
-      if (!job) return;
-      get().setTab(job.pageId, job.tab);
+    show: (pageId) => {
+      if (!get().jobs[pageId]) return;
+      set((s) => ({ open: { ...s.open, [pageId]: true } }));
       const { view, openPage } = useApp.getState();
-      if (view.kind !== "page" || view.id !== job.pageId) openPage(job.pageId);
+      if (view.kind !== "page" || view.id !== pageId) openPage(pageId);
     },
 
-    dismiss: (key) => set((s) => (s.jobs[key]?.status === "running" ? {} : { jobs: omit(s.jobs, key) })),
+    dismiss: (pageId) => set((s) => (s.jobs[pageId]?.status === "running" ? {} : { jobs: omit(s.jobs, pageId) })),
 
-    undo: (pageId) => {
-      const u = undos.get(pageId);
-      const editor = liveEditor(pageId);
-      const { toast } = useApp.getState();
-      if (!u || !editor) return;
-      if (!editor.isEditable || useReadOnly.getState().ids.includes(pageId)) return toast(t("Page en lecture seule : rien n'a été modifié."), "error");
-      const { schema, doc } = editor.state;
-      if (!doc.eq(schema.nodeFromJSON(u.after))) return toast(t("La page a changé depuis : utilise Ctrl Z ou l'historique des versions."), "error");
-      if (u.changed) {
-        if (u.editor === editor) editor.commands.undo();
-        // Modification faite pendant que la page était fermée : cet éditeur ne l'a pas dans son historique.
-        else editor.view.dispatch(editor.state.tr.replaceWith(0, doc.content.size, schema.nodeFromJSON(u.before).content));
-      }
-      if (u.title && findPage(pageId)?.title === u.title.to) void rename(pageId, u.title.from).catch(useApp.getState().fail);
+    undo: async (pageId) => {
+      const steps = undos.get(pageId);
+      const { toast, fail } = useApp.getState();
+      if (!steps) return;
+      if (useReadOnly.getState().ids.includes(pageId)) return toast(t("Page en lecture seule : rien n'a été modifié."), "error");
       undos.delete(pageId);
+      const left: typeof steps = [];
+      // Du dernier au premier ; ce qui ne peut pas être annulé reste proposé.
+      for (const step of [...steps].reverse()) {
+        try {
+          if (!(await step())) left.unshift(step);
+        } catch (e) {
+          left.unshift(step);
+          fail(e);
+        }
+      }
+      if (left.length) {
+        undos.set(pageId, left);
+        toast(t("La page a changé depuis : utilise Ctrl Z ou l'historique des versions."), "error");
+        if (left.length === steps.length) return;
+      }
       set((s) => {
         const target = s.undoable[pageId];
-        const messages = (s.chats[pageId] ?? []).map((m) => (m.id === target ? { ...m, applied: 0, note: t("Modifications annulées.") } : m));
-        return { chats: { ...s.chats, [pageId]: messages }, undoable: omit(s.undoable, pageId) };
+        const note = left.length ? t("Une partie des modifications est annulée.") : t("Modifications annulées.");
+        const messages = (s.chats[pageId] ?? []).map((m) => (m.id === target ? { ...m, applied: left.length ? m.applied : 0, ...(!left.length && { changed: undefined, created: undefined }), note } : m));
+        return { chats: { ...s.chats, [pageId]: messages }, undoable: left.length ? s.undoable : omit(s.undoable, pageId) };
       });
     },
 
@@ -316,9 +341,9 @@ function listenChunks() {
 /** Oublie tout ce qui concerne une page, après avoir arrêté ses demandes. */
 function forget(pageId: string) {
   const { stop, clearChat } = useAi.getState();
-  for (const tab of ["chat", "tools"] as const) stop(jobKey(pageId, tab));
+  stop(pageId);
   clearChat(pageId);
-  useAi.setState((s) => ({ tools: omit(s.tools, pageId), jobs: omit(omit(s.jobs, jobKey(pageId, "chat")), jobKey(pageId, "tools")) }));
+  useAi.setState((s) => ({ jobs: omit(s.jobs, pageId) }));
 }
 
 // Un résultat affiché est vu : sa demande n'a plus à être signalée.
@@ -333,18 +358,18 @@ useApp.subscribe((s, prev) => {
   if (s.vault?.id !== prev.vault?.id || s.vault?.path !== prev.vault?.path) {
     Object.keys(ai.jobs).forEach(ai.stop);
     undos.clear();
-    useAi.setState({ jobs: {}, chats: {}, tools: {}, open: {}, undoable: {} });
+    useAi.setState({ jobs: {}, chats: {}, scopes: {}, open: {}, undoable: {} });
     return;
   }
   if (s.pages !== prev.pages) {
     // Page verrouillée : ni réponse appliquée, ni extrait gardé en clair.
-    const known = new Set([...Object.keys(ai.chats), ...Object.keys(ai.tools), ...Object.values(ai.jobs).map((j) => j.pageId)]);
+    const known = new Set([...Object.keys(ai.chats), ...Object.keys(ai.jobs)]);
     if (known.size) for (const p of s.pages) if (p.isLocked && known.has(p.id) && prev.pages.some((o) => o.id === p.id && !o.isLocked)) forget(p.id);
   }
   if (s.view !== prev.view) {
     // Le panneau se referme avec la page, sauf s'il a encore quelque chose à montrer.
     const left = prev.view.kind === "page" ? prev.view.id : null;
-    const busy = left && Object.values(ai.jobs).some((j) => j.pageId === left);
+    const busy = left && ai.jobs[left];
     if (left && !busy && !(s.view.kind === "page" && s.view.id === left)) useAi.setState((a) => ({ open: omit(a.open, left) }));
     // Réévalue ce qui vient d'être affiché.
     else useAi.setState((a) => ({ jobs: a.jobs }));
