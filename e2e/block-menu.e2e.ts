@@ -131,6 +131,7 @@ test("poignée : sur une base de données, dupliquer, monter et retirer en garda
   await page.keyboard.press("Control+n");
   await page.locator(".page-title").first().fill("Suivi");
   await page.keyboard.press("Enter");
+  await expect(page.locator(".ProseMirror")).toBeFocused();
   await page.keyboard.type("Intro");
   await page.keyboard.press("Enter");
   await page.keyboard.type("/base");
