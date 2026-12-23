@@ -27,6 +27,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 ### Corrigé
 
 - La poignée des blocs était presque invisible.
+- Le titre qu'on venait de taper pouvait redevenir l'ancien dans la barre latérale.
 - Cliquer à côté de la fenêtre d'un événement ne perd plus ce qui était saisi.
 - Un événement ajouté juste avant son rappel ne prévenait pas toujours.
 - Un fichier lâché à côté d'une page ne s'ouvre plus à la place de Carnet.
