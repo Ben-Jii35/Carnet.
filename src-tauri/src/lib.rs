@@ -230,6 +230,7 @@ pub fn run() {
             commands::page_properties_list,
             commands::page_property_create,
             commands::page_property_update,
+            commands::page_property_push,
             commands::page_property_delete,
             commands::page_property_values,
             commands::page_property_set,

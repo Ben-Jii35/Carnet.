@@ -5,6 +5,7 @@ import { t } from "../../i18n";
 import { useApp } from "../../stores/app";
 import { useCategories } from "../../stores/categories";
 import { Icon, type IconName } from "../common/Icon";
+import { allDatabasesChanged } from "../database/embedded";
 import { autoColor, categoryIcon, CHOICE_COLORS, propertyColor, propertyIcon } from "./look";
 import { LookPicker, LookTile } from "./LookPicker";
 
@@ -123,6 +124,7 @@ export function PropertyForm({ property, onBack, onDone }: { property?: PageProp
     try {
       const p = property ? await api.pagePropertyUpdate(property.id, name.trim(), type, options) : await api.pagePropertyCreate(name.trim(), type, options);
       await loadProperties();
+      if (property) allDatabasesChanged();
       await onDone(p);
     } catch (e) {
       fail(e);

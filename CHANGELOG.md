@@ -19,6 +19,10 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 - **Un rappel pour chaque événement** : 10 minutes, une heure ou la veille, ou aucun. Les journées entières préviennent aussi, le matin. Les alarmes des fichiers `.ics` sont lues et écrites.
 - Catégories d'un événement dès sa création.
 - « Mettre à la corbeille » dans le menu « … » d'une page.
+- **Colonnes du Kanban** : le « … » d'une colonne, ou un clic droit, change sa couleur et son nom, la déplace ou la supprime. Ses fiches sont gardées, et la suppression s'annule. Le « + » au bout du tableau ajoute une colonne.
+- **Menu d'une fiche** (clic droit, ou « … » au survol) dans toutes les vues d'une base : ouvrir, renommer, dupliquer, mettre à la corbeille, et changer de colonne dans le Kanban.
+- **Choix des propriétés de page** (Paramètres → Propriétés des pages) : un choix ajouté, renommé ou recoloré arrive aussi dans les colonnes du même nom des bases et Kanban. Un bouton y ajoute ceux qui manquent déjà. Rien n'est retiré des bases. Une nouvelle base reprend les choix de « Statut ».
+- Couleur, nom et suppression d'une option (« … » ou clic droit) depuis la liste de choix, y compris dans une fiche ouverte.
 
 ### Corrigé
 
@@ -32,6 +36,9 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 - Ajouter une catégorie à un événement fermait sa fenêtre.
 - `Échap` dans le choix des catégories fermait aussi la fenêtre de l'événement.
 - Calendrier : la première heure affichée en vue Semaine et Jour n'est plus coupée.
+- Kanban, liste et galerie : choisir une option sur une carte n'ouvre plus la fiche.
+- Une nouvelle option prend une couleur pas encore utilisée.
+- Mettre à la corbeille la page ouverte ramène à la page qui la contient, au lieu de l'accueil.
 
 ## [1.4.0] — 2026-12-22
 

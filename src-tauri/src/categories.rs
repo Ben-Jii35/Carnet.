@@ -1,5 +1,6 @@
 //! Catégories (pages, tâches, événements) et propriétés libres des pages (V8).
 
+use crate::databases;
 use crate::error::{AppError, Result};
 use crate::util::{new_id, now_ms};
 use rusqlite::{params, Connection, OptionalExtension};
@@ -245,6 +246,8 @@ pub struct PageProperty {
     pub kind: String,
     pub options: Value,
     pub used: i64,
+    /// Choix absents d'une colonne du même nom dans une base de données.
+    pub missing: Vec<String>,
 }
 
 pub fn properties(conn: &Connection) -> Result<Vec<PageProperty>> {
@@ -262,10 +265,18 @@ pub fn properties(conn: &Connection) -> Result<Vec<PageProperty>> {
                 kind: r.get(2)?,
                 options: serde_json::from_str(&opts).unwrap_or(Value::Object(Default::default())),
                 used: r.get(4)?,
+                missing: vec![],
             })
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
-    Ok(rows)
+    let columns = databases::choice_columns(conn)?;
+    Ok(rows
+        .into_iter()
+        .map(|p| {
+            let missing = if p.kind == "select" { databases::missing_choices(&columns, &p.name, &p.options) } else { vec![] };
+            PageProperty { missing, ..p }
+        })
+        .collect())
 }
 
 fn property(conn: &Connection, id: &str) -> Result<PageProperty> {
@@ -317,6 +328,18 @@ pub fn property_update(conn: &mut Connection, id: &str, name: &str, kind: &str, 
             };
         }
     }
+    if kind == "select" {
+        databases::follow_choices(&tx, &name, &old.options, options)?;
+    }
+    tx.commit()?;
+    property(conn, id)
+}
+
+/// Ajoute aux bases de données tous les choix qui leur manquent dans leurs colonnes du même nom.
+pub fn property_push(conn: &mut Connection, id: &str) -> Result<PageProperty> {
+    let p = property(conn, id)?;
+    let tx = conn.transaction()?;
+    databases::follow_choices(&tx, &p.name, &Value::Null, &p.options)?;
     tx.commit()?;
     property(conn, id)
 }

@@ -1,5 +1,5 @@
 import { InlinePageIcon, PageIcon } from "../common/PageIcon";
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { fileUrl } from "../../api";
 import type { Database, DbView, Property, PropertyType, Row, ViewConfig } from "../../api/types";
 import { useApp } from "../../stores/app";
@@ -7,8 +7,10 @@ import { displayTitle } from "../../stores/tree";
 import { ContextMenu, type MenuItem } from "../common/ContextMenu";
 import { Icon } from "../common/Icon";
 import { Popover, usePopover } from "../common/Popover";
+import { askText } from "../common/prompt";
 import { Cell } from "./Cells";
-import { groupRows, moveKey, orderGroups, scalar, TITLE, TYPE_LABELS, type Group } from "./logic";
+import { ChoiceEditor } from "./Choices";
+import { groupRows, moveKey, newChoice, orderGroups, scalar, TITLE, TYPE_LABELS, withChoice, type Group } from "./logic";
 import { isOtherBlock, isTyping } from "./history";
 import { PropertyMenu } from "./PropertyMenu";
 import { SelectionBar } from "./SelectionBar";
@@ -27,8 +29,10 @@ export interface ViewProps {
   /** Change une propriété pour plusieurs lignes (identifiant de page → valeur). */
   setValues: (prop: Property, values: Record<string, unknown>) => void;
   trashRows: (rows: Row[]) => void;
+  duplicateRow: (row: Row) => void;
   saveConfig: (config: ViewConfig) => void;
-  saveProperty: (p: Property) => void;
+  /** `undoText` : message affiché avec un bouton « Annuler ». */
+  saveProperty: (p: Property, undoText?: string) => void;
   deleteProperty: (id: string) => void;
   addProperty: (type: PropertyType) => void;
   /** Propriété tout juste créée : ses réglages s'ouvrent. */
@@ -68,6 +72,52 @@ function RowTitle({ row, onRename }: { row: Row; onRename: (t: string) => void }
       </button>
     </span>
   );
+}
+
+/** Menu d'une ligne (clic droit ou « … »), le même dans toutes les vues. `extra` : actions propres à la vue. */
+function useRowMenu(props: ViewProps, extra: (row: Row) => MenuItem[] = () => []) {
+  const openPage = useApp((s) => s.openPage);
+  const [menu, setMenu] = useState<{ x: number; y: number; id: string; alignRight?: boolean } | null>(null);
+  const close = useCallback(() => setMenu(null), []);
+  const row = menu && props.rows.find((r) => r.page.id === menu.id);
+  const items = (r: Row): MenuItem[] => [
+    { icon: "page", label: tl("Ouvrir"), onClick: () => openPage(r.page.id) },
+    {
+      icon: "rename",
+      label: tl("Renommer"),
+      onClick: async () => {
+        const title = await askText({ title: tl("Renommer"), label: tl("Nom"), initial: r.page.title });
+        if (title !== null && title.trim() !== r.page.title) props.renameRow(r, title.trim());
+      },
+    },
+    ...extra(r),
+    ...(r.page.isLocked ? [] : [{ icon: "copy" as const, label: tl("Dupliquer"), onClick: () => props.duplicateRow(r) }]),
+    { icon: "trash", label: tl("Mettre à la corbeille"), danger: true, onClick: () => props.trashRows([r]) },
+  ];
+  return {
+    onContextMenu: (r: Row) => (e: MouseEvent<HTMLElement>) => {
+      // Dans un champ ou sur un lien, le menu habituel (coller, copier le lien) reste.
+      if ((e.target as Element).closest("input:not([type=checkbox]), a")) return;
+      e.preventDefault();
+      setMenu({ x: e.clientX, y: e.clientY, id: r.page.id });
+    },
+    more: (r: Row) => (
+      <button
+        className="icon-btn small row-more"
+        title={tl("Options")}
+        aria-label={tl("Options de {0}", displayTitle(r.page))}
+        onClick={(e) => {
+          e.stopPropagation();
+          const b = e.currentTarget.getBoundingClientRect();
+          setMenu({ x: b.right, y: b.bottom + 4, id: r.page.id, alignRight: true });
+        }}
+      >
+        <Icon name="more" size={15} />
+      </button>
+    ),
+    /** Appelé au rendu de la vue, une fois ses groupes calculés. */
+    render: () => menu && row && <ContextMenu key={`${menu.id}-${menu.x}-${menu.y}`} x={menu.x} y={menu.y} alignRight={menu.alignRight} items={items(row)} onClose={close} />,
+  };
 }
 
 const MIN_WIDTH = 60;
@@ -164,6 +214,7 @@ function HeaderCell({ p, props, style, resizer }: { p: Property; props: ViewProp
 interface Selection {
   ids: ReadonlySet<string>;
   toggle: (id: string, range: boolean) => void;
+  onContextMenu: (row: Row) => (e: MouseEvent<HTMLElement>) => void;
 }
 
 function TableBody({ rows, props, selection }: { rows: Row[]; props: ViewProps; selection: Selection }) {
@@ -173,7 +224,7 @@ function TableBody({ rows, props, selection }: { rows: Row[]; props: ViewProps; 
       large={props.rows.length > LARGE}
       columns={props.visible.length + 2}
       render={(r) => (
-        <tr key={r.page.id} className={selection.ids.has(r.page.id) ? "selected" : undefined}>
+        <tr key={r.page.id} className={selection.ids.has(r.page.id) ? "selected" : undefined} onContextMenu={selection.onContextMenu(r)}>
           <td className="title-cell">
             <div className="title-line">
               <input
@@ -182,7 +233,7 @@ function TableBody({ rows, props, selection }: { rows: Row[]; props: ViewProps; 
                 aria-label={tl("Sélectionner {0}", displayTitle(r.page))}
                 checked={selection.ids.has(r.page.id)}
                 onMouseDown={(e) => e.shiftKey && e.preventDefault()} // pas de texte surligné
-                onChange={(e) => selection.toggle(r.page.id, (e.nativeEvent as MouseEvent).shiftKey)}
+                onChange={(e) => selection.toggle(r.page.id, (e.nativeEvent as globalThis.MouseEvent).shiftKey)}
               />
               <RowTitle row={r} onRename={(t) => props.renameRow(r, t)} />
             </div>
@@ -351,7 +402,9 @@ export function TableView(props: ViewProps) {
   const anchor = useRef<string | null>(null);
   const order = [...new Set(groups.flatMap((g) => g.rows.map((r) => r.page.id)))];
   const selected = props.rows.filter((r) => checked.has(r.page.id));
+  const rowMenu = useRowMenu(props);
   const selection: Selection = {
+    onContextMenu: rowMenu.onContextMenu,
     ids: checked,
     toggle: (id, range) => {
       setChecked(toggleRow(new Set(selected.map((r) => r.page.id)), order, id, anchor.current, range));
@@ -423,6 +476,7 @@ export function TableView(props: ViewProps) {
           {tl("+ Nouvelle ligne")}
         </button>
       </div>
+      {rowMenu.render()}
       {selected.length > 0 && (
         <SelectionBar db={props.db} rows={selected} titles={props.titles} onValues={props.setValues} onPropertyChange={props.saveProperty} onTrash={trash} onClear={clear} />
       )}
@@ -498,8 +552,16 @@ export function BoardView(props: ViewProps) {
   const [over, setOver] = useState<string | null>(null);
   const [dragged, setDragged] = useState<string | null>(null);
   const [slot, setSlot] = useState<{ key: string; after: boolean } | null>(null);
-  const [menu, setMenu] = useState<{ x: number; y: number; key: string; alignRight?: boolean } | null>(null);
+  const [menu, setMenu] = useState<{ anchor: DOMRect; key: string } | null>(null);
+  const closeMenu = useCallback(() => setMenu(null), []);
   const openPage = useApp((s) => s.openPage);
+  const rowMenu = useRowMenu(props, (r) =>
+    prop
+      ? groups
+          .filter((g) => !g.rows.includes(r))
+          .map((g) => ({ icon: "arrowRight", label: tl("Déplacer vers « {0} »", g.label), onClick: () => props.setValue(r, prop, valueFor(g.key)) }))
+      : [],
+  );
   if (!prop) return <p className="muted pad">{tl("Choisis la propriété des colonnes (bouton « Colonnes »). Il faut une propriété Sélection.")}</p>;
   const groups = orderGroups(groupRows(props.db, props.rows, prop.id), config.columnOrder?.[prop.id]);
   const keys = groups.map((g) => g.key);
@@ -513,12 +575,53 @@ export function BoardView(props: ViewProps) {
     const r = e.currentTarget.getBoundingClientRect();
     return e.clientX > r.left + r.width / 2;
   };
-  const menuItems = (key: string): MenuItem[] => {
+  const choices = prop.options.choices ?? [];
+  const isChoice = prop.type !== "checkbox";
+  const addColumn = async () => {
+    const name = (await askText({ title: tl("Nouvelle colonne"), label: tl("Nom"), confirmLabel: tl("Créer") }))?.trim();
+    if (name) props.saveProperty({ ...prop, options: { ...prop.options, choices: [...choices, newChoice(name, choices)] } });
+  };
+  const columnMenu = (key: string) => {
     const i = keys.indexOf(key);
-    return [
-      ...(i > 0 ? [{ icon: "arrowLeft" as const, label: tl("Déplacer à gauche"), onClick: () => move(key, keys[i - 1], false) }] : []),
-      ...(i < keys.length - 1 ? [{ icon: "arrowRight" as const, label: tl("Déplacer à droite"), onClick: () => move(key, keys[i + 1], true) }] : []),
-    ];
+    const choice = choices.find((c) => c.id === key);
+    const moveItem = (icon: "arrowLeft" | "arrowRight", label: string, target: string, after: boolean) => (
+      <button
+        className="menu-item"
+        role="menuitem"
+        onClick={() => {
+          closeMenu();
+          move(key, target, after);
+        }}
+      >
+        <Icon name={icon} />
+        <span className="menu-label">{label}</span>
+      </button>
+    );
+    const moves = (
+      <>
+        {i > 0 && moveItem("arrowLeft", tl("Déplacer à gauche"), keys[i - 1], false)}
+        {i < keys.length - 1 && moveItem("arrowRight", tl("Déplacer à droite"), keys[i + 1], true)}
+      </>
+    );
+    return (
+      <div className="column-menu">
+        {!choice && moves}
+        {choice && (
+          <ChoiceEditor
+            choice={choice}
+            deleteLabel={tl("Supprimer la colonne")}
+            onSave={(c) => props.saveProperty(withChoice(prop, c.id, c))}
+            onDelete={() => {
+              closeMenu();
+              // Les fiches restent : elles passent dans « Sans … ».
+              props.saveProperty(withChoice(prop, choice.id, null), tl("Colonne « {0} » supprimée, ses fiches sont gardées", choice.name));
+            }}
+          >
+            {moves}
+          </ChoiceEditor>
+        )}
+      </div>
+    );
   };
   return (
     <div className="board">
@@ -570,26 +673,20 @@ export function BoardView(props: ViewProps) {
               setSlot(null);
             }}
             onContextMenu={(e) => {
-              if (keys.length < 2) return;
               e.preventDefault();
-              setMenu({ x: e.clientX, y: e.clientY, key: g.key });
+              setMenu({ anchor: new DOMRect(e.clientX, e.clientY), key: g.key });
             }}
           >
             {g.color ? <span className={`tag tag-${g.color}`}>{g.label}</span> : <span className="muted board-none">{g.label}</span>}
             <span className="muted small">{g.rows.length}</span>
-            {keys.length > 1 && (
-              <button
-                className="icon-btn small board-menu"
-                title={tl("Déplacer la colonne")}
-                aria-label={`${tl("Déplacer la colonne")} ${g.label}`}
-                onClick={(e) => {
-                  const r = e.currentTarget.getBoundingClientRect();
-                  setMenu({ x: r.right, y: r.bottom + 4, key: g.key, alignRight: true });
-                }}
-              >
-                <Icon name="more" size={15} />
-              </button>
-            )}
+            <button
+              className="icon-btn small board-menu"
+              title={tl("Options de la colonne")}
+              aria-label={`${tl("Options de la colonne")} ${g.label}`}
+              onClick={(e) => setMenu({ anchor: e.currentTarget.getBoundingClientRect(), key: g.key })}
+            >
+              <Icon name="more" size={15} />
+            </button>
           </div>
           <Growing rows={g.rows}>
             {(r) => (
@@ -600,11 +697,13 @@ export function BoardView(props: ViewProps) {
                 onDragStart={(e) => e.dataTransfer.setData(ROW_DRAG, r.page.id)}
                 onDragEnd={() => setOver(null)}
                 onClick={() => openPage(r.page.id)}
+                onContextMenu={rowMenu.onContextMenu(r)}
               >
                 <div className="card-title">
                   <InlinePageIcon icon={r.page.icon} />
                   {displayTitle(r.page)}
                 </div>
+                {rowMenu.more(r)}
                 <CardProps r={r} props={props} skip={prop.id} />
               </div>
             )}
@@ -614,40 +713,55 @@ export function BoardView(props: ViewProps) {
           </button>
         </div>
       ))}
-      {menu && <ContextMenu x={menu.x} y={menu.y} alignRight={menu.alignRight} items={menuItems(menu.key)} onClose={() => setMenu(null)} />}
+      {isChoice && (
+        <button className="board-add" title={tl("Ajouter une colonne")} aria-label={tl("Ajouter une colonne")} onClick={() => void addColumn()}>
+          <Icon name="plus" size={16} />
+        </button>
+      )}
+      {menu && (
+        <Popover key={`${menu.key}-${menu.anchor.x}`} anchor={menu.anchor} onClose={closeMenu} width={240}>
+          {columnMenu(menu.key)}
+        </Popover>
+      )}
+      {rowMenu.render()}
     </div>
   );
 }
 
 export function ListView(props: ViewProps) {
   const openPage = useApp((s) => s.openPage);
+  const rowMenu = useRowMenu(props);
   return (
     <div className="db-list">
       <Growing rows={props.rows}>
         {(r) => (
-          <div key={r.page.id} className="db-list-row" onClick={() => openPage(r.page.id)}>
+          <div key={r.page.id} className="db-list-row" onClick={() => openPage(r.page.id)} onContextMenu={rowMenu.onContextMenu(r)}>
             <span className="card-title">
               <InlinePageIcon icon={r.page.icon} />
               {displayTitle(r.page)}
             </span>
             <CardProps r={r} props={props} />
+            {rowMenu.more(r)}
           </div>
         )}
       </Growing>
       <button className="db-add-row" onClick={() => props.addRow()}>
         {tl("+ Nouvelle ligne")}
       </button>
+      {rowMenu.render()}
     </div>
   );
 }
 
 export function GalleryView(props: ViewProps) {
   const openPage = useApp((s) => s.openPage);
+  const rowMenu = useRowMenu(props);
   return (
     <div className="gallery">
       <Growing rows={props.rows}>
         {(r) => (
-          <div key={r.page.id} className="gallery-card" onClick={() => openPage(r.page.id)}>
+          <div key={r.page.id} className="gallery-card" onClick={() => openPage(r.page.id)} onContextMenu={rowMenu.onContextMenu(r)}>
+            {rowMenu.more(r)}
             <div className="gallery-cover">{r.page.coverFile ? <img src={fileUrl(r.page.coverFile)} alt="" /> : <span><PageIcon icon={r.page.icon} size={36} /></span>}</div>
             <div className="gallery-body">
               <div className="card-title">{displayTitle(r.page)}</div>
@@ -659,6 +773,7 @@ export function GalleryView(props: ViewProps) {
       <button className="gallery-card add" onClick={() => props.addRow()}>
         {tl("+ Nouvelle")}
       </button>
+      {rowMenu.render()}
     </div>
   );
 }
@@ -668,6 +783,7 @@ const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart
 
 export function CalendarView(props: ViewProps) {
   const openPage = useApp((s) => s.openPage);
+  const rowMenu = useRowMenu(props);
   const dateId = props.view.config.dateProperty ?? props.db.properties.find((p) => p.type === "date")?.id;
   const prop = props.db.properties.find((p) => p.id === dateId);
   const [month, setMonth] = useState(() => {
@@ -734,6 +850,7 @@ export function CalendarView(props: ViewProps) {
                   draggable
                   onDragStart={(e) => e.dataTransfer.setData("text/x-carnet-row", r.page.id)}
                   onClick={() => openPage(r.page.id)}
+                  onContextMenu={rowMenu.onContextMenu(r)}
                 >
                   {displayTitle(r.page)}
                 </button>
@@ -742,6 +859,7 @@ export function CalendarView(props: ViewProps) {
           );
         })}
       </div>
+      {rowMenu.render()}
     </div>
   );
 }

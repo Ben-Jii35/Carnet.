@@ -8,6 +8,7 @@ import { displayTitle } from "../../stores/tree";
 import { ContextMenu, type MenuItem } from "../common/ContextMenu";
 import type { IconName } from "../common/Icon";
 import { askText } from "../common/prompt";
+import { flushAll } from "../editor/autosave";
 import { databaseChanged, onDatabaseChange } from "./embedded";
 import { historyOf, isTyping, type Change } from "./history";
 import { renameRefs } from "./formula";
@@ -128,6 +129,10 @@ export function DatabaseView({ pageId, embedded }: { pageId: string; embedded?: 
     }
   };
 
+  /** Message avec un bouton « Annuler », tant que ce changement est le dernier. */
+  const offerUndo = (text: string, change: Change) =>
+    useApp.getState().toast(text, "info", { label: tl("Annuler"), run: () => void step(() => history.undoIfLast(change)) });
+
   const saveConfig = (config: ViewConfig) => {
     const { id, name, type, config: old } = view;
     update((d) => ({ ...d, views: d.views.map((v) => (v.id === id ? { ...v, config } : v)) }));
@@ -154,7 +159,7 @@ export function DatabaseView({ pageId, embedded }: { pageId: string; embedded?: 
     void commit(redo(), { undo: () => api.dbSetValues(prop.id, old), redo });
   };
 
-  const saveProperty = (p: Property) => {
+  const saveProperty = (p: Property, undoText?: string) => {
     const old = liveDb.properties.find((x) => x.id === p.id);
     if (!old) return;
     // Un nom changé suit dans les formules qui l'utilisent.
@@ -172,14 +177,16 @@ export function DatabaseView({ pageId, embedded }: { pageId: string; embedded?: 
     const retyped = old.type !== p.type;
     // Changer de type efface les valeurs : elles sont gardées pour pouvoir revenir en arrière.
     const values = retyped ? valuesOf(p.id) : {};
-    void commit(write(after), {
+    const change: Change = {
       undo: async () => {
         await write(before);
         if (retyped) await api.dbRestoreProperty(old, values);
       },
       redo: () => write(after),
-    }).then((ok) => {
+    };
+    void commit(write(after), change).then((ok) => {
       if (ok && retyped) void reload();
+      if (ok && undoText) offerUndo(undoText, change);
     });
   };
 
@@ -201,11 +208,7 @@ export function DatabaseView({ pageId, embedded }: { pageId: string; embedded?: 
     const change: Change = { undo: () => each(ids, api.pageRestore), redo: () => each(ids, api.pageTrash) };
     const ok = await commit(change.redo(), change);
     await refreshPages();
-    if (ok)
-      useApp.getState().toast(plural(ids.length, "{0} ligne mise à la corbeille", "{0} lignes mises à la corbeille"), "info", {
-        label: tl("Annuler"),
-        run: () => void step(() => history.undoIfLast(change)),
-      });
+    if (ok) offerUndo(plural(ids.length, "{0} ligne mise à la corbeille", "{0} lignes mises à la corbeille"), change);
   };
 
   const addRow = async (values: Record<string, unknown> = {}) => {
@@ -218,6 +221,19 @@ export function DatabaseView({ pageId, embedded }: { pageId: string; embedded?: 
       history.record({ undo: () => api.pageTrash(id), redo: () => api.pageRestore(id) });
       const title = await askText({ title: tl("Nouvelle ligne"), label: tl("Nom"), confirmLabel: tl("Créer") });
       if (title?.trim()) upsertPage(await api.pageRename(id, title.trim()));
+      databaseChanged(pageId, reload);
+    } catch (e) {
+      fail(e);
+    }
+  };
+
+  const duplicateRow = async (row: Row) => {
+    try {
+      await flushAll();
+      const { id } = await api.pageDuplicate(row.page.id);
+      history.record({ undo: () => api.pageTrash(id), redo: () => api.pageRestore(id) });
+      await refreshPages();
+      await reload();
       databaseChanged(pageId, reload);
     } catch (e) {
       fail(e);
@@ -239,6 +255,7 @@ export function DatabaseView({ pageId, embedded }: { pageId: string; embedded?: 
     setValue: (row: Row, prop: Property, value: unknown) => setValues(prop, { [row.page.id]: value }),
     setValues,
     trashRows,
+    duplicateRow: (row) => void duplicateRow(row),
     saveConfig,
     saveProperty,
     deleteProperty,
