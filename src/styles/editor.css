@@ -75,8 +75,15 @@
 :root[data-theme="dark"] .hljs-type, :root[data-theme="dark"] .hljs-variable { color: #c7a4f0; }
 
 /* V2 : blocs avancés */
-.drag-grip { display: grid; place-items: center; width: 20px; height: 24px; border-radius: 4px; color: var(--fg-muted); cursor: grab; opacity: 0.6; }
-.drag-grip:hover { background: var(--bg-hover); opacity: 1; }
+.drag-grip { display: grid; place-items: center; width: 20px; height: 24px; border-radius: 4px; color: color-mix(in srgb, var(--fg) 70%, var(--bg)); cursor: grab; }
+.drag-grip:hover { background: var(--bg-active); color: var(--fg); }
+/* Blocs visés par le menu de la poignée. */
+.editor .block-target { background-color: color-mix(in srgb, var(--accent) 14%, transparent); border-radius: 4px; }
+.block-kinds { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px; padding: 4px 6px 6px; margin-bottom: 4px; border-bottom: 1px solid var(--border); }
+.block-kinds-title { grid-column: 1 / -1; padding: 2px 4px 4px; font-size: 12px; color: var(--fg-muted); }
+.block-kinds button { display: grid; place-items: center; height: 32px; border-radius: 6px; }
+.block-kinds button:hover { background: var(--bg-hover); }
+.block-kinds button.on { background: var(--bg-active); color: var(--accent-strong); }
 .editor .ProseMirror-selectednode:not(img) { outline: 2px solid color-mix(in srgb, var(--accent) 50%, transparent); border-radius: 4px; }
 
 .editor .callout { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 8px; margin: 0.5em 0; background: var(--callout-bg); border-left: 3px solid var(--callout-fg); }

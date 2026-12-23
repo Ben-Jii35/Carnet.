@@ -26,7 +26,7 @@ async function twoColumns(page: Page) {
 async function dragBlock(page: Page, text: string, to: { x: number; y: number }) {
   const b = (await page.locator(".ProseMirror p", { hasText: text }).boundingBox())!;
   await page.mouse.move(b.x + 30, b.y + b.height / 2, { steps: 3 });
-  const grip = page.locator('.drag-handle:visible .drag-grip[title="Glisser pour déplacer le bloc"]').last();
+  const grip = page.locator('.drag-handle:visible .drag-grip[title^="Glisser pour déplacer le bloc"]').last();
   await expect.poll(async () => Math.abs(((await grip.boundingBox())?.x ?? 0) - b.x + 20) < 12).toBe(true);
   const g = (await grip.boundingBox())!;
   await page.mouse.move(g.x + 10, g.y + 10, { steps: 3 });

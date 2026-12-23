@@ -18,6 +18,7 @@ import { askText } from "../common/prompt";
 import { flush, scheduleDoc } from "./autosave";
 import { insertFiles } from "./dropFiles";
 import { registerEditor } from "./livePages";
+import { useBlockMenu } from "./BlockMenu";
 import { SpellMenu } from "./SpellMenu";
 import { nativeSpellcheck } from "../../stores/spell";
 import { FormatMenu } from "./FormatMenu";
@@ -236,11 +237,17 @@ export function Editor({ pageId, initial, onReady }: { pageId: string; initial: 
 
   // Poignée des colonnes entières : décalée à gauche, pour laisser la place à celle du bloc survolé.
   const outerPos = useRef(-1);
+  const blockPos = useRef(-1);
+  const inColumnPos = useRef(-1);
   const [overColumns, setOverColumns] = useState(false);
   const onOuterBlock = useCallback(({ node, pos }: { node: PMNode | null; pos: number }) => {
     const columns = node?.type.name === "columns";
+    blockPos.current = pos;
     outerPos.current = columns ? pos : -1;
     setOverColumns(columns);
+  }, []);
+  const onColumnBlock = useCallback(({ pos }: { pos: number }) => {
+    inColumnPos.current = pos;
   }, []);
   const outerRect = useCallback(() => {
     const dom = outerPos.current < 0 ? null : editorRef.current?.view.nodeDOM(outerPos.current);
@@ -248,19 +255,23 @@ export function Editor({ pageId, initial, onReady }: { pageId: string; initial: 
     return { getBoundingClientRect: () => { const r = dom.getBoundingClientRect(); return new DOMRect(r.x - 20, r.y, r.width + 20, r.height); } };
   }, []);
 
+  const { gripProps, blockMenu } = useBlockMenu(editor, pageId);
+
   if (!editor) return null;
+  const gripTitle = tl("Glisser pour déplacer le bloc, cliquer pour ouvrir le menu");
   return (
     <>
       <DragHandle editor={editor} onNodeChange={onOuterBlock} getReferencedVirtualElement={outerRect}>
-        <div className="drag-grip" title={overColumns ? tl("Glisser pour déplacer les colonnes") : tl("Glisser pour déplacer le bloc")}>
+        <div className="drag-grip" title={overColumns ? tl("Glisser pour déplacer les colonnes, cliquer pour ouvrir le menu") : gripTitle} {...gripProps(() => blockPos.current)}>
           <Icon name="grip" size={16} />
         </div>
       </DragHandle>
-      <DragHandle editor={editor} pluginKey="columnBlockHandle" nested={IN_COLUMN}>
-        <div className="drag-grip in-column" title={tl("Glisser pour déplacer le bloc")}>
+      <DragHandle editor={editor} pluginKey="columnBlockHandle" nested={IN_COLUMN} onNodeChange={onColumnBlock}>
+        <div className="drag-grip in-column" title={gripTitle} {...gripProps(() => inColumnPos.current)}>
           <Icon name="grip" size={16} />
         </div>
       </DragHandle>
+      {blockMenu}
       <BubbleMenu
         editor={editor}
         pluginKey="tableMenu"
