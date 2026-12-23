@@ -44,6 +44,7 @@ function deleteLabel(editor: Editor, r: BlockRange): string {
   const name = blocks[0]?.type.name;
   // La poignée porte sur la liste entière : autant le dire avant.
   if (name === "bulletList" || name === "orderedList" || name === "taskList") return t("Supprimer la liste");
+  if (name === "databaseBlock") return t("Retirer de la page (la base est gardée)");
   return name === "columns" ? t("Supprimer les colonnes") : t("Supprimer");
 }
 

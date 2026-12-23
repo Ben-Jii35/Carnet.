@@ -7,7 +7,7 @@ import { locale, t } from "../../../i18n";
 /** Identifiant d'un bloc du menu ; sert aussi à choisir son aperçu (SlashPreview). */
 export type SlashId =
   | "text" | "h1" | "h2" | "h3" | "bullets" | "numbers" | "tasks" | "toggle" | "callout" | "quote" | "code" | "table" | "cols2" | "cols3"
-  | "toc" | "divider" | "pageLink" | "subpage" | "date" | "time" | "image" | "file" | "math" | "inlineMath" | "embed";
+  | "toc" | "divider" | "pageLink" | "subpage" | "date" | "time" | "image" | "file" | "math" | "inlineMath" | "embed" | "database";
 
 export interface SlashItem {
   id: SlashId;
@@ -79,6 +79,8 @@ export function slashItems(hooks: EditorHooks): SlashItem[] {
       run: (e, r) => chain(e, r).toggleCodeBlock().run() },
     { id: "table", title: t("Tableau"), hint: t("3 × 3 avec en-tête"), icon: "table", keywords: ["tableau", "table", "grille"],
       run: (e, r) => chain(e, r).insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run() },
+    { id: "database", title: t("Base de données"), hint: t("Une base du coffre, ou une nouvelle"), icon: "board", keywords: ["base", "donnees", "database", "kanban", "tableau", "vue"],
+      run: (e, r) => chain(e, r).insertContent({ type: "databaseBlock" }).run() },
     { id: "cols2", title: t("2 colonnes"), hint: t("Blocs côte à côte"), icon: "columns", keywords: ["colonnes", "cote", "columns", "deux"],
       when: (e) => e.can().setColumns(2), run: (e, r) => chain(e, r).setColumns(2).run() },
     { id: "cols3", title: t("3 colonnes"), hint: t("Blocs côte à côte"), icon: "columns3", keywords: ["colonnes", "cote", "columns", "trois"],

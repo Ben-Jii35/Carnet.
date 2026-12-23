@@ -29,7 +29,7 @@ export async function extractSelectionToPage(editor: Editor, pageId: string) {
   const { state } = editor;
   const { from, to, empty } = state.selection;
   if (empty) return;
-  const title = extractTitle(state.doc.textBetween(from, to, "\n")) || tl("Sans titre");
+  const title = extractTitle(state.doc.textBetween(from, to, "\n", (leaf) => String(leaf.attrs.label ?? ""))) || tl("Sans titre");
   const content = dropTitleBlock(unwrapSingleColumns(state.selection.content().content.toJSON() as JSONContent[]), title);
   const app = useApp.getState();
   try {

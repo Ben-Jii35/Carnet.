@@ -99,6 +99,7 @@ export function Editor({ pageId, initial, onReady }: { pageId: string; initial: 
 
   const hooks: EditorHooks = useMemo(
     () => ({
+      pageId,
       pickImage,
       pickFile,
       newSubpage: async (ed) => {

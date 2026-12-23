@@ -20,6 +20,22 @@ describe("rappels", () => {
     expect(r[0].body).toContain("10:00");
     expect(dueReminders([], events, t(9, 49), t(9, 50), { tasks: true, eventsBefore: 0 })).toEqual([]);
   });
+  it("journée entière : le matin par défaut, sauf un abonnement", () => {
+    const day = { ...opts, dayTasksAt: "09:00" };
+    const party = ev("a", "2026-12-20", true);
+    expect(dueReminders([], [party], t(8, 59), t(9, 0), day)).toMatchObject([{ title: "Ea", body: "Journée entière, aujourd'hui" }]);
+    expect(dueReminders([], [{ ...party, readOnly: true }], t(8, 59), t(9, 0), day)).toEqual([]);
+  });
+  it("le rappel choisi pour un événement passe avant le réglage général", () => {
+    const day = { ...opts, dayTasksAt: "09:00" };
+    const eve = { ...ev("a", "2026-12-21", true), reminder: 15 * 60 };
+    expect(dueReminders([], [eve], t(8, 59), t(9, 0), day)).toMatchObject([{ body: "Journée entière, demain" }]);
+    const early = { ...ev("b", "2026-12-20T14:00:00"), reminder: 120 };
+    expect(dueReminders([], [early], t(11, 59), t(12, 0), { ...opts, eventsBefore: 0 })).toMatchObject([{ body: "Prévu aujourd'hui 14:00" }]);
+    expect(dueReminders([], [early], t(13, 49), t(13, 50), opts)).toEqual([]);
+    const none = { ...ev("c", "2026-12-20T14:00:00"), reminder: -1 };
+    expect(dueReminders([], [none], t(13, 0), t(15, 0), opts)).toEqual([]);
+  });
   it("désactivé pour les tâches", () => {
     expect(dueReminders([task("1", "2026-12-20T14:00:00")], [], t(13, 0), t(15, 0), { tasks: false, eventsBefore: 0 })).toEqual([]);
   });

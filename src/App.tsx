@@ -119,6 +119,7 @@ export default function App() {
       ready: agenda.loadTasks(),
       tasks: () => useAgenda.getState().tasks,
       events: api.agendaRange,
+      eventsVersion: () => useAgenda.getState().eventsVersion,
       options: () => usePrefs.getState().reminders,
       toast: (t) => useApp.getState().toast(t),
       journalWritten: () => {

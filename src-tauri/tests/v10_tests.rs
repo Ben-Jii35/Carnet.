@@ -153,7 +153,7 @@ fn migration_009_realigns_existing_index() {
         pages::save_content(&mut v.conn, &p.id, &d).unwrap();
         // État d'avant la migration : index plein texte à des rowid quelconques.
         v.conn.execute_batch("CREATE TEMP TABLE t AS SELECT title, text, page_id FROM pages_fts; DELETE FROM pages_fts;
-             INSERT INTO pages_fts (rowid, title, text, page_id) SELECT 999, title, text, page_id FROM t; ALTER TABLE categories DROP COLUMN icon; ALTER TABLE page_versions DROP COLUMN files; PRAGMA user_version = 8;").unwrap();
+             INSERT INTO pages_fts (rowid, title, text, page_id) SELECT 999, title, text, page_id FROM t; ALTER TABLE categories DROP COLUMN icon; ALTER TABLE events DROP COLUMN reminder; ALTER TABLE page_versions DROP COLUMN files; PRAGMA user_version = 8;").unwrap();
         v.root.clone()
     };
     let mut v = Vault::open(&root).unwrap();

@@ -13,6 +13,7 @@ import { BlockTarget } from "./BlockActions";
 import { Callout } from "./Callout";
 import { CodeBlock } from "./CodeBlock";
 import { Column, Columns, PageDocument } from "./Columns";
+import { DatabaseBlock } from "./DatabaseBlock";
 import { Embed } from "./Embed";
 import { FileBlock } from "./FileBlock";
 import { PdfBlock } from "./PdfBlock";
@@ -32,6 +33,8 @@ import { t } from "../../../i18n";
 const lowlight = createLowlight(common);
 
 export interface EditorHooks {
+  /** Page modifiée. */
+  pageId?: string;
   pickImage: (editor: Editor) => void;
   pickFile: (editor: Editor) => void;
   editMath: (kind: "inline" | "block", latex: string, pos: number) => void;
@@ -65,6 +68,7 @@ export function buildExtensions(hooks?: EditorHooks) {
     }),
     FileBlock,
     PdfBlock,
+    DatabaseBlock.configure({ parentId: hooks?.pageId ?? null }),
     Embed,
     PageLink,
     TableOfContents,

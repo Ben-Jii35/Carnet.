@@ -15,6 +15,15 @@ export function docToMarkdown(doc: unknown): string {
   }
 }
 
+export function docToHtml(doc: unknown): string {
+  const ed = headless(doc as JSONContent);
+  try {
+    return ed.getHTML();
+  } finally {
+    ed.destroy();
+  }
+}
+
 /** HTML (page web, presse-papiers) → document : seuls les blocs connus de l'éditeur sont gardés. */
 export function htmlToDoc(html: string): JSONContent {
   const ed = headless(html);

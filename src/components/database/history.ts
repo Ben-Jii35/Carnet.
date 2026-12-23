@@ -63,5 +63,13 @@ export function historyOf(databaseId: string): History {
 /** Vrai si la touche va à un champ de saisie (une case à cocher n'en est pas un). */
 export const isTyping = (target: EventTarget | null) => {
   const el = target as HTMLElement | null;
-  return !!el?.closest?.("input:not([type=checkbox]), textarea, select, [contenteditable=true]");
+  if (el?.closest?.("input:not([type=checkbox]), textarea, select")) return true;
+  // La zone la plus proche décide : une base affichée dans une page est entourée de texte modifiable.
+  return el?.closest?.("[contenteditable]")?.getAttribute("contenteditable") === "true";
+};
+
+/** Vrai si la touche va à une base affichée dans une page, autre que celle qui contient `own`. */
+export const isOtherBlock = (target: EventTarget | null, own: Element | null) => {
+  const block = (target as HTMLElement | null)?.closest?.(".db-block");
+  return !!block && !block.contains(own);
 };

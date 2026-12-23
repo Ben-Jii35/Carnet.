@@ -125,3 +125,41 @@ for (const theme of ["light", "dark"] as const)
     const r = await new AxeBuilder({ page }).include(".menu").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
     expect(r.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)).toEqual([]);
   });
+
+test("poignée : sur une base de données, dupliquer, monter et retirer en gardant la base", async ({ page }) => {
+  await openApp(page, { rows: 4 });
+  await page.keyboard.press("Control+n");
+  await page.locator(".page-title").first().fill("Suivi");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Intro");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("/base");
+  await page.keyboard.press("Enter");
+  await expect(page.getByLabel("Quelle base afficher ?")).toBeFocused();
+  await page.keyboard.type("grosse");
+  await page.keyboard.press("Enter");
+  const block = page.locator(".db-block");
+  await expect(block.locator(".db-table tbody tr")).toHaveCount(4);
+  const openMenu = async () => {
+    const b = (await block.first().boundingBox())!;
+    await page.mouse.move(b.x + 200, b.y + 60, { steps: 3 });
+    const g = page.locator(".drag-handle:visible .drag-grip").first();
+    await expect.poll(async () => Math.abs(((await g.boundingBox())?.y ?? -99) - b.y) < 16).toBe(true);
+    await g.click({ button: "right" });
+  };
+  await openMenu();
+  // Une base ne se transforme pas en texte.
+  await expect(page.locator(".block-kinds")).toHaveCount(0);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/base.png` });
+  await page.getByRole("menuitem", { name: "Dupliquer" }).click();
+  await expect(block).toHaveCount(2);
+  await openMenu();
+  await page.getByRole("menuitem", { name: "Monter" }).click();
+  await expect(page.locator(".ProseMirror > *").first()).toHaveClass(/databaseBlock/);
+  await openMenu();
+  await page.getByRole("menuitem", { name: "Retirer de la page (la base est gardée)" }).click();
+  await expect(block).toHaveCount(1);
+  await page.keyboard.press("Control+z");
+  await expect(block).toHaveCount(2);
+  await expect(page.locator(".sidebar").getByText("Grosse base")).toBeVisible();
+});

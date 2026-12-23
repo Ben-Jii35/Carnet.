@@ -99,6 +99,12 @@ const PREVIEWS: Record<SlashId, () => ReactNode> = {
       </tbody>
     </table>
   ),
+  database: () => (
+    <div className="sp-board">
+      <div><span className="tag tag-gray">{t("À faire")}</span><p>{t("Matériel")}</p><p>{t("Budget")}</p></div>
+      <div><span className="tag tag-green">{t("Terminé")}</span><p>{t("Trajet")}</p></div>
+    </div>
+  ),
   cols2: () => (
     <div className="sp-columns">
       <div><h3>{t("Trajet")}</h3><Lines widths={[100, 85, 60]} /></div>
