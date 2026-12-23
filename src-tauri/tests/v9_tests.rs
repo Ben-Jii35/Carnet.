@@ -1,5 +1,6 @@
 //! Tests V9 : historique des versions et duplication de pages.
 
+use carnet_lib::copy;
 use carnet_lib::crypto::KdfParams;
 use carnet_lib::{db, locked, pages, trash, vault::Vault, versions};
 use serde_json::json;
@@ -98,7 +99,7 @@ fn duplicate_copies_content_next_to_original() {
     let b = pages::create(&v.conn, None, "B", "document").unwrap();
     pages::save_content(&mut v.conn, &a.id, &doc("contenu")).unwrap();
     pages::set_icon(&v.conn, &a.id, Some("📘")).unwrap();
-    let c = pages::duplicate(&mut v.conn, &a.id).unwrap();
+    let c = copy::duplicate(&mut v.conn, &a.id).unwrap();
     assert_eq!(c.title, "A (copie)");
     assert_eq!(c.icon.as_deref(), Some("📘"));
     assert_eq!(pages::get_content(&v.conn, &c.id).unwrap().data, doc("contenu"));
@@ -108,7 +109,7 @@ fn duplicate_copies_content_next_to_original() {
     assert_eq!(order, ["A", "A (copie)", "B"]);
     let _ = b;
     let folder = pages::create(&v.conn, None, "Dossier", "folder").unwrap();
-    assert!(pages::duplicate(&mut v.conn, &folder.id).is_err());
+    assert!(copy::duplicate(&mut v.conn, &folder.id).is_err());
 }
 
 #[test]

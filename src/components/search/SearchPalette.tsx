@@ -3,7 +3,7 @@ import { PageIcon } from "../common/PageIcon";
 import { shortcutLabel } from "../../stores/shortcutKeys";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api } from "../../api";
-import type { PageKind, SearchFilters, SearchHit } from "../../api/types";
+import type { Occurrence, PageKind, SearchFilters, SearchHit, Task } from "../../api/types";
 import { useApp, type SettingsTab } from "../../stores/app";
 import { appendToJournal, openJournal } from "../../stores/journal";
 import { useAgenda } from "../../stores/agenda";
@@ -18,8 +18,8 @@ import { displayTitle } from "../../stores/tree";
 import { Icon, kindIcon, type IconName } from "../common/Icon";
 import { createDatabase } from "../sidebar/Sidebar";
 import { importCsv } from "../database/importCsv";
-import { repeatLabel } from "../agenda/TasksView";
-import { matchScore } from "./match";
+import { repeatLabel } from "../agenda/repeat";
+import { fold, matchScore } from "./match";
 import { matchesFilters, periodStart, PERIODS, type Period } from "./filters";
 import { askMove } from "../common/MoveDialog";
 import { setPendingFind } from "../editor/FindBar";
@@ -30,7 +30,7 @@ import { useReadOnly } from "../../stores/readOnly";
 import { openWeeklyReview } from "../../stores/review";
 import type { Editor } from "@tiptap/core";
 import { scrollToHeading } from "../editor/anchor";
-import { flush } from "../editor/autosave";
+import { duplicatePage } from "../../stores/duplicate";
 import { extractSelectionToPage, pageFromClipboard } from "../editor/extractPage";
 import { docToMarkdown } from "../editor/markdown";
 import { listAt, sortListTr, type ListSort } from "../editor/listSort";
@@ -49,7 +49,7 @@ export function Snippet({ text }: { text: string }) {
 
 interface Item {
   key: string;
-  section: "Actions" | "Pages" | "Récentes" | "Contenu" | "Créer" | "Catégories";
+  section: "Actions" | "Pages" | "Récentes" | "Contenu" | "Créer" | "Catégories" | "Tâches" | "Événements";
   label: string;
   icon: ReactNode;
   hint?: string;
@@ -99,20 +99,12 @@ function actions(): Action[] {
           },
           ...(() => {
             const pg = s.pages.find((p) => p.id === (s.view as { id: string }).id);
-            return pg && !pg.isLocked && pg.kind !== "database" && pg.kind !== "folder"
+            return pg && !pg.isLocked && pg.kind !== "folder"
               ? [
                   {
                     label: tl("Dupliquer la page"),
                     icon: "page" as IconName,
-                    run: () =>
-                      void flush(pg.id)
-                        .then(() => api.pageDuplicate(pg.id))
-                        .then(async (p) => {
-                          await s.refreshPages();
-                          s.openPage(p.id);
-                          s.toast(tl("Page dupliquée"));
-                        })
-                        .catch(s.fail),
+                    run: () => void duplicatePage(pg.id),
                   },
                 ]
               : [];
@@ -286,10 +278,25 @@ function Filters({ kind, setKind, category, setCategory, period, setPeriod }: {
   );
 }
 
+/** Tâches qui contiennent tous les mots cherchés, dans le titre ou les notes : à faire d'abord, puis par échéance. */
+export function findTasks(tasks: Task[], query: string, limit = 6): Task[] {
+  const words = fold(query).split(/\s+/).filter(Boolean);
+  if (query.trim().length < 2) return [];
+  return tasks
+    .filter((t) => {
+      const text = fold(`${t.title}\n${t.notes}`);
+      return words.every((w) => text.includes(w));
+    })
+    .sort((a, b) => Number(a.done) - Number(b.done) || (a.due ?? "9").localeCompare(b.due ?? "9"))
+    .slice(0, limit);
+}
+
 export function SearchPalette() {
   const { setSearchOpen, openPage, pages, fail } = useApp();
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<SearchHit[]>([]);
+  const [events, setEvents] = useState<Occurrence[]>([]);
+  const tasks = useAgenda((s) => s.tasks);
   const [sel, setSel] = useState(0);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [kind, setKind] = useState<PageKind | "">("");
@@ -309,9 +316,13 @@ export function SearchPalette() {
     const id = ++reqId.current;
     if (commandsOnly || !query.trim() || query.startsWith("#")) {
       setHits([]);
+      setEvents([]);
       return;
     }
     const t = setTimeout(() => {
+      // Une seule lettre donnerait tout l'agenda.
+      if (filters || query.trim().length < 2) setEvents([]);
+      else api.eventsSearch(query).then((e) => id === reqId.current && setEvents(e)).catch(fail);
       api
         .search(query, filters ?? undefined)
         .then((h) => id === reqId.current && setHits(h))
@@ -390,6 +401,24 @@ export function SearchPalette() {
         },
       }));
     if (filters) return [...titled.map((x) => pageItem(x.p, "Pages")), ...content];
+    const agenda: Item[] = [
+      ...findTasks(tasks, query).map((t) => ({
+        key: `t:${t.id}`,
+        section: "Tâches" as const,
+        label: t.title,
+        icon: <Icon name={t.done ? "check" : "tasks"} size={15} />,
+        hint: t.done ? tl("terminée") : t.due ? dueLabel(t.due) : undefined,
+        run: close(() => useApp.getState().setView({ kind: "tasks", id: t.id })),
+      })),
+      ...events.map((o) => ({
+        key: `e:${o.eventId}`,
+        section: "Événements" as const,
+        label: o.title,
+        icon: <Icon name="calendar" size={15} />,
+        hint: dueLabel(o.start),
+        run: close(() => useApp.getState().setView({ kind: "calendar", event: { id: o.eventId, start: o.start } })),
+      })),
+    ];
     // Saisie libre : créer directement une page, une tâche ou une ligne dans la note du jour.
     const text = query.trim();
     const quick = parseQuickTask(text);
@@ -438,8 +467,8 @@ export function SearchPalette() {
         }),
       },
     ];
-    return [...titled.map((x) => pageItem(x.p, "Pages")), ...actItems(4), ...content, ...create];
-  }, [query, commandsOnly, pages, hits, filters, assigned, openPage, setSearchOpen]);
+    return [...titled.map((x) => pageItem(x.p, "Pages")), ...agenda, ...actItems(4), ...content, ...create];
+  }, [query, commandsOnly, pages, hits, events, tasks, filters, assigned, openPage, setSearchOpen]);
 
   useEffect(() => setSel(0), [q, filters]);
   useEffect(() => {
@@ -454,7 +483,7 @@ export function SearchPalette() {
           <input
             autoFocus
             className="palette-input"
-            placeholder={tl("Rechercher une page, un texte, une action (>) ou une catégorie (#)…")}
+            placeholder={tl("Rechercher une page, une tâche, un événement, une action (>)…")}
             aria-label={tl("Rechercher")}
             value={q}
             onChange={(e) => setQ(e.target.value)}

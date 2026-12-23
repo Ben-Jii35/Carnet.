@@ -23,6 +23,7 @@ export function CategoryChip({ c, onRemove, small }: { c: Category; onRemove?: (
       <span className="cat-name">{c.name}</span>
       {onRemove && (
         <button
+          type="button"
           className="cat-remove"
           aria-label={t("Retirer {0}", c.name)}
           onClick={(e) => {
@@ -55,10 +56,13 @@ export function CategoryChips({ itemType, itemId, max = 3 }: { itemType: ItemTyp
 
 /** Choix des catégories d'un élément : puces + menu pour en ajouter ou en créer. */
 export function CategoryPicker({
-  itemType, itemId, disabled, label = t("Catégorie"), openAt, onOpenAt,
+  itemType, itemId, value, onChange, disabled, label = t("Catégorie"), openAt, onOpenAt,
 }: {
   itemType: ItemType;
-  itemId: string;
+  /** Absent pour un élément pas encore créé : le parent garde le choix (`value`, `onChange`). */
+  itemId?: string;
+  value?: string[];
+  onChange?: (ids: string[]) => void;
   disabled?: boolean;
   label?: string;
   /** Emplacement du menu quand le parent le pilote (ouverture depuis un autre bouton). */
@@ -73,14 +77,15 @@ export function CategoryPicker({
   const [q, setQ] = useState("");
   // Formulaire ouvert dans le panneau : une catégorie à modifier, ou « new ».
   const [form, setForm] = useState<Category | "new" | null>(null);
-  const ids = byType[itemType][itemId] ?? [];
+  const ids = (value ?? (itemId ? byType[itemType][itemId] : null)) || [];
+  const save = async (next: string[]) => (onChange ? onChange(next) : itemId ? setItem(itemType, itemId, next) : undefined);
   const selected = ids.map((id) => categories.find((c) => c.id === id)).filter(Boolean) as Category[];
   const shown = useMemo(() => {
     const n = q.trim().toLowerCase();
     return categories.filter((c) => !n || c.name.toLowerCase().includes(n));
   }, [categories, q]);
   const exact = categories.some((c) => c.name.toLowerCase() === q.trim().toLowerCase());
-  const toggle = (id: string) => setItem(itemType, itemId, ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]);
+  const toggle = (id: string) => save(ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]);
 
   return (
     <div className="cat-picker">
@@ -88,7 +93,7 @@ export function CategoryPicker({
         <CategoryChip key={c.id} c={c} onRemove={disabled ? undefined : () => toggle(c.id)} />
       ))}
       {!disabled && (
-        <button className="ghost-action cat-add" onClick={open}>
+        <button type="button" className="ghost-action cat-add" onClick={open}>
           <Icon name="plus" size={12} /> {selected.length ? "" : label}
         </button>
       )}
@@ -101,7 +106,7 @@ export function CategoryPicker({
               initialName={q.trim()}
               onBack={() => setForm(null)}
               onDone={async (c) => {
-                if (form === "new") await setItem(itemType, itemId, [...ids, c.id]);
+                if (form === "new") await save([...ids, c.id]);
                 setQ("");
                 setForm(null);
               }}
@@ -119,7 +124,7 @@ export function CategoryPicker({
               if (shown.length === 1 && q.trim()) toggle(shown[0].id);
               else if (q.trim() && !exact) {
                 const c = await create(q.trim());
-                if (c) await setItem(itemType, itemId, [...ids, c.id]);
+                if (c) await save([...ids, c.id]);
               }
               setQ("");
             }}
@@ -142,7 +147,7 @@ export function CategoryPicker({
                 className="cat-create"
                 onClick={async () => {
                   const c = await create(q.trim());
-                  if (c) await setItem(itemType, itemId, [...ids, c.id]);
+                  if (c) await save([...ids, c.id]);
                   setQ("");
                 }}
               >

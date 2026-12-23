@@ -432,8 +432,12 @@ fn validate_event(conn: &Connection, e: &EventInput) -> Result<()> {
         }
     }
     if let Some(r) = &e.rrule {
-        if ical::parse_rrule(r).is_none() {
+        let Some(rule) = ical::parse_rrule(r) else {
             return Err(AppError::Invalid("Règle de répétition non prise en charge.".into()));
+        };
+        // Sans cette vérification, la série n'aurait aucune date et l'événement disparaîtrait.
+        if rule.until.zip(ical::parse_floating(&e.start)).is_some_and(|(until, start)| until < start) {
+            return Err(AppError::Invalid("La répétition se termine avant l'événement.".into()));
         }
     }
     writable_calendar(conn, &e.calendar_id)?;
@@ -684,6 +688,84 @@ pub fn range(conn: &Connection, from: &str, to: &str) -> Result<Vec<Occurrence>>
 
 // ---------------------------------------------------------------------------
 // iCalendar
+
+/// Minuscules sans accents, pour comparer du texte saisi.
+fn fold(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for c in s.chars().flat_map(char::to_lowercase) {
+        match c {
+            'à' | 'â' | 'ä' | 'á' | 'ã' | 'å' => out.push('a'),
+            'ç' => out.push('c'),
+            'é' | 'è' | 'ê' | 'ë' => out.push('e'),
+            'î' | 'ï' | 'í' | 'ì' => out.push('i'),
+            'ñ' => out.push('n'),
+            'ô' | 'ö' | 'ó' | 'ò' | 'õ' => out.push('o'),
+            'û' | 'ü' | 'ù' | 'ú' => out.push('u'),
+            'ÿ' | 'ý' => out.push('y'),
+            'œ' => out.push_str("oe"),
+            'æ' => out.push_str("ae"),
+            _ => out.push(c),
+        }
+    }
+    out
+}
+
+/// Événements dont le titre, le lieu ou la description contient tous les mots de `query`.
+/// Une série donne sa prochaine date. D'abord ce qui vient, du plus proche au plus lointain, puis le passé.
+pub fn search(conn: &Connection, query: &str, limit: usize) -> Result<Vec<Occurrence>> {
+    let q = fold(query);
+    let words: Vec<&str> = q.split_whitespace().collect();
+    if words.is_empty() {
+        return Ok(vec![]);
+    }
+    let mut st = conn.prepare(&format!(
+        "SELECT {}, c.color, c.source FROM events e JOIN calendars c ON c.id = e.calendar_id",
+        EVENT_COLS.split(", ").map(|c| format!("e.{c}")).collect::<Vec<_>>().join(", ")
+    ))?;
+    let rows = st
+        .query_map([], |r| Ok((event_row(r)?, r.get::<_, String>(13)?, r.get::<_, String>(14)?)))?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    let today = chrono::Local::now().date_naive().and_hms_opt(0, 0, 0).unwrap_or_default();
+    let mut found = Vec::new();
+    for (e, color, source) in rows {
+        let text = fold(&format!("{}\n{}\n{}", e.title, e.location, e.description));
+        if !words.iter().all(|w| text.contains(w)) {
+            continue;
+        }
+        let Some(first) = ical::parse_floating(&e.start) else { continue };
+        let end = e.end.as_deref().and_then(ical::parse_floating).filter(|x| *x > first).unwrap_or_else(|| default_end(first, e.all_day));
+        let dur = end - first;
+        let rule = e.rrule.as_deref().filter(|_| e.recurrence_id.is_empty()).and_then(ical::parse_rrule);
+        let start = match &rule {
+            Some(r) => {
+                let ex: Vec<NaiveDateTime> = e.exdates.iter().filter_map(|x| ical::parse_floating(x)).collect();
+                let next = ical::occurrences(first, dur, r, &ex, today, today.max(first) + Duration::days(366 * 2)).into_iter().next();
+                // Série finie : sa dernière date.
+                next.or_else(|| ical::occurrences(first, dur, r, &ex, first, today).pop()).unwrap_or(first)
+            }
+            None => first,
+        };
+        found.push((
+            start + dur <= today,
+            (start - today).num_seconds().abs(),
+            Occurrence {
+                event_id: e.id,
+                calendar_id: e.calendar_id,
+                title: e.title,
+                location: e.location,
+                start: ical::format_floating(start, e.all_day),
+                end: ical::format_floating(start + dur, e.all_day),
+                all_day: e.all_day,
+                recurring: rule.is_some(),
+                read_only: source == SOURCE_SUBSCRIPTION,
+                color,
+                page_id: e.page_id,
+            },
+        ));
+    }
+    found.sort_by_key(|(past, gap, _)| (*past, *gap));
+    Ok(found.into_iter().take(limit).map(|(_, _, o)| o).collect())
+}
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]

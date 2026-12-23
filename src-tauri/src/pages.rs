@@ -318,31 +318,6 @@ pub fn purge(conn: &Connection, id: &str) -> Result<()> {
     Ok(())
 }
 
-/// Copie une page (document, dessin, carte mentale) juste à côté de l'originale, avec son contenu.
-pub fn duplicate(conn: &mut Connection, id: &str) -> Result<PageMeta> {
-    let src = get(conn, id)?;
-    if src.is_locked {
-        return Err(AppError::Invalid("Une page verrouillée ne peut pas être dupliquée".into()));
-    }
-    if !matches!(src.kind.as_str(), KIND_DOCUMENT | KIND_DRAWING | KIND_MINDMAP) {
-        return Err(AppError::Invalid("Seules les pages, dessins et cartes mentales peuvent être dupliqués".into()));
-    }
-    let content = get_content(conn, id)?;
-    let title = if src.title.trim().is_empty() { String::new() } else { format!("{} (copie)", src.title) };
-    let copy = create(conn, src.parent_id.as_deref(), &title, &src.kind)?;
-    save_content_raw(conn, &copy.id, &content.data)?;
-    if let Some(icon) = &src.icon {
-        set_icon(conn, &copy.id, Some(icon))?;
-    }
-    let siblings: Vec<String> = list(conn)?
-        .into_iter()
-        .filter(|p| p.parent_id == src.parent_id && p.trashed_at.is_none() && p.id != copy.id)
-        .map(|p| p.id)
-        .collect();
-    let index = siblings.iter().position(|x| x == id).map(|i| i + 1).unwrap_or(siblings.len());
-    move_page(conn, &copy.id, src.parent_id.as_deref(), index)
-}
-
 pub fn get_content(conn: &Connection, id: &str) -> Result<PageContent> {
     let (format, data): (String, Vec<u8>) = conn
         .query_row("SELECT format, data FROM page_content WHERE page_id = ?1", [id], |r| {

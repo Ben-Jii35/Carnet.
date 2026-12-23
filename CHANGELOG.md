@@ -4,6 +4,24 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### Ajouté
+
+- **Glisser n'importe quel fichier dans une page** : un document Word, un texte ou une archive devient une pièce jointe. Coller un fichier copié marche aussi.
+- **`Ctrl K` trouve les tâches et les événements**, sans tenir compte des accents. Une série donne sa prochaine date.
+- **Répétitions sur mesure** pour les tâches et les événements : tous les 3 jours, un mardi et un jeudi sur deux… avec un dernier jour facultatif.
+- **Dupliquer une base de données**, avec ses colonnes, ses vues et ses fiches. « Dupliquer » est aussi dans le clic droit de la barre latérale.
+- Catégories d'un événement dès sa création.
+- « Mettre à la corbeille » dans le menu « … » d'une page.
+
+### Corrigé
+
+- Un fichier lâché à côté d'une page ne s'ouvre plus à la place de Carnet.
+- Une base utilisée comme modèle donnait une page vide.
+- Une page dupliquée ou créée depuis un modèle perdait ses catégories, ses propriétés et sa couverture. Une fiche dupliquée perdait ses colonnes.
+- Ajouter une catégorie à un événement fermait sa fenêtre.
+- `Échap` dans le choix des catégories fermait aussi la fenêtre de l'événement.
+- Calendrier : la première heure affichée en vue Semaine et Jour n'est plus coupée.
+
 ## [1.4.0] — 2026-12-22
 
 _La 1.3.0 n'a pas été publiée : ses nouveautés sont incluses ici._

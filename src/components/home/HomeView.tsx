@@ -17,7 +17,8 @@ import { openTemplatePicker } from "../common/TemplatePicker";
 import { markdownToDoc } from "../editor/markdown";
 import { openWeeklyReview } from "../../stores/review";
 import { ContextMenu } from "../common/ContextMenu";
-import { repeatLabel, taskMenuItems } from "../agenda/TasksView";
+import { repeatLabel } from "../agenda/repeat";
+import { taskMenuItems } from "../agenda/TasksView";
 import { t as tl } from "../../i18n";
 
 const QUICK: { kind: PageKind | "database"; label: string; icon: IconName }[] = [

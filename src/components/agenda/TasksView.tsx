@@ -9,6 +9,8 @@ import { Icon } from "../common/Icon";
 import { useCategories } from "../../stores/categories";
 import { CategoryChips, CategoryIcon, CategoryPicker } from "../categories/CategoryPicker";
 import { addDays, dueLabel, GROUP_LABELS, hasTime, nextMonday, parseQuickTask, rescheduleDue, taskGroup, toDateStr, type TaskGroup } from "./dates";
+import { RepeatField } from "./RepeatField";
+import { repeatLabel } from "./repeat";
 import { ContextMenu, type MenuItem } from "../common/ContextMenu";
 import { t as tl } from "../../i18n";
 
@@ -35,17 +37,6 @@ export function TaskCheck({ task }: { task: Task }) {
     </button>
   );
 }
-
-export const REPEAT_OPTIONS: [string, string][] = [
-  ["", tl("Ne se répète pas")],
-  ["FREQ=DAILY", tl("Chaque jour")],
-  ["FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR", tl("Chaque jour ouvré")],
-  ["FREQ=WEEKLY", tl("Chaque semaine")],
-  ["FREQ=WEEKLY;INTERVAL=2", tl("Toutes les deux semaines")],
-  ["FREQ=MONTHLY", tl("Chaque mois")],
-  ["FREQ=YEARLY", tl("Chaque année")],
-];
-export const repeatLabel = (r: string | null) => REPEAT_OPTIONS.find(([v]) => v === r)?.[1] ?? (r ? tl("Répétition personnalisée") : "");
 
 /** Actions rapides d'une tâche (clic droit) : reporter, prioriser, supprimer. */
 export function taskMenuItems(task: Task): MenuItem[] {
@@ -185,21 +176,16 @@ export function TaskDetail({ task, onClose }: { task: Task; onClose: () => void 
           ))}
         </select>
         <label htmlFor="task-repeat">{tl("Répéter")}</label>
-        <select
+        <RepeatField
+          key={task.id}
           id="task-repeat"
-          className="input"
-          value={task.rrule ?? ""}
+          rule={task.rrule}
+          date={date}
+          timed={!!time}
           disabled={!task.due}
           title={task.due ? undefined : tl("Choisis d'abord une échéance")}
-          onChange={(e) => updateTask(task.id, { rrule: e.target.value || null })}
-        >
-          {REPEAT_OPTIONS.map(([v, l]) => (
-            <option key={v} value={v}>
-              {l}
-            </option>
-          ))}
-          {task.rrule && !REPEAT_OPTIONS.some(([v]) => v === task.rrule) && <option value={task.rrule}>{tl("Personnalisée")}</option>}
-        </select>
+          onChange={(rrule) => updateTask(task.id, { rrule })}
+        />
         <label>{tl("Catégories")}</label>
         <CategoryPicker itemType="task" itemId={task.id} label={tl("Ajouter")} />
         <label htmlFor="task-page">{tl("Page liée")}</label>
@@ -355,6 +341,17 @@ export function TasksView() {
   // Les cases des pages n'ont pas de catégorie : elles sortent de la liste dès qu'on filtre.
   const withBoxes = showAll && !filter;
   const [selected, setSelected] = useState<string | null>(null);
+  // Tâche choisie dans la recherche : on montre sa liste et son détail.
+  const view = useApp((s) => s.view);
+  useEffect(() => {
+    if (view.kind !== "tasks" || !view.id) return;
+    const target = useAgenda.getState().tasks.find((t) => t.id === view.id);
+    if (!target) return;
+    setFilter(null);
+    setTab(target.done ? "done" : "todo");
+    setSelected(target.id);
+    requestAnimationFrame(() => document.querySelector(".task-row.selected")?.scrollIntoView({ block: "nearest" }));
+  }, [view]);
   const [, tick] = useState(0);
   const ref = useRef<HTMLDivElement>(null);
 

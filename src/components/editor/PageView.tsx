@@ -25,6 +25,7 @@ import { PageProps, type PropRequest } from "../categories/PageProps";
 import { Outline } from "../outline/Outline";
 import { Backlinks } from "./Backlinks";
 import { EmojiPicker } from "../common/EmojiPicker";
+import { duplicatePage } from "../../stores/duplicate";
 import { askMove } from "../common/MoveDialog";
 import { journalDateOf, openJournal } from "../../stores/journal";
 import { DayAgenda } from "./DayAgenda";
@@ -398,25 +399,14 @@ export function PageView({ id }: { id: string }) {
       ]
     : [
     ...(!page.isLocked && page.kind !== "database"
+      ? [{ icon: "history" as const, label: tl("Historique des versions…"), onClick: () => setHistoryOpen(true) }]
+      : []),
+    ...(!page.isLocked
       ? [
-          { icon: "history" as const, label: tl("Historique des versions…"), onClick: () => setHistoryOpen(true) },
           { icon: "move" as const, label: tl("Déplacer vers…"), onClick: () => askMove(id) },
           { icon: "link" as const, label: tl("Copier le lien vers la page"), onClick: () => void copyLink() },
           { icon: "graph" as const, label: tl("Voir dans le graphe"), onClick: () => flush(id).then(() => useApp.getState().setView({ kind: "graph", focus: id })) },
-          {
-            icon: "copy" as const,
-            label: tl("Dupliquer"),
-            onClick: () =>
-              flush(id)
-                .then(() => api.pageDuplicate(id))
-                .then((p) => {
-                  upsertPage(p);
-                  useApp.getState().refreshPages();
-                  openPage(p.id);
-                  toast(tl("Page dupliquée"));
-                })
-                .catch(fail),
-          },
+          { icon: "copy" as const, label: tl("Dupliquer"), onClick: () => void duplicatePage(id) },
         ]
       : []),
     ...(page.kind === "document"
@@ -477,6 +467,7 @@ export function PageView({ id }: { id: string }) {
       : [{ icon: "image" as const, label: page.coverFile ? tl("Changer la couverture…") : tl("Ajouter une couverture…"), onClick: pickCover }]),
     ...propItems,
   ];
+  items.push({ icon: "trash", label: tl("Mettre à la corbeille"), danger: true, onClick: () => void useApp.getState().trashPage(id) });
 
   const crumbs = ancestors(pages, id);
   const journalDay = crumbs.length && crumbs[crumbs.length - 1].title === "Journal" && page.kind === "document" ? journalDateOf(page.title) : null;
