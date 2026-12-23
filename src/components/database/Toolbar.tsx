@@ -73,8 +73,8 @@ function FilterRow({ db, f, onChange, onRemove }: { db: Database; f: Filter; onC
 }
 
 export function Toolbar({
-  db, view, onConfig, onNewRow, query, onQuery,
-}: { db: Database; view: DbView; onConfig: (c: ViewConfig) => void; onNewRow: () => void; query: string; onQuery: (q: string) => void }) {
+  db, view, onConfig, onNewRow, query, onQuery, embedded,
+}: { db: Database; view: DbView; onConfig: (c: ViewConfig) => void; onNewRow: () => void; query: string; onQuery: (q: string) => void; embedded?: boolean }) {
   const cfg = view.config;
   const filters = cfg.filters ?? [];
   const sorts = cfg.sorts ?? [];
@@ -120,7 +120,7 @@ export function Toolbar({
       <input
         className="db-search"
         type="search"
-        placeholder={withShortcut(tl("Rechercher…"), "find")}
+        placeholder={embedded ? tl("Rechercher…") : withShortcut(tl("Rechercher…"), "find")}
         aria-label={tl("Rechercher dans la base")}
         value={query}
         onChange={(e) => onQuery(e.target.value)}

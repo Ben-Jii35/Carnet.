@@ -28,6 +28,7 @@ fn event(cal: &str, title: &str, start: &str, end: Option<&str>, all_day: bool, 
         all_day,
         rrule: rrule.map(String::from),
         page_id: None,
+        reminder: None,
     }
 }
 

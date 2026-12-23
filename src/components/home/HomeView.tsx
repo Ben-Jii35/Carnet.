@@ -424,7 +424,7 @@ function Capture() {
         const allDay = !due.includes("T");
         const start = parseLocal(due);
         const end = allDay ? toDateStr(addDays(start, 1)) : toDateTimeStr(new Date(start.getTime() + 3600_000));
-        await api.eventCreate({ calendarId: calendar.id, title: parsed.title, description: "", location: "", start: due, end, allDay, rrule: parsed.rrule ?? null, pageId: null });
+        await api.eventCreate({ calendarId: calendar.id, title: parsed.title, description: "", location: "", start: due, end, allDay, rrule: parsed.rrule ?? null, pageId: null, reminder: null });
         bumpEvents();
         ok = true;
         toast(tl("Événement ajouté · {0}", dueLabel(due)));

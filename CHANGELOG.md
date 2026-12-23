@@ -4,12 +4,18 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+### À savoir avant de mettre à jour
+
+- Une page qui affiche une base de données ne doit pas être rouverte dans une ancienne version de Carnet.
+
 ### Ajouté
 
 - **Glisser n'importe quel fichier dans une page** : un document Word, un texte ou une archive devient une pièce jointe. Coller un fichier copié marche aussi.
 - **`Ctrl K` trouve les tâches et les événements**, sans tenir compte des accents. Une série donne sa prochaine date.
 - **Répétitions sur mesure** pour les tâches et les événements : tous les 3 jours, un mardi et un jeudi sur deux… avec un dernier jour facultatif.
 - **Dupliquer une base de données**, avec ses colonnes, ses vues et ses fiches. « Dupliquer » est aussi dans le clic droit de la barre latérale.
+- **Une base de données dans une page** : tape « / » puis « Base de données ». La page garde la vue choisie, et les exports Markdown et HTML y mettent un tableau.
+- **Un rappel pour chaque événement** : 10 minutes, une heure ou la veille, ou aucun. Les journées entières préviennent aussi, le matin. Les alarmes des fichiers `.ics` sont lues et écrites.
 - Catégories d'un événement dès sa création.
 - « Mettre à la corbeille » dans le menu « … » d'une page.
 - **Colonnes du Kanban** : le « … » d'une colonne, ou un clic droit, change sa couleur et son nom, la déplace ou la supprime. Ses fiches sont gardées, et la suppression s'annule. Le « + » au bout du tableau ajoute une colonne.
@@ -19,6 +25,8 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ### Corrigé
 
+- Cliquer à côté de la fenêtre d'un événement ne perd plus ce qui était saisi.
+- Un événement ajouté juste avant son rappel ne prévenait pas toujours.
 - Un fichier lâché à côté d'une page ne s'ouvre plus à la place de Carnet.
 - Une base utilisée comme modèle donnait une page vide.
 - Une page dupliquée ou créée depuis un modèle perdait ses catégories, ses propriétés et sa couverture. Une fiche dupliquée perdait ses colonnes.

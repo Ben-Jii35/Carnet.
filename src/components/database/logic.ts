@@ -366,17 +366,20 @@ const csvCell = (s: string) => (/[;"\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"
  * CSV d'une vue (lignes filtrées et triées, colonnes visibles), lisible par Excel et LibreOffice en français :
  * séparateur « ; », virgule décimale, dates ISO, BOM UTF-8 pour les accents.
  */
+/** Valeur d'une cellule en texte, pour un fichier. */
+export function cellText(db: Database, row: Row, prop: Property, titles?: Map<string, string>): string {
+  const v = scalar(db, row, prop, titles);
+  if (v === null) return "";
+  if (typeof v === "number") return String(v).replace(".", ",");
+  if (typeof v === "boolean") return v ? t("Oui") : t("Non");
+  return String(v);
+}
+
 export function toCsv(db: Database, rows: Row[], props: Property[], titles?: Map<string, string>): string {
   const head = [t("Nom"), ...props.map((p) => p.name)];
   const lines = rows.map((row) => [
     displayTitle(row.page),
-    ...props.map((p) => {
-      const v = scalar(db, row, p, titles);
-      if (v === null) return "";
-      if (typeof v === "number") return String(v).replace(".", ",");
-      if (typeof v === "boolean") return v ? t("Oui") : t("Non");
-      return String(v);
-    }),
+    ...props.map((p) => cellText(db, row, p, titles)),
   ]);
   return "\uFEFF" + [head, ...lines].map((l) => l.map(csvCell).join(";")).join("\r\n") + "\r\n";
 }

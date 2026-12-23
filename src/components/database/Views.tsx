@@ -11,7 +11,7 @@ import { askText } from "../common/prompt";
 import { Cell } from "./Cells";
 import { ChoiceEditor } from "./Choices";
 import { groupRows, moveKey, newChoice, orderGroups, scalar, TITLE, TYPE_LABELS, withChoice, type Group } from "./logic";
-import { isTyping } from "./history";
+import { isOtherBlock, isTyping } from "./history";
 import { PropertyMenu } from "./PropertyMenu";
 import { SelectionBar } from "./SelectionBar";
 import { toggleRow } from "./selection";
@@ -418,7 +418,7 @@ export function TableView(props: ViewProps) {
   };
   const keys = useRef<(e: KeyboardEvent) => void>(() => {});
   keys.current = (e) => {
-    if (!selected.length || e.defaultPrevented || isTyping(e.target) || document.querySelector(".modal, .popover, .menu")) return;
+    if (!selected.length || e.defaultPrevented || isTyping(e.target) || isOtherBlock(e.target, table.current) || document.querySelector(".modal, .popover, .menu")) return;
     if (e.key === "Escape") clear();
     else if (e.key === "Delete") trash();
   };

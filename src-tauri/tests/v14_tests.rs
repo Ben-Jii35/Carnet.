@@ -46,6 +46,12 @@ fn a_copied_database_is_complete_and_independent() {
     let a = databases::add_row(&mut v.conn, &id, "Loyer", &HashMap::from([(price.clone(), json!(700))])).unwrap().page.id;
     databases::add_row(&mut v.conn, &id, "Charges", &HashMap::from([(link.clone(), json!([a]))])).unwrap();
 
+    // Une fiche qui affiche sa propre base, sur la vue « Large ».
+    let view = databases::get(&v.conn, &id).unwrap().views.iter().find(|x| x.name == "Large").unwrap().id.clone();
+    let shown = |page: &str, view: &str| json!({ "type": "doc", "content": [{ "type": "databaseBlock", "attrs": { "pageId": page, "viewId": view, "label": "Dépenses" } }] });
+    pages::save_content(&mut v.conn, &a, &shown(&id, &view)).unwrap();
+    assert_eq!(pages::backlinks(&v.conn, &id).unwrap().iter().map(|p| p.id.as_str()).collect::<Vec<_>>(), [a.as_str()]);
+
     let copy = copy::duplicate(&mut v.conn, &id).unwrap();
     let new = databases::get(&v.conn, &copy.id).unwrap();
     assert_eq!(copy.title, "Dépenses (copie)");
@@ -58,6 +64,7 @@ fn a_copied_database_is_complete_and_independent() {
     assert_eq!(new_link.options["databaseId"], json!(copy.id));
     assert_eq!(new.rows[1].values[&new_link.id], json!([new.rows[0].page.id]));
     let wide = new.views.iter().find(|x| x.name == "Large").unwrap();
+    assert_eq!(pages::get_content(&v.conn, &new.rows[0].page.id).unwrap().data, shown(&copy.id, &wide.id));
     assert_eq!(wide.config, json!({ "widths": { &new_price.id: 240 }, "sorts": [{ "propertyId": new_price.id }] }));
     assert_eq!(search::search(&v.conn, "700", 10).unwrap().len(), 2);
 
@@ -137,4 +144,26 @@ fn page_property_choices_reach_databases() {
     // Une nouvelle base part des mêmes choix.
     let other = databases::create(&mut c, None, "Autre").unwrap().page.id;
     assert_eq!(names(&c, &other), ["À prévoir", "En attente", "Annulé"]);
+}
+
+#[test]
+fn a_reminder_follows_its_event() {
+    let (_d, mut v) = new_vault();
+    let cal = agenda::calendar_create(&v.conn, "Perso").unwrap().id;
+    let mut input = event(&cal, "Anniversaire", "2027-05-04".into(), None);
+    input.reminder = Some(900); // la veille à 9 h
+    let e = agenda::event_create(&v.conn, &input).unwrap();
+    assert_eq!(agenda::range(&v.conn, "2027-05-01", "2027-06-01").unwrap()[0].reminder, Some(900));
+
+    let ics = agenda::export_ics(&v.conn, &[], false).unwrap();
+    assert!(ics.contains("TRIGGER:-PT900M"));
+    let back = agenda::import_ics(&mut v.conn, &ics, "Copie").unwrap().calendar_id.unwrap();
+    let copy = agenda::range(&v.conn, "2027-05-01", "2027-06-01").unwrap().into_iter().find(|o| o.calendar_id == back).unwrap();
+    assert_eq!(copy.reminder, Some(900));
+
+    input.reminder = Some(-1);
+    agenda::event_update(&v.conn, &e.id, &input).unwrap();
+    assert!(!agenda::export_ics(&v.conn, &[cal], false).unwrap().contains("VALARM"));
+    // « Annuler » rend aussi l'ancien rappel.
+    assert_eq!(agenda::event_restore(&mut v.conn, &e, &[]).unwrap().reminder, Some(900));
 }

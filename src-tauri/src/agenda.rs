@@ -363,6 +363,9 @@ pub struct Event {
     pub rrule: Option<String>,
     pub exdates: Vec<String>,
     pub page_id: Option<String>,
+    /// Minutes avant le début ; voir la migration 013.
+    #[serde(default)]
+    pub reminder: Option<i64>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -383,10 +386,15 @@ pub struct EventInput {
     pub rrule: Option<String>,
     #[serde(default)]
     pub page_id: Option<String>,
+    #[serde(default)]
+    pub reminder: Option<i64>,
 }
 
+/// Rappel coupé pour cet événement.
+const NO_REMINDER: i64 = -1;
+
 const EVENT_COLS: &str =
-    "id, calendar_id, uid, recurrence_id, title, description, location, start, end, all_day, rrule, exdates, page_id";
+    "id, calendar_id, uid, recurrence_id, title, description, location, start, end, all_day, rrule, exdates, page_id, reminder";
 
 fn event_row(r: &Row) -> rusqlite::Result<Event> {
     let ex: String = r.get(11)?;
@@ -404,6 +412,7 @@ fn event_row(r: &Row) -> rusqlite::Result<Event> {
         rrule: r.get(10)?,
         exdates: serde_json::from_str(&ex).unwrap_or_default(),
         page_id: r.get(12)?,
+        reminder: r.get(13)?,
     })
 }
 
@@ -464,8 +473,8 @@ pub fn event_create(conn: &Connection, e: &EventInput) -> Result<Event> {
     let id = new_id();
     let now = now_ms();
     conn.execute(
-        "INSERT INTO events (id, calendar_id, uid, recurrence_id, title, description, location, start, end, all_day, rrule, exdates, page_id, created_at, updated_at)
-         VALUES (?1, ?2, ?3, '', ?4, ?5, ?6, ?7, ?8, ?9, ?10, '[]', ?11, ?12, ?12)",
+        "INSERT INTO events (id, calendar_id, uid, recurrence_id, title, description, location, start, end, all_day, rrule, exdates, page_id, created_at, updated_at, reminder)
+         VALUES (?1, ?2, ?3, '', ?4, ?5, ?6, ?7, ?8, ?9, ?10, '[]', ?11, ?12, ?12, ?13)",
         params![
             id,
             e.calendar_id,
@@ -478,7 +487,8 @@ pub fn event_create(conn: &Connection, e: &EventInput) -> Result<Event> {
             e.all_day as i64,
             e.rrule,
             e.page_id,
-            now
+            now,
+            e.reminder
         ],
     )?;
     event_get(conn, &id)
@@ -503,7 +513,7 @@ pub fn event_update(conn: &Connection, id: &str, e: &EventInput) -> Result<Event
     };
     conn.execute(
         "UPDATE events SET calendar_id = ?2, title = ?3, description = ?4, location = ?5, start = ?6, end = ?7,
-         all_day = ?8, rrule = ?9, page_id = ?10, exdates = ?11, updated_at = ?12
+         all_day = ?8, rrule = ?9, page_id = ?10, exdates = ?11, updated_at = ?12, reminder = ?13
          WHERE id = ?1",
         params![
             id,
@@ -517,7 +527,8 @@ pub fn event_update(conn: &Connection, id: &str, e: &EventInput) -> Result<Event
             e.rrule,
             e.page_id,
             serde_json::to_string(&exdates)?,
-            now_ms()
+            now_ms(),
+            e.reminder
         ],
     )?;
     event_get(conn, id)
@@ -546,16 +557,18 @@ pub fn event_restore(conn: &mut Connection, e: &Event, categories: &[String]) ->
             all_day: e.all_day,
             rrule: e.rrule.clone(),
             page_id: e.page_id.clone(),
+            reminder: e.reminder,
         },
     )?;
     let tx = conn.transaction()?;
     tx.execute(
-        "INSERT INTO events (id, calendar_id, uid, recurrence_id, title, description, location, start, end, all_day, rrule, exdates, page_id, created_at, updated_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, (SELECT id FROM pages WHERE id = ?13), ?14, ?14)
+        "INSERT INTO events (id, calendar_id, uid, recurrence_id, title, description, location, start, end, all_day, rrule, exdates, page_id, created_at, updated_at, reminder)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, (SELECT id FROM pages WHERE id = ?13), ?14, ?14, ?15)
          ON CONFLICT(id) DO UPDATE SET
            calendar_id = excluded.calendar_id, title = excluded.title, description = excluded.description,
            location = excluded.location, start = excluded.start, end = excluded.end, all_day = excluded.all_day,
-           rrule = excluded.rrule, exdates = excluded.exdates, page_id = excluded.page_id, updated_at = excluded.updated_at",
+           rrule = excluded.rrule, exdates = excluded.exdates, page_id = excluded.page_id, updated_at = excluded.updated_at,
+           reminder = excluded.reminder",
         params![
             e.id,
             e.calendar_id,
@@ -570,7 +583,8 @@ pub fn event_restore(conn: &mut Connection, e: &Event, categories: &[String]) ->
             e.rrule,
             serde_json::to_string(&e.exdates)?,
             e.page_id,
-            now_ms()
+            now_ms(),
+            e.reminder
         ],
     )?;
     crate::categories::set_item_in(&tx, crate::categories::ItemType::Event, &e.id, categories)?;
@@ -622,6 +636,7 @@ pub struct Occurrence {
     pub read_only: bool,
     pub color: String,
     pub page_id: Option<String>,
+    pub reminder: Option<i64>,
 }
 
 fn default_end(start: NaiveDateTime, all_day: bool) -> NaiveDateTime {
@@ -638,7 +653,7 @@ pub fn range(conn: &Connection, from: &str, to: &str) -> Result<Vec<Occurrence>>
         EVENT_COLS.split(", ").map(|c| format!("e.{c}")).collect::<Vec<_>>().join(", ")
     ))?;
     let rows = st
-        .query_map([], |r| Ok((event_row(r)?, r.get::<_, String>(13)?, r.get::<_, String>(14)?)))?
+        .query_map([], |r| Ok((event_row(r)?, r.get::<_, String>(14)?, r.get::<_, String>(15)?)))?
         .collect::<rusqlite::Result<Vec<_>>>()?;
 
     // Occurrences modifiées d'une série : elles remplacent la date d'origine.
@@ -679,6 +694,7 @@ pub fn range(conn: &Connection, from: &str, to: &str) -> Result<Vec<Occurrence>>
                 read_only: source == SOURCE_SUBSCRIPTION,
                 color: color.clone(),
                 page_id: e.page_id.clone(),
+                reminder: e.reminder,
             });
         }
     }
@@ -723,7 +739,7 @@ pub fn search(conn: &Connection, query: &str, limit: usize) -> Result<Vec<Occurr
         EVENT_COLS.split(", ").map(|c| format!("e.{c}")).collect::<Vec<_>>().join(", ")
     ))?;
     let rows = st
-        .query_map([], |r| Ok((event_row(r)?, r.get::<_, String>(13)?, r.get::<_, String>(14)?)))?
+        .query_map([], |r| Ok((event_row(r)?, r.get::<_, String>(14)?, r.get::<_, String>(15)?)))?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     let today = chrono::Local::now().date_naive().and_hms_opt(0, 0, 0).unwrap_or_default();
     let mut found = Vec::new();
@@ -760,6 +776,7 @@ pub fn search(conn: &Connection, query: &str, limit: usize) -> Result<Vec<Occurr
                 read_only: source == SOURCE_SUBSCRIPTION,
                 color,
                 page_id: e.page_id,
+                reminder: e.reminder,
             },
         ));
     }
@@ -778,8 +795,8 @@ pub struct ImportReport {
 fn insert_ics_events(conn: &Connection, calendar_id: &str, events: &[IcsEvent]) -> Result<usize> {
     let now = now_ms();
     let mut st = conn.prepare(
-        "INSERT OR REPLACE INTO events (id, calendar_id, uid, recurrence_id, title, description, location, start, end, all_day, rrule, exdates, page_id, created_at, updated_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, NULL, ?13, ?13)",
+        "INSERT OR REPLACE INTO events (id, calendar_id, uid, recurrence_id, title, description, location, start, end, all_day, rrule, exdates, page_id, created_at, updated_at, reminder)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, NULL, ?13, ?13, ?14)",
     )?;
     let mut n = 0;
     for e in events {
@@ -799,7 +816,8 @@ fn insert_ics_events(conn: &Connection, calendar_id: &str, events: &[IcsEvent]) 
             e.all_day as i64,
             rrule,
             serde_json::to_string(&e.exdates)?,
-            now
+            now,
+            e.reminder
         ])?;
         // INSERT OR REPLACE peut remplacer un doublon : on vise la ligne réellement gardée.
         let kept: String = conn.query_row(
@@ -940,6 +958,7 @@ pub fn export_ics(conn: &Connection, calendar_ids: &[String], include_tasks: boo
                 all_day: e.all_day,
                 rrule: e.rrule,
                 exdates: e.exdates,
+                reminder: e.reminder.filter(|m| *m != NO_REMINDER),
             });
         }
     }

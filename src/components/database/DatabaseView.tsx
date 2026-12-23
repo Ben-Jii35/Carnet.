@@ -1,5 +1,5 @@
 import { save } from "@tauri-apps/plugin-dialog";
-import { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../../api";
 import type { Database, DbView, Property, PropertyType, Row, ViewConfig, ViewType } from "../../api/types";
 import { useApp } from "../../stores/app";
@@ -9,6 +9,7 @@ import { ContextMenu, type MenuItem } from "../common/ContextMenu";
 import type { IconName } from "../common/Icon";
 import { askText } from "../common/prompt";
 import { flushAll } from "../editor/autosave";
+import { databaseChanged, onDatabaseChange } from "./embedded";
 import { historyOf, isTyping, type Change } from "./history";
 import { renameRefs } from "./formula";
 import { applyView, findProperty, groupable, searchIndex, searchRows, toCsv, TYPE_LABELS } from "./logic";
@@ -28,19 +29,31 @@ const VIEW_LABELS: Record<ViewType, string> = {
 
 const VIEW_ICONS: Record<ViewType, IconName> = { table: "table", board: "board", list: "list", gallery: "gallery", calendar: "calendar" };
 
+/** Base affichée dans une autre page : la vue choisie est gardée par le bloc. */
+export interface Embedded {
+  viewId: string | null;
+  onView: (id: string) => void;
+}
+
 /** Contenu d'une page « base de données » : onglets de vues, barre d'outils, vue active. */
-export function DatabaseView({ pageId }: { pageId: string }) {
+export function DatabaseView({ pageId, embedded }: { pageId: string; embedded?: Embedded }) {
   const { pages, upsertPage, refreshPages, fail } = useApp();
   const [db, setDb] = useState<Database | null>(null);
-  const [activeId, setActiveId] = useState<string | null>(() => localStorage.getItem(`carnet.view.${pageId}`));
+  const [activeId, setActiveId] = useState<string | null>(() => (embedded ? embedded.viewId : localStorage.getItem(`carnet.view.${pageId}`)));
+  const root = useRef<HTMLDivElement>(null);
   const [viewMenu, setViewMenu] = useState<{ x: number; y: number; view?: DbView } | null>(null);
   const [query, setQuery] = useState("");
   const [newProperty, setNewProperty] = useState<string | null>(null);
 
   const reload = useCallback(() => api.dbGet(pageId).then(setDb).catch(fail), [pageId, fail]);
   useEffect(() => void reload(), [reload]);
+  useEffect(() => onDatabaseChange(pageId, reload), [pageId, reload]);
+  // Annuler dans la page peut changer la vue gardée par le bloc.
+  const kept = embedded?.viewId;
+  useEffect(() => void (kept !== undefined && setActiveId(kept)), [kept]);
 
   const history = historyOf(pageId);
+  const inPage = !!embedded;
   /** Annule ou rétablit, puis relit tout : le changement peut toucher lignes, propriétés ou vues. */
   const step = useCallback(
     async (action: () => Promise<boolean>) => {
@@ -51,8 +64,9 @@ export function DatabaseView({ pageId }: { pageId: string }) {
       }
       await refreshPages().catch(fail);
       await reload();
+      databaseChanged(pageId, reload);
     },
-    [fail, refreshPages, reload],
+    [fail, refreshPages, reload, pageId],
   );
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -60,12 +74,14 @@ export function DatabaseView({ pageId }: { pageId: string }) {
       if (!(e.ctrlKey || e.metaKey) || e.altKey || (k !== "z" && k !== "y") || e.defaultPrevented) return;
       // Dans un champ, Ctrl Z annule la frappe. Une fenêtre ouverte passe avant la base.
       if (isTyping(e.target) || document.querySelector(".modal")) return;
+      // Dans une page, seule la base où se trouve le clavier répond.
+      if (inPage && !root.current?.closest(".db-block")?.contains(e.target as Node)) return;
       e.preventDefault();
       void step(k === "y" || e.shiftKey ? history.redo : history.undo);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [history, step]);
+  }, [history, step, inPage]);
 
   // Les titres des lignes suivent les renommages faits ailleurs (page ouverte, barre latérale).
   const titles = useMemo(() => new Map(pages.map((p) => [p.id, displayTitle(p)])), [pages]);
@@ -94,7 +110,8 @@ export function DatabaseView({ pageId }: { pageId: string }) {
   if (!liveDb || !view) return <div className="editor loading" />;
   const setActive = (id: string) => {
     setActiveId(id);
-    localStorage.setItem(`carnet.view.${pageId}`, id);
+    if (embedded) embedded.onView(id);
+    else localStorage.setItem(`carnet.view.${pageId}`, id);
   };
 
   const update = (f: (d: Database) => Database) => setDb((d) => d && f(d));
@@ -103,6 +120,7 @@ export function DatabaseView({ pageId }: { pageId: string }) {
     try {
       await action;
       history.record(change);
+      databaseChanged(pageId, reload);
       return true;
     } catch (e) {
       fail(e);
@@ -203,6 +221,7 @@ export function DatabaseView({ pageId }: { pageId: string }) {
       history.record({ undo: () => api.pageTrash(id), redo: () => api.pageRestore(id) });
       const title = await askText({ title: tl("Nouvelle ligne"), label: tl("Nom"), confirmLabel: tl("Créer") });
       if (title?.trim()) upsertPage(await api.pageRename(id, title.trim()));
+      databaseChanged(pageId, reload);
     } catch (e) {
       fail(e);
     }
@@ -215,6 +234,7 @@ export function DatabaseView({ pageId }: { pageId: string }) {
       history.record({ undo: () => api.pageTrash(id), redo: () => api.pageRestore(id) });
       await refreshPages();
       await reload();
+      databaseChanged(pageId, reload);
     } catch (e) {
       fail(e);
     }
@@ -250,6 +270,7 @@ export function DatabaseView({ pageId }: { pageId: string }) {
         setNewProperty(p.id);
         update((d) => ({ ...d, properties: [...d.properties, p] }));
         history.record({ undo: () => api.dbDeleteProperty(p.id), redo: () => api.dbRestoreProperty(p, {}) });
+        databaseChanged(pageId, reload);
       } catch (e) {
         fail(e);
       }
@@ -267,6 +288,7 @@ export function DatabaseView({ pageId }: { pageId: string }) {
       update((d) => ({ ...d, views: [...d.views, v] }));
       history.record({ undo: () => api.dbDeleteView(v.id), redo: () => api.dbRestoreView(v) });
       setActive(v.id);
+      databaseChanged(pageId, reload);
     } catch (e) {
       fail(e);
     }
@@ -320,7 +342,7 @@ export function DatabaseView({ pageId }: { pageId: string }) {
   const View = { table: TableView, board: BoardView, list: ListView, gallery: GalleryView, calendar: CalendarView }[view.type];
 
   return (
-    <div className="database">
+    <div className="database" ref={root}>
       <div className="view-tabs">
         {liveDb.views.map((v) => (
           <button
@@ -347,7 +369,7 @@ export function DatabaseView({ pageId }: { pageId: string }) {
           +
         </button>
       </div>
-      <Toolbar db={liveDb} view={view} onConfig={saveConfig} onNewRow={() => addRow()} query={query} onQuery={setQuery} />
+      <Toolbar db={liveDb} view={view} onConfig={saveConfig} onNewRow={() => addRow()} query={query} onQuery={setQuery} embedded={inPage} />
       <View key={view.id} {...props} />
       {searching && props.rows.length === 0 && (
         <p className="muted small db-empty">

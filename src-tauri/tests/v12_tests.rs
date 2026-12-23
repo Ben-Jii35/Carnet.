@@ -38,6 +38,7 @@ fn deleted_series_comes_back_identical() {
         all_day: false,
         rrule: Some("FREQ=WEEKLY".into()),
         page_id: None,
+        reminder: None,
     };
     let e = agenda::event_create(&v.conn, &input).unwrap();
     let e = agenda::event_skip_occurrence(&v.conn, &e.id, "2026-12-08T18:00:00").unwrap();

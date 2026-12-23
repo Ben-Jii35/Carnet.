@@ -63,7 +63,8 @@ async function svgToPng(svg: string): Promise<Blob> {
     URL.revokeObjectURL(url);
   }
 }
-import { docToMarkdown } from "./markdown";
+import { docToHtml, docToMarkdown } from "./markdown";
+import { withDatabases } from "../database/embedded";
 import { SaveIndicator } from "./SaveIndicator";
 import { FocusCount } from "../outline/FocusCount";
 import { isFullWidth, useFullWidth } from "../../stores/fullWidth";
@@ -160,7 +161,7 @@ export function PageView({ id }: { id: string }) {
 
   const openFind = (mode: "find" | "replace") => {
     const dbSearch = document.querySelector<HTMLInputElement>(".db-search");
-    if (dbSearch && mode === "find") {
+    if (page?.kind === "database" && dbSearch && mode === "find") {
       // Base de données : « Rechercher dans la page » va dans la recherche rapide de la vue.
       dbSearch.focus();
       dbSearch.select();
@@ -251,7 +252,7 @@ export function PageView({ id }: { id: string }) {
     });
     if (!dest) return;
     try {
-      const md = `# ${displayTitle(page)}\n\n${docToMarkdown(doc)}\n`;
+      const md = `# ${displayTitle(page)}\n\n${docToMarkdown(await withDatabases(doc))}\n`;
       const n = await api.markdownExport(md, dest);
       toast(n ? tl("Exporté avec {0} image(s) dans assets/", n) : tl("Page exportée en Markdown"));
     } catch (e) {
@@ -269,7 +270,7 @@ export function PageView({ id }: { id: string }) {
     });
     if (!dest) return;
     try {
-      await api.exportWrite(dest, buildHtml(displayTitle(page), await inlineImages(ed.getHTML())));
+      await api.exportWrite(dest, buildHtml(displayTitle(page), await inlineImages(docToHtml(await withDatabases(ed.getJSON())))));
       toast(tl("Page exportée en HTML : elle s'ouvre dans n'importe quel navigateur"));
     } catch (e) {
       fail(e);
@@ -280,7 +281,7 @@ export function PageView({ id }: { id: string }) {
     const ed = editor && !editor.isDestroyed ? editor : editorRef.current;
     const doc = ed && !ed.isDestroyed ? ed.getJSON() : content?.data;
     try {
-      await navigator.clipboard.writeText(`# ${displayTitle(page)}\n\n${docToMarkdown(doc)}\n`);
+      await navigator.clipboard.writeText(`# ${displayTitle(page)}\n\n${docToMarkdown(await withDatabases(doc))}\n`);
       toast(tl("Page copiée en Markdown"));
     } catch (e) {
       fail(e);
