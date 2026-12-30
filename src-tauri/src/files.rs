@@ -111,12 +111,39 @@ pub fn import_bytes(vault: &Vault, original_name: &str, bytes: &[u8]) -> Result<
         orphaned_at: Some(now_ms()),
     };
     write_atomic(&file_path(&vault.files_dir(), &info), bytes)?;
+    let text = crate::doc_text::is_readable(&info.ext).then(|| crate::doc_text::extract(&info.ext, bytes));
     vault.conn.execute(
         "INSERT INTO files (id, category, ext, mime, size, original_name, created_at, orphaned_at)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7)",
         params![info.id, info.category, info.ext, info.mime, info.size, info.original_name, now_ms()],
     )?;
+    if let Some(text) = text {
+        vault.conn.execute("INSERT OR REPLACE INTO file_text (file_id, text) VALUES (?1, ?2)", params![info.id, text])?;
+    }
     Ok(info)
+}
+
+/// Un document ajouté avant que Carnet ne sache lire son texte, s'il en reste.
+pub fn next_unread(conn: &Connection) -> Result<Option<String>> {
+    let mut stmt = conn.prepare("SELECT id, ext FROM files WHERE category <> 'images' AND id NOT IN (SELECT file_id FROM file_text)")?;
+    let rows = stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?;
+    for r in rows {
+        let (id, ext) = r?;
+        if crate::doc_text::is_readable(&ext) {
+            return Ok(Some(id));
+        }
+    }
+    Ok(None)
+}
+
+/// Lit le texte d'un document et le rend cherchable dans ses pages. Illisible ou absent, il est noté vide.
+pub fn read_text(vault: &Vault, id: &str) -> Result<()> {
+    let Some(f) = get(&vault.conn, id)? else { return Ok(()) };
+    let text = fs::read(file_path(&vault.files_dir(), &f)).map(|b| crate::doc_text::extract(&f.ext, &b)).unwrap_or_default();
+    vault.conn.execute("INSERT OR REPLACE INTO file_text (file_id, text) VALUES (?1, ?2)", params![id, text])?;
+    let mut stmt = vault.conn.prepare("SELECT page_id FROM file_refs WHERE file_id = ?1")?;
+    let pages = stmt.query_map([id], |r| r.get::<_, String>(0))?.collect::<rusqlite::Result<Vec<_>>>()?;
+    pages.iter().try_for_each(|p| crate::search::index_files(&vault.conn, p))
 }
 
 pub fn import_path(vault: &Vault, src: &Path) -> Result<FileInfo> {
@@ -149,9 +176,12 @@ pub fn ref_count(conn: &Connection, file_id: &str) -> Result<i64> {
 /// part sont marqués orphelins ; ceux qui le redeviennent sont « ressuscités ».
 /// Les identifiants inconnus (références cassées) sont ignorés.
 pub fn set_page_refs(conn: &Connection, page_id: &str, file_ids: &BTreeSet<String>) -> Result<()> {
+    // Une fiche garde aussi les fichiers de ses colonnes, même quand sa page est verrouillée.
+    let mut file_ids = file_ids.clone();
+    file_ids.extend(crate::databases::value_files(conn, page_id)?);
     let old = refs_of_page(conn, page_id)?;
     conn.execute("DELETE FROM file_refs WHERE page_id = ?1", [page_id])?;
-    for f in file_ids {
+    for f in &file_ids {
         let n = conn.execute(
             "INSERT OR IGNORE INTO file_refs (page_id, file_id) SELECT ?1, id FROM files WHERE id = ?2",
             params![page_id, f],
@@ -161,7 +191,8 @@ pub fn set_page_refs(conn: &Connection, page_id: &str, file_ids: &BTreeSet<Strin
         }
     }
     let removed: Vec<String> = old.into_iter().filter(|f| !file_ids.contains(f)).collect();
-    mark_orphans(conn, &removed)
+    mark_orphans(conn, &removed)?;
+    crate::search::index_files(conn, page_id)
 }
 
 /// Marque orphelins les fichiers de la liste qui n'ont plus aucune référence.

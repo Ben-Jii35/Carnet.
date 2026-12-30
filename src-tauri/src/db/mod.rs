@@ -23,6 +23,8 @@ const MIGRATIONS: &[&str] = &[
     include_str!("migrations/011_fts_props.sql"),
     include_str!("migrations/012_version_files.sql"),
     include_str!("migrations/013_event_reminder.sql"),
+    include_str!("migrations/014_locked_task_notes.sql"),
+    include_str!("migrations/015_files_text_ai_chats.sql"),
 ];
 
 /// Version de schéma attendue par cette version de l'application.

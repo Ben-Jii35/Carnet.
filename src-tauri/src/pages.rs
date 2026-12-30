@@ -11,11 +11,14 @@ use std::collections::BTreeSet;
 pub const FORMAT_TIPTAP: &str = "tiptap-json";
 pub const FORMAT_EXCALIDRAW: &str = "excalidraw-json";
 pub const FORMAT_MINDMAP: &str = "mindmap-json";
+pub const FORMAT_CODE: &str = "code-json";
 
 /// Types de pages et leur format de contenu.
 pub const KIND_DOCUMENT: &str = "document";
 pub const KIND_DRAWING: &str = "drawing";
 pub const KIND_MINDMAP: &str = "mindmap";
+/// Dossier de code : des fichiers HTML, CSS, JavaScript… et leur aperçu ([`crate::code`]).
+pub const KIND_CODE: &str = "code";
 /// Dossier : sert uniquement à ranger des pages ; son contenu reste un document vide.
 pub const KIND_FOLDER: &str = "folder";
 
@@ -25,6 +28,7 @@ pub fn format_for_kind(kind: &str) -> &'static str {
     match kind {
         KIND_DRAWING => FORMAT_EXCALIDRAW,
         KIND_MINDMAP => FORMAT_MINDMAP,
+        KIND_CODE => FORMAT_CODE,
         _ => FORMAT_TIPTAP,
     }
 }
@@ -36,6 +40,7 @@ pub fn empty_content(kind: &str) -> Value {
         KIND_MINDMAP => serde_json::json!({
             "root": { "id": "root", "text": "", "children": [] }
         }),
+        KIND_CODE => crate::code::starter(),
         _ => serde_json::json!({ "type": "doc", "content": [{ "type": "paragraph" }] }),
     }
 }
@@ -51,6 +56,8 @@ pub struct PageMeta {
     pub position: f64,
     pub is_favorite: bool,
     pub is_locked: bool,
+    /// Verrouillée par le mot de passe commun du coffre (sinon par le sien).
+    pub shared_lock: bool,
     pub is_template: bool,
     pub cover_file: Option<String>,
     pub created_at: i64,
@@ -80,6 +87,7 @@ fn row_to_meta(r: &Row) -> rusqlite::Result<PageMeta> {
         position: r.get(5)?,
         is_favorite: r.get::<_, i64>(6)? != 0,
         is_locked: r.get::<_, i64>(7)? != 0,
+        shared_lock: r.get::<_, i64>(7)? == crate::locked::SHARED,
         created_at: r.get(8)?,
         updated_at: r.get(9)?,
         trashed_at: r.get(10)?,
@@ -112,7 +120,7 @@ fn next_position(conn: &Connection, parent_id: Option<&str>) -> Result<f64> {
 }
 
 pub fn create(conn: &Connection, parent_id: Option<&str>, title: &str, kind: &str) -> Result<PageMeta> {
-    if !matches!(kind, KIND_DOCUMENT | KIND_DRAWING | KIND_MINDMAP | KIND_FOLDER | "database") {
+    if !matches!(kind, KIND_DOCUMENT | KIND_DRAWING | KIND_MINDMAP | KIND_CODE | KIND_FOLDER | "database") {
         return Err(AppError::Invalid(format!("Type de page inconnu : {kind}")));
     }
     if let Some(p) = parent_id {
@@ -142,6 +150,7 @@ pub fn create(conn: &Connection, parent_id: Option<&str>, title: &str, kind: &st
 }
 
 pub fn rename(conn: &Connection, id: &str, title: &str) -> Result<PageMeta> {
+    crate::versions::snapshot_base_of(conn, id)?;
     let n = conn.execute(
         "UPDATE pages SET title = ?2, updated_at = ?3 WHERE id = ?1",
         params![id, title, now_ms()],
@@ -273,6 +282,7 @@ pub fn reorder(conn: &mut Connection, parent: Option<&str>, ids: &[String]) -> R
 
 /// Met une page et ses sous-pages à la corbeille. Leurs fichiers restent sur disque.
 pub fn trash(conn: &Connection, id: &str) -> Result<()> {
+    crate::versions::snapshot_base_of(conn, id)?;
     let now = now_ms();
     for d in descendants(conn, id)? {
         conn.execute(
@@ -352,6 +362,18 @@ pub fn save_content_raw(conn: &mut Connection, id: &str, doc: &Value) -> Result<
 }
 
 /// Écrit le contenu en clair et ses données dérivées (à appeler dans une transaction).
+/// Recompte les fichiers d'une page sans toucher à son contenu.
+pub fn refresh_refs(conn: &Connection, id: &str) -> Result<()> {
+    let page = get(conn, id)?;
+    let mut ids = BTreeSet::new();
+    if !page.is_locked {
+        let c = get_content(conn, id)?;
+        ids = derive(&c.format, &c.data).file_ids;
+        ids.extend(page.cover_file);
+    }
+    files::set_page_refs(conn, id, &ids)
+}
+
 pub fn write_content(conn: &Connection, page: &PageMeta, doc: &Value) -> Result<()> {
     let id = page.id.as_str();
     let format = format_for_kind(&page.kind);
@@ -397,6 +419,7 @@ pub fn validate(format: &str, doc: &Value) -> Result<()> {
     let ok = match format {
         FORMAT_EXCALIDRAW => doc.get("elements").is_some_and(Value::is_array),
         FORMAT_MINDMAP => doc.pointer("/root/id").is_some_and(Value::is_string),
+        FORMAT_CODE => crate::code::is_valid(doc),
         _ => doc.get("type").and_then(Value::as_str) == Some("doc"),
     };
     if ok { Ok(()) } else { Err(AppError::Invalid(format!("Contenu invalide pour le format {format}"))) }
@@ -414,6 +437,7 @@ pub fn derive(format: &str, doc: &Value) -> Derived {
             file_ids: BTreeSet::new(),
             links: extract_page_links_mindmap(doc),
         },
+        FORMAT_CODE => Derived { text: crate::code::text(doc), file_ids: BTreeSet::new(), links: BTreeSet::new() },
         _ => Derived { text: extract_text(doc), file_ids: extract_file_ids(doc), links: extract_page_links(doc) },
     }
 }

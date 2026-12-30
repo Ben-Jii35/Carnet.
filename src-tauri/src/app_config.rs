@@ -29,6 +29,8 @@ pub struct AppConfig {
     /// Dictionnaire personnel du correcteur, commun à tous les coffres.
     pub spell_words: Vec<String>,
     pub backup_failure: Option<BackupFailure>,
+    /// Dossiers de cet ordinateur reliés à une page (page → emplacement). Jamais dans le coffre.
+    pub linked_folders: std::collections::BTreeMap<String, String>,
 }
 
 /// Dernière sauvegarde automatique manquée, gardée jusqu'à la prochaine réussie : un échec

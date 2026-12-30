@@ -8,11 +8,14 @@ use std::sync::Arc;
 use std::time::Duration;
 use tauri::menu::{MenuBuilder, MenuItemBuilder};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
+use tauri_plugin_autostart::ManagerExt;
 
 const TRAY: &str = "carnet";
 const OPEN: &str = "tray-open";
 const QUIT: &str = "tray-quit";
+/// Argument du lancement automatique : Carnet démarre sans montrer sa fenêtre.
+pub const HIDDEN_ARG: &str = "--arriere-plan";
 const TICK: Duration = Duration::from_secs(30);
 /// Au-delà, on quitte même si l'interface n'a pas confirmé que tout est enregistré.
 const QUIT_TIMEOUT: Duration = Duration::from_secs(4);
@@ -103,6 +106,82 @@ pub fn window_hide(app: AppHandle) -> Result<()> {
     Ok(())
 }
 
+/// Vrai si Carnet vient d'être lancé avec la session, sans fenêtre.
+pub fn starts_hidden(args: &[String]) -> bool {
+    args.iter().any(|a| a == HIDDEN_ARG)
+}
+
+/// Lancement avec la session. Le système fait foi : l'utilisateur peut aussi le couper depuis Windows.
+#[tauri::command]
+pub fn autostart_get(app: AppHandle) -> Result<bool> {
+    app.autolaunch().is_enabled().map_err(|e| AppError::Invalid(e.to_string()))
+}
+
+#[tauri::command]
+pub fn autostart_set(app: AppHandle, on: bool) -> Result<bool> {
+    let auto = app.autolaunch();
+    // Couper un lancement déjà absent est une erreur sous Windows.
+    if on || auto.is_enabled().unwrap_or(true) {
+        (if on { auto.enable() } else { auto.disable() })
+            .map_err(|e| AppError::Invalid(format!("Lancement automatique refusé par le système : {e}")))?;
+    }
+    autostart_get(app)
+}
+
+pub const CAPTURE: &str = "capture";
+
+/// Petite fenêtre de capture, au-dessus des autres applications, sur l'écran où se trouve la souris.
+/// `look` : thème et couleur, relus à chaque ouverture. Asynchrone : sous Windows, créer une fenêtre
+/// depuis une commande ordinaire bloque l'application.
+#[tauri::command]
+pub async fn capture_show(app: AppHandle, look: String) -> Result<()> {
+    let fail = |e: tauri::Error| AppError::Invalid(format!("Fenêtre de capture indisponible : {e}"));
+    let w = match app.get_webview_window(CAPTURE) {
+        Some(w) => {
+            let _ = app.emit_to(CAPTURE, "capture-show", &look);
+            w
+        }
+        None => {
+            let safe: String = look.chars().filter(|c| c.is_ascii_alphanumeric() || matches!(c, '=' | '&')).collect();
+            let dark = safe.contains("theme=dark");
+            let back = if dark { tauri::window::Color(29, 30, 33, 255) } else { tauri::window::Color(251, 250, 247, 255) };
+            WebviewWindowBuilder::new(&app, CAPTURE, WebviewUrl::App(format!("capture.html?{safe}").into()))
+                .title("Carnet")
+                .inner_size(580.0, 128.0)
+                .resizable(false)
+                .maximizable(false)
+                .minimizable(false)
+                .decorations(false)
+                .always_on_top(true)
+                .skip_taskbar(true)
+                .visible(false)
+                .background_color(back)
+                .build()
+                .map_err(fail)?
+        }
+    };
+    place(&app, &w);
+    w.show().and_then(|()| w.set_focus()).map_err(fail)
+}
+
+/// Au centre, dans le quart supérieur de l'écran. Sans information sur l'écran, la fenêtre reste où elle est.
+fn place(app: &AppHandle, w: &tauri::WebviewWindow) {
+    let screen = app.cursor_position().ok().and_then(|p| app.monitor_from_point(p.x, p.y).ok().flatten()).or_else(|| app.primary_monitor().ok().flatten());
+    let (Some(screen), Ok(size)) = (screen, w.outer_size()) else { return };
+    let (at, area) = (screen.position(), screen.size());
+    let x = at.x + (area.width as i32 - size.width as i32) / 2;
+    let y = at.y + (area.height as i32) / 4;
+    let _ = w.set_position(tauri::PhysicalPosition::new(x, y));
+}
+
+/// La cache au lieu de la fermer : elle rouvre aussitôt, avec ce qui n'a pas été envoyé.
+#[tauri::command]
+pub fn capture_hide(app: AppHandle) {
+    if let Some(w) = app.get_webview_window(CAPTURE) {
+        let _ = w.hide();
+    }
+}
+
 #[tauri::command]
 pub fn app_quit(app: AppHandle) {
     app.exit(0);
@@ -118,4 +197,15 @@ pub fn spawn_tick(app: AppHandle) {
             let _ = app.emit("background-tick", ());
         })
         .expect("thread de réveil");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_automatic_launch_hides_the_window() {
+        assert!(!starts_hidden(&["carnet.exe".into()]));
+        assert!(starts_hidden(&["carnet.exe".into(), HIDDEN_ARG.into()]));
+    }
 }

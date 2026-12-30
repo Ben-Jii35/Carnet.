@@ -8,8 +8,10 @@ use crate::files::{self, CleanupReport, FileInfo};
 use crate::locked;
 use crate::pages::{self, PageContent, PageMeta};
 use crate::search::{self, SearchHit};
+use crate::shared_lock;
 use crate::spell;
 use crate::state::AppState;
+use crate::task_notes;
 use crate::trash::{self, EmptyReport, TrashContent};
 use crate::vault::{self, BackupSettings, SecuritySettings, Vault, VaultInfo};
 use serde::Serialize;
@@ -134,7 +136,10 @@ pub fn set_theme(state: St, theme: String) -> Result<()> {
 
 #[tauri::command]
 pub fn pages_list(state: St) -> Result<Vec<PageMeta>> {
-    state.with_vault(|v| pages::list(&v.conn))
+    state.with_vault(|v| {
+        shared_lock::settle(v)?;
+        pages::list(&v.conn)
+    })
 }
 
 #[tauri::command]
@@ -143,7 +148,11 @@ pub fn page_create(state: St, parent_id: Option<String>, title: Option<String>, 
     if kind == "database" {
         return Err(crate::error::AppError::Invalid("Utiliser db_create".into()));
     }
-    state.with_vault(|v| pages::create(&v.conn, parent_id.as_deref(), title.as_deref().unwrap_or(""), kind))
+    state.with_vault(|v| {
+        shared_lock::check_parent(v, parent_id.as_deref())?;
+        let p = pages::create(&v.conn, parent_id.as_deref(), title.as_deref().unwrap_or(""), kind)?;
+        settled(v, p)
+    })
 }
 
 #[tauri::command]
@@ -208,7 +217,11 @@ pub fn page_links_all(state: St) -> Result<Vec<(String, String)>> {
 
 #[tauri::command]
 pub fn page_move(state: St, id: String, parent_id: Option<String>, index: usize) -> Result<PageMeta> {
-    state.with_vault(|v| pages::move_page(&v.conn, &id, parent_id.as_deref(), index))
+    state.with_vault(|v| {
+        shared_lock::check_move(v, &id, parent_id.as_deref())?;
+        let p = pages::move_page(&v.conn, &id, parent_id.as_deref(), index)?;
+        settled(v, p)
+    })
 }
 
 #[tauri::command]
@@ -228,6 +241,7 @@ pub fn page_restore(state: St, id: String) -> Result<PageMeta> {
 
 #[tauri::command]
 pub fn page_purge(state: St, id: String) -> Result<usize> {
+    crate::code::clear_browser_copies();
     state.with_vault(|v| {
         pages::purge(&v.conn, &id)?;
         files::purge_orphans(v)
@@ -236,13 +250,95 @@ pub fn page_purge(state: St, id: String) -> Result<usize> {
 
 #[tauri::command]
 pub fn page_get_content(state: St, id: String) -> Result<PageContent> {
-    state.with_vault(|v| {
+    let mut content = state.with_vault(|v| {
         if pages::get(&v.conn, &id)?.is_locked {
             locked::get_content(v, &id)
         } else {
             pages::get_content(&v.conn, &id)
         }
-    })
+    })?;
+    // Dossier relié : ses fichiers sont sur l'ordinateur, le coffre n'en garde que le nom.
+    if let Some(name) = content.data["link"].as_str() {
+        content.data = match state.with_link(&id, |l| l.read())? {
+            Some(doc) => doc,
+            None => crate::code_link::missing(&state.linked_folder(&id).map_or(name.to_string(), |p| crate::code_link::display(&p))),
+        };
+    }
+    Ok(content)
+}
+
+/// Relie un dossier de l'ordinateur, choisi par l'utilisateur, à une nouvelle page.
+#[tauri::command(async)]
+pub fn code_link_create(state: St, parent_id: Option<String>, path: String) -> Result<PageMeta> {
+    let root = crate::code_link::check_root(&PathBuf::from(path))?;
+    let name = root.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let page = state.with_vault(|v| {
+        shared_lock::check_parent(v, parent_id.as_deref())?;
+        let p = pages::create(&v.conn, parent_id.as_deref(), &name, pages::KIND_CODE)?;
+        pages::save_content_raw(&mut v.conn, &p.id, &serde_json::json!({ "files": [], "link": name }))?;
+        settled(v, p)
+    })?;
+    link_folder(&state, &page.id, &root)?;
+    Ok(page)
+}
+
+fn link_folder(state: &St, page_id: &str, root: &std::path::Path) -> Result<()> {
+    if let Ok(mut c) = state.config.lock() {
+        c.linked_folders.insert(page_id.to_string(), crate::code_link::display(root));
+    }
+    state.save_config()
+}
+
+/// Choisit à nouveau le dossier d'une page : déplacé, ou coffre ouvert sur un autre ordinateur.
+#[tauri::command(async)]
+pub fn code_link_choose(state: St, id: String, path: String) -> Result<()> {
+    let root = crate::code_link::check_root(&PathBuf::from(path))?;
+    link_folder(&state, &id, &root)
+}
+
+/// Ce qui a changé dans le dossier sans Carnet, à afficher puis à confirmer avec `code_link_adopt`.
+#[tauri::command(async)]
+pub fn code_link_check(state: St, id: String) -> Result<Option<crate::code_link::Checked>> {
+    state.with_link(&id, |l| l.check())
+}
+
+#[tauri::command]
+pub fn code_link_adopt(state: St, id: String) -> Result<()> {
+    state.with_link(&id, |l| {
+        l.adopt();
+        Ok(())
+    })?;
+    Ok(())
+}
+
+/// Montre le dossier relié dans l'explorateur de fichiers du système.
+#[tauri::command(async)]
+pub fn code_link_show(app: tauri::AppHandle, state: St, id: String) -> Result<()> {
+    use tauri_plugin_opener::OpenerExt;
+    let root = state.linked_folder(&id).ok_or_else(|| AppError::NotFound("dossier relié".into()))?;
+    app.opener().open_path(root.to_string_lossy(), None::<&str>).map_err(|e| AppError::Invalid(format!("Impossible d'ouvrir le dossier : {e}")))
+}
+
+/// Copie le dossier relié dans le coffre : la page redevient un dossier de code ordinaire. Rien ne
+/// change sur l'ordinateur.
+#[tauri::command(async)]
+pub fn code_link_import(state: St, id: String) -> Result<()> {
+    let doc = state.with_link(&id, |l| l.read())?.ok_or_else(|| AppError::NotFound("dossier relié".into()))?;
+    let doc = serde_json::json!({ "files": doc["files"], "folders": doc["folders"] });
+    state.with_vault(|v| {
+        if pages::get(&v.conn, &id)?.is_locked {
+            locked::save_content(v, &id, &doc)
+        } else {
+            pages::save_content_raw(&mut v.conn, &id, &doc)
+        }
+    })?;
+    if let Ok(mut c) = state.config.lock() {
+        c.linked_folders.remove(&id);
+    }
+    if let Ok(mut l) = state.code_links.lock() {
+        l.remove(&id);
+    }
+    state.save_config()
 }
 
 #[tauri::command]
@@ -262,16 +358,29 @@ pub fn version_restore(state: St, id: i64) -> Result<String> {
 
 #[tauri::command]
 pub fn page_duplicate(state: St, id: String) -> Result<PageMeta> {
-    state.with_vault(|v| copy::duplicate(&mut v.conn, &id))
+    state.with_vault(|v| {
+        let p = copy::duplicate(&mut v.conn, &id)?;
+        settled(v, p)
+    })
 }
 
 #[tauri::command]
 pub fn page_from_template(state: St, id: String, parent_id: Option<String>, title: String) -> Result<PageMeta> {
-    state.with_vault(|v| copy::from_template(&mut v.conn, &id, parent_id.as_deref(), &title))
+    state.with_vault(|v| {
+        shared_lock::check_parent(v, parent_id.as_deref())?;
+        let p = copy::from_template(&mut v.conn, &id, parent_id.as_deref(), &title)?;
+        settled(v, p)
+    })
 }
 
 #[tauri::command]
 pub fn page_save_content(state: St, id: String, doc: serde_json::Value) -> Result<()> {
+    if state.linked_folder(&id).is_some() {
+        return match state.with_link(&id, |l| l.write(&doc, &crate::code_link::to_trash))? {
+            Some(()) => Ok(()),
+            None => Err(AppError::NotFound("le dossier relié à cette page".into())),
+        };
+    }
     state.with_vault(|v| {
         if pages::get(&v.conn, &id)?.is_locked {
             locked::save_content(v, &id, &doc)
@@ -290,6 +399,7 @@ pub fn trash_list(state: St) -> Result<TrashContent> {
 
 #[tauri::command]
 pub fn trash_empty(state: St) -> Result<EmptyReport> {
+    crate::code::clear_browser_copies();
     state.with_vault(trash::empty)
 }
 
@@ -338,6 +448,39 @@ pub fn export_write(request: tauri::ipc::Request) -> Result<()> {
         .ok_or_else(|| AppError::Invalid("Destination manquante".into()))?;
     std::fs::write(&dest, bytes)?;
     Ok(())
+}
+
+/// Partie d'un fichier Word ou Excel : du XML, ou une image.
+#[derive(serde::Deserialize)]
+pub struct ZipPart {
+    path: String,
+    text: Option<String>,
+    base64: Option<String>,
+}
+
+/// Écrit un fichier Word ou Excel (une archive) à l'emplacement choisi dans « Enregistrer sous ».
+#[tauri::command(async)]
+pub fn zip_write(dest: String, parts: Vec<ZipPart>) -> Result<()> {
+    use base64::{engine::general_purpose::STANDARD, Engine};
+    use std::io::Write;
+    let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    for p in parts {
+        let bytes = match p.base64 {
+            Some(b) => STANDARD.decode(b).map_err(|_| AppError::Invalid("Image illisible".into()))?,
+            None => p.text.unwrap_or_default().into_bytes(),
+        };
+        zip.start_file(p.path, zip::write::SimpleFileOptions::default())?;
+        zip.write_all(&bytes)?;
+    }
+    // Écrit d'un coup : un fichier ouvert dans Word donne une erreur, pas un document à moitié écrit.
+    std::fs::write(dest, zip.finish()?.into_inner())?;
+    Ok(())
+}
+
+/// Feuilles d'un classeur Excel choisi par l'utilisateur.
+#[tauri::command(async)]
+pub fn xlsx_read(path: String) -> Result<Vec<crate::xlsx::Sheet>> {
+    crate::xlsx::read(&std::fs::read(path)?)
 }
 
 /// Lit un fichier texte choisi par l'utilisateur (import CSV), 20 Mo au plus.
@@ -399,6 +542,34 @@ pub fn markdown_export(state: St, markdown: String, dest: String) -> Result<usiz
 #[tauri::command(async)]
 pub fn markdown_export_vault(state: St, dir: String, entries: Vec<crate::markdown::ExportEntry>) -> Result<usize> {
     state.with_vault(|v| crate::markdown::export_many(v, &PathBuf::from(dir), &entries))
+}
+
+/// Écrit un dossier de code sur le disque. Sans `replace`, un dossier existant n'est jamais touché.
+#[tauri::command(async)]
+pub fn code_export(state: St, id: String, dir: String, name: String, replace: bool) -> Result<crate::code::Exported> {
+    let doc = page_get_content(state, id)?.data;
+    crate::code::export(&doc, &PathBuf::from(dir), &name, replace)
+}
+
+/// Noms des fichiers et dossiers d'un dossier de code. Une page verrouillée doit être ouverte.
+#[tauri::command]
+pub fn code_paths(state: St, id: String) -> Result<crate::code::Paths> {
+    Ok(crate::code::paths(&page_get_content(state, id)?.data))
+}
+
+/// Ouvre une page d'un dossier de code dans le navigateur du système (copie temporaire).
+#[tauri::command(async)]
+pub fn code_open(app: tauri::AppHandle, state: St, id: String, path: String) -> Result<()> {
+    use tauri_plugin_opener::OpenerExt;
+    if state.with_vault(|v| Ok(pages::get(&v.conn, &id)?.is_locked))? {
+        return Err(AppError::Invalid("Une page verrouillée ne s'ouvre pas dans le navigateur : il faudrait en écrire une copie en clair.".into()));
+    }
+    let file = match state.with_link(&id, |l| Ok(crate::code_link::file(l.root(), &path)))? {
+        // Dossier de l'ordinateur : la vraie page, sans copie.
+        Some(f) => f.ok_or_else(|| AppError::NotFound(path.clone()))?,
+        None => crate::code::export_for_browser(&state.with_vault(|v| pages::get_content(&v.conn, &id))?.data, &id, &path)?,
+    };
+    app.opener().open_path(file.to_string_lossy(), None::<&str>).map_err(|e| AppError::Invalid(format!("Impossible d'ouvrir le navigateur : {e}")))
 }
 
 #[tauri::command(async)]
@@ -532,6 +703,7 @@ pub fn backup_restore(state: St, path: String, password: Option<String>) -> Resu
 
 /// Appelé à la fermeture de la fenêtre.
 pub fn on_exit(state: &AppState) {
+    crate::code::clear_browser_copies();
     if let Err(e) = crate::state::backup_on_close(state) {
         log::error!("Sauvegarde à la fermeture échouée : {e}");
     }
@@ -545,12 +717,17 @@ use std::collections::HashMap;
 
 #[tauri::command]
 pub fn db_create(state: St, parent_id: Option<String>, title: Option<String>) -> Result<Database> {
-    state.with_vault(|v| databases::create(&mut v.conn, parent_id.as_deref(), title.as_deref().unwrap_or("")))
+    state.with_vault(|v| {
+        shared_lock::check_parent(v, parent_id.as_deref())?;
+        let id = databases::create(&mut v.conn, parent_id.as_deref(), title.as_deref().unwrap_or(""))?.page.id;
+        shared_lock::settle(v)?;
+        shared_lock::database(v, &id)
+    })
 }
 
 #[tauri::command]
 pub fn db_get(state: St, id: String) -> Result<Database> {
-    state.with_vault(|v| databases::get(&v.conn, &id))
+    state.with_vault(|v| shared_lock::database(v, &id))
 }
 
 #[tauri::command]
@@ -560,12 +737,17 @@ pub fn db_add_property(state: St, database_id: String, name: String, kind: Strin
 
 #[tauri::command]
 pub fn db_update_property(state: St, id: String, name: String, kind: String, options: Value) -> Result<()> {
-    state.with_vault(|v| databases::update_property(&v.conn, &id, &name, &kind, &options))
+    state.with_vault(|v| shared_lock::update_property(v, &id, &name, &kind, &options))
 }
 
 #[tauri::command]
 pub fn db_delete_property(state: St, id: String) -> Result<()> {
-    state.with_vault(|v| databases::delete_property(&v.conn, &id))
+    state.with_vault(|v| shared_lock::delete_property(v, &id))
+}
+
+#[tauri::command]
+pub fn db_move_view(state: St, id: String, position: f64) -> Result<()> {
+    state.with_vault(|v| databases::move_view(&v.conn, &id, position))
 }
 
 #[tauri::command]
@@ -591,23 +773,23 @@ pub fn db_delete_view(state: St, id: String) -> Result<()> {
 #[tauri::command]
 pub fn db_add_row(state: St, database_id: String, title: Option<String>, values: Option<HashMap<String, Value>>) -> Result<Row> {
     state.with_vault(|v| {
-        databases::add_row(&mut v.conn, &database_id, title.as_deref().unwrap_or(""), &values.unwrap_or_default())
+        shared_lock::add_row(v, &database_id, title.as_deref().unwrap_or(""), &values.unwrap_or_default())
     })
 }
 
 #[tauri::command]
 pub fn db_set_value(state: St, page_id: String, property_id: String, value: Value) -> Result<()> {
-    state.with_vault(|v| databases::set_value(&v.conn, &page_id, &property_id, &value))
+    state.with_vault(|v| shared_lock::set_value(v, &page_id, &property_id, &value))
 }
 
 #[tauri::command]
 pub fn db_set_values(state: St, property_id: String, values: HashMap<String, Value>) -> Result<()> {
-    state.with_vault(|v| databases::set_values(&mut v.conn, &property_id, &values))
+    state.with_vault(|v| shared_lock::set_values(v, &property_id, &values))
 }
 
 #[tauri::command]
 pub fn db_restore_property(state: St, property: Property, values: HashMap<String, Value>) -> Result<()> {
-    state.with_vault(|v| databases::restore_property(&mut v.conn, &property, &values))
+    state.with_vault(|v| shared_lock::restore_property(v, &property, &values))
 }
 
 #[tauri::command]
@@ -620,11 +802,22 @@ pub fn db_restore_view(state: St, view: View) -> Result<()> {
 pub struct RowOf {
     pub properties: Vec<Property>,
     pub row: Row,
+    pub linked: Vec<Database>,
 }
 
 #[tauri::command]
 pub fn db_row_of(state: St, page_id: String) -> Result<Option<RowOf>> {
-    state.with_vault(|v| Ok(databases::row_of(&v.conn, &page_id)?.map(|(properties, row)| RowOf { properties, row })))
+    state.with_vault(|v| Ok(shared_lock::row_of(v, &page_id)?.map(|(properties, row, linked)| RowOf { properties, row, linked })))
+}
+
+#[tauri::command]
+pub fn db_dates(state: St, from: String, to: String) -> Result<Vec<databases::RowDate>> {
+    state.with_vault(|v| databases::dates(&v.conn, &from, &to))
+}
+
+#[tauri::command]
+pub fn db_date_columns(state: St) -> Result<Vec<Property>> {
+    state.with_vault(|v| databases::date_columns(&v.conn))
 }
 
 // ---------- V5 : pages verrouillées ----------
@@ -640,12 +833,38 @@ pub struct LockStatus {
 
 #[tauri::command(async)]
 pub fn lock_enable(state: St, id: String, password: String, hint: Option<String>) -> Result<PageMeta> {
+    forget_previews(&state);
     state.with_vault(|v| locked::enable(v, &id, &password, hint.as_deref(), crate::crypto::DEFAULT_KDF))
+}
+
+/// L'aperçu d'un dossier de code ne doit rien garder en clair, ni sa copie pour le navigateur.
+fn forget_previews(state: &St) {
+    crate::code::clear_browser_copies();
+    if let Ok(mut c) = state.code_preview.lock() {
+        *c = None;
+    }
+}
+
+/// Verrouille une page, une base ou un dossier avec le mot de passe commun, déjà entré.
+#[tauri::command(async)]
+pub fn lock_share(state: St, id: String) -> Result<PageMeta> {
+    forget_previews(&state);
+    state.with_vault(|v| shared_lock::lock(v, &id))
+}
+
+/// Page à jour, chiffrée si elle vient d'arriver dans un dossier ou une base verrouillés.
+fn settled(v: &mut crate::vault::Vault, page: PageMeta) -> Result<PageMeta> {
+    shared_lock::settle(v)?;
+    pages::get(&v.conn, &page.id)
+}
+
+fn is_shared(v: &crate::vault::Vault, id: &str) -> bool {
+    pages::get(&v.conn, id).is_ok_and(|p| p.shared_lock)
 }
 
 #[tauri::command(async)]
 pub fn lock_unlock(state: St, id: String, password: String) -> Result<()> {
-    state.with_vault(|v| locked::unlock(v, &id, &password))
+    state.with_vault(|v| if is_shared(v, &id) { task_notes::unlock(v, &password) } else { locked::unlock(v, &id, &password) })
 }
 
 /// Reverrouille une page (ou toutes si `id` est absent) : la clé est effacée de la mémoire.
@@ -653,6 +872,7 @@ pub fn lock_unlock(state: St, id: String, password: String) -> Result<()> {
 pub fn lock_lock(state: St, id: Option<String>) -> Result<()> {
     state.with_vault(|v| {
         match id {
+            Some(i) if is_shared(v, &i) => v.keys.remove(task_notes::KEY_ID),
             Some(i) => v.keys.remove(&i),
             None => v.keys.clear(),
         }
@@ -662,12 +882,18 @@ pub fn lock_lock(state: St, id: Option<String>) -> Result<()> {
 
 #[tauri::command(async)]
 pub fn lock_change_password(state: St, id: String, old: String, new: String, hint: Option<String>) -> Result<()> {
-    state.with_vault(|v| locked::change_password(v, &id, &old, &new, hint.as_deref()))
+    state.with_vault(|v| {
+        if is_shared(v, &id) {
+            task_notes::set_password(v, Some(&old), &new, hint.as_deref(), crate::crypto::DEFAULT_KDF)
+        } else {
+            locked::change_password(v, &id, &old, &new, hint.as_deref())
+        }
+    })
 }
 
 #[tauri::command(async)]
 pub fn lock_disable(state: St, id: String, password: String) -> Result<PageMeta> {
-    state.with_vault(|v| locked::disable(v, &id, &password))
+    state.with_vault(|v| if is_shared(v, &id) { shared_lock::unlock_for_good(v, &id, &password) } else { locked::disable(v, &id, &password) })
 }
 
 #[tauri::command]
@@ -680,12 +906,12 @@ pub fn lock_status(state: St) -> Result<LockStatus> {
 /// Signale une activité sur une page déverrouillée (repousse le reverrouillage automatique).
 #[tauri::command]
 pub fn lock_touch(state: St, id: String) -> Result<bool> {
-    state.with_vault(|v| Ok(v.keys.get(&id).is_some()))
+    state.with_vault(|v| Ok(shared_lock::is_open(v, &id)))
 }
 
 #[tauri::command]
 pub fn lock_hint(state: St, id: String) -> Result<Option<String>> {
-    state.with_vault(|v| locked::hint(&v.conn, &id))
+    state.with_vault(|v| if is_shared(v, &id) { Ok(task_notes::status(&v.conn)?.hint) } else { locked::hint(&v.conn, &id) })
 }
 
 #[tauri::command]
@@ -839,7 +1065,14 @@ pub async fn ai_run(
     request: crate::ai::AiRequest,
 ) -> Result<String> {
     use tauri::Emitter;
-    let prompt = state.with_vault(|v| crate::ai::build_prompt(&v.conn, &request))?;
+    let mut linked = HashMap::new();
+    for id in request.pages.iter().filter(|id| state.linked_folder(id).is_some()) {
+        // Lu à part : la page affichée garde ses propres repères.
+        if let Some(root) = state.with_link(id, |l| Ok(l.root().to_path_buf()))? {
+            linked.insert(id.clone(), crate::code_link::Link::open(root).read()?);
+        }
+    }
+    let prompt = state.with_vault(|v| crate::ai::build_prompt_with(&v.conn, &request, &linked))?;
     let (provider, key) = provider_and_key(&state, provider_id.as_deref())?;
     let (tx, rx) = tokio::sync::oneshot::channel();
     state.ai_runs.lock().map_err(|_| AppError::Invalid("verrou".into()))?.insert(request_id.clone(), tx);
@@ -855,6 +1088,32 @@ pub async fn ai_run(
         m.remove(&request_id);
     }
     res
+}
+
+#[tauri::command]
+pub fn ai_chat_get(state: St, page_id: String) -> Result<Option<serde_json::Value>> {
+    state.with_vault(|v| crate::ai::chat_get(&v.conn, &page_id))
+}
+
+#[tauri::command]
+pub fn ai_chat_set(state: St, page_id: String, data: Option<serde_json::Value>) -> Result<()> {
+    state.with_vault(|v| crate::ai::chat_set(&v.conn, &page_id, data.as_ref()))
+}
+
+/// Oublie toutes les conversations gardées. Renvoie leur nombre.
+#[tauri::command]
+pub fn ai_chats_clear(state: St) -> Result<usize> {
+    state.with_vault(|v| crate::ai::chats_clear(&v.conn))
+}
+
+/// Lit un document joint avant que Carnet ne sache chercher dedans. Faux quand il n'en reste plus.
+/// Un seul par appel : le coffre reste libre entre deux.
+#[tauri::command(async)]
+pub fn files_read_next(state: St) -> Result<bool> {
+    state.with_vault(|v| match files::next_unread(&v.conn)? {
+        Some(id) => files::read_text(v, &id).map(|()| true),
+        None => Ok(false),
+    })
 }
 
 #[tauri::command]
@@ -886,8 +1145,50 @@ pub fn task_update(state: St, id: String, task: TaskInput) -> Result<Task> {
 }
 
 #[tauri::command]
-pub fn task_delete(state: St, id: String) -> Result<()> {
+pub fn task_delete(state: St, id: String) -> Result<Vec<agenda::DeletedTask>> {
     state.with_vault(|v| agenda::task_delete(&v.conn, &id))
+}
+
+#[tauri::command]
+pub fn task_restore(state: St, tasks: Vec<agenda::DeletedTask>) -> Result<()> {
+    state.with_vault(|v| agenda::task_restore(&mut v.conn, &tasks))
+}
+
+// Notes de tâche verrouillées. Asynchrones quand un mot de passe est dérivé (Argon2id).
+
+#[tauri::command]
+pub fn note_lock_status(state: St) -> Result<task_notes::Status> {
+    state.with_vault(|v| task_notes::status(&v.conn))
+}
+
+#[tauri::command(async)]
+pub fn note_lock_set(state: St, old: Option<String>, password: String, hint: Option<String>) -> Result<()> {
+    state.with_vault(|v| task_notes::set_password(v, old.as_deref(), &password, hint.as_deref(), crate::crypto::DEFAULT_KDF))
+}
+
+#[tauri::command(async)]
+pub fn note_lock_unlock(state: St, password: String) -> Result<()> {
+    state.with_vault(|v| task_notes::unlock(v, &password))
+}
+
+#[tauri::command(async)]
+pub fn note_lock_remove(state: St, password: String) -> Result<()> {
+    state.with_vault(|v| task_notes::remove_password(v, &password))
+}
+
+#[tauri::command]
+pub fn task_notes_lock(state: St, id: String, locked: bool) -> Result<Task> {
+    state.with_vault(|v| task_notes::set_locked(v, &id, locked))
+}
+
+#[tauri::command]
+pub fn task_notes_read(state: St, id: String) -> Result<String> {
+    state.with_vault(|v| task_notes::read(v, &id))
+}
+
+#[tauri::command]
+pub fn task_notes_write(state: St, id: String, notes: String) -> Result<()> {
+    state.with_vault(|v| task_notes::write(v, &id, &notes))
 }
 
 #[tauri::command]

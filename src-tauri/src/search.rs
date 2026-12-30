@@ -12,18 +12,75 @@ pub struct SearchHit {
     pub icon: Option<String>,
     /// Extrait avec les termes trouvés entourés de `[[` et `]]`.
     pub snippet: String,
+    /// Le passage trouvé est dans un fichier joint, pas dans le texte de la page.
+    #[serde(default)]
+    pub in_file: bool,
 }
 
-/// Transforme une saisie libre en requête FTS5 sûre : chaque mot devient un
-/// préfixe entre guillemets (`"mot"*`), combinés en ET.
+/// Transforme une saisie libre en requête FTS5 sûre. Chaque mot devient un préfixe entre guillemets
+/// (`"mot"*`), combinés en ET ; `"mots exacts"` (ou « … ») reste une expression ; `-mot` exclut.
+/// Une saisie qui n'aurait que des exclusions les cherche au contraire (« -12 »).
 pub fn build_query(input: &str) -> Option<String> {
-    let terms: Vec<String> = input
-        .split_whitespace()
-        .map(|t| t.replace('"', ""))
-        .filter(|t| !t.is_empty())
-        .map(|t| format!("\"{t}\"*"))
-        .collect();
-    if terms.is_empty() { None } else { Some(terms.join(" ")) }
+    let mut wanted: Vec<String> = Vec::new();
+    let mut excluded: Vec<String> = Vec::new();
+    let mut rest = input.trim_start();
+    while let Some(first) = rest.chars().next() {
+        let minus = first == '-' && rest[1..].starts_with(|c: char| !c.is_whitespace() && c != '-');
+        if minus {
+            rest = &rest[1..];
+        }
+        let quote = rest.chars().next().and_then(|c| match c {
+            '"' => Some('"'),
+            '«' => Some('»'),
+            '“' => Some('”'),
+            _ => None,
+        });
+        // Un guillemet jamais fermé vaut un mot comme un autre : la phrase est en cours de frappe.
+        let phrase = quote.and_then(|end| {
+            let start = rest.chars().next()?.len_utf8();
+            let len = rest[start..].find(end)?;
+            Some((&rest[start..start + len], start + len + end.len_utf8()))
+        });
+        let (text, used, exact) = match phrase {
+            Some((p, n)) => (p, n, true),
+            None => {
+                let n = rest.find(char::is_whitespace).unwrap_or(rest.len());
+                (&rest[..n], n, false)
+            }
+        };
+        let clean = text.replace(['"', '«', '»', '“', '”'], " ");
+        let clean = clean.split_whitespace().collect::<Vec<_>>().join(" ");
+        if clean.chars().any(char::is_alphanumeric) {
+            let term = format!("\"{clean}\"{}", if exact { "" } else { "*" });
+            if minus { &mut excluded } else { &mut wanted }.push(term);
+        }
+        rest = rest[used..].trim_start();
+    }
+    if wanted.is_empty() {
+        wanted = std::mem::take(&mut excluded);
+    }
+    if wanted.is_empty() {
+        return None;
+    }
+    let mut q = wanted.join(" AND ");
+    if !excluded.is_empty() {
+        q = format!("({q}) NOT ({})", excluded.join(" OR "));
+    }
+    Some(q)
+}
+
+/// Met à jour dans l'index les noms et les textes des fichiers d'une page. Rien pour une page verrouillée.
+pub fn index_files(conn: &Connection, page_id: &str) -> Result<()> {
+    conn.prepare_cached(
+        "UPDATE pages_fts SET files =
+           (SELECT group_concat(coalesce(f.original_name, '') || ' ' || coalesce(t.text, ''), ' · ')
+            FROM file_refs r JOIN files f ON f.id = r.file_id AND f.category <> 'images'
+            JOIN pages p ON p.id = r.page_id AND p.is_locked = 0
+            LEFT JOIN file_text t ON t.file_id = f.id WHERE r.page_id = ?1)
+         WHERE rowid = (SELECT rowid FROM pages WHERE id = ?1)",
+    )?
+    .execute([page_id])?;
+    Ok(())
 }
 
 /// Texte cherchable de chaque colonne d'une ligne (`?1`) : noms des choix et titres des pages liées
@@ -44,6 +101,7 @@ SELECT pr.position AS position,
     WHEN 'url' THEN json_extract(v.value, '$')
     WHEN 'number' THEN json_extract(v.value, '$')
     WHEN 'date' THEN json_extract(v.value, '$')
+    WHEN 'file' THEN (SELECT group_concat(json_extract(f.value, '$.name'), ', ') FROM json_each(v.value) f)
   END AS txt
 FROM db_values v
 JOIN db_properties pr ON pr.id = v.property_id
@@ -98,7 +156,8 @@ pub fn search_filtered(conn: &Connection, input: &str, f: &Filters, limit: usize
     let mut stmt = conn.prepare(
         "SELECT f.page_id, p.title, p.icon,
                 snippet(pages_fts, 1, '[[', ']]', '…', 12),
-                snippet(pages_fts, 3, '[[', ']]', '…', 12)
+                snippet(pages_fts, 3, '[[', ']]', '…', 12),
+                snippet(pages_fts, 4, '[[', ']]', '…', 12)
          FROM pages_fts f JOIN pages p ON p.id = f.page_id
          WHERE pages_fts MATCH ?1 AND p.trashed_at IS NULL AND p.is_locked = 0 AND p.is_template = 0
            AND (?3 IS NULL OR p.kind = ?3)
@@ -112,11 +171,15 @@ pub fn search_filtered(conn: &Connection, input: &str, f: &Filters, limit: usize
         // Extrait des colonnes si c'est là que se trouve le mot cherché.
         let text: String = r.get(3)?;
         let props: Option<String> = r.get(4)?;
+        let files: Option<String> = r.get(5)?;
+        let found = |s: &Option<String>| s.as_deref().is_some_and(|s| s.contains("[["));
+        let in_file = !text.contains("[[") && !found(&props) && found(&files);
         let snippet = match props {
+            _ if in_file => files.unwrap_or_default(),
             Some(p) if p.contains("[[") && !text.contains("[[") => p,
             _ => text,
         };
-        Ok(SearchHit { page_id: r.get(0)?, title: r.get(1)?, icon: r.get(2)?, snippet })
+        Ok(SearchHit { page_id: r.get(0)?, title: r.get(1)?, icon: r.get(2)?, snippet, in_file })
     })?;
     Ok(hits.collect::<rusqlite::Result<_>>()?)
 }
@@ -141,7 +204,7 @@ pub fn unlinked_mentions(conn: &Connection, id: &str, limit: usize) -> Result<Ve
          LIMIT ?3",
     )?;
     let hits = stmt.query_map(params![q, id, limit as i64], |r| {
-        Ok(SearchHit { page_id: r.get(0)?, title: r.get(1)?, icon: r.get(2)?, snippet: r.get(3)? })
+        Ok(SearchHit { page_id: r.get(0)?, title: r.get(1)?, icon: r.get(2)?, snippet: r.get(3)?, in_file: false })
     })?;
     Ok(hits.collect::<rusqlite::Result<_>>()?)
 }

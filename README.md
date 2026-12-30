@@ -28,7 +28,8 @@ Carnet garde tout sur ton ordinateur : pas de compte, pas de cloud, pas d'abonne
 - **Éditeur par blocs** : menu `/` avec aperçu du bloc, Markdown à la frappe, tableaux, code, équations, images, encadrés, blocs côte à côte.
 - **PDF dans la page**, annotations et reconnaissance de texte hors ligne.
 - **Correcteur** au choix : français, anglais ou espagnol, deux langues à la fois, suggestions au clic droit.
-- Pleine largeur page par page, mode focus, sections repliables, historique des versions.
+- **Onglets** et deux pages côte à côte, dessins et cartes mentales dans la page.
+- Pleine largeur page par page, mode focus, sections repliables, historique des versions qui montre ce qui a changé.
 
 **Ranger et relier**
 - **Pages reliées** : liens `@` ou `[[…]]` vers une page, un titre ou une date, rétroliens, graphe.
@@ -39,16 +40,17 @@ Carnet garde tout sur ton ordinateur : pas de compte, pas de cloud, pas d'abonne
 **S'organiser**
 - **Accueil** : capture rapide en langage naturel (« Appeler Léa demain 14h », « Sport tous les lundis »), agenda de la semaine, aperçu de la note du jour.
 - **Tâches et calendrier** : sous-tâches, répétitions sur mesure, rappels propres à chaque événement, fichiers `.ics`.
-- **Bases de données** : tableau, kanban, liste, galerie, calendrier, sur leur propre page ou affichées dans une autre. Formules simples (`[Prix] * [Quantité]`), totaux par colonne, colonnes redimensionnables, sélection de plusieurs lignes, `Ctrl Z`, import et export CSV. `Ctrl K` cherche aussi dans leurs colonnes. Fluides avec des milliers de lignes.
+- **Bases de données** : tableau, kanban, liste, galerie, calendrier, chronologie, diagramme et camembert, sur leur propre page ou affichées dans une autre. Formules simples (`[Prix] * [Quantité]`), totaux par colonne, relations dans les deux sens, fichiers, modèles de fiche, collage depuis Excel, saisie au clavier, `Ctrl Z`, import et export Excel et CSV. `Ctrl K` cherche aussi dans leurs colonnes. Fluides avec des milliers de lignes.
 - **Cartes mentales et dessins** (Excalidraw).
+- **Dossiers de code** dans l'arborescence : éditeur à onglets, recherche dans les fichiers, aperçu isolé et console, façon VS Code. Ouvre aussi un vrai dossier de l'ordinateur, modifié sur place. L'assistant IA peut les écrire pour toi.
 
 **Garder la main**
-- **Pages verrouillées**, chiffrées sur le disque (Argon2id + XChaCha20-Poly1305). Le titre et l'icône restent visibles, et les sauvegardes faites avant le verrouillage gardent la version en clair.
+- **Pages, bases et dossiers verrouillés** par un seul mot de passe, chiffrés sur le disque (Argon2id + XChaCha20-Poly1305). Le titre et l'icône restent visibles, et les sauvegardes faites avant le verrouillage gardent la version en clair.
 - **Sauvegardes** automatiques, de toutes les heures à tous les X mois, avec une alerte si l'une échoue et, au choix, un mot de passe pour les copies gardées ailleurs. Une page perdue se récupère seule, sans restaurer tout le coffre.
-- **Import** Notion, Obsidian, Markdown, CSV ; **export** Markdown, HTML, PDF, CSV, et le coffre entier (pages, bases, dessins).
+- **Import** Notion, Obsidian, Markdown, Excel, CSV ; **export** Markdown, HTML, PDF, Word, Excel, CSV, et le coffre entier (pages, bases, dessins).
 - **[Web clipper](clipper/README.md)** pour Firefox, Chrome, Edge et Brave : l'article part droit dans Carnet, sans passer par internet.
 - **Tout au clavier** avec `Ctrl K`, raccourcis personnalisables, thème sombre, interface en français ou en anglais.
-- **Assistant IA** optionnel (Anthropic, OpenAI, Mistral ou modèle local) : écris ce que tu veux sur cette page, tout le carnet ou une nouvelle page. Il répond, modifie ou crée des textes, bases, dessins et cartes mentales, même si tu passes à autre chose pendant qu'il travaille. Les pages verrouillées ne lui sont jamais envoyées.
+- **Assistant IA** optionnel (Anthropic, OpenAI, Mistral ou modèle local) : écris ce que tu veux sur cette page, tout le carnet ou une nouvelle page. Il répond, modifie ou crée des textes, bases, dessins, cartes mentales et pages HTML, même si tu passes à autre chose pendant qu'il travaille. Les pages verrouillées ne lui sont jamais envoyées.
 - **Toujours là** : fermer la fenêtre laisse Carnet actif, avec une icône près de l'horloge. Les rappels sonnent, les sauvegardes et l'IA continuent. On peut revenir à une vraie fermeture dans Paramètres → Général.
 - Les nouvelles versions sont signalées dans la barre latérale (vérification désactivable, rien de tes notes n'est envoyé).
 
@@ -86,6 +88,7 @@ Carnet garde tout sur ton ordinateur : pas de compte, pas de cloud, pas d'abonne
 |---|---|
 | `Ctrl K` | Rechercher, créer, lancer une action |
 | `Ctrl N` | Nouvelle page |
+| `Ctrl T`, `Ctrl W`, `Ctrl Tab` | Nouvel onglet, le fermer, passer au suivant |
 | `Ctrl Maj J` | Note du jour |
 | `Ctrl Maj F` | Mode focus |
 | `Ctrl J` | Assistant IA |

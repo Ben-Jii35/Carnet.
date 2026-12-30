@@ -27,11 +27,22 @@
     config.lastVault = v.path;
   };
   const pages = new Map();
+  const isBox = (p) => p.kind === "folder" || p.kind === "database";
   const content = new Map();
   const tasks = (seed.tasks || []).map((t) => ({ id: id(), notes: "", done: false, priority: 0, parentId: null, pageId: null, rrule: null, position: 0, createdAt: now(), updatedAt: now(), ...t }));
   const databases = new Map();
+  let noteLock = null;
+  const secrets = new Map();
+  const chats = new Map(Object.entries(seed.chats || {}));
+  const starter = () => ({
+    files: [
+      { path: "index.html", content: '<!doctype html>\n<link rel="stylesheet" href="style.css">\n<h1>Bonjour !</h1>\n<button id="compteur">0 clic</button>\n<script src="script.js"></script>\n' },
+      { path: "style.css", content: "h1 {\n  color: teal;\n}\n" },
+      { path: "script.js", content: 'let n = 0;\ndocument.querySelector("#compteur").onclick = (e) => (e.target.textContent = `${++n} clic`);\n' },
+    ],
+  });
   const emptyDoc = (kind) =>
-    kind === "drawing" ? { elements: [], appState: {}, files: {} } : kind === "mindmap" ? { root: { id: "root", text: "", children: [] } } : { type: "doc", content: [{ type: "paragraph" }] };
+    kind === "code" ? starter() : kind === "drawing" ? { elements: [], appState: {}, files: {} } : kind === "mindmap" ? { root: { id: "root", text: "", children: [] } } : { type: "doc", content: [{ type: "paragraph" }] };
   const textOf = (node) => {
     if (!node || typeof node !== "object") return "";
     let s = typeof node.text === "string" ? node.text : "";
@@ -99,7 +110,7 @@
   const cats = [...(seed.categories || [])];
   const props = [];
   const values = {};
-  const assign = { page: {}, task: {}, event: { ...seed.assign?.event } };
+  const assign = { page: {}, task: { ...seed.assign?.task }, event: { ...seed.assign?.event } };
   for (const p of pages.values()) if (seed.assign?.page?.[p.title]) assign.page[p.id] = seed.assign.page[p.title];
   for (const p of pages.values()) if (seed.icons?.[p.title]) p.icon = seed.icons[p.title];
   const touch = (pid, patch) => {
@@ -136,7 +147,12 @@
     vault_is_valid: ({ path }) => !String(path).includes("introuvable"),
     "plugin:path|resolve_directory": () => "/home/test/Documents",
     pages_list: () => [...pages.values()].map((p) => ({ ...p })),
-    page_create: ({ parentId, title, kind }) => ({ ...create(parentId ?? null, title ?? "", kind ?? "document") }),
+    page_create: ({ parentId, title, kind }) => {
+      const p = create(parentId ?? null, title ?? "", kind ?? "document");
+      // Ce qui arrive dans un dossier verrouillé l'est aussitôt.
+      if (pages.get(parentId)?.sharedLock && isBox(pages.get(parentId))) Object.assign(p, { isLocked: true, sharedLock: true });
+      return { ...p };
+    },
     page_rename: ({ id, title }) => touch(id, { title }),
     page_set_icon: ({ id, icon }) => touch(id, { icon }),
     page_set_favorite: ({ id, favorite }) => touch(id, { isFavorite: favorite }),
@@ -157,7 +173,8 @@
     // `__carnetDiskFull` : le disque refuse les écritures.
     page_save_content: ({ id, doc }) => {
       if (window.__carnetDiskFull) throw "Disque plein";
-      content.set(id, doc);
+      const was = content.get(id);
+      content.set(id, was?.link ? { ...was, files: doc.files, folders: doc.folders ?? [] } : doc);
       touch(id, {});
     },
     file_import_bytes: (bytes) => ({ id: id(), size: bytes.length, ext: "bin", mime: "application/octet-stream", originalName: null }),
@@ -169,6 +186,13 @@
     },
     // `seed.versions` : contenus gardés dans l'historique de chaque page.
     versions_list: ({ pageId }) => (seed.versions || []).map((_, i) => ({ id: i + 1, pageId, createdAt: now(), title: pages.get(pageId).title, words: 0 })),
+    ai_chat_get: ({ pageId }) => chats.get(pageId) ?? null,
+    ai_chat_set: ({ pageId, data }) => void (data ? chats.set(pageId, data) : chats.delete(pageId)),
+    ai_chats_clear: () => {
+      const n = chats.size;
+      chats.clear();
+      return n;
+    },
     version_get: ({ id: v }) => ({ pageId: "", format: "", data: seed.versions[v - 1] }),
     search: ({ query, filters }) => {
       const q = String(query).toLowerCase();
@@ -221,8 +245,62 @@
       return current;
     },
     lock_status: () => ({ unlocked: [], autoLockMinutes: 10 }),
-    lock_hint: () => null,
-    task_update: ({ id: tid, task }) => Object.assign(tasks.find((t) => t.id === tid), task),
+    lock_hint: ({ id }) => (pages.get(id)?.sharedLock ? noteLock?.hint ?? null : null),
+    // Mot de passe commun : sans chiffrement, mais avec les mêmes refus et la même portée.
+    lock_share: ({ id }) => {
+      if (!noteLock?.open) throw "Verrouillé : entre d'abord le mot de passe commun";
+      const p = pages.get(id);
+      for (const x of isBox(p) ? family(id) : [p]) Object.assign(x, { isLocked: true, sharedLock: true });
+      return { ...p };
+    },
+    lock_unlock: ({ id, password }) => {
+      if (!pages.get(id).sharedLock) return;
+      if (noteLock?.password !== password) throw "Mot de passe incorrect";
+      noteLock.open = true;
+    },
+    lock_touch: () => true,
+    lock_disable: ({ id, password }) => {
+      const p = pages.get(id);
+      if (p.sharedLock && noteLock?.password !== password) throw "Mot de passe incorrect";
+      for (const x of isBox(p) ? family(id) : [p]) Object.assign(x, { isLocked: false, sharedLock: false });
+      return { ...p };
+    },
+    task_update: ({ id: tid, task }) => {
+      const t = tasks.find((x) => x.id === tid);
+      return Object.assign(t, task, t.notesLocked && { notes: "" });
+    },
+    task_delete: ({ id: tid }) => {
+      const gone = tasks.filter((t) => t.id === tid || t.parentId === tid).sort((a, b) => Number(b.id === tid) - Number(a.id === tid));
+      for (const t of gone) tasks.splice(tasks.indexOf(t), 1);
+      return gone.map((t) => ({ ...t, secret: secrets.get(t.id) ?? null }));
+    },
+    task_restore: ({ tasks: back }) => void tasks.push(...back.map(({ secret: _, ...t }) => t)),
+    // Notes de tâche verrouillées : sans chiffrement ici, mais avec les mêmes refus.
+    note_lock_status: () => ({ defined: !!noteLock, hint: noteLock?.hint ?? null, locked: tasks.filter((t) => t.notesLocked).length, pages: [...pages.values()].filter((p) => p.sharedLock).length }),
+    note_lock_set: ({ old, password, hint }) => {
+      if (noteLock && noteLock.password !== old) throw "Mot de passe incorrect";
+      noteLock = { password, hint, open: true };
+    },
+    note_lock_unlock: ({ password }) => {
+      if (noteLock?.password !== password) throw "Mot de passe incorrect";
+      noteLock.open = true;
+    },
+    lock_lock: () => void (noteLock && (noteLock.open = false)),
+    task_notes_lock: ({ id: tid, locked }) => {
+      if (!noteLock?.open) throw "Notes verrouillées : entre d'abord le mot de passe";
+      const t = tasks.find((x) => x.id === tid);
+      if (locked) secrets.set(tid, t.notes);
+      Object.assign(t, { notesLocked: locked, notes: locked ? "" : secrets.get(tid) });
+      return t;
+    },
+    task_notes_read: ({ id: tid }) => {
+      if (!noteLock?.open) throw "Notes verrouillées : entre d'abord le mot de passe";
+      return secrets.get(tid) ?? "";
+    },
+    task_notes_write: ({ id: tid, notes }) => {
+      if (!noteLock?.open) throw "Notes verrouillées : entre d'abord le mot de passe";
+      secrets.set(tid, notes);
+    },
     // `seed.categories`, `seed.events`, `seed.calendars`, `seed.assign` ({ page: { titre: [ids] }, event: { id: [ids] } }).
     // `seed.classics` : le coffre accepte les catégories et propriétés classiques au premier passage.
     categories_list: () => cats.map((c) => ({ ...c, pages: Object.values(assign.page).filter((l) => l.includes(c.id)).length })),
@@ -292,6 +370,30 @@
       handlers.event_skip_occurrence({ id: eid, occurrence });
       return handlers.event_create({ event: { ...event, rrule: null } });
     },
+    // Dossier de l'ordinateur : `window.__elsewhere` joue l'autre programme.
+    code_link_create: ({ parentId, path }) => {
+      const p = create(parentId ?? null, path.split(/[\\/]/).pop(), "code");
+      content.set(p.id, { files: seed.linked ?? [], folders: [], link: path, hidden: 0 });
+      return { ...p };
+    },
+    code_link_choose: ({ id: pid, path }) => void content.set(pid, { files: seed.linked ?? [], folders: [], link: path, hidden: 0 }),
+    code_link_check: ({ id: pid }) => {
+      const found = window.__elsewhere;
+      window.__elsewhere = null;
+      if (found?.doc) content.set(pid, { ...content.get(pid), ...found.doc });
+      return found ?? { doc: null, notices: [] };
+    },
+    code_link_adopt: () => {},
+    code_link_show: () => {},
+    code_link_import: ({ id: pid }) => {
+      const { files, folders } = content.get(pid);
+      content.set(pid, { files, folders });
+    },
+    code_paths: ({ id: pid }) => ({ files: content.get(pid).files.map((f) => f.path), folders: content.get(pid).folders ?? [] }),
+    code_open: ({ path }) => void (window.__carnetBrowser = path),
+    code_export: ({ id: pid, dir, name }) => ({ folder: `${dir}/${name}`, files: content.get(pid).files.length }),
+    // `seed.web` : contenu de toutes les pages web.
+    web_fetch: ({ url }) => ({ url, html: seed.web ?? "" }),
     markdown_export_vault: ({ entries }) => {
       window.__carnetExport = entries;
       return entries.length;
@@ -323,7 +425,15 @@
     },
     db_get: ({ id: did }) => {
       const d = databases.get(did);
-      return { ...d, rows: d.rows.filter((r) => pages.get(r.page.id).trashedAt === null).map((r) => ({ ...r, page: pages.get(r.page.id) })) };
+      const alive = (x) => x.rows.map((r) => ({ ...r, page: pages.get(r.page.id) })).filter((r) => r.page.trashedAt === null);
+      const target = (p) => p?.options.databaseId;
+      const ids = new Set(d.properties.map((p) => (p.type === "reverse" ? target(p) : p.type === "rollup" ? target(d.properties.find((r) => r.id === p.options.relationId)) : null)));
+      return {
+        ...d,
+        rows: alive(d).filter((r) => !r.page.isTemplate),
+        templates: alive(d).filter((r) => r.page.isTemplate).map((r) => r.page),
+        linked: [...ids].filter((x) => x && x !== did && databases.has(x)).map((x) => ({ page: pages.get(x), properties: databases.get(x).properties, rows: alive(databases.get(x)).filter((r) => !r.page.isTemplate), views: [] })),
+      };
     },
     db_add_property: ({ databaseId, name, kind, options }) => {
       const d = databases.get(databaseId);
@@ -334,8 +444,16 @@
     db_update_property: ({ id: pid, name, kind, options }) => {
       for (const d of databases.values()) for (const p of d.properties) if (p.id === pid) Object.assign(p, { name, type: kind, options });
     },
+    db_move_property: ({ id: pid, position }) => {
+      for (const d of databases.values()) for (const p of d.properties) if (p.id === pid) p.position = position;
+      for (const d of databases.values()) d.properties.sort((a, b) => a.position - b.position);
+    },
+    db_move_view: ({ id: vid, position }) => {
+      for (const d of databases.values()) for (const v of d.views) if (v.id === vid) v.position = position;
+      for (const d of databases.values()) d.views.sort((a, b) => a.position - b.position);
+    },
     db_add_view: ({ databaseId, name, kind, config: c }) => {
-      const v = { id: id(), databaseId, name, type: kind, config: c, position: 2 };
+      const v = { id: id(), databaseId, name, type: kind, config: c, position: databases.get(databaseId).views.length + 1 };
       databases.get(databaseId).views.push(v);
       return v;
     },
@@ -369,6 +487,19 @@
       for (const d of databases.values()) for (const row of d.rows) if (row.page.id === pageId) return { properties: d.properties, row };
       return null;
     },
+    db_dates: ({ from, to }) =>
+      [...databases.values()].flatMap((d) =>
+        d.properties
+          .filter((c) => c.type === "date")
+          .flatMap((c) =>
+            d.rows
+              .filter((r) => !r.page.trashedAt && r.values[c.id] >= from && r.values[c.id] < to)
+              .map((r) => ({ pageId: r.page.id, title: pages.get(r.page.id).title, databaseId: d.page.id, databaseTitle: pages.get(d.page.id).title, propertyId: c.id, propertyName: c.name, date: r.values[c.id] })),
+          ),
+      ),
+    db_date_columns: () => [...databases.values()].flatMap((d) => d.properties.filter((c) => c.type === "date")),
+    autostart_get: () => !!config.autostart,
+    autostart_set: ({ on }) => (config.autostart = on),
     page_property_values: ({ pageId }) => values[pageId] ?? {},
     clipper_status: () => false,
     update_check: () => seed.update ?? null,
@@ -383,17 +514,21 @@
     },
     "plugin:event|unlisten": () => null,
     "plugin:dialog|open": () => seed.archive ?? null,
-    "plugin:dialog|save": () => null,
+    "plugin:dialog|save": () => seed.saveTo ?? null,
+    zip_write: ({ dest, parts }) => void (window.__zip = { dest, parts }),
+    xlsx_read: () => seed.sheets ?? [],
     "plugin:notification|is_permission_granted": () => false,
   };
   const LISTS = new Set("pages_list page_backlinks page_unlinked_mentions page_links_all versions_list ai_models tasks_list calendars_list agenda_range categories_list page_properties_list search backup_list".split(" "));
   const calls = [];
   window.__carnetCalls = calls;
+  // Fichier d'un dossier de code, pour servir l'aperçu (voir `helpers.ts`).
+  window.__carnetFile = (pid, path) => content.get(pid)?.files?.find((f) => f.path === path)?.content ?? null;
   window.__carnetAgenda = { events, assign };
   window.__TAURI_INTERNALS__ = {
     metadata: { currentWindow: { label: "main" }, currentWebview: { windowLabel: "main", label: "main" } },
     plugins: {},
-    convertFileSrc: (path, protocol = "asset") => `${protocol}://localhost/${path}`,
+    convertFileSrc: (path, protocol = "asset") => `http://${protocol}.localhost/${path}`,
     transformCallback: (fn, once) => {
       const k = ++cb;
       callbacks.set(k, fn);

@@ -4,14 +4,19 @@
 //! version a plus de [`SESSION_GAP_MS`] : on garde ainsi une version par « séance »
 //! d'écriture, sans une entrée par frappe. Au plus [`KEEP`] versions par page.
 //! Les pages verrouillées n'ont pas d'historique (il fuirait le contenu en clair).
+//!
+//! Une base de données a le sien : ses colonnes, ses vues, et les noms et valeurs de ses fiches
+//! (le texte des fiches a son propre historique, page par page).
 
+use crate::databases::{self, Property, View};
 use crate::error::{AppError, Result};
 use crate::pages::{self, PageContent};
 use crate::util::now_ms;
 use rusqlite::{params, Connection, OptionalExtension};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
+use std::io::{Read, Write};
 
 pub const SESSION_GAP_MS: i64 = 10 * 60 * 1000;
 pub const KEEP: i64 = 50;
@@ -150,6 +155,10 @@ pub fn get(conn: &Connection, id: i64) -> Result<PageContent> {
         })
         .optional()?
         .ok_or_else(|| AppError::NotFound(format!("version {id}")))?;
+    if format == FORMAT_DATABASE {
+        let state: DatabaseState = unpack(&data)?;
+        return Ok(PageContent { page_id, format, data: serde_json::to_value(&state)? });
+    }
     Ok(PageContent { page_id, format, data: serde_json::from_slice(&data)? })
 }
 
@@ -159,9 +168,176 @@ pub fn restore(conn: &mut Connection, id: i64) -> Result<String> {
     if pages::get(conn, &v.page_id)?.is_locked {
         return Err(AppError::Invalid("Page verrouillée".into()));
     }
+    if v.format == FORMAT_DATABASE {
+        restore_database(conn, &v.page_id, serde_json::from_value(v.data)?)?;
+        return Ok(v.page_id);
+    }
     snapshot(conn, &v.page_id, None, true)?;
     pages::save_content_raw(conn, &v.page_id, &v.data)?;
     Ok(v.page_id)
+}
+
+// ---------- Bases de données ----------
+
+pub const FORMAT_DATABASE: &str = "database-json";
+/// Une version contient toute la base : on en garde moins que pour une page.
+pub const KEEP_DATABASE: i64 = 20;
+
+/// État d'une base à un moment donné.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct DatabaseState {
+    pub properties: Vec<Property>,
+    pub views: Vec<View>,
+    pub rows: Vec<RowState>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct RowState {
+    pub id: String,
+    pub title: String,
+    pub position: f64,
+    /// Triées : deux états identiques donnent la même version.
+    pub values: BTreeMap<String, Value>,
+}
+
+fn pack(state: &DatabaseState) -> Result<Vec<u8>> {
+    let mut z = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::default());
+    z.write_all(&serde_json::to_vec(state)?)?;
+    Ok(z.finish()?)
+}
+
+fn unpack(data: &[u8]) -> Result<DatabaseState> {
+    let mut json = Vec::new();
+    flate2::read::ZlibDecoder::new(data).read_to_end(&mut json)?;
+    Ok(serde_json::from_slice(&json)?)
+}
+
+fn database_state(conn: &Connection, id: &str) -> Result<DatabaseState> {
+    let rows = databases::rows(conn, id)?
+        .into_iter()
+        .map(|r| RowState { id: r.page.id, title: r.page.title, position: r.page.position, values: r.values.into_iter().collect() })
+        .collect();
+    Ok(DatabaseState { properties: databases::properties(conn, id)?, views: databases::views(conn, id)?, rows })
+}
+
+/// Avant un changement dans une base : garde son état, une fois par séance (ou toujours si `force`).
+pub fn snapshot_database(conn: &Connection, id: &str, force: bool) -> Result<()> {
+    let now = now_ms();
+    let last: Option<(i64, Vec<u8>)> = conn
+        .query_row(
+            "SELECT created_at, CASE WHEN ?2 THEN data ELSE x'' END FROM page_versions WHERE page_id = ?1 ORDER BY created_at DESC, id DESC LIMIT 1",
+            params![id, force],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()?;
+    if !force && last.as_ref().is_some_and(|(t, _)| now - t < SESSION_GAP_MS) {
+        return Ok(());
+    }
+    let page = pages::get(conn, id)?;
+    let state = database_state(conn, id)?;
+    // Une base encore vide n'a rien à retrouver.
+    if page.is_locked || (state.rows.is_empty() && !force) {
+        return Ok(());
+    }
+    let data = pack(&state)?;
+    if last.is_some_and(|(_, d)| d == data) {
+        return Ok(());
+    }
+    let files: std::collections::BTreeSet<&str> = state
+        .properties
+        .iter()
+        .filter(|p| p.kind == "file")
+        .flat_map(|p| state.rows.iter().filter_map(move |r| r.values.get(&p.id)?.as_array()))
+        .flatten()
+        .filter_map(|f| f["fileId"].as_str())
+        .collect();
+    conn.execute(
+        "INSERT INTO page_versions (page_id, created_at, title, format, data, words, files) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+        params![id, now, page.title, FORMAT_DATABASE, data, state.rows.len() as i64, serde_json::to_string(&files)?],
+    )?;
+    conn.execute(
+        "DELETE FROM page_versions WHERE page_id = ?1 AND id NOT IN
+           (SELECT id FROM page_versions WHERE page_id = ?1 ORDER BY created_at DESC, id DESC LIMIT ?2)",
+        params![id, KEEP_DATABASE],
+    )?;
+    Ok(())
+}
+
+/// Même chose pour la base qui contient cette fiche. Rien si la page n'est pas une fiche.
+pub fn snapshot_base_of(conn: &Connection, page_id: &str) -> Result<()> {
+    let base: Option<String> = conn
+        .query_row("SELECT b.id FROM pages p JOIN pages b ON b.id = p.parent_id AND b.kind = 'database' WHERE p.id = ?1", [page_id], |r| r.get(0))
+        .optional()?;
+    base.map_or(Ok(()), |id| snapshot_database(conn, &id, false))
+}
+
+/// Remet la base dans cet état. L'état actuel est gardé d'abord. Les fiches jetées depuis reviennent,
+/// celles ajoutées depuis vont à la corbeille : rien n'est effacé pour de bon.
+fn restore_database(conn: &mut Connection, id: &str, state: DatabaseState) -> Result<()> {
+    let tx = conn.transaction()?;
+    snapshot_database(&tx, id, true)?;
+    let kept = |list: Vec<String>, id: &str| list.iter().any(|x| x == id);
+    for p in databases::properties(&tx, id)? {
+        if !kept(state.properties.iter().map(|x| x.id.clone()).collect(), &p.id) {
+            databases::delete_property(&tx, &p.id)?;
+        }
+    }
+    for p in &state.properties {
+        tx.execute(
+            "INSERT INTO db_properties (id, database_id, name, type, options, position) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+             ON CONFLICT(id) DO UPDATE SET name = excluded.name, type = excluded.type, options = excluded.options, position = excluded.position",
+            params![p.id, id, p.name, p.kind, p.options.to_string(), p.position],
+        )?;
+    }
+    for v in &state.views {
+        tx.execute(
+            "INSERT INTO db_views (id, database_id, name, type, config, position) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+             ON CONFLICT(id) DO UPDATE SET name = excluded.name, type = excluded.type, config = excluded.config, position = excluded.position",
+            params![v.id, id, v.name, v.kind, v.config.to_string(), v.position],
+        )?;
+    }
+    if !state.views.is_empty() {
+        for v in databases::views(&tx, id)? {
+            if !kept(state.views.iter().map(|x| x.id.clone()).collect(), &v.id) {
+                tx.execute("DELETE FROM db_views WHERE id = ?1", [&v.id])?;
+            }
+        }
+    }
+    for r in databases::rows(&tx, id)? {
+        if !state.rows.iter().any(|x| x.id == r.page.id) {
+            pages::trash(&tx, &r.page.id)?;
+        }
+    }
+    for r in &state.rows {
+        let page = match pages::get(&tx, &r.id) {
+            Ok(p) if p.parent_id.as_deref() == Some(id) => {
+                if p.trashed_at.is_some() {
+                    pages::restore(&tx, &p.id)?;
+                }
+                // Le nom d'une fiche verrouillée depuis reste le sien.
+                if p.title != r.title && !p.is_locked {
+                    pages::rename(&tx, &p.id, &r.title)?;
+                }
+                p.id
+            }
+            // Rangée ailleurs depuis : elle reste où elle est.
+            Ok(_) => continue,
+            // Effacée pour de bon : sa ligne revient, sans le texte qu'elle contenait.
+            Err(_) => pages::create(&tx, Some(id), &r.title, "document")?.id,
+        };
+        tx.execute("UPDATE pages SET position = ?2 WHERE id = ?1", params![page, r.position])?;
+        tx.execute("DELETE FROM db_values WHERE page_id = ?1 AND property_id IN (SELECT id FROM db_properties WHERE database_id = ?2)", params![page, id])?;
+        for (prop, value) in &r.values {
+            tx.execute(
+                "INSERT INTO db_values (page_id, property_id, value) SELECT ?1, id, ?3 FROM db_properties WHERE id = ?2",
+                params![page, prop, value.to_string()],
+            )?;
+        }
+        crate::search::index_props(&tx, &page)?;
+        pages::refresh_refs(&tx, &page)?;
+    }
+    tx.commit()?;
+    Ok(())
 }
 
 /// À appeler au verrouillage d'une page : aucune version en clair ne doit rester.

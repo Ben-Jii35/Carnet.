@@ -216,7 +216,7 @@ test("base créée dans une page : Kanban par glisser-déposer, deux blocs reste
   await page.locator(".modal").getByRole("button", { name: "Créer" }).click();
   const [first, second] = [page.locator(".db-block").first(), page.locator(".db-block").nth(1)];
   await first.getByRole("button", { name: "+ Nouvelle ligne" }).click();
-  await page.locator(".modal input").fill("Acheter du pain");
+  await page.locator(".naming").fill("Acheter du pain");
   await page.keyboard.press("Enter");
   await expect(first.locator(".row-open")).toHaveText("Acheter du pain");
 

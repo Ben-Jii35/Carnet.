@@ -7,7 +7,7 @@ use serde_json::Value;
 
 /// Blocs que le Markdown ne sait pas représenter : le modèle peut les déplacer ou les
 /// supprimer, jamais les réécrire. La même liste existe côté interface (`pageEdits.ts`).
-const PROTECTED: &[&str] = &["image", "fileBlock", "pdfBlock", "databaseBlock", "embed", "details", "tableOfContents", "columns"];
+const PROTECTED: &[&str] = &["image", "fileBlock", "pdfBlock", "databaseBlock", "canvasBlock", "embed", "details", "tableOfContents", "columns"];
 
 fn ty(n: &Value) -> &str {
     n.get("type").and_then(Value::as_str).unwrap_or("")
@@ -147,6 +147,7 @@ fn block(n: &Value) -> String {
         "pdfBlock" => format!("PDF : {}", attr(n, "name")),
         // Le nom seulement : son contenu est donné à part, par `ai_pages`.
         "databaseBlock" => format!("Base de données : {}", attr(n, "label")),
+        "canvasBlock" => format!("{} : {}", if attr(n, "kind") == "mindmap" { "Carte mentale" } else { "Dessin" }, attr(n, "label")),
         "embed" => format!("Contenu intégré : {}", attr(n, "url")),
         "tableOfContents" => "Table des matières".into(),
         "details" => format!("Bloc dépliable : {}", blocks(n, "\n")),

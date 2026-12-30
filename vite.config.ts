@@ -63,8 +63,10 @@ export default defineConfig({
   },
   build: {
     target: "es2022",
+    // Deux fenêtres : Carnet, et la petite fenêtre de capture.
+    rollupOptions: { input: { main: "index.html", capture: "capture.html" } },
     chunkSizeWarningLimit: 4000,
   },
   // Les tests vérifient les textes français, quelle que soit la langue de la machine.
-  test: { setupFiles: ["src/test-setup.ts"] },
+  test: { include: ["src/**/*.test.{ts,tsx}"], setupFiles: ["src/test-setup.ts"] },
 });

@@ -21,6 +21,11 @@ pub struct AppState {
     pub ai_runs: Mutex<std::collections::HashMap<String, tokio::sync::oneshot::Sender<()>>>,
     /// Serveur local qui reçoit les pages de l'extension web clipper.
     pub clip_server: crate::clipper::ClipServer,
+    /// Dossier de code affiché dans l'aperçu (page, date de modification, contenu) : une page web
+    /// demande ses fichiers un par un. Jamais une page verrouillée.
+    pub code_preview: Mutex<Option<(String, i64, Arc<crate::pages::PageContent>)>>,
+    /// Dossiers de l'ordinateur ouverts dans une page, tels que l'interface les a reçus.
+    pub code_links: Mutex<std::collections::HashMap<String, crate::code_link::Link>>,
 }
 
 impl AppState {
@@ -34,6 +39,8 @@ impl AppState {
             open_backup: Mutex::new(None),
             ai_runs: Mutex::new(Default::default()),
             clip_server: Default::default(),
+            code_preview: Mutex::new(None),
+            code_links: Mutex::new(Default::default()),
         }
     }
 
@@ -42,6 +49,22 @@ impl AppState {
         let mut guard = self.vault.lock().map_err(|_| AppError::Invalid("verrou empoisonné".into()))?;
         let v = guard.as_mut().ok_or(AppError::NoVault)?;
         f(v)
+    }
+
+    /// Dossier de cet ordinateur relié à la page, s'il y en a un.
+    pub fn linked_folder(&self, page_id: &str) -> Option<PathBuf> {
+        self.config.lock().ok()?.linked_folders.get(page_id).map(PathBuf::from)
+    }
+
+    /// Exécute `f` sur le dossier relié à la page. `None` : la page n'en a pas, ou il n'est pas là.
+    pub fn with_link<T>(&self, page_id: &str, f: impl FnOnce(&mut crate::code_link::Link) -> Result<T>) -> Result<Option<T>> {
+        let Some(root) = self.linked_folder(page_id).and_then(|p| crate::code_link::check_root(&p).ok()) else { return Ok(None) };
+        let mut links = self.code_links.lock().map_err(|_| AppError::Invalid("verrou empoisonné".into()))?;
+        let link = links.entry(page_id.to_string()).or_insert_with(|| crate::code_link::Link::open(root.clone()));
+        if link.root() != root {
+            *link = crate::code_link::Link::open(root);
+        }
+        f(link).map(Some)
     }
 
     pub fn save_config(&self) -> Result<()> {

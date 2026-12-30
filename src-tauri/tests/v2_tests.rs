@@ -22,7 +22,7 @@ fn v1_vault_is_migrated_without_data_loss() {
              DROP TABLE events; DROP TABLE calendars; DROP TABLE tasks;
              DROP TABLE locked_files; DROP TABLE page_keys;
              DROP TABLE db_values; DROP TABLE db_views; DROP TABLE db_properties;
-             ALTER TABLE pages DROP COLUMN is_template; PRAGMA user_version = 1;",
+             ALTER TABLE pages DROP COLUMN is_template; DROP TABLE file_text; DROP TABLE ai_chats; DROP TABLE locked_values; PRAGMA user_version = 1;",
         )
         .unwrap();
     let root = v.root.clone();

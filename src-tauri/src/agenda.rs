@@ -40,7 +40,7 @@ fn check_page(conn: &Connection, page_id: Option<&str>) -> Result<()> {
 // ---------------------------------------------------------------------------
 // Tâches
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Task {
     pub id: String,
@@ -59,6 +59,17 @@ pub struct Task {
     pub parent_id: Option<String>,
     /// Répétition (RRULE iCalendar) : une tâche répétée terminée repart à l'échéance suivante.
     pub rrule: Option<String>,
+    /// Notes chiffrées ([`crate::task_notes`]) : `notes` est vide.
+    pub notes_locked: bool,
+}
+
+/// Tâche supprimée, avec de quoi la remettre telle quelle (« Annuler »), notes chiffrées comprises.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DeletedTask {
+    #[serde(flatten)]
+    pub task: Task,
+    /// Notes chiffrées, en hexadécimal.
+    pub secret: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -82,7 +93,7 @@ pub struct TaskInput {
 }
 
 const TASK_COLS: &str =
-    "id, uid, title, notes, done, priority, due, page_id, position, created_at, updated_at, completed_at, parent_id, rrule";
+    "id, uid, title, notes, done, priority, due, page_id, position, created_at, updated_at, completed_at, parent_id, rrule, notes_secret IS NOT NULL";
 
 fn task_row(r: &Row) -> rusqlite::Result<Task> {
     Ok(Task {
@@ -100,6 +111,7 @@ fn task_row(r: &Row) -> rusqlite::Result<Task> {
         completed_at: r.get(11)?,
         parent_id: r.get(12)?,
         rrule: r.get(13)?,
+        notes_locked: r.get(14)?,
     })
 }
 
@@ -220,16 +232,40 @@ pub fn task_update(conn: &Connection, id: &str, t: &TaskInput) -> Result<Task> {
         _ => None,
     };
     conn.execute(
-        "UPDATE tasks SET title = ?2, notes = ?3, done = ?4, priority = ?5, due = ?6, page_id = ?7,
+        "UPDATE tasks SET title = ?2, notes = CASE WHEN notes_secret IS NULL THEN ?3 ELSE '' END, done = ?4, priority = ?5, due = ?6, page_id = ?7,
          updated_at = ?8, completed_at = ?9, parent_id = ?10, rrule = ?11 WHERE id = ?1",
         params![id, t.title.trim(), t.notes, done as i64, t.priority, due, t.page_id, now, completed, t.parent_id, rrule],
     )?;
     task_get(conn, id)
 }
 
-pub fn task_delete(conn: &Connection, id: &str) -> Result<()> {
+/// Supprime une tâche et ses sous-tâches. Renvoie de quoi les remettre, la tâche d'abord.
+pub fn task_delete(conn: &Connection, id: &str) -> Result<Vec<DeletedTask>> {
+    let gone = conn
+        .prepare(&format!("SELECT {TASK_COLS}, hex(notes_secret) FROM tasks WHERE id = ?1 OR parent_id = ?1 ORDER BY id <> ?1, position"))?
+        .query_map([id], |r| {
+            let task = task_row(r)?;
+            Ok(DeletedTask { secret: task.notes_locked.then(|| r.get(15)).transpose()?, task })
+        })?
+        .collect::<rusqlite::Result<_>>()?;
     conn.execute("DELETE FROM tasks WHERE parent_id = ?1", [id])?;
     conn.execute("DELETE FROM tasks WHERE id = ?1", [id])?;
+    Ok(gone)
+}
+
+/// Remet des tâches supprimées telles qu'elles étaient, avec leurs identifiants.
+pub fn task_restore(conn: &mut Connection, tasks: &[DeletedTask]) -> Result<()> {
+    let tx = conn.transaction()?;
+    for DeletedTask { task: t, secret } in tasks {
+        let secret = secret.as_deref().map(hex::decode).transpose().map_err(|_| AppError::Invalid("Notes chiffrées illisibles".into()))?;
+        // Une page supprimée entre-temps n'est plus liée.
+        tx.execute(
+            "INSERT INTO tasks (id, uid, title, notes, done, priority, due, page_id, position, created_at, updated_at, completed_at, parent_id, rrule, notes_secret)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, (SELECT id FROM pages WHERE id = ?8), ?9, ?10, ?11, ?12, ?13, ?14, ?15)",
+            params![t.id, t.uid, t.title, t.notes, t.done, t.priority, t.due, t.page_id, t.position, t.created_at, t.updated_at, t.completed_at, t.parent_id, t.rrule, secret],
+        )?;
+    }
+    tx.commit()?;
     Ok(())
 }
 
@@ -861,7 +897,7 @@ fn import_todos(conn: &Connection, todos: &[IcsTodo]) -> Result<usize> {
         let id = match existing {
             Some(id) => {
                 conn.execute(
-                    "UPDATE tasks SET title = ?2, notes = ?3, done = ?4, priority = ?5, due = ?6, updated_at = ?7,
+                    "UPDATE tasks SET title = ?2, notes = CASE WHEN notes_secret IS NULL THEN ?3 ELSE '' END, done = ?4, priority = ?5, due = ?6, updated_at = ?7,
                      completed_at = CASE WHEN ?4 = 1 THEN COALESCE(completed_at, ?7) ELSE NULL END WHERE id = ?1",
                     params![id, title, t.description, t.completed as i64, t.priority, t.due, now],
                 )?;

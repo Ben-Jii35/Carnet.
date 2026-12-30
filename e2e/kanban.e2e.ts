@@ -31,7 +31,7 @@ test("déplacer une colonne en la glissant, ou par son menu ; l'ordre est gardé
 test("une carte change toujours de colonne en la glissant", async ({ page }) => {
   await createKanban(page);
   await page.locator(".board-col", { hasText: "À faire" }).getByRole("button", { name: "+ Nouvelle" }).click();
-  await page.locator(".modal input").fill("Acheter du pain");
+  await page.locator(".naming").fill("Acheter du pain");
   await page.keyboard.press("Enter");
   const done = page.locator(".board-col", { hasText: "Terminé" });
   await page.locator(".board-card").dragTo(done);
@@ -75,7 +75,7 @@ test("le menu de la page s'ouvre sous son bouton, et rien ne se surligne au doub
 test("fiche ouverte depuis le Kanban : rien de vide, et les ajouts suivent les propriétés de la base", async ({ page }) => {
   await createKanban(page);
   await page.locator(".board-col", { hasText: "À faire" }).getByRole("button", { name: "+ Nouvelle" }).click();
-  await page.locator(".modal input").fill("Acheter du pain");
+  await page.locator(".naming").fill("Acheter du pain");
   await page.keyboard.press("Enter");
   await page.locator(".board-card").click();
   await expect(page.locator(".row-props")).toContainText("Statut");
@@ -91,7 +91,7 @@ test("fiche ouverte depuis le Kanban : rien de vide, et les ajouts suivent les p
 
 async function addCard(page: Page, column: string, title: string) {
   await page.locator(".board-col", { hasText: column }).getByRole("button", { name: "+ Nouvelle" }).click();
-  await page.locator(".modal input").fill(title);
+  await page.locator(".naming").fill(title);
   await page.keyboard.press("Enter");
   await expect(page.locator(".board-card", { hasText: title })).toBeVisible();
 }
@@ -172,7 +172,7 @@ test("choisir une option depuis une carte n'ouvre pas la fiche", async ({ page }
   await page.getByRole("button", { name: "+ Ajouter une option" }).click();
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "+ Nouvelle ligne" }).click();
-  await page.locator(".modal input").fill("Test");
+  await page.locator(".naming").fill("Test");
   await page.keyboard.press("Enter");
   await page.locator("tbody .col-select .cell-btn").last().click();
   await page.locator(".popover .picker-row").first().click();

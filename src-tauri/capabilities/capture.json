@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "capture",
+  "description": "Petite fenêtre de capture : elle ne fait que parler à la fenêtre principale",
+  "windows": ["capture"],
+  "permissions": ["core:event:default", "core:window:allow-start-dragging"]
+}

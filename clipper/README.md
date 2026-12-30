@@ -10,9 +10,13 @@ Extension de navigateur (Firefox, Chrome, Edge, Brave) qui envoie la page ouvert
 
 **Chrome, Edge, Brave** : `chrome://extensions` → activer le « Mode développeur » → « Charger l'extension non empaquetée » → choisir ce dossier `clipper/`.
 
-**Firefox** : `about:debugging#/runtime/this-firefox` → « Charger un module complémentaire temporaire » → choisir `clipper/manifest.json`. (Une version signée sur addons.mozilla.org est prévue.)
+**Firefox** (140 ou plus récent) : `about:debugging#/runtime/this-firefox` → « Charger un module complémentaire temporaire » → choisir `clipper/manifest.json`. Firefox l'oublie à chaque redémarrage, tant que l'extension n'est pas signée par Mozilla.
+
+Pour la garder, il faut la faire signer, gratuitement : [addons.mozilla.org/developers](https://addons.mozilla.org/developers/) → « Soumettre un nouveau module » → « Par vous-même » → envoyer `carnet-clipper.zip`. Mozilla rend un fichier `.xpi`, à glisser dans Firefox une fois pour toutes. Mozilla demande quelles données partent de l'extension : le contenu de la page que tu enregistres, vers Carnet, sur ton ordinateur.
 
 L'archive `carnet-clipper.zip` est aussi produite par la CI à chaque version.
+
+**Mettre à jour** : remplace le dossier, puis « Actualiser » dans `chrome://extensions`, ou recharge-la dans Firefox. Le jeton est gardé dans Chrome, Edge et Brave ; dans Firefox, il faut le recoller.
 
 ## Relier à Carnet
 

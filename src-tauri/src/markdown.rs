@@ -46,13 +46,30 @@ pub fn rewrite_image_targets(md: &str, mut f: impl FnMut(&str) -> Option<String>
     out
 }
 
-/// Écrit `markdown` dans `dest` et copie les images du coffre dans `assets/` à côté.
+/// Comme [`rewrite_image_targets`], pièces jointes du coffre comprises (`[contrat.pdf](carnet-file:…)`).
+pub fn rewrite_vault_targets(md: &str, mut f: impl FnMut(&str) -> Option<String>) -> String {
+    let md = rewrite_image_targets(md, &mut f);
+    let mut out = String::with_capacity(md.len());
+    let mut rest = md.as_str();
+    while let Some(at) = rest.find("](carnet-file:") {
+        let start = at + 2;
+        let Some(len) = rest[start..].find(')') else { break };
+        let target = &rest[start..start + len];
+        out.push_str(&rest[..start]);
+        out.push_str(&f(target).unwrap_or_else(|| target.to_string()));
+        rest = &rest[start + len..];
+    }
+    out.push_str(rest);
+    out
+}
+
+/// Écrit `markdown` dans `dest` et copie les fichiers du coffre dans `assets/` à côté.
 pub fn export(vault: &Vault, markdown: &str, dest: &Path) -> Result<usize> {
     let dir = dest.parent().ok_or_else(|| AppError::Invalid("Destination invalide".into()))?;
     let assets = dir.join("assets");
     let mut copied = 0;
     let mut err = None;
-    let out = rewrite_image_targets(markdown, |target| {
+    let out = rewrite_vault_targets(markdown, |target| {
         let id = target.strip_prefix(SCHEME)?;
         let f = match files::get(&vault.conn, id) {
             Ok(Some(f)) => f,
@@ -125,7 +142,7 @@ pub fn export_many(vault: &Vault, dir: &Path, entries: &[ExportEntry]) -> Result
         let prefix = "../".repeat(depth);
         let assets = dir.join("assets");
         let mut err = None;
-        let out = rewrite_image_targets(&e.content, |target| {
+        let out = rewrite_vault_targets(&e.content, |target| {
             let id = target.strip_prefix(SCHEME)?;
             let f = files::get(&vault.conn, id).ok().flatten()?;
             let name = format!("{}.{}", &f.id[..16], f.ext);
@@ -411,6 +428,8 @@ mod tests {
     #[test]
     fn rewrites_only_image_targets() {
         let md = "Un [lien](a.png) et ![img](b.png \"titre\") puis ![x](<c d.png>)";
+        let out = rewrite_vault_targets("[📎 bail.pdf](carnet-file:ab) et [site](https://x.fr) ![i](carnet-file:cd)", |t| t.strip_prefix(SCHEME).map(|id| format!("assets/{id}")));
+        assert_eq!(out, "[📎 bail.pdf](assets/ab) et [site](https://x.fr) ![i](assets/cd)");
         let out = rewrite_image_targets(md, |t| Some(format!("X-{t}")));
         assert_eq!(out, "Un [lien](a.png) et ![img](X-b.png \"titre\") puis ![x](X-c d.png)");
     }

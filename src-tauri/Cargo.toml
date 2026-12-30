@@ -1,6 +1,6 @@
 [package]
 name = "carnet"
-version = "1.5.0"
+version = "1.6.0"
 description = "Carnet. — notes, dessins et cartes mentales, 100 % local"
 authors = ["DBSoft"]
 license = "MIT"
@@ -23,6 +23,7 @@ tauri-plugin-opener = "2"
 tauri-plugin-notification = "2"
 tauri-plugin-global-shortcut = "2"
 tauri-plugin-single-instance = "2"
+tauri-plugin-autostart = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 rusqlite = { version = "0.44", features = ["bundled", "backup"] }
@@ -30,9 +31,14 @@ thiserror = "2"
 uuid = { version = "1", features = ["v4", "v7"] }
 sha2 = "0.10"
 hex = "0.4"
+base64 = "0.22"
 zip = { version = "2", default-features = false, features = ["deflate"] }
+# Historique des bases de données, compressé. Déjà embarqué par `zip`.
+flate2 = "1"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 chrono-tz = "0.10"
+# Corbeille du système, pour un fichier supprimé dans un dossier relié.
+trash = "5"
 log = "0.4"
 argon2 = "0.5"
 chacha20poly1305 = "0.10"

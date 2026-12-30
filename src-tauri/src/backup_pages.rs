@@ -57,7 +57,7 @@ pub struct BackupPage {
 }
 
 fn is_single(p: &PageMeta) -> bool {
-    p.trashed_at.is_none() && !p.is_locked && matches!(p.kind.as_str(), pages::KIND_DOCUMENT | pages::KIND_DRAWING | pages::KIND_MINDMAP)
+    p.trashed_at.is_none() && !p.is_locked && matches!(p.kind.as_str(), pages::KIND_DOCUMENT | pages::KIND_DRAWING | pages::KIND_MINDMAP | pages::KIND_CODE)
 }
 
 impl OpenBackup {

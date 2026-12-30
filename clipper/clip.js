@@ -25,6 +25,15 @@ async function token() {
   return token || "";
 }
 
+/**
+ * L'accès à Carnet peut manquer : Firefox laisse le retirer, et d'anciennes versions ne le donnent pas à l'installation.
+ * `ask` : le demander, seulement pendant un clic.
+ */
+// Sans le port : Firefox ne le comprend pas dans une autorisation.
+const ACCESS = { origins: ["http://127.0.0.1/*"] };
+const allowed = () => chrome.permissions.contains(ACCESS).catch(() => true);
+const ask = () => chrome.permissions.request(ACCESS).catch(() => false);
+
 async function ping() {
   try {
     const r = await fetch(`${CARNET}/ping`, { cache: "no-store" });
@@ -52,4 +61,4 @@ async function clipTab(tabId, selectionOnly) {
   return result;
 }
 
-if (typeof globalThis !== "undefined") Object.assign(globalThis, { carnetClip: { clipTab, ping, token } });
+if (typeof globalThis !== "undefined") Object.assign(globalThis, { carnetClip: { allowed, ask, clipTab, ping, token } });

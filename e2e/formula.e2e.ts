@@ -22,7 +22,7 @@ test("colonne calculée et total : tout suit quand une valeur ou un nom change",
   await page.getByRole("menuitem", { name: "Base de données" }).click();
   for (const name of ["Pommes", "Poires"]) {
     await page.getByRole("button", { name: "+ Nouvelle ligne" }).click();
-    await page.locator(".modal input").fill(name);
+    await page.locator(".naming").fill(name);
     await page.keyboard.press("Enter");
     await expect(page.locator(".modal")).toHaveCount(0);
   }

@@ -22,7 +22,7 @@ test("fenêtre Importer : les sources, Échap pour fermer", async ({ page }) => 
   await page.keyboard.type("Importer depuis");
   await page.keyboard.press("Enter");
   const dialog = page.getByRole("dialog", { name: "Importer" });
-  for (const s of ["Notion", "Obsidian", "Dossier Markdown", "Fichiers Markdown", "Tableau CSV"]) await expect(dialog).toContainText(s);
+  for (const s of ["Notion", "Obsidian", "Dossier Markdown", "Fichiers Markdown", "Tableau Excel ou CSV"]) await expect(dialog).toContainText(s);
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
 });
@@ -93,7 +93,7 @@ test("Tâches : l'interrupteur ajoute les cases des pages, et le choix est reten
   await openApp(page, { pages: 2, checkboxes: [{ pageId: "p1", title: "App Carnet", icon: null, index: 0, text: "Relire la page", checked: false }] });
   const openTasks = () => page.locator(".sidebar-actions").getByText("Tâches", { exact: true }).click();
   await openTasks();
-  const toggle = page.getByRole("switch", { name: "Afficher toutes les tâches" });
+  const toggle = page.getByRole("switch", { name: "Avec les cases de mes pages" });
   const todo = page.locator(".segmented button").first();
   await expect(toggle).not.toBeChecked();
   await expect(page.getByText("Rien à faire pour l'instant.")).toBeVisible();

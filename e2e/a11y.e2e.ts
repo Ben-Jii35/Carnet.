@@ -65,6 +65,50 @@ test.describe("accessibilité (axe, WCAG 2.1 AA)", () => {
     await page.getByRole("dialog", { name: "Importer" }).waitFor();
     await audit(page, "importer");
   });
+  for (const theme of ["light", "dark"]) {
+    const open = async (page: Page, seed: Parameters<typeof openApp>[1], item?: string) => {
+      await openApp(page, seed);
+      await page.evaluate((t) => document.documentElement.setAttribute("data-theme", t), theme);
+      if (!item) return;
+      await page.getByTitle("Modèles et import").click();
+      await page.getByRole("menuitem", { name: item, exact: true }).click();
+    };
+    test(`dossier de code, ${theme}`, async ({ page }) => {
+      await open(page, {}, "Dossier de code (HTML)");
+      await page.locator(".cm-content").waitFor();
+      await audit(page, "dossier de code");
+    });
+    test(`camembert et groupes, ${theme}`, async ({ page }) => {
+      await open(page, { rows: 12 });
+      await page.locator(".sidebar").getByText("Grosse base").click();
+      await page.locator(".db-toolbar").getByRole("button", { name: /^Grouper/ }).click();
+      await page.locator(".popover").getByRole("button", { name: "Ville" }).click();
+      await page.keyboard.press("Escape");
+      await page.locator("th[data-col] .th-btn").first().click();
+      await audit(page, "groupes et menu de colonne");
+      await page.keyboard.press("Escape");
+      await page.getByTitle("Ajouter une vue").click();
+      await page.getByRole("menuitem", { name: "Vue Camembert" }).click();
+      await page.locator(".chart-slice").first().waitFor();
+      await audit(page, "camembert");
+    });
+    test(`couvertures, ${theme}`, async ({ page }) => {
+      await open(page, {}, "Page vide");
+      await page.locator(".page-head").hover();
+      await page.getByRole("button", { name: "Ajouter une couverture" }).click();
+      await audit(page, "couvertures");
+    });
+  }
+  test("tâche ouverte : arbre des pages et notes verrouillées", async ({ page }) => {
+    await openApp(page, { pages: 12, tasks: [{ id: "t1", title: "Devis", notes: "secret" }] });
+    await page.locator(".sidebar-actions").getByText("Tâches", { exact: true }).click();
+    await page.locator(".task-row").click();
+    await page.locator(".notes-lock").click();
+    await audit(page, "tâche");
+    await page.getByLabel("Page liée").click();
+    await page.locator(".page-tree").waitFor();
+    await audit(page, "arbre des pages");
+  });
   test("thème sombre", async ({ page }) => {
     await page.emulateMedia({ colorScheme: "dark" });
     await openApp(page, { pages: 30 });

@@ -5,7 +5,11 @@ const say = (text, tone = "") => {
   $("message").className = tone;
 };
 
+/** Accès à Carnet, lu à l'ouverture : la demande doit partir dès le clic, sans rien attendre avant. */
+let granted = true;
+
 async function run(selectionOnly) {
+  if (!granted && !(granted = await globalThis.carnetClip.ask())) return say("Sans cet accès, l'extension ne peut pas parler à Carnet.", "error");
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (!tab?.id) return;
   $("page").disabled = $("selection").disabled = true;
@@ -29,8 +33,10 @@ $("options").addEventListener("click", (e) => {
 });
 
 (async () => {
+  granted = await globalThis.carnetClip.allowed();
   const ok = await globalThis.carnetClip.ping();
   $("status").textContent = ok ? "connecté" : "hors ligne";
-  if (!ok) say("Ouvre Carnet et active la réception (Paramètres → Web clipper).", "muted");
+  if (!ok && !granted) say("Clique sur « Enregistrer » pour autoriser l'accès à Carnet sur cet ordinateur.", "muted");
+  else if (!ok) say("Ouvre Carnet et active la réception (Paramètres → Web clipper).", "muted");
   else if (!(await globalThis.carnetClip.token())) say("Colle le jeton de Carnet dans les options.", "muted");
 })();

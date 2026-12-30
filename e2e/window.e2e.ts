@@ -101,8 +101,8 @@ test("menus : une icône devant chaque entrée", async ({ page }) => {
   const items = page.locator(".menu .menu-item");
   const withIcon = page.locator(".menu .menu-item > svg.icon:first-child");
   await page.locator(".side-split .narrow-btn").click();
-  await expect(items).toHaveCount(9);
-  await expect(withIcon).toHaveCount(9);
+  await expect(items).toHaveCount(11);
+  await expect(withIcon).toHaveCount(11);
   await page.keyboard.press("Escape");
   await page.locator(".sidebar").getByText("Page 0", { exact: true }).click({ button: "right" });
   await expect(items.first()).toBeVisible();

@@ -47,6 +47,12 @@
     <binary>carnet</binary>
   </provides>
   <releases>
+    <release version="1.6.0" date="2026-12-30">
+      <description><p>Onglets et deux pages côte à côte, un seul mot de passe pour pages, bases et dossiers, vue Chronologie, relations dans les deux sens, Excel et Word, dossier de code de l'ordinateur, dates des bases dans le calendrier, mini-fenêtre de capture, historique qui montre les différences.</p></description>
+    </release>
+    <release version="1.5.1" date="2026-12-30">
+      <description><p>Dossiers de code dans l'arborescence avec éditeur à onglets, aperçu et console, diagrammes et camemberts dans les bases, colonnes et vues à déplacer, couvertures fournies, création directe dans un dossier, page Tâches refaite, notes de tâche verrouillées par mot de passe.</p></description>
+    </release>
     <release version="1.5.0" date="2026-12-23">
       <description><p>Assistant IA qui agit sur les bases, dessins et cartes mentales, bases de données dans une page, Kanban plus pratique, menu des blocs, répétitions sur mesure, rappel par événement, fichiers glissés dans une page.</p></description>
     </release>

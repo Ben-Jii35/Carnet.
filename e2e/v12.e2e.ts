@@ -92,6 +92,9 @@ test("grande base : peu de lignes dans la page, tout reste accessible", async ({
   expect(Date.now() - t1).toBeLessThan(3000);
   await search.fill("");
 
+  // Le tableau suit la recherche avec un léger retard : on attend qu'il soit de nouveau complet.
+  await expect(page.locator(".db-table tfoot")).toContainText("5000 lignes");
+
   // Tout cocher vaut pour les lignes hors de l'écran.
   await page.getByLabel("Tout sélectionner").check();
   await expect(page.locator(".selection-bar")).toContainText("5000");

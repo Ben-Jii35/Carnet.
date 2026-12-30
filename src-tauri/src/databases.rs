@@ -7,15 +7,22 @@ use crate::error::{AppError, Result};
 use crate::pages::{self, PageMeta};
 use crate::search;
 use crate::util::{new_id, now_ms};
+use crate::versions;
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
 pub const KIND: &str = "database";
-pub const PROPERTY_TYPES: &[&str] =
-    &["text", "number", "date", "select", "multi_select", "checkbox", "url", "relation", "formula"];
-pub const VIEW_TYPES: &[&str] = &["table", "board", "list", "gallery", "calendar"];
+/// `reverse` : les fiches qui pointent vers celle-ci par une relation. `rollup` : calcul sur les fiches liées.
+/// Ces deux-là, comme `formula`, `created` et `modified`, n'ont pas de valeur enregistrée.
+pub const PROPERTY_TYPES: &[&str] = &[
+    "text", "number", "date", "select", "multi_select", "checkbox", "url", "relation", "reverse", "rollup", "formula", "file",
+    "created", "modified",
+];
+pub const VIEW_TYPES: &[&str] = &["table", "board", "list", "gallery", "calendar", "timeline", "chart"];
+/// Colonne de fichiers : `[{ "fileId", "name", "mime" }]`.
+const FILE: &str = "file";
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -56,6 +63,12 @@ pub struct Database {
     pub properties: Vec<Property>,
     pub views: Vec<View>,
     pub rows: Vec<Row>,
+    /// Modèles de fiche de la base (`rows` ne les contient pas).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub templates: Vec<PageMeta>,
+    /// Bases dont les colonnes `reverse` et `rollup` ont besoin, sans leurs vues ni leurs propres liens.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub linked: Vec<Database>,
 }
 
 fn check_db(conn: &Connection, id: &str) -> Result<PageMeta> {
@@ -244,10 +257,20 @@ pub fn views(conn: &Connection, db: &str) -> Result<Vec<View>> {
     Ok(rows.collect::<rusqlite::Result<_>>()?)
 }
 
+/// Fiches vivantes de la base, sans ses modèles de fiche.
 pub fn rows(conn: &Connection, db: &str) -> Result<Vec<Row>> {
+    children(conn, db, false)
+}
+
+/// Modèles de fiche de la base, avec leurs valeurs.
+pub fn templates(conn: &Connection, db: &str) -> Result<Vec<Row>> {
+    children(conn, db, true)
+}
+
+fn children(conn: &Connection, db: &str, template: bool) -> Result<Vec<Row>> {
     let children: Vec<PageMeta> = pages::list(conn)?
         .into_iter()
-        .filter(|p| p.parent_id.as_deref() == Some(db) && p.trashed_at.is_none())
+        .filter(|p| p.parent_id.as_deref() == Some(db) && p.trashed_at.is_none() && p.is_template == template)
         .collect();
     let mut stmt = conn.prepare(
         "SELECT v.page_id, v.property_id, v.value FROM db_values v
@@ -269,16 +292,128 @@ pub fn rows(conn: &Connection, db: &str) -> Result<Vec<Row>> {
 
 pub fn get(conn: &Connection, id: &str) -> Result<Database> {
     let page = check_db(conn, id)?;
-    Ok(Database { properties: properties(conn, id)?, views: views(conn, id)?, rows: rows(conn, id)?, page })
+    let properties = properties(conn, id)?;
+    Ok(Database {
+        linked: linked(conn, id, &properties)?,
+        templates: templates(conn, id)?.into_iter().map(|r| r.page).collect(),
+        views: views(conn, id)?,
+        rows: rows(conn, id)?,
+        properties,
+        page,
+    })
+}
+
+/// Bases à lire pour calculer les colonnes `reverse` et `rollup`. Une base disparue est ignorée.
+pub fn linked(conn: &Connection, id: &str, properties: &[Property]) -> Result<Vec<Database>> {
+    let target = |p: &Property| p.options["databaseId"].as_str().map(String::from);
+    let mut ids = BTreeSet::new();
+    for p in properties {
+        match p.kind.as_str() {
+            "reverse" => ids.extend(target(p)),
+            "rollup" => ids.extend(properties.iter().find(|r| Some(r.id.as_str()) == p.options["relationId"].as_str()).and_then(target)),
+            _ => {}
+        }
+    }
+    ids.remove(id);
+    let mut out = vec![];
+    for id in ids {
+        let Some(page) = check_db(conn, &id).ok().filter(|p| p.trashed_at.is_none()) else { continue };
+        out.push(Database { properties: self::properties(conn, &id)?, rows: rows(conn, &id)?, page, views: vec![], templates: vec![], linked: vec![] });
+    }
+    Ok(out)
+}
+
+/// Fichiers des colonnes « Fichier » d'une fiche : ils comptent comme ceux de sa page.
+pub fn value_files(conn: &Connection, page_id: &str) -> Result<BTreeSet<String>> {
+    let mut stmt = conn.prepare_cached(
+        "SELECT json_extract(e.value, '$.fileId') FROM db_values v
+         JOIN db_properties p ON p.id = v.property_id AND p.type = 'file', json_each(v.value) e
+         WHERE v.page_id = ?1 AND json_extract(e.value, '$.fileId') IS NOT NULL",
+    )?;
+    let ids = stmt.query_map([page_id], |r| r.get(0))?;
+    Ok(ids.collect::<rusqlite::Result<_>>()?)
+}
+
+/// Une colonne « Fichier » a changé : recompte les fichiers de ces fiches.
+fn recount_files(conn: &Connection, rows: &[String]) -> Result<()> {
+    rows.iter().try_for_each(|r| pages::refresh_refs(conn, r))
+}
+
+/// Date d'une fiche, pour l'afficher dans le calendrier et l'accueil.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct RowDate {
+    pub page_id: String,
+    pub title: String,
+    pub database_id: String,
+    pub database_title: String,
+    pub property_id: String,
+    pub property_name: String,
+    /// `AAAA-MM-JJ`.
+    pub date: String,
+}
+
+/// Dates des fiches comprises dans [from, to[ (jours `AAAA-MM-JJ`), hors corbeille et modèles.
+pub fn dates(conn: &Connection, from: &str, to: &str) -> Result<Vec<RowDate>> {
+    let mut stmt = conn.prepare(
+        "SELECT p.id, p.title, d.id, d.title, pr.id, pr.name, substr(json_extract(v.value, '$'), 1, 10) AS day
+         FROM db_properties pr
+         JOIN pages d ON d.id = pr.database_id AND d.trashed_at IS NULL AND d.is_template = 0
+         JOIN db_values v ON v.property_id = pr.id
+         JOIN pages p ON p.id = v.page_id AND p.parent_id = d.id AND p.trashed_at IS NULL AND p.is_template = 0
+         WHERE pr.type = 'date' AND day GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]' AND day >= ?1 AND day < ?2
+         ORDER BY day, d.title, p.position",
+    )?;
+    let rows = stmt.query_map([from, to], |r| {
+        Ok(RowDate {
+            page_id: r.get(0)?,
+            title: r.get(1)?,
+            database_id: r.get(2)?,
+            database_title: r.get(3)?,
+            property_id: r.get(4)?,
+            property_name: r.get(5)?,
+            date: r.get(6)?,
+        })
+    })?;
+    Ok(rows.collect::<rusqlite::Result<_>>()?)
+}
+
+/// Colonnes de type date de toutes les bases, hors corbeille.
+pub fn date_columns(conn: &Connection) -> Result<Vec<Property>> {
+    let mut stmt = conn.prepare(
+        "SELECT pr.id, pr.database_id, pr.name, pr.position FROM db_properties pr
+         JOIN pages d ON d.id = pr.database_id AND d.trashed_at IS NULL AND d.is_template = 0
+         WHERE pr.type = 'date' AND d.is_locked = 0 ORDER BY d.title COLLATE NOCASE, pr.position",
+    )?;
+    let rows = stmt.query_map([], |r| {
+        Ok(Property {
+            id: r.get(0)?,
+            database_id: r.get(1)?,
+            name: r.get(2)?,
+            kind: "date".into(),
+            options: Value::Null,
+            position: r.get(3)?,
+        })
+    })?;
+    Ok(rows.collect::<rusqlite::Result<_>>()?)
 }
 
 pub fn add_property(conn: &Connection, db: &str, name: &str, kind: &str, options: &Value) -> Result<Property> {
     check_db(conn, db)?;
+    versions::snapshot_database(conn, db, false)?;
     insert_property(conn, db, name, kind, options)
+}
+
+/// Garde l'état de la base avant de toucher à cette colonne.
+fn remember(conn: &Connection, property_id: &str) -> Result<()> {
+    let base: Option<String> =
+        conn.query_row("SELECT database_id FROM db_properties WHERE id = ?1", [property_id], |r| r.get(0)).optional()?;
+    base.map_or(Ok(()), |id| versions::snapshot_database(conn, &id, false))
 }
 
 /// Met à jour nom, type et options. Changer de type efface les valeurs incompatibles.
 pub fn update_property(conn: &Connection, id: &str, name: &str, kind: &str, options: &Value) -> Result<()> {
+    remember(conn, id)?;
     if !PROPERTY_TYPES.contains(&kind) {
         return Err(AppError::Invalid(format!("Type de propriété inconnu : {kind}")));
     }
@@ -299,13 +434,26 @@ pub fn update_property(conn: &Connection, id: &str, name: &str, kind: &str, opti
     if old != kind || old_options.get("choices") != options.get("choices") {
         rows.iter().try_for_each(|r| search::index_props(conn, r))?;
     }
+    if old != kind && old == FILE {
+        recount_files(conn, &rows)?;
+    }
     Ok(())
 }
 
 pub fn delete_property(conn: &Connection, id: &str) -> Result<()> {
+    remember(conn, id)?;
     let rows = search::pages_with_property(conn, id)?;
+    let files = is_file(conn, id)?;
     conn.execute("DELETE FROM db_properties WHERE id = ?1", [id])?;
-    rows.iter().try_for_each(|r| search::index_props(conn, r))
+    rows.iter().try_for_each(|r| search::index_props(conn, r))?;
+    if files {
+        recount_files(conn, &rows)?;
+    }
+    Ok(())
+}
+
+pub(crate) fn is_file(conn: &Connection, property_id: &str) -> Result<bool> {
+    Ok(conn.query_row("SELECT type = 'file' FROM db_properties WHERE id = ?1", [property_id], |r| r.get(0)).optional()?.unwrap_or(false))
 }
 
 pub fn move_property(conn: &Connection, id: &str, position: f64) -> Result<()> {
@@ -333,6 +481,7 @@ pub fn delete_view(conn: &Connection, id: &str) -> Result<()> {
     let db: Option<String> =
         conn.query_row("SELECT database_id FROM db_views WHERE id = ?1", [id], |r| r.get(0)).optional()?;
     let Some(db) = db else { return Ok(()) };
+    versions::snapshot_database(conn, &db, false)?;
     let n: i64 = conn.query_row("SELECT COUNT(*) FROM db_views WHERE database_id = ?1", [&db], |r| r.get(0))?;
     if n <= 1 {
         return Err(AppError::Invalid("Une base garde toujours au moins une vue".into()));
@@ -341,10 +490,17 @@ pub fn delete_view(conn: &Connection, id: &str) -> Result<()> {
     Ok(())
 }
 
+/// Déplace une vue parmi les onglets de sa base (position fractionnaire, comme une colonne).
+pub fn move_view(conn: &Connection, id: &str, position: f64) -> Result<()> {
+    conn.execute("UPDATE db_views SET position = ?2 WHERE id = ?1", params![id, position])?;
+    Ok(())
+}
+
 /// Ajoute une ligne (une page enfant), avec des valeurs initiales éventuelles.
 pub fn add_row(conn: &mut Connection, db: &str, title: &str, values: &HashMap<String, Value>) -> Result<Row> {
     check_db(conn, db)?;
     let tx = conn.transaction()?;
+    versions::snapshot_database(&tx, db, false)?;
     let page = pages::create(&tx, Some(db), title, "document")?;
     for (prop, val) in values {
         set_value_tx(&tx, &page.id, prop, val)?;
@@ -367,11 +523,14 @@ fn set_value_tx(conn: &Connection, page_id: &str, property_id: &str, value: &Val
         )?;
     }
     conn.execute("UPDATE pages SET updated_at = ?2 WHERE id = ?1", params![page_id, now_ms()])?;
+    if is_file(conn, property_id)? {
+        pages::refresh_refs(conn, page_id)?;
+    }
     Ok(())
 }
 
-/// Définit la valeur d'une propriété pour une ligne (`null` efface).
-pub fn set_value(conn: &Connection, page_id: &str, property_id: &str, value: &Value) -> Result<()> {
+/// Refuse une propriété qui n'est pas de la base de cette ligne.
+pub(crate) fn check_owner(conn: &Connection, page_id: &str, property_id: &str) -> Result<()> {
     let ok: bool = conn
         .query_row(
             "SELECT 1 FROM db_properties pr JOIN pages p ON p.parent_id = pr.database_id
@@ -384,6 +543,13 @@ pub fn set_value(conn: &Connection, page_id: &str, property_id: &str, value: &Va
     if !ok {
         return Err(AppError::Invalid("Cette propriété n'appartient pas à la base de la ligne".into()));
     }
+    Ok(())
+}
+
+/// Définit la valeur d'une propriété pour une ligne (`null` efface).
+pub fn set_value(conn: &Connection, page_id: &str, property_id: &str, value: &Value) -> Result<()> {
+    check_owner(conn, page_id, property_id)?;
+    remember(conn, property_id)?;
     set_value_tx(conn, page_id, property_id, value)?;
     search::index_props(conn, page_id)
 }
@@ -421,6 +587,10 @@ pub fn restore_property(conn: &mut Connection, p: &Property, values: &HashMap<St
     }
     touched.extend(values.keys().cloned());
     touched.iter().try_for_each(|r| search::index_props(&tx, r))?;
+    if p.kind == FILE {
+        touched.retain(|r| pages::get(&tx, r).is_ok());
+        recount_files(&tx, &touched)?;
+    }
     tx.commit()?;
     Ok(())
 }

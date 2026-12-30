@@ -8,8 +8,9 @@
 
 use crate::error::{AppError, Result};
 use crate::{ai_pages, pages};
-use rusqlite::{Connection, OptionalExtension};
+use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 /// Service sous lequel les clés sont rangées dans le trousseau (Keychain, Credential Manager, Secret Service).
 pub const KEYRING_SERVICE: &str = "app.carnet.desktop";
@@ -195,6 +196,9 @@ pub struct AiRequest {
     /// Blocs sélectionnés dans la première page (à partir de 1), et texte sélectionné, vérifié contre la page.
     pub blocks: Option<(usize, usize)>,
     pub selection: Option<String>,
+    /// L'utilisateur a permis de lire ses tâches et son agenda (Paramètres → Assistant IA).
+    #[serde(default)]
+    pub agenda: bool,
 }
 
 /// Message prêt à envoyer : consigne système, échanges précédents, contenu utilisateur.
@@ -280,9 +284,10 @@ const HELP_DATABASE: &str = r#"Page de type database (base de données : colonne
 <edit op="view" name="Tableau">{"sorts":[{"column":"Prix","direction":"desc"}],"filters":[{"column":"Statut","op":"is","value":"À faire"}],"totals":{"Prix":"sum"}}</edit> (chaque clé donnée remplace l'ancienne)
 <edit op="delete-view" name="Tableau"></edit>
 - Types de colonnes : text, number, date, select, multi_select, checkbox, url, relation, formula. Valeurs : nombre JSON, date "AAAA-MM-JJ", true ou false, nom du choix, liste de noms pour multi_select et relation. Un choix inconnu est créé.
+- Colonnes reverse (fiches qui pointent vers celle-ci), rollup (calcul sur des fiches liées), file, created et modified : Carnet ou l'utilisateur les remplit. N'y écris rien et n'en crée pas.
 - Colonne select ou multi_select : "choices":["A","B"] ajoute les choix manquants, "removeChoices":["C"] en retire, "renameChoices":{"A":"Z"} en renomme. Colonne relation : "database":"Titre de la base liée". "format" vaut number, euro ou percent (0.2 = 20 %).
 - Formules, calculées par Carnet pour chaque ligne avec les seules colonnes de cette ligne : [Prix] * [Quantité], si([Reste] < 0, "Dépassé", "OK"), arrondi([Prix] * 1.2, 2), joursEntre([Échéance], aujourdhui()), ajouterJours([Date], 7), somme([A], [B]), moyenne, min, max, concat, contient, vide. Leurs résultats ne te sont pas montrés : calcule-les toi-même si on te les demande, et ne remplis jamais une colonne formula.
-- Vues : type table, board, list, gallery, calendar. Clés : groupBy (select, multi_select ou checkbox), date (calendrier), sorts, filters, match ("all" ou "any"), hidden (colonnes cachées), totals (sum, avg, median, min, max, earliest, latest, checked, unchecked, checkedPct, filled, empty, filledPct, unique).
+- Vues : type table, board, list, gallery, calendar, timeline (chronologie : date de début, end de fin facultative), chart. Clés : groupBy (select, multi_select ou checkbox ; sauf pour board, aussi text, relation et date, par mois), chart ("bar" ou "pie", camembert) et measure (colonne de nombres à additionner, sinon les lignes sont comptées) pour chart, date (calendrier et chronologie), sorts, filters, match ("all" ou "any"), hidden (colonnes cachées), totals (sum, avg, median, min, max, earliest, latest, checked, unchecked, checkedPct, filled, empty, filledPct, unique).
 - Filtres : text contains, not_contains, eq ; number eq, neq, gt, lt, gte, lte ; date eq, before, after, within (today, tomorrow, yesterday, past, future, this_week, next_week, last_week, next_7, last_7, this_month, next_month, last_month) ; select is, is_not ; multi_select has, has_not ; checkbox checked, unchecked ; partout empty, not_empty.
 - Une fiche verrouillée ne se modifie pas."#;
 
@@ -306,19 +311,32 @@ const HELP_DRAWING: &str = r##"Page de type drawing (dessin : formes placées en
 - Flèche : from et to désignent une forme existante par son numéro, ou une nouvelle par son "id" (un mot, pas un nombre). Elle s'accroche aux bords toute seule. Trait ou flèche libre : x, y, x2, y2.
 - Place les formes sans les superposer : au moins 80 px entre elles, davantage si la flèche porte un texte, à côté de l'existant. Prévois une largeur d'environ 11 px par caractère. Tu ne vois pas les tracés à main levée ni les images, seulement leur place."##;
 
-const HELP_CREATE: &str = r#"Créer une page (toujours permis si la demande l'appelle), avec kind = document, database, mindmap ou drawing :
+const HELP_CODE: &str = r#"Page de type code (dossier de fichiers HTML, CSS, JavaScript… avec un aperçu). Chaque fichier commence par === chemin, ses lignes sont numérotées « 12| » :
+<edit op="lines" file="index.html" from="12" to="15">lignes qui remplacent les lignes 12 à 15</edit>
+<edit op="insert" file="style.css" after="8">lignes ajoutées après la ligne 8 (after="0" : au début du fichier)</edit>
+<edit op="file" file="js/app.js">contenu complet d'un nouveau fichier, ou qui remplace tout le fichier</edit>
+<edit op="rename-file" file="script.js" to="js/app.js"></edit>
+<edit op="delete-file" file="ancien.css"></edit>
+- Écris le code tel quel : ni bloc ```, ni numéros de ligne, ni caractères échappés. Garde l'indentation.
+- Petit changement : op="lines" ou op="insert". Changement profond : op="file". N'utilise pas op="file" sur un fichier existant dont la fin ne t'a pas été transmise.
+- La page d'entrée est index.html. Les liens entre fichiers sont relatifs (href="style.css").
+- L'aperçu bloque internet : aucun CDN, police, image ou API à distance. Écris tout toi-même en HTML, CSS et JavaScript modernes, dessine en SVG ou en canvas.
+- localStorage est effacé à chaque rechargement de l'aperçu. Rends la page utilisable au clavier et sur petit écran."#;
+
+const HELP_CREATE: &str = r#"Créer une page (toujours permis si la demande l'appelle), avec kind = document, database, mindmap, drawing ou code :
 <edit op="create" kind="document" title="Titre">contenu en Markdown</edit>
 <edit op="create" kind="database" title="Titre">{"columns":[{"name":"Prix","type":"number","format":"euro"}],"rows":[{"title":"Train","Prix":120}],"views":[{"type":"board","name":"Par statut","groupBy":"Statut"}]}</edit> (une vue tableau existe déjà)
 <edit op="create" kind="mindmap" title="Titre">liste à puces imbriquée, première ligne : l'idée centrale</edit>
 <edit op="create" kind="drawing" title="Titre">[formes en JSON, comme op="add" d'un dessin]</edit>
-- Choisis la sorte qui sert le mieux la demande : suivi, budget ou liste à trier : database ; idées : mindmap ; schéma ou processus : drawing ; sinon document."#;
+<edit op="create" kind="code" title="Titre"><file path="index.html">code complet</file><file path="style.css">code complet</file></edit> (un <file> par fichier)
+- Choisis la sorte qui sert le mieux la demande : suivi, budget ou liste à trier : database ; idées : mindmap ; schéma ou processus : drawing ; page HTML, outil interactif, mini-site, jeu ou démonstration : code ; sinon document."#;
 
 /// Consignes : communes, puis celles des sortes de pages utiles à cette demande.
 fn system(scope: Scope, kinds: &[String]) -> String {
     // Une création peut prendre toutes les formes : tout expliquer dès qu'elle est probable.
     let all = scope != Scope::Page;
     let mut out = vec![SYSTEM];
-    for (kind, help) in [("document", HELP_DOCUMENT), ("database", HELP_DATABASE), ("mindmap", HELP_MINDMAP), ("drawing", HELP_DRAWING)] {
+    for (kind, help) in [("document", HELP_DOCUMENT), ("database", HELP_DATABASE), ("mindmap", HELP_MINDMAP), ("drawing", HELP_DRAWING), ("code", HELP_CODE)] {
         if kinds.iter().any(|k| k == kind) || (all && kind != "document") {
             out.push(help);
         }
@@ -334,6 +352,11 @@ fn system(scope: Scope, kinds: &[String]) -> String {
 
 /// Construit la requête. Toute lecture de page passe par [`page_text`].
 pub fn build_prompt(conn: &Connection, req: &AiRequest) -> Result<Prompt> {
+    build_prompt_with(conn, req, &Default::default())
+}
+
+/// `linked` : contenus des dossiers de l'ordinateur reliés à des pages de la demande.
+pub fn build_prompt_with(conn: &Connection, req: &AiRequest, linked: &std::collections::HashMap<String, Value>) -> Result<Prompt> {
     let (last, before) = match req.messages.split_last() {
         Some((l, b)) if l.role == Role::User && !l.text.trim().is_empty() => (l, b),
         _ => return Err(AppError::Invalid("Message vide".into())),
@@ -348,7 +371,7 @@ pub fn build_prompt(conn: &Connection, req: &AiRequest) -> Result<Prompt> {
     for (i, id) in req.pages.iter().enumerate() {
         let max = if req.scope == Scope::Vault { budget.min(MAX_VAULT_PAGE_CHARS) } else { budget };
         let n = i + 1;
-        match ai_pages::view(conn, id, max) {
+        match ai_pages::view_with(conn, id, max, linked.get(id)) {
             Ok(v) => {
                 budget = budget.saturating_sub(v.body.chars().count());
                 user.push_str(&format!("<page numero=\"{n}\" type=\"{}\" titre=\"{}\">\n{}\n</page>\n\n", v.kind, v.title.replace('"', "'"), v.body));
@@ -366,6 +389,10 @@ pub fn build_prompt(conn: &Connection, req: &AiRequest) -> Result<Prompt> {
         let titles: Vec<String> = ai_pages::titles(conn)?.iter().map(|t| format!("- {}", squash(t))).collect();
         user.push_str(&format!("<titres>\n{}\n</titres>\n\n", titles.join("\n")));
     }
+    let agenda = req.agenda && req.scope != Scope::Page;
+    if agenda {
+        user.push_str(&format!("<agenda>\n{}\n</agenda>\n\n", agenda_text(conn, chrono::Local::now().date_naive())?));
+    }
     if let Some((from, to)) = req.blocks {
         user.push_str(&format!("L'utilisateur a sélectionné du texte dans les blocs {from} à {to} de la page 1"));
         // Seul un texte présent dans la page est repris.
@@ -382,7 +409,69 @@ pub fn build_prompt(conn: &Connection, req: &AiRequest) -> Result<Prompt> {
         .filter(|m| !m.text.trim().is_empty())
         .map(|m| Turn { role: m.role, text: truncate(&m.text, MAX_TURN_CHARS) })
         .collect();
-    Ok(Prompt { system: system(req.scope, &kinds), history, user })
+    let mut system = system(req.scope, &kinds);
+    if agenda {
+        system.push_str("\n\n");
+        system.push_str(HELP_AGENDA);
+    }
+    Ok(Prompt { system, history, user })
+}
+
+const HELP_AGENDA: &str = "Tu reçois aussi, entre <agenda> et </agenda>, les tâches à faire de l'utilisateur et ses événements proches. Tu ne peux ni les modifier ni en créer : s'il le demande, dis-lui de le faire dans Tâches ou Calendrier.";
+/// Tâches et événements donnés à l'assistant, au plus.
+const MAX_AGENDA_LINES: usize = 200;
+
+/// Tâches à faire, et événements de la semaine passée au mois qui vient. Les notes des tâches restent
+/// ici, verrouillées ou non.
+pub fn agenda_text(conn: &Connection, today: chrono::NaiveDate) -> Result<String> {
+    use crate::agenda;
+    let tasks = agenda::task_list(conn)?;
+    let mut open: Vec<_> = tasks.iter().filter(|t| !t.done).collect();
+    open.sort_by(|a, b| (a.due.is_none(), &a.due).cmp(&(b.due.is_none(), &b.due)));
+    let when = |d: &str| d.replace('T', " ").chars().take(16).collect::<String>();
+    let mut out = vec!["Tâches à faire :".to_string()];
+    for t in open.iter().take(MAX_AGENDA_LINES) {
+        let mut about = vec![];
+        about.extend(t.due.as_deref().map(|d| format!("échéance {}", when(d))));
+        about.extend((t.priority > 0).then(|| format!("priorité {}", ["", "basse", "moyenne", "haute"][t.priority.clamp(0, 3) as usize])));
+        about.extend(t.rrule.as_ref().map(|_| "répétée".to_string()));
+        about.extend(t.parent_id.as_ref().and_then(|p| tasks.iter().find(|x| &x.id == p)).map(|p| format!("étape de « {} »", squash(&p.title))));
+        out.push(format!("- {}{}", squash(&t.title), if about.is_empty() { String::new() } else { format!(" ({})", about.join(", ")) }));
+    }
+    let day = |n: i64| (today + chrono::Duration::days(n)).format("%Y-%m-%d").to_string();
+    out.push("Événements :".into());
+    for e in agenda::range(conn, &day(-7), &day(31))?.iter().take(MAX_AGENDA_LINES) {
+        let hours = if e.all_day { String::new() } else { format!(" à {}", when(&e.end).chars().skip(11).collect::<String>()) };
+        let place = if e.location.trim().is_empty() { String::new() } else { format!(" ({})", squash(&e.location)) };
+        out.push(format!("- {}{hours} : {}{place}", when(&e.start), squash(&e.title)));
+    }
+    Ok(out.join("\n"))
+}
+
+// ---------- Conversations gardées ----------
+
+/// Conversation d'une page, telle que l'interface l'a enregistrée.
+pub fn chat_get(conn: &Connection, page_id: &str) -> Result<Option<Value>> {
+    let data: Option<String> = conn.query_row("SELECT data FROM ai_chats WHERE page_id = ?1", [page_id], |r| r.get(0)).optional()?;
+    Ok(data.and_then(|d| serde_json::from_str(&d).ok()))
+}
+
+/// Garde la conversation d'une page, ou l'oublie (`None`). Jamais pour une page verrouillée : ce serait
+/// écrire en clair à côté d'elle.
+pub fn chat_set(conn: &Connection, page_id: &str, data: Option<&Value>) -> Result<()> {
+    match data {
+        Some(d) if !pages::get(conn, page_id)?.is_locked => conn.execute(
+            "INSERT INTO ai_chats (page_id, data, updated_at) VALUES (?1, ?2, ?3)
+             ON CONFLICT(page_id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at",
+            params![page_id, d.to_string(), crate::util::now_ms()],
+        )?,
+        _ => conn.execute("DELETE FROM ai_chats WHERE page_id = ?1", [page_id])?,
+    };
+    Ok(())
+}
+
+pub fn chats_clear(conn: &Connection) -> Result<usize> {
+    Ok(conn.execute("DELETE FROM ai_chats", [])?)
 }
 
 pub fn find_provider<'a>(cfg: &'a AiConfig, id: Option<&str>) -> Result<&'a Provider> {

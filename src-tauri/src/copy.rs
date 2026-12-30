@@ -69,7 +69,8 @@ fn copy_database(conn: &Connection, src: &str, copy: &str, ids: &mut Ids) -> Res
     if db.rows.iter().any(|r| r.page.is_locked) {
         return Err(AppError::Invalid("Cette base contient une fiche verrouillée : retire son verrou pour copier la base".into()));
     }
-    let copied: Vec<_> = db.rows.iter().filter(|r| r.page.kind != KIND_FOLDER && r.page.kind != databases::KIND).collect();
+    let templates = databases::templates(conn, src)?;
+    let copied: Vec<_> = db.rows.iter().chain(&templates).filter(|r| r.page.kind != KIND_FOLDER && r.page.kind != databases::KIND).collect();
     for p in &db.properties {
         ids.insert(p.id.clone(), new_id());
     }
@@ -105,6 +106,9 @@ fn copy_database(conn: &Connection, src: &str, copy: &str, ids: &mut Ids) -> Res
     }
     for r in &copied {
         fill(conn, &r.page, &ids[&r.page.id], ids)?;
+        if r.page.is_template {
+            pages::set_template(conn, &ids[&r.page.id], true)?;
+        }
     }
     Ok(())
 }

@@ -4,6 +4,90 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 
 ## [Non publié]
 
+## [1.6.0] — 2026-12-30
+
+### À savoir avant de mettre à jour
+
+- Une fois ouvert dans cette version, un coffre ne s'ouvre plus dans une version plus ancienne de Carnet. Fais une sauvegarde avant.
+- Une nouvelle ligne de base se nomme sur place, dans le tableau : elle n'ouvre plus de fenêtre.
+- Le raccourci global ouvre maintenant une petite fenêtre de saisie. Si tu l'utilisais déjà, il continue d'ouvrir Carnet en entier (Paramètres → Général pour changer).
+
+### Ajouté
+
+- **Onglets et deux pages côte à côte** : clic droit sur une page → « Ouvrir dans un nouvel onglet » (`Ctrl T`, `Ctrl W`, `Ctrl Tab`) ou « Ouvrir à côté ». Les onglets n'apparaissent qu'à partir de deux pages.
+- **Un seul mot de passe** pour tout ce que tu verrouilles : pages, **bases** et **dossiers entiers**, y compris ce que tu y ajoutes ensuite. Une page peut garder le sien, et tes pages déjà verrouillées ne changent pas.
+- **Bases de données** :
+  - collage depuis Excel ou un autre tableur, déplacement et saisie au clavier ;
+  - vue **Chronologie**, barres à déplacer et à étirer ;
+  - relations affichées **des deux côtés**, et colonnes de **total** sur les fiches liées ;
+  - colonnes Fichier ou image, Créée le, Modifiée le ;
+  - **modèles de fiche** (clic droit sur une fiche → « Garder comme modèle de fiche ») ;
+  - un tableau de page se transforme en base de données.
+- **Dates des bases dans le calendrier**, l'accueil et les rappels : bouton « Dates de mes bases » à droite du calendrier, coupé au départ.
+- **Excel et Word** : import d'un classeur `.xlsx` (une base par feuille), export d'une vue en Excel et d'une page en Word.
+- **Dossier de code de l'ordinateur** : ouvre un vrai dossier et modifie ses fichiers sur place. Il reste hors du coffre et de ses sauvegardes. Un fichier changé des deux côtés n'est jamais écrasé, un fichier supprimé va dans la corbeille du système.
+- **Mini-fenêtre de capture** : une tâche, un événement ou une idée depuis n'importe quelle application.
+- **Carnet au démarrage de l'ordinateur** (Paramètres → Général), près de l'horloge, sans ouvrir de fenêtre.
+- **Reporter un rappel** : 10 minutes, 1 heure ou demain matin.
+- **Dessin ou carte mentale dans une page** : menu `/`.
+- **Recherche précise** : `"expression exacte"`, `-mot` pour exclure, et le texte des fichiers Word, Excel et PowerPoint joints.
+- **Historique plus clair** : « Voir ce qui a changé depuis » montre les différences. Les bases ont aussi leur historique.
+- **Assistant IA** : il garde les conversations (réglable), et peut lire tes tâches et ton agenda si tu l'actives. Les notes de tâche ne partent jamais.
+
+### Modifié
+
+- Les agendas abonnés se mettent à jour toutes les heures, sans ouvrir le calendrier.
+
+### Corrigé
+
+- `Ctrl Z` ne marchait plus après la suppression d'un tableau aux cases vides.
+- Les pièces jointes manquaient dans l'export Markdown du coffre.
+- Extension de navigateur : elle restait « hors ligne » dans Firefox. Elle porte aussi le logo actuel de Carnet. Il faut la réinstaller pour en profiter.
+- Une ligne ajoutée à la note du jour depuis l'accueil pouvait se perdre si la note était ouverte.
+- Aperçu d'un dossier de code : les boutons ordinateur, tablette et téléphone sont alignés avec les autres.
+
+## [1.5.1] — 2026-12-30
+
+### À savoir avant de mettre à jour
+
+- Une fois ouvert dans cette version, un coffre ne s'ouvre plus dans une version plus ancienne de Carnet.
+
+### Ajouté
+
+- **Dossier de code** (« + » → « Dossier de code (HTML) ») : un vrai dossier de l'arborescence, avec ses fichiers et sous-dossiers dépliés dans la barre latérale. Un clic sur un fichier l'ouvre dans l'éditeur, un clic sur le dossier ouvre son interface :
+  - explorateur : créer, renommer sur place (`F2`), dupliquer, glisser d'un dossier à l'autre ou depuis l'ordinateur, supprimer avec « Annuler » ;
+  - éditeur à onglets, coloré pour une centaine de langages, avec un `Ctrl Z` par fichier ;
+  - `Ctrl P` ouvre un fichier par son nom, `Ctrl Maj F` cherche et remplace dans tous les fichiers, `Ctrl B` cache l'explorateur, `Ctrl /` commente ;
+  - aperçu qui suit la frappe, en largeur d'ordinateur, de tablette ou de téléphone, ou dans ton navigateur ;
+  - console : messages, erreurs qui mènent à leur ligne, et essai de JavaScript dans la page ;
+  - tout le dossier s'enregistre sur le disque.
+- **L'assistant IA écrit des pages HTML** : demande un minuteur, un tableau de bord ou un mini-site, il crée le dossier de code puis le modifie. « Annuler » rétablit tout. L'aperçu est isolé : il ne voit ni tes notes ni les ressources d'internet.
+- **Vues Diagramme et Camembert** des bases de données : compte les lignes ou additionne une colonne, découpées par statut, texte, relation ou mois.
+- **Couvertures fournies** : 15 images prêtes à l'emploi, en plus des tiennes.
+- **Ligne entre le titre et le texte** d'une page (à masquer dans Paramètres → Général → Apparence).
+- **Le « + » d'un dossier crée tout directement dedans** : base, dessin, carte mentale, dossier de code, modèle, import et page web.
+- **Notes de tâche verrouillées** : « Verrouiller » au-dessus des notes les chiffre. Un seul mot de passe pour toutes tes tâches, défini dans Paramètres → Pages verrouillées. Elles se referment après le même délai que les pages.
+- **Page liée d'une tâche** : se choisit dans l'arborescence du coffre, avec recherche, et affiche son dossier.
+- **Colonnes d'une base** : glisse un en-tête pour déplacer la colonne ; son menu trie, déplace et masque.
+- **Vues d'une base** : le « … » à côté des onglets duplique une vue, la déplace ou change sa forme en gardant filtres et tris.
+- **Grouper par n'importe quelle propriété** (mois d'une date, texte, relation) dans un tableau ou une liste, replier un groupe, et y ajouter une ligne avec le « + ».
+
+### Modifié
+
+- Page Tâches : champ d'ajout en premier, filtres et réglage sur une seule ligne, exemples à cliquer quand la liste est vide. « Afficher toutes les tâches » s'appelle « Avec les cases de mes pages ».
+- « Nouvelle page » est en bas des raccourcis de la barre latérale. Un ordre choisi par toi ne change pas.
+
+### Corrigé
+
+- Annuler la suppression d'une tâche la remet telle qu'elle était, avec sa date de création.
+- La liste de la fenêtre « Importer » dépassait du cadre.
+- « Grouper » n'avait aucun effet dans la vue Liste.
+- Tâches : le filtre « Toutes » s'affichait seul quand aucune tâche n'avait de catégorie. Il indique maintenant le nombre de tâches, et n'apparaît que s'il sert.
+- Revenir tout de suite sur une page quittée pouvait montrer une version sans les dernières frappes.
+- Une version restaurée depuis l'historique s'affiche sans repasser par l'ancien contenu.
+- Tâches : le panneau d'une tâche restait ouvert en passant de « À faire » à « Terminées ».
+- Enregistrer une page web recréait un dossier « Pages web » à la racine quand il avait été rangé ailleurs.
+
 ## [1.5.0] — 2026-12-23
 
 ### À savoir avant de mettre à jour

@@ -1,6 +1,6 @@
 //! Contenu des pages donné à l'assistant IA, et choix des pages liées à une demande.
 //!
-//! Chaque sorte de page est écrite avec des numéros (blocs, lignes, idées, formes) : l'interface
+//! Chaque sorte de page est écrite avec des numéros (blocs, lignes, idées, formes, lignes de code) : l'interface
 //! s'en sert pour appliquer les modifications au bon endroit. Elle refait la même numérotation
 //! (`src/components/ai/`), d'où l'ordre fixé ici : celui du stockage.
 //!
@@ -10,7 +10,7 @@
 use crate::ai;
 use crate::databases::{self, Database, Property};
 use crate::error::{AppError, Result};
-use crate::{page_blocks, pages};
+use crate::{code, page_blocks, pages};
 use rusqlite::{params, Connection};
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
@@ -30,12 +30,18 @@ pub struct PageView {
 
 /// Contenu numéroté d'une page, limité à `max` caractères (coupé entre deux éléments).
 pub fn view(conn: &Connection, page_id: &str, max: usize) -> Result<PageView> {
+    view_with(conn, page_id, max, None)
+}
+
+/// `linked` : contenu d'un dossier de l'ordinateur relié à cette page.
+pub fn view_with(conn: &Connection, page_id: &str, max: usize, linked: Option<&Value>) -> Result<PageView> {
     let (title, text) = ai::page_text(conn, page_id)?;
     let kind = pages::get(conn, page_id)?.kind;
     let (parts, sep) = match kind.as_str() {
         "folder" => return Err(AppError::Invalid("Un dossier n'a pas de contenu à donner à l'IA.".into())),
         databases::KIND => (database(conn, &databases::get(conn, page_id)?)?, "\n"),
         pages::KIND_MINDMAP => (mindmap(&pages::get_content(conn, page_id)?.data), "\n"),
+        pages::KIND_CODE => (code::numbered(linked.unwrap_or(&pages::get_content(conn, page_id)?.data)), "\n"),
         pages::KIND_DRAWING => (drawing(&pages::get_content(conn, page_id)?.data), "\n"),
         _ => (page_blocks::numbered(&pages::get_content(conn, page_id)?.data), "\n\n"),
     };
@@ -87,6 +93,7 @@ fn readable(p: &Property, v: &Value, titles: &HashMap<String, String>) -> Option
         "select" => choice_name(p, v),
         "multi_select" => Some(v.as_array()?.iter().filter_map(|c| choice_name(p, c)).collect()),
         "relation" => Some(v.as_array()?.iter().filter_map(|id| titles.get(id.as_str()?)).map(|t| json!(t)).collect()),
+        "file" => Some(v.as_array()?.iter().filter_map(|f| f.get("name").cloned()).collect()),
         "formula" => None,
         _ => Some(v.clone()),
     }
@@ -137,7 +144,7 @@ fn view_line(db: &Database, v: &databases::View) -> String {
     let name = |id: &Value| if id == "title" { Some(json!("title")) } else { prop(id).map(|p| json!(p.name)) };
     let list = |key: &str| v.config.get(key).and_then(Value::as_array).cloned().unwrap_or_default();
     let mut fields = vec![("name", json!(v.name)), ("type", json!(v.kind))];
-    for (key, label) in [("groupBy", "groupBy"), ("dateProperty", "date")] {
+    for (key, label) in [("groupBy", "groupBy"), ("dateProperty", "date"), ("endProperty", "end")] {
         if let Some(n) = v.config.get(key).and_then(name) {
             fields.push((label, n));
         }

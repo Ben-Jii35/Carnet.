@@ -21,7 +21,7 @@ fn doc(text: &str) -> serde_json::Value {
 
 fn req(scope: Scope, pages: &[&str], ask: &str) -> AiRequest {
     let messages = vec![Turn { role: Role::User, text: ask.into() }];
-    AiRequest { messages, scope, pages: pages.iter().map(|p| p.to_string()).collect(), blocks: None, selection: None }
+    AiRequest { messages, scope, pages: pages.iter().map(|p| p.to_string()).collect(), blocks: None, selection: None, agenda: false }
 }
 
 fn found(v: &Vault, query: &str) -> Vec<String> {
