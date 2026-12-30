@@ -1,7 +1,7 @@
 // Pages cochées dans la barre latérale (Ctrl clic, Maj clic), pour les déplacer ou les jeter ensemble.
 import { create } from "zustand";
 import { toggleRow } from "../components/database/selection";
-import { useApp } from "./app";
+import { currentPage, useApp } from "./app";
 import { topmost } from "./tree";
 
 interface PageSelection {
@@ -17,9 +17,8 @@ export const usePageSelection = create<PageSelection>((set, get) => ({
   anchor: null,
   toggle: (id, order, range) => {
     const { ids, anchor } = get();
-    const view = useApp.getState().view;
     // Première Maj clic : la plage part de la page ouverte.
-    const from = anchor ?? (view.kind === "page" ? view.id : null);
+    const from = anchor ?? currentPage();
     set({ ids: toggleRow(ids, order, id, from, range), anchor: id });
   },
   clear: () => get().ids.size && set({ ids: new Set(), anchor: null }),

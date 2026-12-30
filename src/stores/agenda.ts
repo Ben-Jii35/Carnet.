@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { api } from "../api";
-import type { Calendar, Task, TaskInput } from "../api/types";
+import type { Calendar, DeletedTask, Task, TaskInput } from "../api/types";
 import { useApp } from "./app";
 import { dueLabel } from "../components/agenda/dates";
 import { t as tl } from "../i18n";
@@ -76,31 +76,25 @@ export const useAgenda = create<AgendaStore>((set, get) => ({
     }
   },
   deleteTask: async (id) => {
-    const gone = get().tasks.filter((t) => t.id === id || t.parentId === id);
     set({ tasks: get().tasks.filter((t) => t.id !== id && t.parentId !== id) });
     let categories: Record<string, string[]> = {};
+    let gone: DeletedTask[] = [];
     try {
       categories = await api.categoriesAssignments("task");
-      await api.taskDelete(id);
+      gone = await api.taskDelete(id);
     } catch (e) {
       useApp.getState().fail(e);
       return;
     }
-    const main = gone.find((t) => t.id === id);
-    if (!main) return;
-    // « Annuler » recrée la tâche et ses sous-tâches (nouveaux identifiants).
+    if (!gone?.length) return;
+    // « Annuler » remet la tâche et ses sous-tâches telles quelles, notes verrouillées comprises.
     useApp.getState().toast(tl("Tâche supprimée"), "info", {
       label: tl("Annuler"),
       run: () =>
         void (async () => {
           try {
-            const recreate = async (old: Task, parentId = old.parentId) => {
-              const back = await api.taskCreate({ ...taskInput(old), parentId });
-              if (categories[old.id]?.length) await api.itemCategoriesSet("task", back.id, categories[old.id]);
-              return back;
-            };
-            const back = await recreate(main);
-            for (const c of gone.filter((t) => t.parentId === id)) await recreate(c, back.id);
+            await api.taskRestore(gone);
+            for (const t of gone) if (categories[t.id]?.length) await api.itemCategoriesSet("task", t.id, categories[t.id]);
             await get().loadTasks();
           } catch (e) {
             useApp.getState().fail(e);

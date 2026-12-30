@@ -6,6 +6,7 @@ import type { Occurrence, Task } from "../api/types";
 import { dueLabel, hasTime, parseLocal, timeLabel, toDateStr } from "../components/agenda/dates";
 import { NO_REMINDER } from "../components/agenda/eventReminder";
 import { plural, t as tl } from "../i18n";
+import { postpone, readLater, SNOOZES, takeLater, type Later } from "./snooze";
 
 export interface Reminder {
   key: string;
@@ -121,20 +122,43 @@ const EVENTS_REFRESH = 5 * 60_000;
 /** Un rappel tombe au plus quatre semaines avant son événement. */
 const AHEAD_DAYS = 29;
 
-async function notify(r: Reminder, fallback: (text: string) => void) {
+type Fallback = (text: string, action?: { label: string; run: () => void }) => void;
+
+/** Boutons d'une notification : reporter. macOS et certains bureaux Linux ne les montrent pas. */
+const ACTIONS = "carnet-rappel";
+
+/** `later` : reporte le rappel. Absent, la notification n'a pas de bouton. */
+async function notify(r: Reminder, fallback: Fallback, later?: (id: string) => void) {
   try {
     const n = await import("@tauri-apps/plugin-notification");
     let ok = await n.isPermissionGranted();
     if (!ok) ok = (await n.requestPermission()) === "granted";
-    if (ok) return n.sendNotification({ title: r.title, body: r.body });
+    if (ok) return n.sendNotification({ title: r.title, body: r.body, ...(later && { actionTypeId: ACTIONS, extra: { ...r } }) });
   } catch {
     /* hors de Tauri ou notifications indisponibles : on affiche dans l'appli */
   }
-  fallback(`⏰ ${r.title} · ${r.body}`);
+  fallback(`⏰ ${r.title} · ${r.body}`, later && { label: SNOOZES[0].label, run: () => later(SNOOZES[0].id) });
+}
+
+/** Clic sur une notification ou sur l'un de ses boutons. Renvoie la fonction d'arrêt. */
+function listenActions(run: (action: string, r: Reminder) => void): () => void {
+  if (typeof window === "undefined" || !("__TAURI_INTERNALS__" in window)) return () => {};
+  const listening = import("@tauri-apps/plugin-notification")
+    .then(async (n) => {
+      await n.registerActionTypes([{ id: ACTIONS, actions: SNOOZES.map(({ id, label }) => ({ id, title: label })) }]);
+      return n.onAction((e) => {
+        // Le type du module décrit la notification elle-même ; elle arrive avec l'action choisie.
+        const { actionId, notification } = e as unknown as { actionId: string; notification?: { extra?: Partial<Reminder> } };
+        const { key, title = "", body = "" } = notification?.extra ?? {};
+        if (key) run(actionId, { key, title, body });
+      });
+    })
+    .catch(() => null);
+  return () => void listening.then((l) => l?.unregister());
 }
 
 /** Notification d'essai, depuis les paramètres (demande l'autorisation au besoin). */
-export const testReminder = (fallback: (text: string) => void) =>
+export const testReminder = (fallback: Fallback) =>
   notify({ key: "test", title: tl("Carnet"), body: tl("Les rappels fonctionnent.") }, fallback);
 
 /** Démarre la surveillance des rappels pour le coffre ouvert. Renvoie la fonction d'arrêt. */
@@ -148,7 +172,11 @@ export function startReminders(deps: {
   /** Change à chaque modification de l'agenda. */
   eventsVersion?: () => number;
   options: () => ReminderOptions;
-  toast: (text: string) => void;
+  toast: Fallback;
+  /** Où garder les rappels reportés. */
+  later?: string;
+  /** Clic sur une notification : montrer ce qu'elle annonce. */
+  open?: (r: Reminder) => void;
   /** Vrai si la note du jour existe déjà. */
   journalWritten?: () => boolean;
 }): () => void {
@@ -163,6 +191,15 @@ export function startReminders(deps: {
   const sent = new Set<string>();
   const pad = (n: number) => String(n).padStart(2, "0");
   const day = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+
+  const laterKey = deps.later;
+  const readWaiting = () => (laterKey ? readLater(localStorage.getItem(laterKey)) : []);
+  const writeWaiting = (list: Later[]) => laterKey && localStorage.setItem(laterKey, JSON.stringify(list));
+  const snooze = (id: string, r: Reminder) => {
+    const choice = SNOOZES.find((s) => s.id === id);
+    if (choice) writeWaiting(postpone(readWaiting(), { key: r.key, title: r.title, body: r.body, at: choice.at(Date.now()) }));
+  };
+  const deaf = laterKey ? listenActions((action, r) => (action === "tap" ? deps.open?.(r) : snooze(action, r))) : () => {};
 
   const check = async () => {
     const now = Date.now();
@@ -182,7 +219,9 @@ export function startReminders(deps: {
     if (stopped) return;
     const fresh = dueReminders(deps.tasks(), events, since, now, opts, deps.journalWritten?.() ?? true).filter((r) => !sent.has(r.key));
     for (const r of fresh) sent.add(r.key);
-    for (const r of summarize(fresh)) void notify(r, deps.toast);
+    const waiting = takeLater(readWaiting(), deps.tasks(), now);
+    if (waiting.rest.length !== readWaiting().length) writeWaiting(waiting.rest);
+    for (const r of [...waiting.due, ...summarize(fresh)]) void notify(r, deps.toast, laterKey ? (id) => snooze(id, r) : undefined);
     since = now;
     localStorage.setItem(deps.memory, String(now));
   };
@@ -204,5 +243,6 @@ export function startReminders(deps: {
     stopped = true;
     clearInterval(id);
     un();
+    deaf();
   };
 }

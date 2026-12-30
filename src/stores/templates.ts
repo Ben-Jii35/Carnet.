@@ -68,17 +68,29 @@ export function fillDoc<T>(doc: T, vars: Record<string, string>): T {
   return doc && typeof doc === "object" ? (walk(doc as JSONContent) as T) : doc;
 }
 
+/** Modèles de page. Ceux d'une base (ses modèles de fiche) ne servent que dans cette base. */
+export function pageTemplates(pages: PageMeta[]): PageMeta[] {
+  const bases = new Set(pages.filter((p) => p.kind === "database").map((p) => p.id));
+  return pages.filter((p) => p.isTemplate && p.trashedAt === null && !(p.parentId && bases.has(p.parentId)));
+}
+
+/** Copie d'un modèle dans `parentId`, ses {{variables}} remplies. */
+export async function instantiate(tpl: PageMeta, parentId: string | null): Promise<PageMeta> {
+  await flushAll();
+  const vars = templateVars();
+  // Une copie complète : couverture, catégories, propriétés, et pour une base ses colonnes, vues et fiches.
+  const page = await api.pageFromTemplate(tpl.id, parentId, fillText(tpl.title, vars));
+  const { data } = await api.pageGetContent(page.id);
+  const doc = fillDoc(data, vars);
+  if (JSON.stringify(doc) !== JSON.stringify(data)) await api.pageSaveContent(page.id, doc);
+  return page;
+}
+
 /** Crée une page à partir d'un modèle (une page marquée comme telle). */
 export async function createFromTemplate(tpl: PageMeta, parentId: string | null = null) {
   const { upsertPage, openPage, refreshPages, fail } = useApp.getState();
   try {
-    await flushAll();
-    const vars = templateVars();
-    // Une copie complète : couverture, catégories, propriétés, et pour une base ses colonnes, vues et fiches.
-    const page = await api.pageFromTemplate(tpl.id, parentId, fillText(tpl.title, vars));
-    const { data } = await api.pageGetContent(page.id);
-    const doc = fillDoc(data, vars);
-    if (JSON.stringify(doc) !== JSON.stringify(data)) await api.pageSaveContent(page.id, doc);
+    const page = await instantiate(tpl, parentId);
     upsertPage(page);
     openPage(page.id);
     void refreshPages();

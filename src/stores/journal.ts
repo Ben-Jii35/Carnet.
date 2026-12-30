@@ -79,11 +79,6 @@ export async function appendToJournal(text: string): Promise<boolean> {
     await flushAll();
     const page = await ensureJournal();
     if (page.isLocked) throw new Error(tl("La note du jour est verrouillée."));
-    const content = await api.pageGetContent(page.id);
-    const doc = (content.data && typeof content.data === "object" ? content.data : { type: "doc", content: [] }) as {
-      type: string;
-      content?: unknown[];
-    };
     const now = new Date();
     const line = {
       type: "paragraph",
@@ -92,7 +87,9 @@ export async function appendToJournal(text: string): Promise<boolean> {
         { type: "text", text: ` — ${text}` },
       ],
     };
-    await api.pageSaveContent(page.id, { ...doc, content: [...(doc.content ?? []), line] });
+    // Par l'éditeur si la note est affichée : écrite derrière son dos, la ligne serait perdue à la frappe suivante.
+    const { editPage } = await import("../components/editor/livePages");
+    await editPage(page.id, (editor) => editor.commands.insertContentAt(editor.state.doc.content.size, line));
     upsertPage({ ...page, updatedAt: Date.now() });
     return true;
   } catch (e) {

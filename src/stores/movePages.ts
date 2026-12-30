@@ -2,6 +2,7 @@ import { api } from "../api";
 import type { PageMeta } from "../api/types";
 import { t } from "../i18n";
 import { useApp } from "./app";
+import { inLockedBox } from "./locks";
 import { displayTitle } from "./tree";
 
 const childrenOf = (pages: PageMeta[], parent: string | null) =>
@@ -10,6 +11,8 @@ const childrenOf = (pages: PageMeta[], parent: string | null) =>
 /** Range `ids` dans `parent`, dans cet ordre, devant la page `before` (ou à la fin). */
 async function place(ids: string[], parent: string | null, before: string | null) {
   const rest = childrenOf(useApp.getState().pages, parent).filter((id) => !ids.includes(id));
+  // Une page qui arrive dans un dossier verrouillé y est chiffrée : ses dernières frappes partent avant.
+  if (inLockedBox(useApp.getState().pages, parent)) await (await import("../components/editor/autosave")).flushAll();
   const at = before === null ? -1 : rest.indexOf(before);
   const order = at < 0 ? [...rest, ...ids] : [...rest.slice(0, at), ...ids, ...rest.slice(at)];
   for (const id of ids) await api.pageMove(id, parent, Number.MAX_SAFE_INTEGER);

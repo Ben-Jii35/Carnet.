@@ -6,7 +6,8 @@ import { Icon } from "../common/Icon";
 import { flush } from "../editor/autosave";
 import { relativeTime } from "../home/format";
 import { ContentPreview } from "./ContentPreview";
-import { locale, t } from "../../i18n";
+import { Changes } from "./Changes";
+import { locale, plural, t } from "../../i18n";
 
 const fmt = (ms: number) =>
   new Date(ms).toLocaleString(locale(), { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -18,6 +19,7 @@ export function HistoryDialog({ page, onClose, onRestored }: { page: PageMeta; o
   const [sel, setSel] = useState<number | null>(null);
   const [preview, setPreview] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
+  const [compared, setCompared] = useState(false);
 
   useEffect(() => {
     flush(page.id)
@@ -76,7 +78,9 @@ export function HistoryDialog({ page, onClose, onRestored }: { page: PageMeta; o
           <nav className="history-list">
             {list && list.length === 0 && (
               <p className="muted small pad">
-                {t("Pas encore de version. Carnet garde l'état de la page au début de chaque séance d'écriture (au plus 50 versions).")}
+                {page.kind === "database"
+                  ? t("Pas encore de version. Carnet garde l'état de la base au début de chaque séance de travail (au plus 20 versions).")
+                  : t("Pas encore de version. Carnet garde l'état de la page au début de chaque séance d'écriture (au plus 50 versions).")}
               </p>
             )}
             {list?.map((v) => (
@@ -84,17 +88,29 @@ export function HistoryDialog({ page, onClose, onRestored }: { page: PageMeta; o
                 <span className="history-date">{fmt(v.createdAt)}</span>
                 <span className="muted small">
                   {relativeTime(v.createdAt)}
-                  {v.words > 0 && ` · ${v.words} ${t(v.words > 1 ? "mots" : "mot")}`}
+                  {v.words > 0 && ` · ${page.kind === "database" ? plural(v.words, "{0} fiche", "{0} fiches") : `${v.words} ${t(v.words > 1 ? "mots" : "mot")}`}`}
                   {v.title !== page.title && t(" · « {0} »", v.title || t("Sans titre"))}
                 </span>
               </button>
             ))}
           </nav>
           <div className="history-preview">
-            {preview !== null ? <ContentPreview kind={page.kind} data={preview} /> : !!list?.length && <p className="muted">{t("Chargement…")}</p>}
+            {preview === null ? (
+              !!list?.length && <p className="muted">{t("Chargement…")}</p>
+            ) : compared ? (
+              <Changes page={page} data={preview} />
+            ) : (
+              <ContentPreview kind={page.kind} data={preview} />
+            )}
           </div>
         </div>
         <footer className="row end">
+          {page.kind !== "drawing" && !!list?.length && (
+            <label className="switch-row history-compare">
+              <input type="checkbox" role="switch" className="switch" checked={compared} onChange={(e) => setCompared(e.target.checked)} />
+              {t("Voir ce qui a changé depuis")}
+            </label>
+          )}
           <button className="btn ghost" onClick={onClose}>
             {t("Fermer")}
           </button>

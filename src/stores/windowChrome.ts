@@ -40,3 +40,15 @@ export function syncWindowTheme(theme: "light" | "dark" | "system", dark: boolea
   w.setTheme(theme === "system" ? null : theme).catch(() => {});
   w.setBackgroundColor(dark ? BG.dark : BG.light).catch(() => {});
 }
+
+/** Ramène la fenêtre, qu'elle soit cachée, réduite ou derrière les autres. */
+export async function showCarnet() {
+  const w = getCurrentWindow();
+  try {
+    await w.show();
+    await w.unminimize();
+    await w.setFocus();
+  } catch {
+    /* fenêtre déjà au premier plan */
+  }
+}

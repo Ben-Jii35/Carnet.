@@ -28,15 +28,15 @@ export interface SidebarModuleDef {
   hint: string;
 }
 
-/** Ordre par défaut, zone par zone. « Paramètres » reste toujours visible en bas. */
+/** Ordre par défaut, zone par zone. « Nouvelle page » ferme la zone du haut, « Paramètres » reste toujours visible en bas. */
 export const SIDEBAR_MODULES: SidebarModuleDef[] = [
   { id: "search", label: t("Rechercher"), icon: "search", zone: "top", hint: t("Palette de recherche") },
-  { id: "new", label: t("Nouvelle page"), icon: "plus", zone: "top", hint: t("Création rapide, modèles et import") },
   { id: "home", label: t("Accueil"), icon: "home", zone: "top", hint: t("Tableau de bord du coffre") },
   { id: "journal", label: t("Note du jour"), icon: "pen", zone: "top", hint: t("Ouvre la note d'aujourd'hui") },
   { id: "tasks", label: t("Tâches"), icon: "tasks", zone: "top", hint: t("Liste des tâches et compteur du jour") },
   { id: "calendar", label: t("Calendrier"), icon: "calendar", zone: "top", hint: t("Agenda mois, semaine et jour") },
   { id: "graph", label: t("Graphe"), icon: "graph", zone: "top", hint: t("Carte des liens entre les pages") },
+  { id: "new", label: t("Nouvelle page"), icon: "plus", zone: "top", hint: t("Création rapide, modèles et import") },
   { id: "favorites", label: t("Favoris"), icon: "star", zone: "middle", hint: t("Pages marquées d'une étoile") },
   { id: "recent", label: t("Récents"), icon: "clock", zone: "middle", hint: t("Les 5 dernières pages modifiées") },
   { id: "categories", label: t("Catégories"), icon: "tag", zone: "middle", hint: t("Étiquettes de couleur") },
@@ -92,6 +92,8 @@ export interface Appearance {
   textSize: TextSize;
   pageWidth: PageWidth;
   editorFont: EditorFont;
+  /** Ligne entre le titre d'une page et son texte. */
+  titleRule: boolean;
 }
 
 export const TEXT_SIZES: Record<TextSize, string> = { small: "14px", normal: "15px", large: "17px" };
@@ -136,6 +138,8 @@ export interface Prefs {
   typography: boolean;
   /** Raccourci système (Ctrl Alt N par défaut) qui fait apparaître Carnet pour noter, même depuis une autre application. */
   globalShortcut: boolean;
+  /** Ce qu'il ouvre : la petite fenêtre de capture, ou Carnet et sa palette. */
+  globalOpens: "capture" | "app";
   /** Soulignement des fautes d'orthographe. */
   spellcheck: boolean;
   /** Dictionnaires de Carnet utilisés dans les pages (deux au plus). Vide : correcteur du système. */
@@ -146,6 +150,10 @@ export interface Prefs {
   clipper: boolean;
   /** Fermer la fenêtre laisse Carnet actif en arrière-plan, avec une icône près de l'horloge. */
   keepRunning: boolean;
+  /** L'assistant IA reçoit aussi les tâches et l'agenda. */
+  aiAgenda: boolean;
+  /** Garder les conversations avec l'assistant dans le coffre. */
+  aiMemory: boolean;
   /** Regarder sur GitHub si une nouvelle version existe. */
   checkUpdates: boolean;
   /** Raccourcis clavier modifiés (Paramètres → Raccourcis clavier). */
@@ -161,15 +169,18 @@ export const DEFAULT_PREFS: Prefs = {
   },
   homeHidden: [],
   startView: "home",
-  appearance: { accent: "orange", textSize: "normal", pageWidth: "normal", editorFont: "sans" },
+  appearance: { accent: "orange", textSize: "normal", pageWidth: "normal", editorFont: "sans", titleRule: true },
   reminders: { tasks: true, eventsBefore: 10, dayTasksAt: "09:00", journalAt: "" },
   typography: true,
   globalShortcut: false,
+  globalOpens: "capture",
   spellcheck: true,
   spellLangs: [],
   typewriter: false,
   clipper: false,
   keepRunning: true,
+  aiAgenda: false,
+  aiMemory: true,
   checkUpdates: true,
   shortcuts: {},
 };
@@ -188,6 +199,9 @@ export function applyAppearance(a: Appearance) {
 const HIDDEN_BY_DEFAULT: SidebarModuleId[] = ["recent"];
 
 const KEY = "carnet.prefs";
+/** 2 : « Nouvelle page » passe en bas de sa zone. L'ordre était enregistré même sans y avoir touché. */
+const LAYOUT = 2;
+const ORDER_V1 = "search,new,home,journal,tasks,calendar,graph,favorites,recent,categories,pages,trash";
 const pick = <T extends string>(v: unknown, allowed: readonly T[], def: T): T => (allowed.includes(v as T) ? (v as T) : def);
 const isSpellLang = (x: unknown): x is SpellLang => SPELL_LANGS.some((l) => l.id === x);
 const isModule = (x: unknown): x is SidebarModuleId => SIDEBAR_MODULES.some((m) => m.id === x);
@@ -195,6 +209,7 @@ const isModule = (x: unknown): x is SidebarModuleId => SIDEBAR_MODULES.some((m) 
 /** Remet d'aplomb des préférences lues sur le disque (anciennes versions, valeurs inconnues). */
 export function normalizePrefs(raw: unknown): Prefs {
   type Loose = {
+    layout?: unknown;
     sidebar?: { order?: unknown; hidden?: unknown; taskBadge?: boolean; categoryCounts?: boolean };
     homeHidden?: unknown;
     startView?: unknown;
@@ -202,18 +217,22 @@ export function normalizePrefs(raw: unknown): Prefs {
     reminders?: { tasks?: unknown; eventsBefore?: unknown; dayTasksAt?: unknown; journalAt?: unknown };
     typography?: unknown;
     globalShortcut?: unknown;
+    globalOpens?: unknown;
     spellcheck?: unknown;
     spellLangs?: unknown;
     typewriter?: unknown;
     clipper?: unknown;
     keepRunning?: unknown;
+    aiAgenda?: unknown;
+    aiMemory?: unknown;
     checkUpdates?: unknown;
     shortcuts?: unknown;
   };
   const r = (raw && typeof raw === "object" ? raw : {}) as Loose;
   const sb = r.sidebar ?? {};
   const ap = r.appearance ?? {};
-  const order: SidebarModuleId[] = Array.isArray(sb.order) ? sb.order.filter(isModule) : [];
+  const saved: SidebarModuleId[] = Array.isArray(sb.order) ? sb.order.filter(isModule) : [];
+  const order = r.layout !== LAYOUT && saved.join() === ORDER_V1 ? SIDEBAR_MODULES.map((m) => m.id) : saved;
   const uniq = [...new Set(order)];
   // Un module ajouté par une nouvelle version prend sa place par défaut à la fin de sa zone.
   const added: SidebarModuleId[] = [];
@@ -238,6 +257,7 @@ export function normalizePrefs(raw: unknown): Prefs {
       textSize: pick(ap.textSize, Object.keys(TEXT_SIZES) as TextSize[], "normal"),
       pageWidth: pick(ap.pageWidth, Object.keys(PAGE_WIDTHS) as PageWidth[], "normal"),
       editorFont: pick(ap.editorFont, Object.keys(EDITOR_FONTS) as EditorFont[], "sans"),
+      titleRule: ap.titleRule !== false,
     },
     reminders: {
       tasks: r.reminders?.tasks !== false,
@@ -247,11 +267,15 @@ export function normalizePrefs(raw: unknown): Prefs {
     },
     typography: r.typography !== false,
     globalShortcut: r.globalShortcut === true,
+    // Celui qui se servait déjà du raccourci garde ce qu'il ouvrait.
+    globalOpens: r.globalOpens === "app" || r.globalOpens === "capture" ? r.globalOpens : r.globalShortcut === true ? "app" : "capture",
     spellcheck: r.spellcheck !== false,
     spellLangs: Array.isArray(r.spellLangs) ? [...new Set(r.spellLangs.filter(isSpellLang))].slice(0, 2) : [],
     typewriter: r.typewriter === true,
     clipper: r.clipper === true,
     keepRunning: r.keepRunning !== false,
+    aiAgenda: r.aiAgenda === true,
+    aiMemory: r.aiMemory !== false,
     checkUpdates: r.checkUpdates !== false,
     shortcuts: normalizeShortcuts(r.shortcuts),
   };
@@ -301,11 +325,14 @@ interface PrefsStore extends Prefs {
   setReminders: (patch: Partial<Reminders>) => void;
   setTypography: (on: boolean) => void;
   setGlobalShortcut: (on: boolean) => void;
+  setGlobalOpens: (what: Prefs["globalOpens"]) => void;
   setSpellcheck: (on: boolean) => void;
   setSpellLangs: (langs: SpellLang[]) => void;
   setTypewriter: (on: boolean) => void;
   setClipper: (on: boolean) => void;
   setKeepRunning: (on: boolean) => void;
+  setAiAgenda: (on: boolean) => void;
+  setAiMemory: (on: boolean) => void;
   setCheckUpdates: (on: boolean) => void;
   setShortcuts: (s: ShortcutOverrides) => void;
 }
@@ -313,9 +340,9 @@ interface PrefsStore extends Prefs {
 export const usePrefs = create<PrefsStore>((set, get) => {
   const save = (patch: Partial<Prefs>) => {
     set(patch);
-    const { sidebar, homeHidden, startView, appearance, reminders, typography, globalShortcut, spellcheck, spellLangs, typewriter, clipper, keepRunning, checkUpdates, shortcuts } = get();
+    const { sidebar, homeHidden, startView, appearance, reminders, typography, globalShortcut, globalOpens, spellcheck, spellLangs, typewriter, clipper, keepRunning, aiAgenda, aiMemory, checkUpdates, shortcuts } = get();
     try {
-      localStorage.setItem(KEY, JSON.stringify({ sidebar, homeHidden, startView, appearance, reminders, typography, globalShortcut, spellcheck, spellLangs, typewriter, clipper, keepRunning, checkUpdates, shortcuts }));
+      localStorage.setItem(KEY, JSON.stringify({ layout: LAYOUT, sidebar, homeHidden, startView, appearance, reminders, typography, globalShortcut, globalOpens, spellcheck, spellLangs, typewriter, clipper, keepRunning, aiAgenda, aiMemory, checkUpdates, shortcuts }));
     } catch {
       /* stockage plein ou indisponible : la préférence reste pour la session */
     }
@@ -339,11 +366,14 @@ export const usePrefs = create<PrefsStore>((set, get) => {
     setReminders: (patch) => save({ reminders: { ...get().reminders, ...patch } }),
     setTypography: (typography) => save({ typography }),
     setGlobalShortcut: (globalShortcut) => save({ globalShortcut }),
+    setGlobalOpens: (globalOpens) => save({ globalOpens }),
     setSpellcheck: (spellcheck) => save({ spellcheck }),
     setSpellLangs: (spellLangs) => save({ spellLangs }),
     setTypewriter: (typewriter) => save({ typewriter }),
     setClipper: (clipper) => save({ clipper }),
     setKeepRunning: (keepRunning) => save({ keepRunning }),
+    setAiAgenda: (aiAgenda) => save({ aiAgenda }),
+    setAiMemory: (aiMemory) => save({ aiMemory }),
     setCheckUpdates: (checkUpdates) => save({ checkUpdates }),
     setShortcuts: (shortcuts) => save({ shortcuts }),
   };

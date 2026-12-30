@@ -1,20 +1,22 @@
 import { currentBindings, shortcutLabel } from "./shortcutKeys";
 import { toAccelerator } from "./shortcuts";
-import { getCurrentWindow } from "@tauri-apps/api/window";
 import { isRegistered, register, unregister } from "@tauri-apps/plugin-global-shortcut";
+import { api } from "../api";
+import { lookQuery } from "../components/capture/look";
 import { useApp } from "./app";
 import { usePrefs } from "./prefs";
+import { showCarnet } from "./windowChrome";
 import { t } from "../i18n";
 
 async function summon() {
-  const w = getCurrentWindow();
-  try {
-    await w.unminimize();
-    await w.show();
-    await w.setFocus();
-  } catch {
-    /* fenêtre déjà au premier plan */
+  if (usePrefs.getState().globalOpens === "capture") {
+    try {
+      return await api.captureShow(lookQuery());
+    } catch (e) {
+      console.warn("fenêtre de capture indisponible", e); // on montre Carnet à la place
+    }
   }
+  await showCarnet();
   if (useApp.getState().vault) useApp.getState().setSearchOpen(true);
 }
 
@@ -45,7 +47,7 @@ async function apply(): Promise<boolean> {
   }
 }
 
-/** Raccourci système : fait apparaître Carnet et ouvre la palette. Suit les préférences ; renvoie false si le système l'a refusé. */
+/** Raccourci système : petite fenêtre de capture, ou Carnet avec la palette ouverte. Suit les préférences ; renvoie false si le système l'a refusé. */
 export function syncGlobalShortcut(): Promise<boolean> {
   if (typeof window === "undefined" || !("__TAURI_INTERNALS__" in window)) return Promise.resolve(true);
   // L'un après l'autre : deux changements rapprochés ne doivent pas se croiser.

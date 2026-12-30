@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect } from "react";
 import { PageView } from "./components/editor/PageView";
+import { Panes } from "./components/tabs/Panes";
 import { Onboarding } from "./components/onboarding/Onboarding";
 import { SearchPalette } from "./components/search/SearchPalette";
 import { Sidebar } from "./components/sidebar/Sidebar";
@@ -18,7 +19,7 @@ import { WhatsNewHost } from "./components/common/WhatsNew";
 import { ErrorBoundary } from "./components/common/ErrorBoundary";
 import { TemplatePickerHost } from "./components/common/TemplatePicker";
 import { ImportDialogHost } from "./components/common/ImportDialog";
-import { useApp } from "./stores/app";
+import { currentPage, inActivePane, sideShown, useApp } from "./stores/app";
 
 // Vues moins fréquentes : chargées à la demande pour un démarrage plus rapide.
 const SettingsView = lazy(() => import("./components/settings/SettingsView").then((m) => ({ default: m.SettingsView })));
@@ -26,15 +27,19 @@ const TrashView = lazy(() => import("./components/trash/TrashView").then((m) => 
 const CalendarView = lazy(() => import("./components/agenda/CalendarView").then((m) => ({ default: m.CalendarView })));
 const GraphView = lazy(() => import("./components/graph/GraphView").then((m) => ({ default: m.GraphView })));
 import { HomeView } from "./components/home/HomeView";
-import { api } from "./api";
 import { useAgenda } from "./stores/agenda";
 import { usePrefs } from "./stores/prefs";
+import { agendaRange } from "./stores/dbDates";
+import { openReminder } from "./stores/openReminder";
 import { startReminders } from "./stores/reminders";
+import { startSubscriptions } from "./stores/subscriptions";
 import { startGlobalShortcut } from "./stores/globalShortcut";
 import { useShortcuts, withShortcut } from "./stores/shortcutKeys";
 import { platform } from "./stores/shortcuts";
 import { startBackground, useToday } from "./stores/background";
 import { startUpdates } from "./stores/updates";
+import { startCapture } from "./stores/capture";
+import { readOldFiles } from "./stores/fileText";
 import { startClipper } from "./stores/clipper";
 import { useReadOnly } from "./stores/readOnly";
 import { getTrashAuto, runTrashAuto } from "./stores/trashAuto";
@@ -84,6 +89,10 @@ window.addEventListener(
   true,
 );
 
+/** Le clavier est dans `selector`, ou nulle part alors que `selector` est affiché. */
+const inCode = (selector: string) =>
+  !!document.activeElement?.closest(selector) || (document.activeElement === document.body && [...document.querySelectorAll(selector)].some((el) => inActivePane(el)));
+
 export default function App() {
   const { ready, vault, view, searchOpen, init, setSearchOpen, createPage, sidebarPinned, sidebarPeek, toggleSidebar, setSidebarPeek, focusMode } =
     useApp();
@@ -118,18 +127,25 @@ export default function App() {
       memory: `carnet.remindersAt.${vault.id}`,
       ready: agenda.loadTasks(),
       tasks: () => useAgenda.getState().tasks,
-      events: api.agendaRange,
+      events: agendaRange,
       eventsVersion: () => useAgenda.getState().eventsVersion,
       options: () => usePrefs.getState().reminders,
-      toast: (t) => useApp.getState().toast(t),
+      toast: (t, action) => useApp.getState().toast(t, "info", action),
+      later: `carnet.later.${vault.id}`,
+      open: (r) => void openReminder(r.key),
       journalWritten: () => {
         return !!findJournal(useApp.getState().pages);
       },
     });
   }, [vault?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(() => (vault ? startSubscriptions() : undefined), [vault?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => (vault ? readOldFiles() : undefined), [vault?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
   useEffect(() => startGlobalShortcut(), []);
   useEffect(() => startClipper(), []);
+  useEffect(() => startCapture(), []);
 
   useEffect(() => {
     init();
@@ -150,14 +166,23 @@ export default function App() {
           back: () => useApp.getState().goBack(),
           forward: () => useApp.getState().goForward(),
           sidebar: () => useApp.getState().toggleSidebar(),
-          focus: () => useApp.getState().setFocusMode(!useApp.getState().focusMode),
+          newTab: () => useApp.getState().openTab({ kind: "home" }),
+          // Dans un dossier de code, Ctrl W ferme un fichier.
+          closeTab: () => {
+            const s = useApp.getState();
+            if (inCode(".code-view, .code-row")) return false;
+            if (sideShown(s) && s.pane === "side") s.closeSide();
+            else if (s.tabs.length > 1) s.closeTab(s.tab);
+          },
+          // Dans un dossier de code, Ctrl Maj F cherche dans les fichiers et Ctrl / commente une ligne.
+          focus: () => !inCode(".code-view, .code-row") && useApp.getState().setFocusMode(!useApp.getState().focusMode),
           settings: () => useApp.getState().setView({ kind: "settings" }),
-          shortcuts: () => useApp.getState().setView({ kind: "settings", tab: "shortcuts" }),
+          shortcuts: () => !inCode(".cm-editor") && useApp.getState().setView({ kind: "settings", tab: "shortcuts" }),
           readOnly: () => {
-            const v = useApp.getState().view;
-            if (v.kind !== "page") return false;
-            useReadOnly.getState().toggle(v.id);
-            useApp.getState().toast(useReadOnly.getState().ids.includes(v.id) ? tl("Page en lecture seule") : tl("Modifications autorisées"));
+            const id = currentPage();
+            if (!id || inCode(".code-view")) return false;
+            useReadOnly.getState().toggle(id);
+            useApp.getState().toast(useReadOnly.getState().ids.includes(id) ? tl("Page en lecture seule") : tl("Modifications autorisées"));
           },
         }
       : {},
@@ -167,6 +192,13 @@ export default function App() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // Ctrl Tab : onglet suivant, avec Maj le précédent.
+      const { tabs, tab, selectTab } = useApp.getState();
+      if (e.key === "Tab" && e.ctrlKey && tabs.length > 1) {
+        e.preventDefault();
+        const at = tabs.findIndex((x) => x.id === tab) + (e.shiftKey ? -1 : 1);
+        return selectTab(tabs[(at + tabs.length) % tabs.length].id);
+      }
       if (e.key === "Escape" && useApp.getState().focusMode && !document.querySelector(".modal-backdrop, .find-bar")) {
         useApp.getState().setFocusMode(false);
       }
@@ -215,7 +247,7 @@ export default function App() {
           <div className="sidebar-shell" data-tauri-drag-region onMouseLeave={() => setSidebarPeek(false)}>
             <Sidebar />
           </div>
-          <main className="main" onPointerDown={() => sidebarPeek && setSidebarPeek(false)}>
+          <Panes onPointerDown={() => sidebarPeek && setSidebarPeek(false)}>
             <ErrorBoundary key={view.kind === "page" ? view.id : view.kind === "home" || view.kind === "tasks" ? `${view.kind}-${today}` : view.kind} onHome={() => useApp.getState().setView({ kind: "home" })}>
               <Suspense fallback={null}>
               {view.kind === "page" && <PageView id={view.id} />}
@@ -228,7 +260,7 @@ export default function App() {
               {view.kind === "category" && <CategoryView id={view.id} />}
               </Suspense>
             </ErrorBoundary>
-          </main>
+          </Panes>
           <AiActivity />
           {searchOpen && <SearchPalette />}
         </div>

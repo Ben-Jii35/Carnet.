@@ -1,5 +1,5 @@
-/** Types de pages : texte (TipTap), base de données, dessin (Excalidraw), carte mentale. */
-export type PageKind = "document" | "database" | "drawing" | "mindmap" | "folder";
+/** Types de pages : texte (TipTap), base de données, dessin (Excalidraw), carte mentale, dossier de code (HTML, CSS, JavaScript), dossier. */
+export type PageKind = "document" | "database" | "drawing" | "mindmap" | "code" | "folder";
 
 // Types miroirs des structures Rust (sérialisées en camelCase).
 
@@ -12,6 +12,8 @@ export interface PageMeta {
   position: number;
   isFavorite: boolean;
   isLocked: boolean;
+  /** Verrouillée par le mot de passe commun du coffre (sinon par le sien). */
+  sharedLock?: boolean;
   isTemplate: boolean;
   coverFile: string | null;
   createdAt: number;
@@ -114,6 +116,8 @@ export interface SearchHit {
   title: string;
   icon: string | null;
   snippet: string;
+  /** Le passage est dans un fichier joint à la page. */
+  inFile?: boolean;
 }
 
 export interface BackupEntry {
@@ -145,7 +149,8 @@ export interface ImportedMarkdown {
 // ---------- Bases de données ----------
 
 export type PropertyType =
-  | "text" | "number" | "date" | "select" | "multi_select" | "checkbox" | "url" | "relation" | "formula";
+  | "text" | "number" | "date" | "select" | "multi_select" | "checkbox" | "url"
+  | "relation" | "reverse" | "rollup" | "formula" | "file" | "created" | "modified";
 
 export interface Choice {
   id: string;
@@ -155,7 +160,11 @@ export interface Choice {
 
 export interface PropertyOptions {
   choices?: Choice[];
-  databaseId?: string; // relation
+  databaseId?: string; // relation ; reverse : la base qui porte la relation
+  /** reverse : la relation d'en face. rollup : la colonne calculée (absente : on compte les fiches). */
+  propertyId?: string;
+  relationId?: string; // rollup : la colonne de cette base qui mène aux fiches
+  total?: string; // rollup : calcul (`TotalKind`)
   expression?: string; // formule
   format?: "number" | "percent" | "euro"; // nombre et formule
 }
@@ -169,7 +178,7 @@ export interface Property {
   position: number;
 }
 
-export type ViewType = "table" | "board" | "list" | "gallery" | "calendar";
+export type ViewType = "table" | "board" | "list" | "gallery" | "calendar" | "timeline" | "chart";
 
 export interface Filter {
   propertyId: string; // "title" pour le titre
@@ -189,6 +198,13 @@ export interface ViewConfig {
   sorts?: Sort[];
   groupBy?: string | null;
   dateProperty?: string | null;
+  /** Chronologie : date de fin (absente : chaque fiche tient sur un jour) et échelle. */
+  endProperty?: string | null;
+  scale?: "day" | "week" | "month";
+  /** Diagramme : barres (par défaut) ou camembert. */
+  chart?: "bar" | "pie";
+  /** Diagramme : colonne de nombres additionnée ; absente, les lignes sont comptées. */
+  measure?: string | null;
   hidden?: string[];
   /** Ordre des colonnes du kanban, par propriété de regroupement (clés de `Group`). */
   columnOrder?: Record<string, string[]>;
@@ -212,11 +228,34 @@ export interface Row {
   values: Record<string, unknown>;
 }
 
+/** Date d'une fiche, pour le calendrier et l'accueil. */
+export interface RowDate {
+  pageId: string;
+  title: string;
+  databaseId: string;
+  databaseTitle: string;
+  propertyId: string;
+  propertyName: string;
+  /** `AAAA-MM-JJ`. */
+  date: string;
+}
+
 export interface Database {
   page: PageMeta;
   properties: Property[];
   views: DbView[];
   rows: Row[];
+  /** Modèles de fiche. Absent : aucun. */
+  templates?: PageMeta[];
+  /** Bases lues par les colonnes `reverse` et `rollup`, sans leurs vues. */
+  linked?: Database[];
+}
+
+/** Fichier d'une colonne « Fichier ». */
+export interface FileValue {
+  fileId: string;
+  name: string;
+  mime: string;
 }
 
 export interface SecuritySettings {
@@ -260,6 +299,8 @@ export interface AiRequest {
   /** Blocs sélectionnés dans la première page, à partir de 1. */
   blocks: [number, number] | null;
   selection: string | null;
+  /** Donner aussi les tâches et l'agenda (hors « Cette page »). */
+  agenda?: boolean;
 }
 
 // --- Tâches et calendrier (V7). Dates locales : "AAAA-MM-JJ" ou "AAAA-MM-JJTHH:MM:SS".
@@ -282,6 +323,21 @@ export interface Task {
   parentId: string | null;
   /** Répétition (RRULE iCalendar). */
   rrule: string | null;
+  /** Notes chiffrées : `notes` est vide, elles se lisent avec `taskNotesRead`. */
+  notesLocked?: boolean;
+}
+
+/** Tâche supprimée, à rendre telle quelle à `taskRestore`. */
+export type DeletedTask = Task & { secret: string | null };
+
+/** Mot de passe des notes de tâche verrouillées (Paramètres → Pages verrouillées). */
+export interface NoteLockStatus {
+  defined: boolean;
+  hint: string | null;
+  /** Tâches aux notes verrouillées. */
+  locked: number;
+  /** Pages, bases et dossiers sous ce mot de passe. */
+  pages: number;
 }
 
 export interface TaskInput {
@@ -352,6 +408,8 @@ export interface Occurrence {
   color: string;
   pageId: string | null;
   reminder: number | null;
+  /** Date d'une fiche de base, montrée comme un événement : elle s'ouvre et se déplace autrement. */
+  row?: { databaseId: string; propertyId: string };
 }
 
 export interface ImportReport {

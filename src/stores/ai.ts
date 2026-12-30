@@ -1,6 +1,6 @@
 // Demandes faites à l'assistant IA. Elles vivent ici, pas dans le panneau : changer de page, fermer
-// le panneau ou réduire la fenêtre ne les interrompt pas. En mémoire seulement : rien n'est écrit
-// dans le coffre, sauf les modifications demandées.
+// le panneau ou réduire la fenêtre ne les interrompt pas. Les conversations sont gardées dans le coffre
+// (réglage `aiMemory`), sauf celles d'une page verrouillée.
 import type { Editor } from "@tiptap/core";
 import { create } from "zustand";
 import { api, errorMessage } from "../api";
@@ -11,7 +11,8 @@ import { createPage, openTarget, titleOf, type Target } from "../components/ai/t
 import { flush } from "../components/editor/autosave";
 import { liveRename } from "../components/editor/livePages";
 import { plural, t } from "../i18n";
-import { useApp } from "./app";
+import { currentPage, onScreen, useApp } from "./app";
+import { usePrefs } from "./prefs";
 import { useReadOnly } from "./readOnly";
 
 export interface ChatMessage {
@@ -80,7 +81,7 @@ export const scopeOf = (page: PageMeta, scopes = useAi.getState().scopes): AiSco
 
 /** La demande est-elle sous les yeux de l'utilisateur (page affichée, panneau ouvert) ? */
 export function isShown(job: Pick<AiJob, "pageId">, open = useAi.getState().open, view = useApp.getState().view): boolean {
-  return view.kind === "page" && view.id === job.pageId && !!open[job.pageId];
+  return onScreen(job.pageId, { ...useApp.getState(), view }) && !!open[job.pageId];
 }
 
 async function rename(pageId: string, title: string) {
@@ -203,6 +204,29 @@ async function applyReply(conversation: PageMeta, scope: AiScope, reply: ChatMes
   }
 }
 
+/** Messages gardés par conversation, au plus. */
+const KEPT = 60;
+
+/** Garde la conversation telle qu'elle est maintenant. Un échec n'est pas grave : elle reste en mémoire. */
+function keepChat(pageId: string) {
+  if (!usePrefs.getState().aiMemory || findPage(pageId)?.isLocked) return;
+  const chat = useAi.getState().chats[pageId];
+  void api.aiChatSet(pageId, chat?.length ? chat.slice(-KEPT) : null).catch((e) => console.warn("conversation non gardée", e));
+}
+
+const loaded = new Set<string>();
+/** Relit la conversation gardée d'une page, une fois, si aucune n'est en cours. */
+export async function recallChat(pageId: string) {
+  if (loaded.has(pageId) || !usePrefs.getState().aiMemory) return;
+  loaded.add(pageId);
+  const vault = useApp.getState().vault?.id;
+  const saved = await api.aiChatGet(pageId).catch(() => null);
+  if (!Array.isArray(saved) || useApp.getState().vault?.id !== vault || useAi.getState().chats[pageId]?.length) return;
+  const chat = (saved as ChatMessage[]).filter((m) => (m?.role === "user" || m?.role === "assistant") && typeof m.text === "string");
+  // Nouveaux numéros : ceux de la session en cours repartent de zéro.
+  if (chat.length) useAi.setState((s) => ({ chats: { ...s.chats, [pageId]: chat.map((m) => ({ ...m, id: seq++ })) } }));
+}
+
 /** Ce que le modèle relit d'un échange passé : aussi ce qu'il a fait, et ce qui a échoué. */
 function recall(m: ChatMessage): string {
   const did = [
@@ -214,7 +238,10 @@ function recall(m: ChatMessage): string {
 }
 
 export const useAi = create<AiStore>((set, get) => {
-  const addMessage = (pageId: string, m: ChatMessage) => set((s) => ({ chats: { ...s.chats, [pageId]: [...(s.chats[pageId] ?? []), m] } }));
+  const addMessage = (pageId: string, m: ChatMessage) => {
+    set((s) => ({ chats: { ...s.chats, [pageId]: [...(s.chats[pageId] ?? []), m] } }));
+    keepChat(pageId);
+  };
 
   return {
     jobs: {},
@@ -248,7 +275,7 @@ export const useAi = create<AiStore>((set, get) => {
         const targets: { target: Target; title: string }[] = [];
         for (const p of await pagesFor(scope, page, shown, `${text} ${before}`)) targets.push({ title: p.title, target: await openTarget(p) });
         if (!current()) return;
-        const request = { messages: [...history, { role: "user" as const, content: text }], scope, pages: targets.map((x) => x.target.page.id), blocks, selection };
+        const request = { messages: [...history, { role: "user" as const, content: text }], scope, pages: targets.map((x) => x.target.page.id), blocks, selection, agenda: usePrefs.getState().aiAgenda };
         const r = parseReply(await api.aiRun(id, request));
         if (!current()) return;
         reply.text = r.text;
@@ -280,8 +307,7 @@ export const useAi = create<AiStore>((set, get) => {
     show: (pageId) => {
       if (!get().jobs[pageId]) return;
       set((s) => ({ open: { ...s.open, [pageId]: true } }));
-      const { view, openPage } = useApp.getState();
-      if (view.kind !== "page" || view.id !== pageId) openPage(pageId);
+      if (currentPage() !== pageId) useApp.getState().openPage(pageId);
     },
 
     dismiss: (pageId) => set((s) => (s.jobs[pageId]?.status === "running" ? {} : { jobs: omit(s.jobs, pageId) })),
@@ -318,6 +344,7 @@ export const useAi = create<AiStore>((set, get) => {
     clearChat: (pageId) => {
       undos.delete(pageId);
       set((s) => ({ chats: omit(s.chats, pageId), undoable: omit(s.undoable, pageId) }));
+      keepChat(pageId);
     },
   };
 });
@@ -358,6 +385,7 @@ useApp.subscribe((s, prev) => {
   if (s.vault?.id !== prev.vault?.id || s.vault?.path !== prev.vault?.path) {
     Object.keys(ai.jobs).forEach(ai.stop);
     undos.clear();
+    loaded.clear();
     useAi.setState({ jobs: {}, chats: {}, scopes: {}, open: {}, undoable: {} });
     return;
   }
@@ -366,11 +394,11 @@ useApp.subscribe((s, prev) => {
     const known = new Set([...Object.keys(ai.chats), ...Object.keys(ai.jobs)]);
     if (known.size) for (const p of s.pages) if (p.isLocked && known.has(p.id) && prev.pages.some((o) => o.id === p.id && !o.isLocked)) forget(p.id);
   }
-  if (s.view !== prev.view) {
+  if (s.view !== prev.view || s.side !== prev.side) {
     // Le panneau se referme avec la page, sauf s'il a encore quelque chose à montrer.
-    const left = prev.view.kind === "page" ? prev.view.id : null;
+    const left = [prev.view.kind === "page" ? prev.view.id : null, prev.side?.id ?? null].find((id) => id && !onScreen(id, s) && s.side?.id !== id);
     const busy = left && ai.jobs[left];
-    if (left && !busy && !(s.view.kind === "page" && s.view.id === left)) useAi.setState((a) => ({ open: omit(a.open, left) }));
+    if (left && !busy) useAi.setState((a) => ({ open: omit(a.open, left) }));
     // Réévalue ce qui vient d'être affiché.
     else useAi.setState((a) => ({ jobs: a.jobs }));
   }

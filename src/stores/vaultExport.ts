@@ -6,7 +6,7 @@ import { ID_REF, linkWikiRefs, rewriteFileLinks, stripFrontmatter, stripNotionPr
 import { databaseFromRows, type CsvDatabase } from "../components/database/importCsv";
 import { parseCsv } from "../components/database/csv";
 import type { Database, ImportedCsv, ImportedFile, ImportedTree, Row } from "../api/types";
-import { scalar, sortRows, toCsv } from "../components/database/logic";
+import { filesOf, scalar, sortRows, toCsv } from "../components/database/logic";
 import type { DrawingScene } from "../components/drawing/DrawingView";
 import { flushAll } from "../components/editor/autosave";
 import { normalize, toMarkdownList } from "../components/mindmap/model";
@@ -31,7 +31,14 @@ export function frontMatter(db: Database, row: Row, titles: Map<string, string>)
   return lines.length ? `---\n${lines.join("\n")}\n---\n\n` : "";
 }
 
-/** Tout le coffre : pages et cartes en Markdown, bases en CSV (et leurs fiches), dessins en SVG. */
+/** Fichiers des colonnes d'une fiche, en liens : ils sont copiés avec ceux des pages. */
+export const columnFiles = (db: Database, row: Row): string =>
+  db.properties
+    .filter((p) => p.type === "file" && filesOf(row.values[p.id]).length)
+    .map((p) => `${p.name} : ${filesOf(row.values[p.id]).map((f) => `[${f.name.replace(/[[\]]/g, "")}](carnet-file:${f.fileId})`).join(", ")}\n\n`)
+    .join("");
+
+/** Tout le coffre : pages et cartes en Markdown, bases en CSV (et leurs fiches), dessins en SVG, dossiers de code tels quels. */
 export async function exportVault(): Promise<ExportReport | null> {
   const { pages, fail, toast } = useApp.getState();
   const dir = await open({ directory: true, title: tl("Dossier où exporter le coffre") });
@@ -41,11 +48,17 @@ export async function exportVault(): Promise<ExportReport | null> {
     const paths = exportPaths(pages);
     const titles = new Map(pages.map((p) => [p.id, displayTitle(p)]));
     const entries: { path: string; content: string }[] = [];
+    const folders: { id: string; path: string }[] = [];
     const skipped = { locked: 0, failed: 0 };
     const sheets = new Map<string, { db: Database; row: Row }>();
     for (const p of pages) {
       const path = paths.get(p.id);
       if (!path || p.kind !== "database") continue;
+      // Ses fiches, verrouillées aussi, sont laissées de côté plus bas.
+      if (p.isLocked) {
+        skipped.locked++;
+        continue;
+      }
       const db = await api.dbGet(p.id);
       const rows = sortRows(db, db.rows.filter((r) => r.page.trashedAt === null), []);
       for (const row of rows) sheets.set(row.page.id, { db, row });
@@ -58,14 +71,19 @@ export async function exportVault(): Promise<ExportReport | null> {
         skipped.locked++;
         continue;
       }
+      if (p.kind === "code") {
+        folders.push({ id: p.id, path });
+        continue;
+      }
       const { data } = await api.pageGetContent(p.id);
       if (p.kind === "document") {
         const body = docToMarkdown(data);
         const sheet = sheets.get(p.id);
-        // Une fiche sans texte est déjà toute entière dans le CSV.
-        if (sheet && !body.trim()) continue;
+        const files = sheet ? columnFiles(sheet.db, sheet.row) : "";
+        // Une fiche sans texte ni fichier est déjà toute entière dans le CSV.
+        if (sheet && !body.trim() && !files) continue;
         const head = sheet ? frontMatter(sheet.db, sheet.row, titles) : "";
-        entries.push({ path: `${path}.md`, content: `${head}# ${displayTitle(p)}\n\n${body}\n` });
+        entries.push({ path: `${path}.md`, content: `${head}# ${displayTitle(p)}\n\n${files}${body}\n` });
       } else if (p.kind === "mindmap") {
         const d = normalize(data, p.title);
         entries.push({ path: `${path}.md`, content: `# ${d.root.text || displayTitle(p)}\n\n${toMarkdownList(d.root)}\n` });
@@ -79,11 +97,18 @@ export async function exportVault(): Promise<ExportReport | null> {
         }
       }
     }
-    const written = await api.markdownExportVault(dir, entries);
+    let written = await api.markdownExportVault(dir, entries);
+    for (const { id, path } of folders) {
+      try {
+        written += (await api.codeExport(id, dir, path, true)).files;
+      } catch {
+        skipped.failed++;
+      }
+    }
     toast(
       plural(written, "{0} fichier exporté", "{0} fichiers exportés") +
         (skipped.locked ? tl(" · {0} verrouillée(s) ignorée(s)", skipped.locked) : "") +
-        (skipped.failed ? ` · ${plural(skipped.failed, "{0} dessin illisible", "{0} dessins illisibles")}` : ""),
+        (skipped.failed ? ` · ${plural(skipped.failed, "{0} page non exportée", "{0} pages non exportées")}` : ""),
     );
     return { written, skipped };
   } catch (e) {
@@ -100,18 +125,18 @@ const PICK_TITLE: Record<ImportSource, string> = {
   folder: tl("Dossier de fichiers Markdown"),
 };
 
-/** Choisit la source puis importe. Notion : archive .zip ou dossier ; les autres : un dossier. */
-export async function importFolder(source: ImportSource = "folder"): Promise<number> {
+/** Choisit la source puis importe, dans `parentId` ou un nouveau dossier. Notion : archive .zip ou dossier ; les autres : un dossier. */
+export async function importFolder(source: ImportSource = "folder", parentId: string | null = null): Promise<number> {
   const picked =
     source === "notion"
       ? await open({ title: PICK_TITLE.notion, filters: [{ name: tl("Export Notion"), extensions: ["zip"] }] })
       : await open({ directory: true, title: PICK_TITLE[source] });
   if (typeof picked !== "string") return 0;
-  return importTreeFrom(picked);
+  return importTreeFrom(picked, parentId);
 }
 
-/** Importe un dossier Markdown ou une archive Notion dans un nouveau dossier du coffre, arborescence gardée. */
-export async function importTreeFrom(path: string): Promise<number> {
+/** Importe un dossier Markdown ou une archive Notion, arborescence gardée, dans le dossier `parentId`, sinon dans un nouveau dossier du coffre. */
+export async function importTreeFrom(path: string, parentId: string | null = null): Promise<number> {
   const { fail, toast, refreshPages, openPage } = useApp.getState();
   try {
     const tree = await api.markdownImportDir(path);
@@ -120,11 +145,12 @@ export async function importTreeFrom(path: string): Promise<number> {
       return 0;
     }
     const name = (path.split(/[\\/]/).filter(Boolean).pop() ?? "Import").replace(/\.zip$/i, "");
-    const root = await api.pageCreate(null, tl("Import — {0}", name), "folder");
-    const count = await importTree(tree, root.id);
+    const root = parentId ?? (await api.pageCreate(null, tl("Import — {0}", name), "folder")).id;
+    const count = await importTree(tree, root);
     await refreshPages();
-    openPage(root.id);
-    toast(tl("{0} page(s) importée(s) dans « Import — {1} »", count, name));
+    openPage(root);
+    const folder = useApp.getState().pages.find((p) => p.id === root);
+    toast(tl("{0} page(s) importée(s) dans « {1} »", count, folder ? displayTitle(folder) : name));
     return count;
   } catch (e) {
     fail(e);
@@ -217,8 +243,8 @@ export async function importTree(tree: ImportedTree, rootId: string): Promise<nu
   return count;
 }
 
-/** Importe un ou plusieurs fichiers Markdown à la racine du coffre. */
-export async function importMarkdownFiles() {
+/** Importe un ou plusieurs fichiers Markdown, dans `parentId` ou à la racine du coffre. */
+export async function importMarkdownFiles(parentId: string | null = null) {
   const { upsertPage, openPage, fail, toast } = useApp.getState();
   const picked = await open({ multiple: true, title: tl("Importer du Markdown"), filters: [{ name: "Markdown", extensions: ["md", "markdown", "txt"] }] });
   const paths = Array.isArray(picked) ? picked : picked ? [picked] : [];
@@ -226,7 +252,7 @@ export async function importMarkdownFiles() {
   for (const path of paths) {
     try {
       const imp = await api.markdownImport(path);
-      const page = await api.pageCreate(null, imp.title);
+      const page = await api.pageCreate(parentId, imp.title);
       const byTitle = new Map(useApp.getState().pages.filter((p) => p.trashedAt === null && p.kind !== "folder").map((p) => [p.title.toLowerCase(), { id: p.id, title: p.title }]));
       await api.pageSaveContent(page.id, linkWikiRefs(markdownToDoc(stripFrontmatter(imp.markdown)), (t) => byTitle.get(t.toLowerCase()) ?? null));
       upsertPage(page);

@@ -1,22 +1,11 @@
-// Import de fichiers pour la page ouverte : dans une page verrouillée, le fichier
-// est chiffré (jamais copié en clair dans le coffre).
+// Import d'un fichier pour une page : dans une page verrouillée, il est chiffré (jamais copié en
+// clair dans le coffre). La page est toujours donnée : celle qui a le clavier peut être une autre.
 import { useApp } from "../stores/app";
 import { api } from ".";
 import type { FileInfo } from "./types";
 
-function lockedPageId(): string | null {
-  const { view, pages } = useApp.getState();
-  if (view.kind !== "page") return null;
-  const p = pages.find((x) => x.id === view.id);
-  return p?.isLocked ? p.id : null;
-}
+const isLocked = (pageId: string) => !!useApp.getState().pages.find((p) => p.id === pageId)?.isLocked;
 
-export function importFile(file: File): Promise<FileInfo> {
-  const locked = lockedPageId();
-  return locked ? api.lockedFileImport(locked, file) : api.fileImportBytes(file);
-}
+export const importFile = (pageId: string, file: File): Promise<FileInfo> => (isLocked(pageId) ? api.lockedFileImport(pageId, file) : api.fileImportBytes(file));
 
-export function importPath(path: string): Promise<FileInfo> {
-  const locked = lockedPageId();
-  return locked ? api.lockedFileImportPath(locked, path) : api.fileImportPath(path);
-}
+export const importPath = (pageId: string, path: string): Promise<FileInfo> => (isLocked(pageId) ? api.lockedFileImportPath(pageId, path) : api.fileImportPath(path));

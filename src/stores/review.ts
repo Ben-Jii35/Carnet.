@@ -60,8 +60,8 @@ export function weeklyReviewDoc(now: Date, pages: PageMeta[], tasks: Task[]): N 
   return { type: "doc", content };
 }
 
-/** Crée (ou rouvre) la revue de la semaine, rangée dans le dossier « Journal » s'il existe. */
-export async function openWeeklyReview() {
+/** Crée (ou rouvre) la revue de la semaine, dans `parentId`, sinon dans le dossier « Journal » s'il existe. */
+export async function openWeeklyReview(parentId: string | null = null) {
   const { pages, upsertPage, openPage, fail, refreshPages } = useApp.getState();
   try {
     await flushAll();
@@ -71,7 +71,7 @@ export async function openWeeklyReview() {
     if (existing) return openPage(existing.id);
     if (!useAgenda.getState().tasks.length) await useAgenda.getState().loadTasks();
     const folder = pages.find((x) => x.trashedAt === null && x.kind === "folder" && x.parentId === null && x.title === "Journal");
-    let page = await api.pageCreate(folder?.id ?? null, title, "document");
+    let page = await api.pageCreate(parentId ?? folder?.id ?? null, title, "document");
     await api.pageSaveContent(page.id, weeklyReviewDoc(now, pages, useAgenda.getState().tasks));
     page = await api.pageSetIcon(page.id, "🗓️");
     upsertPage(page);

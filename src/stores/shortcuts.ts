@@ -14,6 +14,8 @@ const DEFS = [
   { id: "graph", group: "app", label: t("Graphe des pages"), def: "Mod+Shift+G" },
   { id: "back", group: "app", label: t("Page précédente"), def: "Mod+[" },
   { id: "forward", group: "app", label: t("Page suivante"), def: "Mod+]" },
+  { id: "newTab", group: "app", label: t("Nouvel onglet"), def: "Mod+T" },
+  { id: "closeTab", group: "app", label: t("Fermer l'onglet ou la page de droite"), def: "Mod+W" },
   { id: "sidebar", group: "app", label: t("Afficher ou replier la barre latérale"), def: "Mod+\\" },
   { id: "focus", group: "app", label: t("Mode focus (Échap pour quitter)"), def: "Mod+Shift+F" },
   { id: "settings", group: "app", label: t("Ouvrir les paramètres"), def: "Mod+," },

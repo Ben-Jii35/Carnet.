@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 
 const saved: { title: string; doc: unknown }[] = [];
@@ -54,5 +55,22 @@ describe("web clipper", () => {
     expect(doc).toContain('"fileId":"' + "f".repeat(64));
     expect(doc).toContain("https://exemple.fr/casse.png");
     expect(doc).toContain('"type":"heading"');
+  });
+});
+
+describe("extension de navigateur", () => {
+  const read = (p: string) => readFileSync(p, "utf8");
+  const manifest = JSON.parse(read("clipper/manifest.json")) as { host_permissions: string[]; icons: Record<string, string> };
+
+  it("demande un accès que Firefox comprend : une adresse sans port", () => {
+    expect(manifest.host_permissions).toEqual(["http://127.0.0.1/*"]);
+    // Le même port des deux côtés.
+    const port = /PORT: u16 = (\d+)/.exec(read("src-tauri/src/clipper.rs"))![1];
+    expect(read("clipper/clip.js")).toContain(`http://127.0.0.1:${port}"`);
+  });
+
+  it("n'a pas deux fois le même nom dans ses scripts, chargés ensemble dans la fenêtre", () => {
+    const names = ["clip.js", "popup.js"].map((f) => [...read(`clipper/${f}`).matchAll(/^(?:const|let|async function|function) (\w+)/gm)].map((m) => m[1]));
+    expect(names[0].filter((n) => names[1].includes(n))).toEqual([]);
   });
 });

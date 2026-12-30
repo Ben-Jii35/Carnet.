@@ -20,6 +20,7 @@ const api = {
   pageRename: async (id: string, title: string) => ({ ...page(id), title }),
   aiRun: vi.fn((..._: unknown[]) => new Promise<string>((resolve, reject) => (answer = { resolve, reject }))),
   aiCancel: vi.fn(async (_: string) => {}),
+  aiChatSet: vi.fn(async (_id: string, _data: unknown) => {}),
   aiPages: vi.fn(async (..._: unknown[]): Promise<string[]> => []),
 };
 vi.mock("../api", () => ({ api, errorMessage: (e: unknown) => String(e), fileUrl: (id: string) => id }));
@@ -157,10 +158,13 @@ describe("IA en arrière-plan", () => {
   it("page verrouillée entre-temps : demande arrêtée, conversation oubliée", async () => {
     const live = await ask();
     leaveTo(live);
+    api.aiChatSet.mockClear();
     useApp.getState().upsertPage(page("a", { isLocked: true }));
     expect(api.aiCancel).toHaveBeenCalledTimes(1);
     answer.resolve(EDIT);
     await live.done;
+    // Rien de la conversation ne s'écrit à côté d'une page désormais verrouillée.
+    expect(api.aiChatSet).not.toHaveBeenCalled();
     expect(saves).toEqual([]);
     expect(useAi.getState().chats.a).toBeUndefined();
     expect(useAi.getState().jobs).toEqual({});

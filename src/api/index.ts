@@ -18,6 +18,11 @@ export const api = {
   traySet: (labels: { open: string; quit: string } | null) => invoke<void>("tray_set", { labels }),
   windowHide: () => invoke<void>("window_hide"),
   appQuit: () => invoke<void>("app_quit"),
+  /** Petite fenêtre de capture ; `look` : thème et couleur. */
+  captureShow: (look: string) => invoke<void>("capture_show", { look }),
+  /** Lancement de Carnet avec la session de l'ordinateur. */
+  autostartGet: () => invoke<boolean>("autostart_get"),
+  autostartSet: (on: boolean) => invoke<boolean>("autostart_set", { on }),
   /** Numéro de la nouvelle version, `null` si Carnet est à jour. */
   updateCheck: () => invoke<string | null>("update_check"),
   setTheme: (theme: T.Theme) => invoke<void>("set_theme", { theme }),
@@ -65,12 +70,29 @@ export const api = {
     invoke<void>("export_write", typeof data === "string" ? new TextEncoder().encode(data) : new Uint8Array(await data.arrayBuffer()), {
       headers: { "x-dest": encodeURIComponent(dest) },
     }),
+  /** Fichier Word ou Excel, à partir de ses parties. */
+  zipWrite: (dest: string, parts: { path: string; text?: string; base64?: string }[]) => invoke<void>("zip_write", { dest, parts }),
+  xlsxRead: (path: string) => invoke<{ name: string; rows: string[][] }[]>("xlsx_read", { path }),
   fileInfo: (id: string) => invoke<T.FileInfo>("file_info", { id }),
   fileOpen: (id: string) => invoke<void>("file_open", { id }),
   markdownExport: (markdown: string, dest: string) => invoke<number>("markdown_export", { markdown, dest }),
   markdownImport: (path: string) => invoke<T.ImportedMarkdown>("markdown_import", { path }),
   markdownExportVault: (dir: string, entries: { path: string; content: string }[]) =>
     invoke<number>("markdown_export_vault", { dir, entries }),
+  /** Écrit un dossier de code dans `dir/name`. Sans `replace`, un dossier existant n'est jamais touché. */
+  codeExport: (id: string, dir: string, name: string, replace: boolean) => invoke<{ folder: string; files: number }>("code_export", { id, dir, name, replace }),
+  /** Fichiers et dossiers d'un dossier de code, sans leur contenu. */
+  codePaths: (id: string) => invoke<{ files: string[]; folders: string[] }>("code_paths", { id }),
+  /** Dossier de l'ordinateur relié à une page : lu et écrit sur place, jamais copié dans le coffre. */
+  codeLinkCreate: (parentId: string | null, path: string) => invoke<T.PageMeta>("code_link_create", { parentId, path }),
+  codeLinkChoose: (id: string, path: string) => invoke<void>("code_link_choose", { id, path }),
+  /** Ce qu'un autre programme y a changé. À confirmer avec `codeLinkAdopt` une fois affiché. */
+  codeLinkCheck: (id: string) => invoke<{ doc: unknown | null; notices: string[] } | null>("code_link_check", { id }),
+  codeLinkAdopt: (id: string) => invoke<void>("code_link_adopt", { id }),
+  codeLinkShow: (id: string) => invoke<void>("code_link_show", { id }),
+  codeLinkImport: (id: string) => invoke<void>("code_link_import", { id }),
+  /** Ouvre une de ses pages dans le navigateur du système. */
+  codeOpen: (id: string, path: string) => invoke<void>("code_open", { id, path }),
   webFetch: (url: string) => invoke<{ url: string; html: string }>("web_fetch", { url }),
   fileImportUrl: (url: string) => invoke<T.FileInfo>("file_import_url", { url }),
   clipperStart: (token: string) => invoke<number>("clipper_start", { token }),
@@ -93,6 +115,7 @@ export const api = {
     invoke<void>("db_update_property", { id, name, kind, options }),
   dbDeleteProperty: (id: string) => invoke<void>("db_delete_property", { id }),
   dbMoveProperty: (id: string, position: number) => invoke<void>("db_move_property", { id, position }),
+  dbMoveView: (id: string, position: number) => invoke<void>("db_move_view", { id, position }),
   dbAddView: (databaseId: string, name: string, kind: T.ViewType, config: T.ViewConfig = {}) =>
     invoke<T.DbView>("db_add_view", { databaseId, name, kind, config }),
   dbUpdateView: (id: string, name: string, kind: T.ViewType, config: T.ViewConfig) =>
@@ -105,10 +128,16 @@ export const api = {
   dbSetValues: (propertyId: string, values: Record<string, unknown>) => invoke<void>("db_set_values", { propertyId, values }),
   dbRestoreProperty: (property: T.Property, values: Record<string, unknown>) => invoke<void>("db_restore_property", { property, values }),
   dbRestoreView: (view: T.DbView) => invoke<void>("db_restore_view", { view }),
-  dbRowOf: (pageId: string) => invoke<{ properties: T.Property[]; row: T.Row } | null>("db_row_of", { pageId }),
+  dbRowOf: (pageId: string) => invoke<{ properties: T.Property[]; row: T.Row; linked?: T.Database[] } | null>("db_row_of", { pageId }),
+
+  /** Dates des fiches de toutes les bases, dans [from, to[. */
+  dbDates: (from: string, to: string) => invoke<T.RowDate[]>("db_dates", { from, to }),
+  dbDateColumns: () => invoke<T.Property[]>("db_date_columns"),
 
   lockEnable: (id: string, password: string, hint: string | null) =>
     invoke<T.PageMeta>("lock_enable", { id, password, hint }),
+  /** Page, base ou dossier sous le mot de passe commun, déjà entré. */
+  lockShare: (id: string) => invoke<T.PageMeta>("lock_share", { id }),
   lockUnlock: (id: string, password: string) => invoke<void>("lock_unlock", { id, password }),
   lockLock: (id: string | null = null) => invoke<void>("lock_lock", { id }),
   lockChangePassword: (id: string, old: string, next: string, hint: string | null) =>
@@ -134,12 +163,28 @@ export const api = {
   aiPages: (query: string, current: string | null) => invoke<string[]>("ai_pages", { query, current }),
   aiRun: (requestId: string, request: T.AiRequest, providerId: string | null = null) =>
     invoke<string>("ai_run", { requestId, providerId, request }),
+  /** Conversation gardée d'une page ; `null` l'oublie. */
+  aiChatGet: (pageId: string) => invoke<unknown>("ai_chat_get", { pageId }),
+  aiChatSet: (pageId: string, data: unknown) => invoke<void>("ai_chat_set", { pageId, data }),
+  aiChatsClear: () => invoke<number>("ai_chats_clear"),
+  /** Lit un document joint dont le texte manque à la recherche. Faux quand il n'en reste plus. */
+  filesReadNext: () => invoke<boolean>("files_read_next"),
   aiCancel: (requestId: string) => invoke<void>("ai_cancel", { requestId }),
 
   tasksList: () => invoke<T.Task[]>("tasks_list"),
   taskCreate: (task: T.TaskInput) => invoke<T.Task>("task_create", { task }),
   taskUpdate: (id: string, task: T.TaskInput) => invoke<T.Task>("task_update", { id, task }),
-  taskDelete: (id: string) => invoke<void>("task_delete", { id }),
+  /** Renvoie la tâche et ses sous-tâches, pour `taskRestore`. */
+  taskDelete: (id: string) => invoke<T.DeletedTask[]>("task_delete", { id }),
+  taskRestore: (tasks: T.DeletedTask[]) => invoke<void>("task_restore", { tasks }),
+  noteLockStatus: () => invoke<T.NoteLockStatus>("note_lock_status"),
+  /** Définit le mot de passe des notes, ou le change si `old` est le bon. */
+  noteLockSet: (old: string | null, password: string, hint: string | null) => invoke<void>("note_lock_set", { old, password, hint }),
+  noteLockUnlock: (password: string) => invoke<void>("note_lock_unlock", { password }),
+  noteLockRemove: (password: string) => invoke<void>("note_lock_remove", { password }),
+  taskNotesLock: (id: string, locked: boolean) => invoke<T.Task>("task_notes_lock", { id, locked }),
+  taskNotesRead: (id: string) => invoke<string>("task_notes_read", { id }),
+  taskNotesWrite: (id: string, notes: string) => invoke<void>("task_notes_write", { id, notes }),
   taskClearDone: () => invoke<number>("task_clear_done"),
   calendarsList: () => invoke<T.Calendar[]>("calendars_list"),
   calendarCreate: (name: string) => invoke<T.Calendar>("calendar_create", { name }),
@@ -206,6 +251,9 @@ export function fileUrl(fileId: string): string {
   if (typeof window === "undefined" || !("__TAURI_INTERNALS__" in window)) return `carnet://localhost/${fileId}`;
   return convertFileSrc(fileId, "carnet");
 }
+
+/** Aperçu d'un fichier d'un dossier de code ; les liens relatifs de la page mènent aux autres fichiers. */
+export const codeUrl = (pageId: string, path: string): string => `${fileUrl("")}code/${pageId}/${path.split("/").map(encodeURIComponent).join("/")}`;
 
 /** Message lisible pour une erreur renvoyée par Rust ou par le navigateur. */
 export function errorMessage(e: unknown): string {

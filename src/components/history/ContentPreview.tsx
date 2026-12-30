@@ -4,7 +4,9 @@ import type { PageKind } from "../../api/types";
 import { t } from "../../i18n";
 import type { DrawingScene } from "../drawing/DrawingView";
 import { buildExtensions } from "../editor/extensions";
+import { normalizeCode } from "../code/model";
 import { normalize, toMarkdownList } from "../mindmap/model";
+import { DatabasePreview } from "./Changes";
 
 const DrawingPreview = lazy(() => import("../drawing/DrawingPreview"));
 
@@ -26,6 +28,18 @@ export function ContentPreview({ kind, data }: { kind: PageKind; data: unknown }
         <DrawingPreview scene={data as Partial<DrawingScene>} />
       </Suspense>
     );
+  if (kind === "database") return <DatabasePreview data={data} />;
   if (kind === "mindmap") return <pre className="mindmap-preview">{toMarkdownList(normalize(data).root, true)}</pre>;
+  if (kind === "code")
+    return (
+      <div className="code-history">
+        {normalizeCode(data).files.map((f) => (
+          <details key={f.path} open={!f.base64}>
+            <summary className="mono">{f.path}</summary>
+            <pre>{f.base64 ? t("Fichier binaire") : f.content}</pre>
+          </details>
+        ))}
+      </div>
+    );
   return <p className="muted">{t("Aperçu indisponible.")}</p>;
 }

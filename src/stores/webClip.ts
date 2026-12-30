@@ -4,6 +4,7 @@ import { api } from "../api";
 import type { PageMeta } from "../api/types";
 import { htmlToDoc } from "../components/editor/markdown";
 import { useApp } from "./app";
+import { displayTitle } from "./tree";
 import { locale, t } from "../i18n";
 
 export interface ClipInput {
@@ -122,32 +123,35 @@ async function localizeImages(doc: JSONContent): Promise<void> {
 
 async function clipFolder(): Promise<string> {
   const { pages } = useApp.getState();
-  const found = pages.find((p) => p.parentId === null && p.kind === "folder" && p.trashedAt === null && p.title === CLIP_FOLDER);
+  // Où qu'il soit rangé : un dossier « Pages web » déplacé n'est pas recréé à la racine.
+  const all = pages.filter((p) => p.kind === "folder" && p.trashedAt === null && p.title === CLIP_FOLDER);
+  const found = all.find((p) => p.parentId === null) ?? all[0];
   return found ? found.id : (await api.pageCreate(null, CLIP_FOLDER, "folder")).id;
 }
 
-/** Crée la page à partir d'un article déjà extrait (extension ou adresse). */
-export async function savePage(c: ClipInput): Promise<PageMeta> {
+/** Crée la page à partir d'un article déjà extrait (extension ou adresse), dans `parentId` ou le dossier « Pages web ». */
+export async function savePage(c: ClipInput, parentId: string | null = null): Promise<PageMeta> {
   const body = htmlToDoc(cleanArticleHtml(c.html, c.url));
   const doc: JSONContent = { type: "doc", content: [sourceBlock(c), ...(body.content ?? []).filter((n) => !(n.type === "paragraph" && !n.content?.length))] };
   await localizeImages(doc);
-  const page = await api.pageCreate(await clipFolder(), c.title.trim().slice(0, 200) || t("Page web"));
+  const page = await api.pageCreate(parentId ?? (await clipFolder()), c.title.trim().slice(0, 200) || t("Page web"));
   await api.pageSaveContent(page.id, doc);
   return page;
 }
 
-/** Enregistre la page web à cette adresse. */
-export async function clipUrl(url: string): Promise<PageMeta | null> {
+/** Enregistre la page web à cette adresse, dans `parentId` ou le dossier « Pages web ». */
+export async function clipUrl(url: string, parentId: string | null = null): Promise<PageMeta | null> {
   const { toast, fail, refreshPages, openPage } = useApp.getState();
   let u = url.trim();
   if (!/^https?:\/\//i.test(u)) u = `https://${u}`;
   try {
     toast(t("Enregistrement de la page…"));
     const fetched = await api.webFetch(u);
-    const page = await savePage(await extractArticle(fetched.html, fetched.url));
+    const page = await savePage(await extractArticle(fetched.html, fetched.url), parentId);
     await refreshPages();
     openPage(page.id);
-    toast(t("Page enregistrée dans « {0} »", CLIP_FOLDER));
+    const folder = useApp.getState().pages.find((p) => p.id === page.parentId);
+    toast(t("Page enregistrée dans « {0} »", folder ? displayTitle(folder) : CLIP_FOLDER));
     return page;
   } catch (e) {
     fail(e);
