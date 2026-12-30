@@ -804,3 +804,50 @@ test("page ouverte à côté : accueil, tâches, calendrier et paramètres tienn
   // Une seule colonne : le titre d'une tâche de la semaine reste lisible.
   await expect.poll(() => page.locator(".home-columns").evaluate((e) => getComputedStyle(e).gridTemplateColumns.split(" ").length)).toBe(1);
 });
+
+test("base renommée à l'instant : la colonne liée prend le nouveau nom, même si le disque traîne", async ({ page }) => {
+  await openApp(page, { slow: { page_rename: 2500 } } as never);
+  await create(page, "Base de données");
+  await nameBase(page, "Clients");
+  await create(page, "Base de données");
+  await nameBase(page, "Factures");
+  await page.getByTitle("Ajouter une propriété").click();
+  await page.locator(".popover").getByRole("button", { name: "Relation", exact: true }).click();
+  await page.getByLabel("Base liée").selectOption({ label: "Clients" });
+  await page.getByLabel("Afficher aussi dans « Clients »").check();
+  await page.keyboard.press("Escape");
+  await openBase(page, "Clients");
+  await expect(page.locator(".db-table th").getByRole("button", { name: "Factures", exact: true })).toBeVisible();
+});
+
+test("ligne nommée plus vite que l'écran ne suit : pas de fenêtre en trop", async ({ page }) => {
+  await openApp(page);
+  await create(page, "Base de données");
+  await page.evaluate(() =>
+    new MutationObserver((_, o) => {
+      const field = document.querySelector<HTMLInputElement>(".naming");
+      if (!field) return;
+      o.disconnect();
+      field.value = "Éclair";
+      field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    }).observe(document.body, { childList: true, subtree: true }),
+  );
+  await page.getByRole("button", { name: "+ Nouvelle ligne" }).click();
+  await expect(page.locator(".row-open")).toHaveText(["Éclair"]);
+  await page.waitForTimeout(900);
+  await expect(page.locator(".modal")).toHaveCount(0);
+});
+
+test("clic du milieu sur une page : rien ne se colle dans le titre ouvert (Linux)", async ({ page }) => {
+  await openApp(page, { pages: 2 });
+  await row(page, "Page 0").click();
+  await page.evaluate(() => window.addEventListener("mouseup", (e) => ((window as never as { __kept: boolean }).__kept = e.defaultPrevented)));
+  const kept = () => page.evaluate(() => (window as never as { __kept: boolean }).__kept);
+  await row(page, "Page 0").click({ button: "middle" });
+  expect(await kept()).toBe(true);
+  // Dans le texte et le titre, il colle comme partout sous Linux.
+  await page.locator(".editor .ProseMirror p").first().click({ button: "middle" });
+  expect(await kept()).toBe(false);
+  await page.locator(".page-title").click({ button: "middle" });
+  expect(await kept()).toBe(false);
+});

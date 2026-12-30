@@ -89,6 +89,16 @@ window.addEventListener(
   true,
 );
 
+/** Sous Linux, le clic du milieu colle la dernière sélection dans le champ actif, même s'il vise une page ou un onglet. */
+window.addEventListener(
+  "mouseup",
+  (e) => {
+    const at = e.button === 1 && e.target instanceof Element ? e.target : null;
+    if (at && !at.closest("input, textarea") && (at.closest("[contenteditable]")?.getAttribute("contenteditable") ?? "false") === "false") e.preventDefault();
+  },
+  true,
+);
+
 /** Le clavier est dans `selector`, ou nulle part alors que `selector` est affiché. */
 const inCode = (selector: string) =>
   !!document.activeElement?.closest(selector) || (document.activeElement === document.body && [...document.querySelectorAll(selector)].some((el) => inActivePane(el)));

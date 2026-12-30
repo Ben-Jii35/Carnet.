@@ -540,6 +540,8 @@
     },
     unregisterCallback: (k) => callbacks.delete(k),
     invoke: async (cmd, args = {}) => {
+      // `seed.slow` : { commande: ms }, pour jouer un disque lent.
+      if (seed.slow?.[cmd]) await new Promise((r) => setTimeout(r, seed.slow[cmd]));
       calls.push(cmd);
       const h = handlers[cmd];
       if (h) return structuredClone((await h(args)) ?? null);

@@ -70,6 +70,8 @@ function OpenDatabase({ pageId, embedded }: { pageId: string; embedded?: Embedde
   const [query, setQuery] = useState("");
   const [newProperty, setNewProperty] = useState<string | null>(null);
   const [naming, setNaming] = useState<string | null>(null);
+  /** Dernière ligne nommée sur place : on peut taper plus vite que `nameInPlace` ne regarde. */
+  const named = useRef<string | null>(null);
 
   const reload = useCallback(() => api.dbGet(pageId).then(setDb).catch(fail), [pageId, fail]);
   useEffect(() => void reload(), [reload]);
@@ -122,6 +124,8 @@ function OpenDatabase({ pageId, embedded }: { pageId: string; embedded?: Embedde
     const byId = new Map(pages.map((p) => [p.id, p]));
     return {
       ...db,
+      // Titre changé à l'instant : il n'est pas encore dans le coffre, mais déjà ici.
+      page: byId.get(db.page.id) ?? db.page,
       rows: db.rows
         .map((r) => ({ ...r, page: byId.get(r.page.id) ?? r.page }))
         .filter((r) => r.page.trashedAt === null),
@@ -285,7 +289,7 @@ function OpenDatabase({ pageId, embedded }: { pageId: string; embedded?: Embedde
     setNaming(row.page.id);
     for (let i = 0; i < 40; i++) {
       await new Promise((r) => setTimeout(r, 16));
-      if (root.current?.querySelector(".naming")) return true;
+      if (root.current?.querySelector(".naming") || named.current === row.page.id) return true;
       // Grande base : les dernières lignes n'existent que près de l'écran.
       if (i === 3) [...(root.current?.querySelectorAll(".db-add-row") ?? [])].at(-1)?.scrollIntoView({ block: "center" });
     }
@@ -357,6 +361,7 @@ function OpenDatabase({ pageId, embedded }: { pageId: string; embedded?: Embedde
 
   const onNamed = (title: string) => {
     const id = naming;
+    named.current = id;
     setNaming(null);
     if (id && title.trim()) void api.pageRename(id, title.trim()).then(upsertPage).catch(fail);
   };
