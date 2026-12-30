@@ -18,9 +18,9 @@ function editorDom(editor: Editor | null): HTMLElement | null {
 }
 
 /** `[[Page#Titre]]` dans le presse-papiers : collé dans une autre page, il mène à ce titre. */
-async function copyHeadingLink(heading: string) {
-  const { view, pages, toast, fail } = useApp.getState();
-  const page = view.kind === "page" ? pages.find((p) => p.id === view.id) : undefined;
+async function copyHeadingLink(pageId: string, heading: string) {
+  const { pages, toast, fail } = useApp.getState();
+  const page = pages.find((p) => p.id === pageId);
   if (!page || !heading.trim()) return;
   try {
     await navigator.clipboard.writeText(`[[${page.title}#${heading.trim()}]]`);
@@ -31,15 +31,13 @@ async function copyHeadingLink(heading: string) {
 }
 
 /** Sommaire de la page et statistiques, mis à jour pendant la frappe. */
-export function Outline({ editor, onClose }: { editor: Editor | null; onClose: () => void }) {
+export function Outline({ editor, pageId, onClose }: { editor: Editor | null; pageId: string; onClose: () => void }) {
   const [stats, setStats] = useState<DocStats | null>(null);
   const [active, setActive] = useState(-1);
   const [selWords, setSelWords] = useState(0);
-  const pageId = useApp((st) => (st.view.kind === "page" ? st.view.id : null));
-  const goal = useWordGoals((st) => (pageId ? st.goals[pageId] : undefined));
+  const goal = useWordGoals((st) => st.goals[pageId]);
 
   const editGoal = async () => {
-    if (!pageId) return;
     const v = await askText({ title: tl("Objectif de mots"), label: tl("Nombre de mots visé pour cette page (vide = aucun)"), initial: goal ? String(goal) : "", placeholder: "1000" });
     if (v === null) return;
     useWordGoals.getState().setGoal(pageId, v.trim() ? parseGoal(v) : null);
@@ -75,7 +73,7 @@ export function Outline({ editor, onClose }: { editor: Editor | null; onClose: (
   // Titre courant : le dernier passé au-dessus du haut de la zone visible.
   useEffect(() => {
     if (!editor) return;
-    const scroller = document.querySelector(".main");
+    const scroller = editorDom(editor)?.closest(".main");
     const onScroll = () => {
       const hs = Array.from(editorDom(editor)?.querySelectorAll("h1, h2, h3") ?? []);
       let cur = -1;
@@ -114,7 +112,7 @@ export function Outline({ editor, onClose }: { editor: Editor | null; onClose: (
             onClick={() => go(h.index)}
             onContextMenu={(e) => {
               e.preventDefault();
-              void copyHeadingLink(h.text);
+              void copyHeadingLink(pageId, h.text);
             }}
             title={tl("{0}\nClic droit : copier un lien vers ce titre", h.text)}
           >

@@ -1,7 +1,8 @@
 import { addDays, startOfDay, startOfWeek, toDateStr } from "../agenda/dates";
-import type { Choice, Database, Filter, Property, Row, Sort, ViewConfig } from "../../api/types";
+import type { Choice, Database, FileValue, Filter, Property, Row, Sort, ViewConfig } from "../../api/types";
 import { displayTitle } from "../../stores/tree";
 import { FormulaError, runFormula, type FValue } from "./formula";
+import { linkedIds, rollupOf, rollupResult } from "./links";
 import { locale, t } from "../../i18n";
 
 export const TITLE = "title";
@@ -15,8 +16,19 @@ export const TYPE_LABELS: Record<Property["type"], string> = {
   checkbox: t("Case à cocher"),
   url: "URL",
   relation: "Relation",
+  rollup: t("Total d'une relation"),
   formula: t("Formule"),
+  file: t("Fichier ou image"),
+  created: t("Créée le"),
+  modified: t("Modifiée le"),
+  reverse: t("Relation inverse"),
 };
+
+/** Types que l'on ajoute soi-même. L'inverse d'une relation se demande dans les réglages de la relation. */
+export const ADDABLE = (Object.keys(TYPE_LABELS) as Property["type"][]).filter((x) => x !== "reverse");
+
+/** Colonnes remplies par Carnet : on n'y écrit pas. */
+export const isComputed = (p: Pick<Property, "type">) => ["reverse", "rollup", "formula", "created", "modified"].includes(p.type);
 
 export const COLORS = ["gray", "brown", "orange", "yellow", "green", "blue", "purple", "pink", "red"] as const;
 export const COLOR_LABELS: Record<(typeof COLORS)[number], string> = {
@@ -73,6 +85,12 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Type à utiliser pour filtrer ou totaliser : celui du résultat pour une formule (première ligne non vide). */
 export function valueType(db: Database, prop: Property, titles?: Map<string, string>): Property["type"] {
+  if (prop.type === "created" || prop.type === "modified") return "date";
+  if (prop.type === "reverse") return "relation";
+  if (prop.type === "rollup") {
+    const total = rollupOf(db, prop, titles)?.total;
+    return total === "earliest" || total === "latest" ? "date" : "number";
+  }
   if (prop.type !== "formula") return prop.type;
   for (const row of db.rows) {
     const v = scalar(db, row, prop, titles);
@@ -97,6 +115,16 @@ export function scalar(db: Database, row: Row, prop: Property | undefined, title
       return Array.isArray(raw) ? raw.map((id) => choiceName(prop, id)).filter(Boolean).join(", ") : null;
     case "relation":
       return Array.isArray(raw) ? raw.map((id) => titles?.get(String(id)) ?? "").filter(Boolean).join(", ") : null;
+    case "reverse":
+      return linkedIds(db, row, prop).map((id) => titles?.get(id) ?? "").filter(Boolean).join(", ") || null;
+    case "rollup":
+      return rollupResult(db, row, prop, titles).value;
+    case "created":
+      return toDateStr(new Date(row.page.createdAt));
+    case "modified":
+      return toDateStr(new Date(row.page.updatedAt));
+    case "file":
+      return filesOf(raw).map((f) => f.name).join(", ") || null;
     case "formula": {
       const r = formulaResult(db, row, prop, titles);
       return "error" in r ? null : r.value;
@@ -108,6 +136,8 @@ export function scalar(db: Database, row: Row, prop: Property | undefined, title
 
 export function formatScalar(prop: Property | undefined, v: FValue): string {
   if (v === null) return "";
+  // Date tirée d'une autre colonne ou de la fiche elle-même : elle s'écrit comme les autres.
+  if (typeof v === "string" && prop && ["rollup", "created", "modified"].includes(prop.type)) return formatScalar({ ...prop, type: "date" }, v);
   if ((prop?.type === "number" || prop?.type === "formula") && typeof v === "number") {
     if (prop.options.format === "percent") return `${(v * 100).toLocaleString(locale(), { maximumFractionDigits: 2 })} %`;
     if (prop.options.format === "euro") return v.toLocaleString(locale(), { style: "currency", currency: "EUR" });
@@ -121,6 +151,9 @@ export function formatScalar(prop: Property | undefined, v: FValue): string {
   if (typeof v === "number") return v.toLocaleString(locale(), { maximumFractionDigits: 6 });
   return String(v);
 }
+
+/** Fichiers d'une cellule. */
+export const filesOf = (raw: unknown): FileValue[] => (Array.isArray(raw) ? (raw as FileValue[]).filter((f) => typeof f?.fileId === "string") : []);
 
 /** Opérateurs de filtre proposés pour chaque type. */
 export function filterOps(prop: Property | undefined): { op: string; label: string; needsValue: boolean }[] {
@@ -154,6 +187,8 @@ export function filterOps(prop: Property | undefined): { op: string; label: stri
       ];
     case "select":
       return [{ op: "is", label: t("est"), needsValue: true }, { op: "is_not", label: t("n'est pas"), needsValue: true }, ...empty];
+    case "file":
+      return empty;
     case "multi_select":
       return [{ op: "has", label: t("contient"), needsValue: true }, { op: "has_not", label: t("ne contient pas"), needsValue: true }, ...empty];
     default:
@@ -241,7 +276,8 @@ export function matches(db: Database, row: Row, f: Filter, titles?: Map<string, 
     const d = typeof v === "string" ? v.slice(0, 10) : "";
     return DATE_RE.test(d) && (bounds[0] === null || d >= bounds[0]) && (bounds[1] === null || d <= bounds[1]);
   }
-  const formula = prop?.type === "formula";
+  // Valeur calculée : son type se voit au résultat.
+  const formula = !!prop && isComputed(prop);
   if (prop?.type === "number" || (formula && (typeof v === "number" || ["gt", "lt", "gte", "lte"].includes(f.op)))) {
     const a = typeof v === "number" ? v : NaN;
     const b = Number(f.value);
@@ -306,6 +342,9 @@ export function applyView(db: Database, config: ViewConfig, titles?: Map<string,
   return sortRows(db, filtered, config.sorts ?? [], titles);
 }
 
+/** Clé du groupe unique d'une vue qui n'est pas groupée. Impossible à saisir : une colonne de texte peut contenir « * ». */
+export const UNGROUPED = "\u0000tout";
+
 export interface Group {
   key: string; // id du choix, "true"/"false", ou "" pour « Aucun »
   label: string;
@@ -313,10 +352,11 @@ export interface Group {
   rows: Row[];
 }
 
-/** Groupes pour le kanban ou une vue groupée (sélection, multi-sélection, case à cocher). */
-export function groupRows(db: Database, rows: Row[], propertyId: string | null | undefined): Group[] {
+/** Groupes d'une vue. Une sélection donne ses choix (même vides), une date un groupe par mois, le reste un groupe par valeur. */
+export function groupRows(db: Database, rows: Row[], propertyId: string | null | undefined, titles?: Map<string, string>): Group[] {
   const prop = db.properties.find((p) => p.id === propertyId);
-  if (!prop) return [{ key: "*", label: "", rows }];
+  if (!prop) return [{ key: UNGROUPED, label: "", rows }];
+  if (!groupable(db).includes(prop)) return groupByValue(db, rows, prop, titles);
   if (prop.type === "checkbox") {
     return [
       { key: "true", label: t("Coché"), rows: rows.filter((r) => r.values[prop.id] === true) },
@@ -336,6 +376,27 @@ export function groupRows(db: Database, rows: Row[], propertyId: string | null |
     for (const k of valid.length ? valid : [""]) byKey.get(k)!.rows.push(r);
   }
   return groups;
+}
+
+/** Un groupe par valeur présente, ou par mois pour une date. Les lignes sans valeur ferment la marche. */
+function groupByValue(db: Database, rows: Row[], prop: Property, titles?: Map<string, string>): Group[] {
+  const date = valueType(db, prop, titles) === "date";
+  const month = new Intl.DateTimeFormat(locale(), { month: "long", year: "numeric" });
+  const byKey = new Map<string, Group>();
+  for (const r of rows) {
+    const v = scalar(db, r, prop, titles);
+    // Une formule peut rendre une date sur une ligne et du texte sur une autre : chaque valeur est vérifiée.
+    const day = date && typeof v === "string" && DATE_RE.test(v.slice(0, 10)) ? new Date(`${v.slice(0, 7)}-01T00:00:00`) : null;
+    const inMonth = day && !Number.isNaN(day.getTime());
+    const key = v === null || v === "" ? "" : inMonth ? String(v).slice(0, 7) : typeof v === "string" ? v : formatScalar(prop, v);
+    let g = byKey.get(key);
+    if (!g) {
+      const label = !key ? t("Sans {0}", prop.name.toLowerCase()) : inMonth ? month.format(day) : key;
+      byKey.set(key, (g = { key, label, rows: [] }));
+    }
+    g.rows.push(r);
+  }
+  return [...byKey.values()].sort((a, b) => Number(!a.key) - Number(!b.key) || a.key.localeCompare(b.key, "fr", { numeric: true, sensitivity: "base" }));
 }
 
 /** Range les groupes dans l'ordre choisi ; ceux que l'ordre ne connaît pas (option récente) restent à la fin. */
@@ -358,6 +419,24 @@ export function moveKey(keys: string[], key: string, target: string, after: bool
 
 /** Les propriétés qui peuvent servir à grouper (kanban). */
 export const groupable = (db: Database) => db.properties.filter((p) => ["select", "multi_select", "checkbox"].includes(p.type));
+
+/** Les propriétés qui peuvent découper un tableau, une liste ou un diagramme : un groupe par nombre ou par adresse ne dirait rien. */
+export const splittable = (db: Database, titles?: Map<string, string>) => db.properties.filter((p) => p.type !== "url" && p.type !== "file" && valueType(db, p, titles) !== "number");
+
+/**
+ * Nouvelles positions pour mettre `id` juste avant ou juste après `target`. Une seule écriture tant
+ * qu'il reste de la place entre les voisins ; sinon tout est renuméroté.
+ */
+export function placeBeside<T extends { id: string; position: number }>(items: T[], id: string, target: string, after: boolean): { id: string; position: number }[] {
+  const keys = moveKey(items.map((x) => x.id), id, target, after);
+  if (keys.every((k, i) => k === items[i].id)) return [];
+  const at = keys.indexOf(id);
+  const pos = (k: string | undefined) => items.find((x) => x.id === k)?.position;
+  const [prev, next] = [pos(keys[at - 1]), pos(keys[at + 1])];
+  const position = prev === undefined ? next! - 1 : next === undefined ? prev + 1 : (prev + next) / 2;
+  if ((prev === undefined || prev < position) && (next === undefined || position < next)) return [{ id, position }];
+  return keys.map((k, i) => ({ id: k, position: i + 1 }));
+}
 
 /** Cellule CSV : entre guillemets si elle contient le séparateur, un guillemet ou un retour à la ligne. */
 const csvCell = (s: string) => (/[;"\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);

@@ -16,6 +16,9 @@ import { normalize, outlineToMindmap, type MindDoc } from "../mindmap/model";
 import { linkWikiRefs } from "../../stores/importLinks";
 import { displayTitle } from "../../stores/tree";
 import { t } from "../../i18n";
+import { normalizeCode } from "../code/model";
+import { withHint } from "../code/ops";
+import { applyCodeEdits, readCodeEdit, readCodeFiles } from "./codeEdits";
 import { applyDatabaseEdits, databaseContent, readDatabaseEdit } from "./databaseEdits";
 import { applyDrawingEdits, readDrawingEdit, shapesOf, type Convert, type DrawingEdit, type Shape } from "./drawingEdits";
 import { applyMapEdits, readMapEdit } from "./mapEdits";
@@ -177,6 +180,38 @@ async function drawingTarget(page: PageMeta): Promise<Target> {
   };
 }
 
+// ---------- Dossiers de code ----------
+
+async function codeTarget(page: PageMeta): Promise<Target> {
+  const seen = normalizeCode(await readCanvas(page.id));
+  return {
+    page,
+    apply: async (tags, allowed) => {
+      const { edits, invalid } = readAll(tags, readCodeEdit);
+      let out: Outcome | null = null;
+      await editCanvas(page.id, (data) => {
+        if (!allowed()) return null;
+        const before = normalizeCode(data);
+        const { doc, renames, ...res } = applyCodeEdits(before, seen, edits);
+        out = { ...res, skipped: res.skipped + invalid };
+        if (!res.applied) return null;
+        withHint(page.id, doc, { renames });
+        const after = JSON.stringify(doc);
+        out.undo = async () => {
+          let ok = false;
+          await editCanvas(page.id, (d) => {
+            ok = JSON.stringify(normalizeCode(d)) === after;
+            return ok ? withHint(page.id, before, { renames: new Map([...renames].map(([a, b]) => [b, a])) }) : null;
+          });
+          return ok;
+        };
+        return doc;
+      });
+      return out;
+    },
+  };
+}
+
 // ---------- Bases de données ----------
 
 /** Recharge les vues ouvertes de la base, et la liste des pages (ses fiches). */
@@ -219,6 +254,8 @@ export async function openTarget(page: PageMeta): Promise<Target> {
       return mindmapTarget(page);
     case "drawing":
       return drawingTarget(page);
+    case "code":
+      return codeTarget(page);
     default:
       return documentTarget(page);
   }
@@ -251,6 +288,11 @@ export async function createPage({ attrs, body }: Tag, parentId: string | null):
       if (!body.trim()) throw unreadable();
       const doc: MindDoc = outlineToMindmap(unfence(body), title);
       return make("mindmap", doc);
+    }
+    case "code": {
+      const files = readCodeFiles(body);
+      if (!files.length) throw unreadable();
+      return make("code", { files });
     }
     case "drawing": {
       const items = readObjects(body);

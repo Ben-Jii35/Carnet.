@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { api, errorMessage } from "../../api";
 import type { AiProvider, AiProviderKind, AiProviders, AiProviderView } from "../../api/types";
 import { useApp } from "../../stores/app";
-import { t } from "../../i18n";
+import { usePrefs } from "../../stores/prefs";
+import { plural, t } from "../../i18n";
 
 const KINDS: { kind: AiProviderKind; label: string; baseUrl: string; model: string }[] = [
   { kind: "anthropic", label: t("Anthropic (Claude)"), baseUrl: "https://api.anthropic.com", model: "claude-opus-5-5" },
@@ -61,7 +62,41 @@ export function AiSettings() {
           </button>
         </div>
       )}
+      {data.providers.length > 0 && <Memory />}
     </section>
+  );
+}
+
+/** Ce que l'assistant peut lire en plus des pages, et ce dont il se souvient. */
+function Memory() {
+  const { aiAgenda, setAiAgenda, aiMemory, setAiMemory } = usePrefs();
+  const { toast, fail } = useApp();
+  return (
+    <>
+      <label className="check">
+        <input type="checkbox" checked={aiAgenda} onChange={(e) => setAiAgenda(e.target.checked)} />
+        {t("L'assistant peut lire mes tâches et mon agenda")}
+      </label>
+      <p className="muted small">{t("Envoyés avec tes demandes sur « Tout le carnet » et « Nouvelle page » : titres, dates et lieux. Les notes des tâches ne partent jamais.")}</p>
+      <label className="check">
+        <input type="checkbox" checked={aiMemory} onChange={(e) => setAiMemory(e.target.checked)} />
+        {t("Garder les conversations")}
+      </label>
+      <p className="muted small">
+        {t("Dans ton coffre, avec la page concernée. Celles des pages verrouillées ne sont jamais gardées.")}{" "}
+        <button
+          className="link-btn"
+          onClick={() =>
+            api
+              .aiChatsClear()
+              .then((n) => toast(plural(n, "{0} conversation oubliée", "{0} conversations oubliées")))
+              .catch(fail)
+          }
+        >
+          {t("Tout oublier")}
+        </button>
+      </p>
+    </>
   );
 }
 

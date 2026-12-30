@@ -4,10 +4,11 @@
 import { api, errorMessage } from "../../api";
 import type { Choice, Database, DbView, Filter, PageMeta, Property, PropertyOptions, PropertyType, Row, ViewConfig, ViewType } from "../../api/types";
 import { t } from "../../i18n";
+import { chartMeasures } from "../database/chart";
 import { toDate, toNumber } from "../database/csv";
 import { renameRefs, runFormula } from "../database/formula";
 import type { Change } from "../database/history";
-import { COLORS, filterOps, findProperty, groupable, PERIODS, scalar, TITLE, TYPE_LABELS, valueType } from "../database/logic";
+import { COLORS, filterOps, findProperty, groupable, isComputed, PERIODS, scalar, splittable, TITLE, TYPE_LABELS, valueType } from "../database/logic";
 import { TOTAL_LABELS } from "../database/totals";
 import { isObject, readNumbers, readObjects, type ApplyResult, type Fields, type Tag } from "./reply";
 
@@ -70,8 +71,9 @@ export function databaseContent(v: unknown): DatabaseEdit[] | null {
   ];
 }
 
-const TYPES = Object.keys(TYPE_LABELS) as PropertyType[];
-const VIEWS: ViewType[] = ["table", "board", "list", "gallery", "calendar"];
+/** L'assistant ne crée ni liens ni fichiers : ces colonnes se règlent dans la base. */
+const TYPES = (Object.keys(TYPE_LABELS) as PropertyType[]).filter((x) => !["reverse", "rollup", "file"].includes(x));
+const VIEWS: ViewType[] = ["table", "board", "list", "gallery", "calendar", "timeline", "chart"];
 const same = (a: string, b: string) => a.trim().localeCompare(b.trim(), "fr", { sensitivity: "base" }) === 0;
 const str = (v: unknown) => (typeof v === "string" || typeof v === "number" || typeof v === "boolean" ? String(v).trim() : "");
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.map((x) => str(isObject(x) ? x.name : x)) : str(v).split(",")).map((s) => s.trim()).filter(Boolean);
@@ -124,9 +126,9 @@ export async function applyDatabaseEdits(seen: Database, edits: DatabaseEdit[], 
   const toStored = async (p: Property, raw: unknown): Promise<unknown> => {
     if (raw === null || raw === undefined || raw === "" || (Array.isArray(raw) && !raw.length)) return null;
     const bad = () => new Refusal(t("Valeur illisible pour « {0} » : {1}", p.name, str(raw) || JSON.stringify(raw)));
+    if (isComputed(p)) throw new Refusal(t("« {0} » est calculée : elle ne se remplit pas", p.name));
+    if (p.type === "file") throw new Refusal(t("« {0} » contient des fichiers : ils s'ajoutent à la main", p.name));
     switch (p.type) {
-      case "formula":
-        throw new Refusal(t("« {0} » est calculée : elle ne se remplit pas", p.name));
       case "number": {
         const n = typeof raw === "number" ? raw : toNumber(str(raw).replace(/[€$%\s]/g, ""));
         if (!Number.isFinite(n) || !str(raw)) throw bad();
@@ -250,7 +252,7 @@ export async function applyDatabaseEdits(seen: Database, edits: DatabaseEdit[], 
   /** Type et réglages d'une colonne, à partir de ceux qu'elle a déjà. */
   const describe = (p: Property, f: Fields): Property => {
     const type = f.type === undefined ? p.type : (f.type as PropertyType);
-    if (!TYPES.includes(type)) throw new Refusal(t("Type de colonne inconnu : {0}", str(f.type)));
+    if (type !== p.type && !TYPES.includes(type)) throw new Refusal(t("Type de colonne inconnu : {0}", str(f.type)));
     const options: PropertyOptions = type === p.type ? { ...p.options } : {};
     if (type === "select" || type === "multi_select") {
       let choices: Choice[] = [...(p.options.choices ?? [])];
@@ -346,19 +348,30 @@ export async function applyDatabaseEdits(seen: Database, edits: DatabaseEdit[], 
   };
 
   /** Réglages d'une vue : seules les clés données changent. */
-  const configure = (config: ViewConfig, f: Fields): ViewConfig => {
+  const configure = (config: ViewConfig, f: Fields, type: ViewType): ViewConfig => {
     const next = { ...config };
     const ref = (v: unknown) => target(str(v))?.id ?? TITLE;
     const items = (v: unknown) => (Array.isArray(v) ? v : isObject(v) ? [v] : []).filter(isObject);
     if ("groupBy" in f) {
       const p = f.groupBy === null ? null : column(str(f.groupBy));
-      if (p && !groupable(db).includes(p)) throw new Refusal(t("On ne peut pas grouper par « {0} »", p.name));
+      if (p && !(type === "board" ? groupable(db) : splittable(db, titles)).includes(p)) throw new Refusal(t("On ne peut pas grouper par « {0} »", p.name));
       next.groupBy = p?.id ?? null;
+    }
+    if (f.chart === "bar" || f.chart === "pie") next.chart = f.chart;
+    if ("measure" in f) {
+      const p = f.measure === null ? null : column(str(f.measure));
+      if (p && !chartMeasures(db, titles).includes(p)) throw new Refusal(t("« {0} » n'est pas un nombre", p.name));
+      next.measure = p?.id ?? null;
     }
     if ("date" in f) {
       const p = column(str(f.date));
       if (p.type !== "date") throw new Refusal(t("« {0} » n'est pas une date", p.name));
       next.dateProperty = p.id;
+    }
+    if ("end" in f) {
+      const p = f.end === null ? null : column(str(f.end));
+      if (p && p.type !== "date") throw new Refusal(t("« {0} » n'est pas une date", p.name));
+      next.endProperty = p?.id ?? null;
     }
     if ("sorts" in f) next.sorts = items(f.sorts).map((s) => ({ propertyId: ref(s.column), direction: s.direction === "desc" ? "desc" : "asc" }));
     if ("hidden" in f) next.hidden = (Array.isArray(f.hidden) ? f.hidden : []).map((n) => column(str(n)).id);
@@ -391,12 +404,12 @@ export async function applyDatabaseEdits(seen: Database, edits: DatabaseEdit[], 
   const complete = (type: ViewType, c: ViewConfig): ViewConfig => ({
     ...c,
     ...(type === "board" && !c.groupBy && { groupBy: groupable(db)[0]?.id ?? null }),
-    ...(type === "calendar" && !c.dateProperty && { dateProperty: db.properties.find((p) => p.type === "date")?.id ?? null }),
+    ...((type === "calendar" || type === "timeline") && !c.dateProperty && { dateProperty: db.properties.find((p) => p.type === "date")?.id ?? null }),
   });
 
   const addView = async (f: Fields) => {
     const type = viewType(f.type ?? "table");
-    const v = await api.dbAddView(id, str(f.name) || t("Nouvelle vue"), type, complete(type, configure({}, f)));
+    const v = await api.dbAddView(id, str(f.name) || t("Nouvelle vue"), type, complete(type, configure({}, f, type)));
     done.push({ undo: () => api.dbDeleteView(v.id), redo: () => api.dbRestoreView(v) });
     db = { ...db, views: [...db.views, v] };
     applied++;
@@ -404,7 +417,7 @@ export async function applyDatabaseEdits(seen: Database, edits: DatabaseEdit[], 
   const editView = async (name: string, f: Fields) => {
     const old = viewNamed(name);
     const type = f.type === undefined ? old.type : viewType(f.type);
-    const next = { ...old, name: str(f.name) || old.name, type, config: complete(type, configure(old.config, f)) };
+    const next = { ...old, name: str(f.name) || old.name, type, config: complete(type, configure(old.config, f, type)) };
     const write = (v: DbView) => api.dbUpdateView(v.id, v.name, v.type, v.config);
     await run({ redo: () => write(next), undo: () => write(old) });
     db = { ...db, views: db.views.map((v) => (v.id === old.id ? next : v)) };

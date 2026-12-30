@@ -33,7 +33,7 @@ export function FocusCount({ editor, pageId }: { editor: Editor | null; pageId: 
   const typewriter = usePrefs((st) => st.typewriter);
   useEffect(() => {
     if (!typewriter || !editor || editor.isDestroyed) return;
-    const scroller = document.querySelector(".main");
+    const scroller = editor.view.dom.closest(".main");
     if (!scroller) return;
     let raf = 0;
     const center = () => {

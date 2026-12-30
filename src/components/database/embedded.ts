@@ -3,6 +3,7 @@ import { api } from "../../api";
 import type { Database } from "../../api/types";
 import { useApp } from "../../stores/app";
 import { displayTitle } from "../../stores/tree";
+import { canvasImage } from "../editor/canvasImage";
 import { applyView, cellText } from "./logic";
 import { t } from "../../i18n";
 
@@ -52,14 +53,22 @@ export function databaseTable(db: Database, viewId: string | null, titles: Map<s
   ];
 }
 
-/** Remplace les bases affichées dans un document par leur contenu, pour un fichier lisible hors de Carnet. */
-export async function withDatabases(doc: unknown): Promise<JSONContent> {
+/**
+ * Remplace les bases affichées dans un document par leur contenu, pour un fichier lisible hors de Carnet.
+ * `images` : les dessins et cartes mentales y deviennent des images (sinon un lien vers leur page).
+ */
+export async function withDatabases(doc: unknown, images = false): Promise<JSONContent> {
   const { pages } = useApp.getState();
   const titles = new Map(pages.map((p) => [p.id, displayTitle(p)]));
   const walk = async (node: JSONContent): Promise<JSONContent[]> => {
     if (node.type === "databaseBlock") {
-      const page = pages.find((p) => p.id === node.attrs?.pageId && p.trashedAt === null);
+      const page = pages.find((p) => p.id === node.attrs?.pageId && p.trashedAt === null && !p.isLocked);
       return page ? databaseTable(await api.dbGet(page.id), node.attrs?.viewId ?? null, titles) : [];
+    }
+    if (images && node.type === "canvasBlock") {
+      const page = pages.find((p) => p.id === node.attrs?.pageId && p.trashedAt === null && !p.isLocked);
+      const src = page && (await canvasImage(page.id, node.attrs?.kind, displayTitle(page)).catch(() => null));
+      return src ? [{ type: "image", attrs: { src, alt: displayTitle(page) } }] : [];
     }
     if (!node.content) return [node];
     return [{ ...node, content: (await Promise.all(node.content.map(walk))).flat() }];

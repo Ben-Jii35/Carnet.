@@ -1,10 +1,12 @@
 import { PageIcon } from "../common/PageIcon";
 import { useState } from "react";
-import { api } from "../../api";
 import type { PageKind } from "../../api/types";
 import { useApp } from "../../stores/app";
+import { movePages } from "../../stores/movePages";
 import { displayTitle } from "../../stores/tree";
+import { ContextMenu } from "../common/ContextMenu";
 import { Icon, kindIcon } from "../common/Icon";
+import { newItems } from "../sidebar/newItems";
 import { locale, t } from "../../i18n";
 
 const KIND_LABELS: Record<PageKind, string> = {
@@ -12,6 +14,7 @@ const KIND_LABELS: Record<PageKind, string> = {
   database: t("Base de données"),
   drawing: t("Dessin"),
   mindmap: t("Carte mentale"),
+  code: t("Dossier de code"),
   folder: t("Dossier"),
 };
 
@@ -21,21 +24,13 @@ const fmt = new Intl.DateTimeFormat(locale(), { day: "numeric", month: "short", 
 
 /** Contenu d'un dossier : ses pages et sous-dossiers, et de quoi en ajouter. */
 export function FolderView({ folderId }: { folderId: string }) {
-  const { pages, openPage, createPage, upsertPage, refreshPages, fail } = useApp();
+  const { pages, openPage } = useApp();
   const [over, setOver] = useState(false);
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const all = newItems(folderId);
   const children = pages
     .filter((p) => p.parentId === folderId && p.trashedAt === null)
     .sort((a, b) => Number(b.kind === "folder") - Number(a.kind === "folder") || a.position - b.position);
-
-  const newDatabase = async () => {
-    try {
-      const db = await api.dbCreate(folderId, "");
-      upsertPage(db.page);
-      openPage(db.page.id);
-    } catch (e) {
-      fail(e);
-    }
-  };
 
   return (
     <div
@@ -50,24 +45,24 @@ export function FolderView({ folderId }: { folderId: string }) {
         setOver(false);
         const id = e.dataTransfer.getData(DRAG_TYPE);
         if (!id || id === folderId) return;
-        api.pageMove(id, folderId, children.length).then(refreshPages).catch(fail);
+        void movePages([id], folderId);
       }}
     >
       <div className="folder-actions">
-        <button className="btn small" onClick={() => createPage(folderId)}>
-          <Icon name="page" size={14} /> {t("Page")}
-        </button>
-        <button className="btn small" onClick={() => createPage(folderId, "folder")}>
-          <Icon name="folder" size={14} /> {t("Dossier")}
-        </button>
-        <button className="btn small" onClick={newDatabase}>
-          <Icon name="table" size={14} /> {t("Base de données")}
-        </button>
-        <button className="btn small" onClick={() => createPage(folderId, "drawing")}>
-          <Icon name="pen" size={14} /> {t("Dessin")}
-        </button>
-        <button className="btn small" onClick={() => createPage(folderId, "mindmap")}>
-          <Icon name="mindmap" size={14} /> {t("Carte mentale")}
+        {all.slice(0, 6).map((it) => (
+          <button key={it.label} className="btn small" onClick={it.onClick}>
+            <Icon name={it.icon} size={14} /> {it.label}
+          </button>
+        ))}
+        <button
+          className="btn small"
+          aria-haspopup="menu"
+          onClick={(e) => {
+            const r = e.currentTarget.getBoundingClientRect();
+            setMenu({ x: r.left, y: r.bottom + 4 });
+          }}
+        >
+          {t("Plus")} <Icon name="chevronDown" size={12} />
         </button>
       </div>
       {children.length === 0 ? (
@@ -100,6 +95,7 @@ export function FolderView({ folderId }: { folderId: string }) {
           })}
         </div>
       )}
+      {menu && <ContextMenu x={menu.x} y={menu.y} items={all.slice(6)} onClose={() => setMenu(null)} />}
     </div>
   );
 }

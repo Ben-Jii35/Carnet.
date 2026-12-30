@@ -3,8 +3,9 @@ import { useEditorState } from "@tiptap/react";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../../api";
 import type { AiProviders, AiScope, PageKind, PageMeta } from "../../api/types";
-import { canUsePage, scopeOf, useAi, type ChatMessage } from "../../stores/ai";
+import { canUsePage, recallChat, scopeOf, useAi, type ChatMessage } from "../../stores/ai";
 import { useApp } from "../../stores/app";
+import { usePrefs } from "../../stores/prefs";
 import { displayTitle } from "../../stores/tree";
 import { Icon } from "../common/Icon";
 import { parseReply } from "./reply";
@@ -17,6 +18,7 @@ const HERE: Record<PageKind, string> = {
   database: t("Cette base"),
   drawing: t("Ce dessin"),
   mindmap: t("Cette carte"),
+  code: t("Ce dossier"),
   folder: t("Cette page"),
 };
 const SCOPES: { id: AiScope; label: (kind: PageKind) => string }[] = [
@@ -31,12 +33,14 @@ function suggestions(scope: AiScope, page: PageMeta): string[] {
   if (scope === "new")
     return canUsePage(page)
       ? [t("Résume cette page"), t("Fais-en une carte mentale"), t("Fais-en un schéma"), t("Crée une base pour suivre mon budget")]
-      : [t("Crée une base pour suivre mon budget"), t("Prépare une carte mentale pour un voyage")];
+      : [t("Crée une base pour suivre mon budget"), t("Prépare une carte mentale pour un voyage"), t("Crée une page HTML interactive")];
   switch (page.kind) {
     case "database":
       return [t("Remplis les cellules vides que tu peux déduire"), t("Ajoute une colonne calculée utile"), t("Ajoute une vue Kanban"), t("Résume cette base")];
     case "mindmap":
       return [t("Complète chaque branche avec trois idées"), t("Réorganise la carte"), t("Résume cette carte")];
+    case "code":
+      return [t("Crée un minuteur Pomodoro"), t("Fais un tableau de bord avec des graphiques"), t("Améliore le design de la page"), t("Ajoute un thème sombre"), t("Trouve et corrige les erreurs")];
     case "drawing":
       return [t("Ajoute un schéma en trois étapes"), t("Mets des couleurs cohérentes"), t("Explique ce dessin")];
     default:
@@ -56,6 +60,7 @@ export function AiPanel({ page, editor, onClose }: { page: PageMeta; editor: Cor
   const openPage = useApp((s) => s.openPage);
   const pages = useApp((s) => s.pages);
   const fail = useApp((s) => s.fail);
+  const agenda = usePrefs((s) => s.aiAgenda);
   const { send: sendRequest, stop, undo, clearChat, setScope } = useAi.getState();
   const [providers, setProviders] = useState<AiProviders | null>(null);
   const messages = useAi((s) => s.chats[page.id] ?? NONE);
@@ -72,6 +77,7 @@ export function AiPanel({ page, editor, onClose }: { page: PageMeta; editor: Cor
   useEffect(() => {
     api.aiProviders().then(setProviders).catch(fail);
   }, [fail]);
+  useEffect(() => void recallChat(page.id), [page.id]);
   useEffect(() => {
     listRef.current?.scrollTo(0, listRef.current.scrollHeight);
   }, [messages, job]);
@@ -100,7 +106,7 @@ export function AiPanel({ page, editor, onClose }: { page: PageMeta; editor: Cor
 
   const about =
     scope === "vault"
-      ? t("Les pages les plus proches de ta demande sont envoyées, bases comprises, jamais les pages verrouillées.")
+      ? t("Les pages les plus proches de ta demande sont envoyées, bases comprises, jamais les pages verrouillées.") + (agenda ? ` ${t("Tes tâches et ton agenda aussi.")}` : "")
       : scope === "new"
         ? usable
           ? t("La page affichée sert de source, elle ne change pas.")

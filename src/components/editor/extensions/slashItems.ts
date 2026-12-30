@@ -7,7 +7,7 @@ import { locale, t } from "../../../i18n";
 /** Identifiant d'un bloc du menu ; sert aussi à choisir son aperçu (SlashPreview). */
 export type SlashId =
   | "text" | "h1" | "h2" | "h3" | "bullets" | "numbers" | "tasks" | "toggle" | "callout" | "quote" | "code" | "table" | "cols2" | "cols3"
-  | "toc" | "divider" | "pageLink" | "subpage" | "date" | "time" | "image" | "file" | "math" | "inlineMath" | "embed" | "database";
+  | "toc" | "divider" | "pageLink" | "subpage" | "date" | "time" | "image" | "file" | "math" | "inlineMath" | "embed" | "database" | "drawing" | "mindmap";
 
 export interface SlashItem {
   id: SlashId;
@@ -81,6 +81,10 @@ export function slashItems(hooks: EditorHooks): SlashItem[] {
       run: (e, r) => chain(e, r).insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run() },
     { id: "database", title: t("Base de données"), hint: t("Une base du coffre, ou une nouvelle"), icon: "board", keywords: ["base", "donnees", "database", "kanban", "tableau", "vue"],
       run: (e, r) => chain(e, r).insertContent({ type: "databaseBlock" }).run() },
+    { id: "drawing", title: t("Dessin"), hint: t("Un dessin du coffre, ou un nouveau"), icon: "pen", keywords: ["dessin", "schema", "croquis", "drawing", "excalidraw"],
+      run: (e, r) => chain(e, r).insertContent({ type: "canvasBlock", attrs: { kind: "drawing" } }).run() },
+    { id: "mindmap", title: t("Carte mentale"), hint: t("Une carte du coffre, ou une nouvelle"), icon: "mindmap", keywords: ["carte", "mentale", "mindmap", "idees"],
+      run: (e, r) => chain(e, r).insertContent({ type: "canvasBlock", attrs: { kind: "mindmap" } }).run() },
     { id: "cols2", title: t("2 colonnes"), hint: t("Blocs côte à côte"), icon: "columns", keywords: ["colonnes", "cote", "columns", "deux"],
       when: (e) => e.can().setColumns(2), run: (e, r) => chain(e, r).setColumns(2).run() },
     { id: "cols3", title: t("3 colonnes"), hint: t("Blocs côte à côte"), icon: "columns3", keywords: ["colonnes", "cote", "columns", "trois"],

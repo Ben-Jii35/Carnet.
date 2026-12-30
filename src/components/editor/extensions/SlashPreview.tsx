@@ -105,6 +105,18 @@ const PREVIEWS: Record<SlashId, () => ReactNode> = {
       <div><span className="tag tag-green">{t("Terminé")}</span><p>{t("Trajet")}</p></div>
     </div>
   ),
+  drawing: () => (
+    <svg className="sp-canvas" viewBox="0 0 248 96" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
+      <path d="M14 30c18-3 42-2 58 0 2 12 2 26 0 38-18 2-40 2-58 0-2-12-2-26 0-38ZM76 49c18-2 34-2 52 0m-9-7 9 7-9 7M134 49c0-16 12-27 32-27s32 11 32 27-12 27-32 27-32-11-32-27Z" />
+    </svg>
+  ),
+  mindmap: () => (
+    <svg className="sp-canvas" viewBox="0 0 248 96" fill="none" stroke="currentColor" strokeWidth="1.6">
+      <rect x="86" y="35" width="76" height="26" rx="13" />
+      <path d="M162 48c18 0 14-28 34-28M162 48c18 0 14 28 34 28M86 48c-18 0-14-28-34-28M86 48c-18 0-14 28-34 28" />
+      <path strokeWidth="5" strokeLinecap="round" opacity=".45" d="M202 20h30M202 76h22M18 20h28M24 76h22M104 48h40" />
+    </svg>
+  ),
   cols2: () => (
     <div className="sp-columns">
       <div><h3>{t("Trajet")}</h3><Lines widths={[100, 85, 60]} /></div>

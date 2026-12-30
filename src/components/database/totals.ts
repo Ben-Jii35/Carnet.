@@ -1,6 +1,7 @@
 // Calculs au bas des colonnes du tableau (somme, moyenne, lignes cochées…), refaits à chaque affichage.
 import type { Database, Property, Row } from "../../api/types";
 import { locale, t } from "../../i18n";
+import type { FValue } from "./formula";
 import { formatScalar, scalar, valueType } from "./logic";
 
 export type TotalKind =
@@ -43,39 +44,52 @@ export function totalKinds(db: Database, prop: Property, titles?: Map<string, st
   }
 }
 
-const percent = (part: number, all: number) => (all ? part / all : 0).toLocaleString(locale(), { style: "percent", maximumFractionDigits: 0 });
+const COUNTED = new Set<TotalKind>(["filled", "empty", "unique", "checked", "unchecked"]);
+const RATIO = new Set<TotalKind>(["filledPct", "checkedPct"]);
 
-/** Résultat mis en forme, vide s'il n'y a rien à calculer. */
-export function computeTotal(db: Database, rows: Row[], prop: Property, kind: TotalKind, titles?: Map<string, string>): string {
+/** Résultat brut, `null` s'il n'y a rien à calculer. Une part vaut entre 0 et 1. */
+export function totalValue(db: Database, rows: Row[], prop: Property, kind: TotalKind, titles?: Map<string, string>): FValue {
   const values = rows.map((r) => scalar(db, r, prop, titles));
   const filled = values.filter((v) => v !== null && v !== "");
-  const count = (n: number) => n.toLocaleString(locale());
+  const share = (n: number) => (values.length ? n / values.length : 0);
   switch (kind) {
-    case "filled": return count(filled.length);
-    case "empty": return count(values.length - filled.length);
-    case "filledPct": return percent(filled.length, values.length);
-    case "unique": return count(new Set(filled).size);
-    case "checked": return count(values.filter((v) => v === true).length);
-    case "unchecked": return count(values.filter((v) => v !== true).length);
-    case "checkedPct": return percent(values.filter((v) => v === true).length, values.length);
+    case "filled": return filled.length;
+    case "empty": return values.length - filled.length;
+    case "filledPct": return share(filled.length);
+    case "unique": return new Set(filled).size;
+    case "checked": return values.filter((v) => v === true).length;
+    case "unchecked": return values.filter((v) => v !== true).length;
+    case "checkedPct": return share(values.filter((v) => v === true).length);
     case "earliest":
     case "latest": {
       const dates = filled.filter((v) => typeof v === "string").sort();
-      return dates.length ? formatScalar(prop, kind === "earliest" ? dates[0] : dates[dates.length - 1]) : "";
+      return (kind === "earliest" ? dates[0] : dates[dates.length - 1]) ?? null;
     }
   }
   const nums = filled.filter((v) => typeof v === "number").sort((a, b) => a - b);
-  if (!nums.length) return kind === "sum" ? formatScalar(prop, 0) : "";
+  if (!nums.length) return kind === "sum" ? 0 : null;
   const sum = nums.reduce((a, b) => a + b, 0);
   const mid = nums.length >> 1;
   // Deux décimales suffisent à une moyenne (quatre pour un pourcentage, stocké entre 0 et 1).
   const f = prop.options.format === "percent" ? 1e4 : 100;
   const short = (n: number) => Math.round(n * f) / f;
   switch (kind) {
-    case "sum": return formatScalar(prop, sum);
-    case "avg": return formatScalar(prop, short(sum / nums.length));
-    case "median": return formatScalar(prop, short(nums.length % 2 ? nums[mid] : (nums[mid - 1] + nums[mid]) / 2));
-    case "min": return formatScalar(prop, nums[0]);
-    case "max": return formatScalar(prop, nums[nums.length - 1]);
+    case "sum": return sum;
+    case "avg": return short(sum / nums.length);
+    case "median": return short(nums.length % 2 ? nums[mid] : (nums[mid - 1] + nums[mid]) / 2);
+    case "min": return nums[0];
+    case "max": return nums[nums.length - 1];
   }
 }
+
+/** Résultat tel qu'il s'affiche. */
+export function formatTotal(prop: Property, kind: TotalKind, value: FValue): string {
+  if (value === null) return "";
+  if (typeof value === "number" && RATIO.has(kind)) return value.toLocaleString(locale(), { style: "percent", maximumFractionDigits: 0 });
+  if (typeof value === "number" && COUNTED.has(kind)) return value.toLocaleString(locale());
+  return formatScalar(prop, value);
+}
+
+/** Résultat mis en forme, vide s'il n'y a rien à calculer. */
+export const computeTotal = (db: Database, rows: Row[], prop: Property, kind: TotalKind, titles?: Map<string, string>): string =>
+  formatTotal(prop, kind, totalValue(db, rows, prop, kind, titles));

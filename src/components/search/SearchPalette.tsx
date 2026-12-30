@@ -4,7 +4,7 @@ import { shortcutLabel } from "../../stores/shortcutKeys";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api } from "../../api";
 import type { Occurrence, PageKind, SearchFilters, SearchHit, Task } from "../../api/types";
-import { useApp, type SettingsTab } from "../../stores/app";
+import { currentPage, useApp, type SettingsTab } from "../../stores/app";
 import { appendToJournal, openJournal } from "../../stores/journal";
 import { useAgenda } from "../../stores/agenda";
 import { CategoryIcon } from "../categories/CategoryPicker";
@@ -16,19 +16,20 @@ import { clipUrl } from "../../stores/webClip";
 import { askText } from "../common/prompt";
 import { displayTitle } from "../../stores/tree";
 import { Icon, kindIcon, type IconName } from "../common/Icon";
-import { createDatabase } from "../sidebar/Sidebar";
+import { createDatabase } from "../sidebar/newItems";
 import { importCsv } from "../database/importCsv";
 import { repeatLabel } from "../agenda/repeat";
 import { fold, matchScore } from "./match";
+import { allows, findText, parseQuery, plainQuery } from "./query";
 import { matchesFilters, periodStart, PERIODS, type Period } from "./filters";
 import { askMove } from "../common/MoveDialog";
 import { setPendingFind } from "../editor/FindBar";
 import { openWhatsNew } from "../common/WhatsNew";
 import { openTemplatePicker } from "../common/TemplatePicker";
-import { createFromTemplate } from "../../stores/templates";
+import { createFromTemplate, pageTemplates } from "../../stores/templates";
 import { useReadOnly } from "../../stores/readOnly";
 import { openWeeklyReview } from "../../stores/review";
-import type { Editor } from "@tiptap/core";
+import { liveEditor } from "../editor/livePages";
 import { scrollToHeading } from "../editor/anchor";
 import { duplicatePage } from "../../stores/duplicate";
 import { extractSelectionToPage, pageFromClipboard } from "../editor/extractPage";
@@ -73,32 +74,33 @@ function actions(): Action[] {
     run: () => s.setView({ kind: "settings", tab }),
   });
   const dark = document.documentElement.dataset.theme === "dark";
+  const pid = currentPage(s);
   return [
     { label: tl("Nouvelle page"), icon: "plus", hint: shortcutLabel("newPage"), run: create("document") },
     { label: tl("Nouvelle base de données"), icon: "table", run: () => void createDatabase(null) },
     { label: tl("Nouveau dessin"), icon: "pen", run: create("drawing") },
     { label: tl("Nouvelle carte mentale"), icon: "mindmap", run: create("mindmap") },
+    { label: tl("Nouveau dossier de code (HTML)"), icon: "folderCode", run: create("code") },
     { label: tl("Nouveau dossier"), icon: "folder", run: create("folder") },
-    { label: tl("Nouvelle page depuis un modèle"), icon: "template", run: openTemplatePicker },
-    ...s.pages
-      .filter((p) => p.isTemplate && p.trashedAt === null)
+    { label: tl("Nouvelle page depuis un modèle"), icon: "template", run: () => openTemplatePicker() },
+    ...pageTemplates(s.pages)
       .map((p) => ({ label: tl("Nouvelle page : {0}", displayTitle(p)), icon: "template" as IconName, run: () => void createFromTemplate(p) })),
     { label: tl("Nouvelle page depuis le presse-papiers"), icon: "page", run: () => void pageFromClipboard() },
     { label: tl("Note du jour"), icon: "calendar", hint: shortcutLabel("journal"), run: () => void openJournal() },
     { label: tl("Revue de la semaine"), icon: "calendar", run: () => void openWeeklyReview() },
-    ...(s.view.kind === "page"
+    ...(pid
       ? [
-          { label: tl("Déplacer la page vers…"), icon: "folder" as IconName, run: () => askMove((s.view as { id: string }).id) },
+          { label: tl("Déplacer la page vers…"), icon: "folder" as IconName, run: () => askMove(pid) },
           {
             label: tl("Copier le lien vers la page"),
             icon: "link" as IconName,
             run: () => {
-              const pg = s.pages.find((p) => p.id === (s.view as { id: string }).id);
+              const pg = s.pages.find((p) => p.id === pid);
               if (pg) void navigator.clipboard.writeText(`[[${pg.title}]]`).then(() => s.toast(tl("Lien copié : colle-le dans une autre page")), s.fail);
             },
           },
           ...(() => {
-            const pg = s.pages.find((p) => p.id === (s.view as { id: string }).id);
+            const pg = s.pages.find((p) => p.id === pid);
             return pg && !pg.isLocked && pg.kind !== "folder"
               ? [
                   {
@@ -109,9 +111,9 @@ function actions(): Action[] {
                 ]
               : [];
           })(),
-          { label: tl("Voir la page dans le graphe"), icon: "graph" as IconName, run: () => s.setView({ kind: "graph", focus: (s.view as { id: string }).id }) },
+          { label: tl("Voir la page dans le graphe"), icon: "graph" as IconName, run: () => s.setView({ kind: "graph", focus: pid }) },
           ...(() => {
-            const ed = (document.querySelector(".editor .ProseMirror") as (HTMLElement & { editor?: Editor }) | null)?.editor;
+            const ed = liveEditor(pid);
             if (!ed || ed.isDestroyed) return [];
             const hidden = hiddenRanges(ed.state.doc, foldKey.getState(ed.state) ?? new Set());
             const headings = new Map<string, boolean>();
@@ -123,7 +125,7 @@ function actions(): Action[] {
             return [
               ...(ed.state.selection.empty || !ed.isEditable
                 ? []
-                : [{ label: tl("Déplacer la sélection dans une sous-page"), icon: "page" as IconName, run: () => void extractSelectionToPage(ed, (s.view as { id: string }).id) }]),
+                : [{ label: tl("Déplacer la sélection dans une sous-page"), icon: "page" as IconName, run: () => void extractSelectionToPage(ed, pid) }]),
               ...(ed.state.selection.empty
                 ? []
                 : [
@@ -165,7 +167,7 @@ function actions(): Action[] {
             ];
           })(),
           (() => {
-            const id = (s.view as { id: string }).id;
+            const id = pid;
             const ro = useReadOnly.getState().ids.includes(id);
             return { label: ro ? tl("Autoriser les modifications de la page") : tl("Passer la page en lecture seule"), icon: "lock" as IconName, run: () => useReadOnly.getState().toggle(id) };
           })(),
@@ -190,10 +192,12 @@ function actions(): Action[] {
         if (url?.trim()) void clipUrl(url);
       },
     },
-    { label: tl("Importer depuis Notion, Obsidian ou Markdown…"), icon: "upload", run: openImportDialog },
+    { label: tl("Importer depuis Notion, Obsidian ou Markdown…"), icon: "upload", run: () => openImportDialog() },
     { label: tl("Importer un export Notion (.zip)"), icon: "archive", run: () => void importFolder("notion") },
-    { label: tl("Importer un CSV en base de données (Excel, Notion…)"), icon: "table", run: () => void importCsv() },
+    { label: tl("Importer un tableau Excel ou CSV en base de données"), icon: "table", run: () => void importCsv() },
     ...(s.back.length ? [{ label: tl("Revenir en arrière"), icon: "chevronRight" as IconName, hint: shortcutLabel("back"), run: s.goBack }] : []),
+    { label: tl("Nouvel onglet"), icon: "plus", hint: shortcutLabel("newTab"), run: () => s.openTab({ kind: "home" }) },
+    ...(s.side ? [{ label: tl("Fermer la page de droite"), icon: "close" as IconName, run: s.closeSide }] : []),
     { label: tl("Aller à l'accueil"), icon: "home", hint: shortcutLabel("home"), run: () => s.setView({ kind: "home" }) },
     { label: tl("Aller aux tâches"), icon: "tasks", hint: shortcutLabel("tasks"), run: () => s.setView({ kind: "tasks" }) },
     { label: tl("Aller au calendrier"), icon: "calendar", hint: shortcutLabel("calendar"), run: () => s.setView({ kind: "calendar" }) },
@@ -224,6 +228,7 @@ const KINDS: [PageKind, string][] = [
   ["database", tl("Bases de données")],
   ["drawing", tl("Dessins")],
   ["mindmap", tl("Cartes mentales")],
+  ["code", tl("Dossiers de code")],
   ["folder", tl("Dossiers")],
 ];
 
@@ -280,12 +285,13 @@ function Filters({ kind, setKind, category, setCategory, period, setPeriod }: {
 
 /** Tâches qui contiennent tous les mots cherchés, dans le titre ou les notes : à faire d'abord, puis par échéance. */
 export function findTasks(tasks: Task[], query: string, limit = 6): Task[] {
-  const words = fold(query).split(/\s+/).filter(Boolean);
-  if (query.trim().length < 2) return [];
+  const asked = parseQuery(query);
+  const words = fold(plainQuery(asked)).split(/\s+/).filter(Boolean);
+  if (query.trim().length < 2 || !words.length) return [];
   return tasks
     .filter((t) => {
       const text = fold(`${t.title}\n${t.notes}`);
-      return words.every((w) => text.includes(w));
+      return words.every((w) => text.includes(w)) && allows(asked, text);
     })
     .sort((a, b) => Number(a.done) - Number(b.done) || (a.due ?? "9").localeCompare(b.due ?? "9"))
     .slice(0, limit);
@@ -311,6 +317,7 @@ export function SearchPalette() {
   const listRef = useRef<HTMLDivElement>(null);
   const commandsOnly = q.startsWith(">");
   const query = commandsOnly ? q.slice(1) : q;
+  const asked = useMemo(() => parseQuery(query), [query]);
 
   useEffect(() => {
     const id = ++reqId.current;
@@ -322,14 +329,14 @@ export function SearchPalette() {
     const t = setTimeout(() => {
       // Une seule lettre donnerait tout l'agenda.
       if (filters || query.trim().length < 2) setEvents([]);
-      else api.eventsSearch(query).then((e) => id === reqId.current && setEvents(e)).catch(fail);
+      else api.eventsSearch(plainQuery(asked)).then((e) => id === reqId.current && setEvents(e.filter((o) => allows(asked, o.title)))).catch(fail);
       api
         .search(query, filters ?? undefined)
         .then((h) => id === reqId.current && setHits(h))
         .catch(fail);
     }, 120);
     return () => clearTimeout(t);
-  }, [query, commandsOnly, filters, fail]);
+  }, [query, asked, commandsOnly, filters, fail]);
 
   const items = useMemo<Item[]>(() => {
     const close = (f: () => void) => () => {
@@ -382,7 +389,7 @@ export function SearchPalette() {
       return [...recent.map((p) => pageItem(p, "Récentes")), ...actItems(6)];
     }
     const titled = live
-      .map((p) => ({ p, score: matchScore(displayTitle(p), query) }))
+      .map((p) => ({ p, score: allows(asked, displayTitle(p)) ? matchScore(displayTitle(p), plainQuery(asked)) : 0 }))
       .filter((x) => x.score >= 60)
       .sort((x, y) => y.score - x.score || y.p.updatedAt - x.p.updatedAt)
       .slice(0, 6);
@@ -395,8 +402,10 @@ export function SearchPalette() {
         label: displayTitle(h),
         icon: <PageIcon icon={h.icon} fallback="page" size={15} />,
         snippet: h.snippet,
+        hint: h.inFile ? tl("fichier joint") : undefined,
         run: () => {
-          setPendingFind(h.pageId, query.trim());
+          // Le passage d'un fichier joint n'est pas dans le texte de la page : rien à y surligner.
+          if (!h.inFile) setPendingFind(h.pageId, findText(asked));
           openPage(h.pageId);
         },
       }));
@@ -432,8 +441,8 @@ export function SearchPalette() {
         ? []
         : [{ key: "c:page", section: "Créer" as const, label: tl("Page « {0} »", text), icon: <Icon name="plus" size={15} />, run: close(() => void useApp.getState().createPage(null, "document", text)) }]),
       ...(() => {
-        const v = useApp.getState().view;
-        const parent = v.kind === "page" ? live.find((p) => p.id === v.id && p.kind !== "database") : undefined;
+        const at = currentPage();
+        const parent = live.find((p) => p.id === at && p.kind !== "database");
         return parent
           ? [
               {

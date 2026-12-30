@@ -1,23 +1,25 @@
 import { PageIcon } from "../common/PageIcon";
 import { withShortcut } from "../../stores/shortcutKeys";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { api } from "../../api";
 import type { Occurrence, PageKind, Task } from "../../api/types";
 import { useAgenda } from "../../stores/agenda";
+import { agendaRange } from "../../stores/dbDates";
 import { useApp } from "../../stores/app";
 import { HOME_BLOCKS, lastPageKey, usePrefs, type HomeBlockId, type SidebarModuleId } from "../../stores/prefs";
 import { displayTitle } from "../../stores/tree";
-import { addDays, dayLabel, dueLabel, monthGrid, monthLabel, parseLocal, parseQuickTask, sameDay, startOfDay, timeLabel, toDateStr, toDateTimeStr, WEEKDAYS_SHORT } from "../agenda/dates";
+import { addDays, dayLabel, dueLabel, monthGrid, monthLabel, parseLocal, sameDay, startOfDay, timeLabel, toDateStr, toDateTimeStr, WEEKDAYS_SHORT } from "../agenda/dates";
 import { EventDialog, type EventTarget } from "../agenda/EventDialog";
 import { Icon, kindIcon, type IconName } from "../common/Icon";
-import { createDatabase } from "../sidebar/Sidebar";
+import { createDatabase } from "../sidebar/newItems";
 import { agendaDays, greeting, findJournal, journalStreak, journalTitle, journalTitles, lookbackDays, previewLines, relativeTime } from "./format";
-import { appendToJournal, openJournal } from "../../stores/journal";
+import { capture } from "../../stores/capture";
+import { openJournal } from "../../stores/journal";
+import { CaptureForm } from "../capture/CaptureForm";
 import { openTemplatePicker } from "../common/TemplatePicker";
 import { markdownToDoc } from "../editor/markdown";
 import { openWeeklyReview } from "../../stores/review";
 import { ContextMenu } from "../common/ContextMenu";
-import { repeatLabel } from "../agenda/repeat";
 import { taskMenuItems } from "../agenda/TasksView";
 import { t as tl } from "../../i18n";
 
@@ -26,6 +28,7 @@ const QUICK: { kind: PageKind | "database"; label: string; icon: IconName }[] = 
   { kind: "database", label: tl("Base de données"), icon: "table" },
   { kind: "drawing", label: tl("Dessin"), icon: "pen" },
   { kind: "mindmap", label: tl("Carte mentale"), icon: "mindmap" },
+  { kind: "code", label: tl("Dossier de code"), icon: "folderCode" },
   { kind: "folder", label: tl("Dossier"), icon: "folder" },
 ];
 
@@ -53,8 +56,7 @@ export function HomeView() {
   }, [loadTasks, loadCalendars]);
   useEffect(() => {
     let alive = true;
-    api
-      .agendaRange(toDateStr(from), toDateStr(addDays(from, 7)))
+    agendaRange(toDateStr(from), toDateStr(addDays(from, 7)))
       .then((r) => alive && setEvents(r))
       .catch(() => alive && setEvents([]));
     return () => {
@@ -64,8 +66,7 @@ export function HomeView() {
   const grid = useMemo(() => monthGrid(month.getFullYear(), month.getMonth()), [month]);
   useEffect(() => {
     let alive = true;
-    api
-      .agendaRange(toDateStr(grid[0]), toDateStr(addDays(grid[41], 1)))
+    agendaRange(toDateStr(grid[0]), toDateStr(addDays(grid[41], 1)))
       .then((r) => alive && setMonthEvents(r))
       .catch(() => alive && setMonthEvents([]));
     return () => {
@@ -82,7 +83,7 @@ export function HomeView() {
   const today = useMemo(() => agendaDays(tasks, events, new Date(), 1), [tasks, events]);
   const undated = tasks.filter((t) => !t.done && !t.due);
   const dueToday = today.overdue.length + (today.days[0]?.tasks.length ?? 0);
-  const eventsToday = isToday ? (agenda.days[0]?.events.length ?? 0) : 0;
+  const eventsToday = isToday ? (agenda.days[0]?.events.filter((o) => !o.row).length ?? 0) : 0;
   const lastId = vault ? localStorage.getItem(lastPageKey(vault.id)) : null;
   const last = live.find((p) => p.id === lastId);
   const busyDays = useMemo(() => {
@@ -158,7 +159,7 @@ export function HomeView() {
                   <Icon name={q.icon} size={14} /> {q.label}
                 </button>
               ))}
-              <button className="quick-chip" onClick={openTemplatePicker} title={tl("Créer depuis un modèle")}>
+              <button className="quick-chip" onClick={() => openTemplatePicker()} title={tl("Créer depuis un modèle")}>
                 <Icon name="template" size={14} /> {tl("Modèle")}
               </button>
               {!show("journal") && !inSidebar("journal") && (
@@ -218,7 +219,7 @@ export function HomeView() {
                       key={o.eventId + o.start}
                       className="home-event"
                       style={{ ["--cal" as string]: o.color }}
-                      onClick={() => setDialog({ mode: "edit", eventId: o.eventId, occurrence: o.start })}
+                      onClick={() => (o.row ? openPage(o.pageId!) : setDialog({ mode: "edit", eventId: o.eventId, occurrence: o.start }))}
                     >
                       <span className="home-event-time">{o.allDay ? tl("Journée") : timeLabel(parseLocal(o.start))}</span>
                       <span className="home-event-title ellipsis">{o.title || tl("Sans titre")}</span>
@@ -392,106 +393,22 @@ function TaskLine({
   );
 }
 
-type CaptureMode = "task" | "event" | "note";
-const CAPTURE: Record<CaptureMode, { label: string; icon: IconName; placeholder: string }> = {
-  task: { label: tl("Tâche"), icon: "tasks", placeholder: tl("Appeler Léa demain 14h !!") },
-  event: { label: tl("Événement"), icon: "calendar", placeholder: tl("Dîner chez Marie samedi 20h") },
-  note: { label: tl("Note"), icon: "pen", placeholder: tl("Une idée à garder dans la note du jour") },
-};
-
-/** Capture rapide : tâche ou événement en langage naturel, ou ligne ajoutée à la note du jour. */
+/** Capture rapide, en haut de l'accueil. */
 function Capture() {
-  const { createTask, calendars, bumpEvents } = useAgenda();
   const { toast, fail } = useApp();
-  const [mode, setMode] = useState<CaptureMode>("task");
-  const [text, setText] = useState("");
-  const [busy, setBusy] = useState(false);
-  const ref = useRef<HTMLInputElement>(null);
-  const parsed = text.trim() && mode !== "note" ? parseQuickTask(text) : null;
-  const calendar = calendars.find((c) => !c.readOnly && c.visible) ?? calendars.find((c) => !c.readOnly);
-
-  const submit = async () => {
-    if (!text.trim() || busy) return;
-    setBusy(true);
-    try {
-      let ok = false;
-      if (mode === "task" && parsed?.title) {
-        ok = !!(await createTask({ title: parsed.title, notes: "", done: false, priority: parsed.priority, due: parsed.due, pageId: null, rrule: parsed.rrule ?? null }));
-        if (ok) toast(tl("Tâche ajoutée{0}", parsed.due ? ` · ${dueLabel(parsed.due)}` : ""));
-      } else if (mode === "event" && parsed?.title) {
-        if (!calendar) throw new Error(tl("Aucun calendrier modifiable. Crée-en un dans le calendrier."));
-        const due = parsed.due ?? toDateStr(new Date());
-        const allDay = !due.includes("T");
-        const start = parseLocal(due);
-        const end = allDay ? toDateStr(addDays(start, 1)) : toDateTimeStr(new Date(start.getTime() + 3600_000));
-        await api.eventCreate({ calendarId: calendar.id, title: parsed.title, description: "", location: "", start: due, end, allDay, rrule: parsed.rrule ?? null, pageId: null, reminder: null });
-        bumpEvents();
-        ok = true;
-        toast(tl("Événement ajouté · {0}", dueLabel(due)));
-      } else if (mode === "note") {
-        ok = await appendToJournal(text.trim());
-        if (ok) toast(tl("Ajouté à la note du jour"));
-      }
-      if (ok) setText("");
-    } catch (e) {
-      fail(e);
-    } finally {
-      setBusy(false);
-      ref.current?.focus();
-    }
-  };
-
   return (
-    <section className="capture" aria-label={tl("Capture rapide")}>
-      <div className="capture-modes" role="tablist">
-        {(Object.keys(CAPTURE) as CaptureMode[]).map((m) => (
-          <button
-            key={m}
-            role="tab"
-            aria-selected={mode === m}
-            className={mode === m ? "on" : ""}
-            onClick={() => {
-              setMode(m);
-              ref.current?.focus();
-            }}
-          >
-            <Icon name={CAPTURE[m].icon} size={14} /> {CAPTURE[m].label}
-          </button>
-        ))}
-      </div>
-      <div className="quick-task">
-        <Icon name="plus" size={16} />
-        <input
-          ref={ref}
-          value={text}
-          placeholder={`${CAPTURE[mode].placeholder}…`}
-          aria-label={tl("Ajouter : {0}", CAPTURE[mode].label.toLowerCase())}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") void submit();
-            if (e.key === "Escape") setText("");
-            if (e.key === "Tab" && !e.shiftKey && !text) {
-              e.preventDefault();
-              setMode((m) => (m === "task" ? "event" : m === "event" ? "note" : "task"));
-            }
-          }}
-        />
-        {text.trim() && (
-          <span className="quick-preview">
-            {mode === "note"
-              ? tl("note du jour")
-              : parsed?.due
-                ? dueLabel(parsed.due)
-                : mode === "event"
-                  ? tl("aujourd'hui, journée")
-                  : tl("sans date")}
-            {parsed && parsed.priority > 0 && mode === "task" && tl(" · priorité {0}", PRIORITY[parsed.priority])}
-            {parsed?.rrule && mode !== "note" && ` · ${repeatLabel(parsed.rrule).toLowerCase()}`}
-            <kbd>⏎</kbd>
-          </span>
-        )}
-      </div>
-    </section>
+    <CaptureForm
+      onSubmit={async (mode, text) => {
+        try {
+          const message = await capture(mode, text);
+          if (message) toast(message);
+          return message !== null;
+        } catch (e) {
+          fail(e);
+          return false;
+        }
+      }}
+    />
   );
 }
 

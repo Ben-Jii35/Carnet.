@@ -8,7 +8,9 @@ import { useCategories } from "../../stores/categories";
 import { taskGroup } from "../agenda/dates";
 import { api } from "../../api";
 import type { PageMeta } from "../../api/types";
-import { useApp } from "../../stores/app";
+import { currentPage, useApp } from "../../stores/app";
+import { isOpen } from "../../stores/locks";
+import { openElsewhere } from "../tabs/openElsewhere";
 import { buildTree, displayTitle, isSelfOrDescendant, type TreeNode } from "../../stores/tree";
 import { movePages } from "../../stores/movePages";
 import { selectedPages, usePageSelection } from "../../stores/pageSelection";
@@ -16,32 +18,15 @@ import { duplicatePage } from "../../stores/duplicate";
 import { askMove } from "../common/MoveDialog";
 import { ContextMenu, type MenuItem } from "../common/ContextMenu";
 import { Icon, kindIcon } from "../common/Icon";
-import { openWeeklyReview } from "../../stores/review";
-import { openTemplatePicker } from "../common/TemplatePicker";
 import { VaultSwitcher } from "./VaultSwitcher";
-import { openImportDialog } from "../common/ImportDialog";
-import { askText } from "../common/prompt";
-import { clipUrl } from "../../stores/webClip";
+import { useCode } from "../../stores/code";
+import { acceptsCode, CodeTree, dropInCode } from "../code/CodeTree";
+import { addItems } from "../code/ops";
+import { createDatabase, newItems } from "./newItems";
 import { openJournal } from "../../stores/journal";
 import { useUpdates } from "../../stores/updates";
 import { findJournal } from "../home/format";
 import { plural, t as tl } from "../../i18n";
-
-export async function createDatabase(parentId: string | null) {
-  const { upsertPage, openPage, fail } = useApp.getState();
-  try {
-    const db = await api.dbCreate(parentId, "");
-    upsertPage(db.page);
-    openPage(db.page.id);
-  } catch (e) {
-    fail(e);
-  }
-}
-
-async function askClipUrl() {
-  const url = await askText({ title: tl("Enregistrer une page web"), label: tl("Adresse"), placeholder: "https://…", confirmLabel: tl("Enregistrer") });
-  if (url?.trim()) void clipUrl(url);
-}
 
 type DropPos = "before" | "inside" | "after";
 
@@ -70,19 +55,7 @@ export function Sidebar() {
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [menu, setMenu] = useState<{ x: number; y: number; page: PageMeta } | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
-  const [newMenu, setNewMenu] = useState<{ x: number; y: number } | null>(null);
-  const newItems: MenuItem[] = [
-    { icon: "page", label: tl("Page vide"), onClick: () => createPage(null) },
-    { icon: "folder", label: tl("Dossier"), onClick: () => createPage(null, "folder") },
-    { icon: "table", label: tl("Base de données"), onClick: () => createDatabase(null) },
-    { icon: "pen", label: tl("Dessin"), onClick: () => createPage(null, "drawing") },
-    { icon: "mindmap", label: tl("Carte mentale"), onClick: () => createPage(null, "mindmap") },
-    { icon: "template", label: tl("Depuis un modèle…"), onClick: openTemplatePicker },
-    { icon: "calendar", label: tl("Revue de la semaine"), onClick: () => void openWeeklyReview() },
-    { icon: "globe", label: tl("Page web (adresse)…"), onClick: () => void askClipUrl() },
-    { icon: "download", label: tl("Importer (Notion, Obsidian, Markdown, CSV)…"), onClick: openImportDialog },
-  ];
-
+  const [newMenu, setNewMenu] = useState<{ x: number; y: number; items: MenuItem[] } | null>(null);
   const toggle = (id: string, force?: boolean) =>
     setExpanded((s) => {
       const n = new Set(s);
@@ -91,7 +64,7 @@ export function Sidebar() {
       return n;
     });
 
-  const activeId = view.kind === "page" ? view.id : null;
+  const activeId = useApp(currentPage);
   const { sidebar: layout, setSidebar } = usePrefs();
   const [modMenu, setModMenu] = useState<{ x: number; y: number; id: SidebarModuleId } | null>(null);
   const visible = (zone: SidebarZone) => zoneModules(layout, zone).filter((id) => !layout.hidden.includes(id));
@@ -124,7 +97,7 @@ export function Sidebar() {
               title={tl("Modèles et import")}
               onClick={(e) => {
                 const r = e.currentTarget.getBoundingClientRect();
-                setNewMenu({ x: r.left - 180, y: r.bottom + 4 });
+                setNewMenu({ x: r.left - 180, y: r.bottom + 4, items: newItems(null) });
               }}
             >
               <Icon name="chevronDown" size={14} />
@@ -248,6 +221,11 @@ export function Sidebar() {
                 renaming={renaming}
                 setRenaming={setRenaming}
                 onMenu={(e, page) => setMenu({ x: e.clientX, y: e.clientY, page })}
+                onNew={(e, page) => {
+                  const r = e.currentTarget.getBoundingClientRect();
+                  toggle(page.id, true);
+                  setNewMenu({ x: r.left, y: r.bottom + 4, items: page.kind === "code" ? addItems(page.id, "", "sidebar") : newItems(page.id) });
+                }}
               />
             ))}
             </div>
@@ -294,7 +272,7 @@ export function Sidebar() {
         </button>
       </nav>
 
-      {newMenu && <ContextMenu {...newMenu} items={newItems} onClose={() => setNewMenu(null)} />}
+      {newMenu && <ContextMenu x={newMenu.x} y={newMenu.y} items={newMenu.items} onClose={() => setNewMenu(null)} />}
       {modMenu && <ContextMenu x={modMenu.x} y={modMenu.y} items={modItems} onClose={() => setModMenu(null)} />}
       {menu && (
         <PageMenu
@@ -382,6 +360,7 @@ function PageMenu({
   if (chosen.size > 1 && chosen.has(page.id)) return <ContextMenu x={x} y={y} items={selectionItems()} onClose={onClose} />;
   const childCount = pages.filter((p) => p.parentId === page.id && p.trashedAt === null).length;
   const items: MenuItem[] = [
+    ...(page.kind === "code" ? addItems(page.id, "", "sidebar").map((it) => ({ ...it, onClick: () => (onChildCreated(), it.onClick()) })) : []),
     ...(page.kind !== "document" && page.kind !== "folder"
       ? []
       : [
@@ -390,7 +369,9 @@ function PageMenu({
           { icon: "table" as const, label: tl("Nouvelle base de données ici"), onClick: () => createDatabase(page.id).then(onChildCreated) },
           { icon: "pen" as const, label: tl("Nouveau dessin ici"), onClick: () => createPage(page.id, "drawing").then(onChildCreated) },
           { icon: "mindmap" as const, label: tl("Nouvelle carte mentale ici"), onClick: () => createPage(page.id, "mindmap").then(onChildCreated) },
+          { icon: "folderCode" as const, label: tl("Nouveau dossier de code ici"), onClick: () => createPage(page.id, "code").then(onChildCreated) },
         ]),
+    ...openElsewhere(page.id),
     { icon: "rename", label: tl("Renommer"), onClick: onRename },
     { icon: "move", label: tl("Déplacer vers…"), onClick: () => askMove(page.id) },
     ...(page.isLocked || page.kind === "folder" ? [] : [{ icon: "copy" as const, label: tl("Dupliquer"), onClick: () => void duplicatePage(page.id) }]),
@@ -438,6 +419,30 @@ function draggedPages(e: DragEvent): string[] {
 }
 
 const treeRows = () => [...document.querySelectorAll<HTMLElement>(".sidebar .tree-row[role=treeitem]")];
+/** Pages seulement : les fichiers d'un dossier de code ne se sélectionnent pas avec elles. */
+const pageRows = () => treeRows().flatMap((r) => r.dataset.pageId ?? []);
+
+/** Fichiers d'un dossier de code, sous sa ligne. */
+function CodeBranch({ page, depth }: { page: PageMeta; depth: number }) {
+  const readable = useApp((s) => isOpen(page, s.unlocked));
+  const paths = useCode((s) => s.trees[page.id]);
+  const fail = useApp((s) => s.fail);
+  // Relu aussi quand la page change ailleurs (assistant, version restaurée).
+  useEffect(() => {
+    if (readable) void useCode.getState().load(page.id).catch(fail);
+  }, [readable, page.id, page.updatedAt, fail]);
+  const note = !readable ? tl("Verrouillé : ouvre-le pour voir ses fichiers.") : paths && !paths.files.length && !paths.folders.length ? tl("Dossier vide") : null;
+  return (
+    <>
+      {readable && <CodeTree pageId={page.id} site="sidebar" depth={depth} />}
+      {note && (
+        <p className="muted small tree-note" style={{ paddingLeft: 26 + depth * 14 }}>
+          {note}
+        </p>
+      )}
+    </>
+  );
+}
 
 function RootDropZone() {
   const [over, setOver] = useState(false);
@@ -469,18 +474,26 @@ function TreeItem(props: {
   renaming: string | null;
   setRenaming: (id: string | null) => void;
   onMenu: (e: MouseEvent, p: PageMeta) => void;
+  /** « + » d'un dossier : tout ce qui peut s'y créer. */
+  onNew: (e: MouseEvent, folder: PageMeta) => void;
 }) {
-  const { node, depth, expanded, toggle, activeId, renaming, setRenaming, onMenu } = props;
+  const { node, depth, expanded, toggle, activeId, renaming, setRenaming, onMenu, onNew } = props;
   const { pages, openPage, createPage, upsertPage, fail } = useApp();
   const selected = usePageSelection((s) => s.ids.has(node.page.id));
-  const select = (range: boolean) => usePageSelection.getState().toggle(p.id, treeRows().map((r) => r.dataset.pageId!), range);
+  const select = (range: boolean) => usePageSelection.getState().toggle(p.id, pageRows(), range);
   const [drop, setDrop] = useState<DropPos | null>(null);
   const p = node.page;
   const isOpen = expanded.has(p.id);
+  /** Un dossier de code se déplie sur ses fichiers. */
+  const isCode = p.kind === "code";
+  const opens = isCode || node.children.length > 0;
+  const [codeOver, setCodeOver] = useState(false);
 
   const posFromEvent = (e: DragEvent): DropPos => {
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
     const y = (e.clientY - r.top) / r.height;
+    // Une page ne se range pas parmi des fichiers de code.
+    if (isCode) return y < 0.5 ? "before" : "after";
     return y < 0.25 ? "before" : y > 0.75 ? "after" : "inside";
   };
 
@@ -510,7 +523,7 @@ function TreeItem(props: {
   return (
     <>
       <div
-        className={`tree-row${activeId === p.id ? " active" : ""}${selected ? " selected" : ""}${drop ? ` drop-${drop}` : ""}`}
+        className={`tree-row${activeId === p.id ? " active" : ""}${selected ? " selected" : ""}${drop ? ` drop-${drop}` : codeOver ? " drop-inside" : ""}`}
         style={{ paddingLeft: 4 + depth * 14 }}
         draggable={renaming !== p.id}
         onDragStart={(e) => {
@@ -518,18 +531,32 @@ function TreeItem(props: {
           e.dataTransfer.effectAllowed = "move";
         }}
         onDragOver={(e) => {
+          if (isCode && acceptsCode(e)) {
+            e.preventDefault();
+            setCodeOver(true);
+            return;
+          }
           if (!e.dataTransfer.types.includes(DRAG_TYPE)) return;
           e.preventDefault();
           setDrop(posFromEvent(e));
         }}
-        onDragLeave={() => setDrop(null)}
-        onDrop={onDrop}
-        onMouseDown={(e) => e.shiftKey && e.preventDefault()} // pas de texte surligné
+        onDragLeave={() => {
+          setDrop(null);
+          setCodeOver(false);
+        }}
+        onDrop={(e) => {
+          setCodeOver(false);
+          if (!isCode || !acceptsCode(e)) return onDrop(e);
+          toggle(p.id, true);
+          dropInCode(e, p.id, "");
+        }}
+        onMouseDown={(e) => (e.shiftKey || e.button === 1) && e.preventDefault()} // pas de texte surligné, ni de défilement au clic du milieu
+        onAuxClick={(e) => e.button === 1 && useApp.getState().openTab({ kind: "page", id: p.id }, true)}
         onClick={(e) => {
           if (e.shiftKey || e.ctrlKey || e.metaKey) return select(e.shiftKey);
           usePageSelection.getState().clear();
           openPage(p.id);
-          if (p.kind === "folder") toggle(p.id, true);
+          if (p.kind === "folder" || isCode) toggle(p.id, true);
         }}
         onContextMenu={(e) => {
           e.preventDefault();
@@ -541,7 +568,7 @@ function TreeItem(props: {
         role="treeitem"
         aria-level={depth + 1}
         aria-selected={selected || activeId === p.id}
-        aria-expanded={node.children.length ? isOpen : undefined}
+        aria-expanded={opens ? isOpen : undefined}
         data-page-id={p.id}
         onKeyDown={(e) => {
           if (e.target !== e.currentTarget) return;
@@ -550,13 +577,13 @@ function TreeItem(props: {
           if (e.key === "ArrowDown" || e.key === "ArrowUp") {
             const list = rows();
             focusRow(list[list.indexOf(e.currentTarget) + (e.key === "ArrowDown" ? 1 : -1)]);
-          } else if (e.key === "ArrowRight" && node.children.length) {
+          } else if (e.key === "ArrowRight" && opens) {
             e.preventDefault();
             if (!isOpen) toggle(p.id, true);
             else focusRow(rows()[rows().indexOf(e.currentTarget) + 1]);
           } else if (e.key === "ArrowLeft") {
             e.preventDefault();
-            if (isOpen && node.children.length) toggle(p.id, false);
+            if (isOpen && opens) toggle(p.id, false);
             else if (p.parentId) focusRow(document.querySelector<HTMLElement>(`.sidebar .tree-row[data-page-id="${p.parentId}"]`));
           } else if (e.key === " ") {
             e.preventDefault();
@@ -570,7 +597,7 @@ function TreeItem(props: {
           }
         }}
       >
-        {node.children.length > 0 ? (
+        {opens ? (
           <button
             tabIndex={-1}
             className="twisty"
@@ -614,9 +641,11 @@ function TreeItem(props: {
             <Icon name="more" size={15} />
           </button>
           <button
-            title={tl("Nouvelle sous-page")}
+            title={isCode ? tl("Ajouter au dossier de code") : p.kind === "folder" ? tl("Créer dans ce dossier") : tl("Nouvelle sous-page")}
+            aria-haspopup={isCode || p.kind === "folder" ? "menu" : undefined}
             onClick={(e) => {
               e.stopPropagation();
+              if (isCode || p.kind === "folder") return onNew(e, p);
               createPage(p.id).then(() => toggle(p.id, true));
             }}
           >
@@ -624,6 +653,7 @@ function TreeItem(props: {
           </button>
         </span>
       </div>
+      {isOpen && isCode && <CodeBranch page={p} depth={depth + 1} />}
       {isOpen &&
         node.children.map((c) => <TreeItem {...props} key={c.page.id} node={c} depth={depth + 1} />)}
     </>

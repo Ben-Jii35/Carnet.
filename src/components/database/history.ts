@@ -36,6 +36,12 @@ export class History {
   /** Annule un changement précis s'il est toujours le dernier (bouton « Annuler » d'un message). */
   undoIfLast = (change: Change): Promise<boolean> => (this.past.at(-1) === change ? this.undo() : Promise.resolve(false));
 
+  /** La base vient d'être remise dans un état ancien : les étapes notées n'ont plus de sens. */
+  clear() {
+    this.past = [];
+    this.future = [];
+  }
+
   // Une étape à la fois : Ctrl Z répété très vite ne mélange pas les écritures.
   private step(from: () => Change[], to: () => Change[], action: "undo" | "redo"): Promise<boolean> {
     const run = async () => {

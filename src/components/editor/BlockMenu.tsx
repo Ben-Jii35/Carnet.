@@ -7,6 +7,7 @@ import { useApp } from "../../stores/app";
 import { ContextMenu, type MenuItem } from "../common/ContextMenu";
 import { Icon, type IconName } from "../common/Icon";
 import { extractBlocksToPage } from "./extractPage";
+import { tableToDatabase } from "./tableToDatabase";
 import { blocksIn, blockTarget, deleteBlocks, duplicateBlocks, insertLine, kindOf, moveBlocks, rangeAt, setBlockTarget, turnBlocks, type BlockKind, type BlockRange } from "./extensions/BlockActions";
 
 const KINDS: { kind: BlockKind; icon: IconName; label: string }[] = [
@@ -45,6 +46,7 @@ function deleteLabel(editor: Editor, r: BlockRange): string {
   // La poignée porte sur la liste entière : autant le dire avant.
   if (name === "bulletList" || name === "orderedList" || name === "taskList") return t("Supprimer la liste");
   if (name === "databaseBlock") return t("Retirer de la page (la base est gardée)");
+  if (name === "canvasBlock") return t("Retirer de la page (l'original est gardé)");
   return name === "columns" ? t("Supprimer les colonnes") : t("Supprimer");
 }
 
@@ -108,6 +110,9 @@ export function useBlockMenu(editor: Editor | null, pageId: string) {
   const items: MenuItem[] = [
     { icon: "arrowUp", label: t("Ajouter une ligne au-dessus"), onClick: run((r) => insertLine(editor.state, r, -1)) },
     { icon: "arrowDown", label: t("Ajouter une ligne en dessous"), onClick: run((r) => insertLine(editor.state, r, 1)) },
+    ...(blocks.length === 1 && blocks[0].type.name === "table" && !useApp.getState().pages.find((p) => p.id === pageId)?.isLocked
+      ? [{ icon: "board" as const, label: t("Transformer en base de données"), onClick: () => void tableToDatabase(editor, pageId, blocks[0]) }]
+      : []),
     { icon: "copy", label: t("Copier"), onClick: () => last.current && void copyBlocks(editor, last.current) },
     { icon: "plus", label: t("Dupliquer"), onClick: run((r) => duplicateBlocks(editor.state, r)) },
     ...(moveBlocks(state, range, -1) ? [{ icon: "chevronUp" as const, label: t("Monter"), onClick: run((r) => moveBlocks(editor.state, r, -1)) }] : []),

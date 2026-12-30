@@ -6,6 +6,7 @@ import { displayTitle } from "../../stores/tree";
 import { t } from "../../i18n";
 import { Cell, saveValue } from "./Cells";
 import { onDatabaseChange } from "./embedded";
+import { reverseEdits } from "./links";
 
 /** Propriétés d'une ligne de base, affichées en tête de sa page. */
 export function RowProperties({ pageId }: { pageId: string }) {
@@ -21,7 +22,7 @@ export function RowProperties({ pageId }: { pageId: string }) {
         .then((r) => {
           if (!alive || !r) return;
           const parent = useApp.getState().pages.find((p) => p.id === r.row.page.parentId);
-          setDb({ page: parent!, properties: r.properties, views: [], rows: [r.row] });
+          setDb({ page: parent!, properties: r.properties, views: [], rows: [r.row], linked: r.linked });
         })
         .catch(fail);
     load();
@@ -33,6 +34,17 @@ export function RowProperties({ pageId }: { pageId: string }) {
   }, [pageId, fail]);
 
   if (!db) return null;
+  /** Fiches choisies dans une colonne inverse : c'est la relation d'en face qui change. */
+  const saveReverse = async (p: Property, ids: unknown) => {
+    const { next } = reverseEdits(db, p, { [pageId]: Array.isArray(ids) ? ids.map(String) : [] });
+    try {
+      await api.dbSetValues(p.options.propertyId!, next);
+      const r = await api.dbRowOf(pageId);
+      setDb((d) => d && r && { ...d, linked: r.linked });
+    } catch (e) {
+      fail(e);
+    }
+  };
   const writeProperty = (p: Property) => {
     setDb((d) => d && { ...d, properties: d.properties.map((x) => (x.id === p.id ? p : x)) });
     return api.dbUpdateProperty(p.id, p.name, p.type, p.options);
@@ -58,7 +70,7 @@ export function RowProperties({ pageId }: { pageId: string }) {
               row={db.rows[0]}
               titles={titles}
               onPropertyChange={saveProperty}
-              onChange={(v) => void saveValue((f) => setDb((d) => d && f(d)), db.rows[0], p, v)}
+              onChange={(v) => void (p.type === "reverse" ? saveReverse(p, v) : saveValue((f) => setDb((d) => d && f(d)), db.rows[0], p, v))}
             />
           </span>
         </div>

@@ -5,13 +5,15 @@ import type { Editor as CoreEditor } from "@tiptap/core";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { api, fileUrl } from "../../api";
 import type { PageContent } from "../../api/types";
-import { useApp } from "../../stores/app";
+import { sideShown, takeScroll, useApp } from "../../stores/app";
+import { inLockedBox, isOpen, lockKey } from "../../stores/locks";
+import type { Pane } from "../../stores/tabs";
 import { ancestors, displayTitle } from "../../stores/tree";
 import { ContextMenu, type MenuItem } from "../common/ContextMenu";
 import { DatabaseView } from "../database/DatabaseView";
 import { RowProperties } from "../database/RowProperties";
 import { Icon, kindIcon } from "../common/Icon";
-import { flush, schedule, unsavedDoc } from "./autosave";
+import { flush, schedule, unsavedDoc, flushAll } from "./autosave";
 import { openContent, registerTitle } from "./livePages";
 import { useAi } from "../../stores/ai";
 import { Editor } from "./Editor";
@@ -25,6 +27,8 @@ import { PageProps, type PropRequest } from "../categories/PageProps";
 import { Outline } from "../outline/Outline";
 import { Backlinks } from "./Backlinks";
 import { EmojiPicker } from "../common/EmojiPicker";
+import { CoverPicker } from "../covers/CoverPicker";
+import { usePrefs } from "../../stores/prefs";
 import { duplicatePage } from "../../stores/duplicate";
 import { askMove } from "../common/MoveDialog";
 import { journalDateOf, openJournal } from "../../stores/journal";
@@ -39,6 +43,8 @@ import { fromTiptapDoc, toMarkdownList, toSvg, toTiptapDoc } from "../mindmap/mo
 
 // Excalidraw est lourd : chargé seulement à l'ouverture d'un dessin.
 const DrawingView = lazy(() => import("../drawing/DrawingView"));
+// CodeMirror aussi : à l'ouverture d'un dossier de code.
+const CodeView = lazy(() => import("../code/CodeView"));
 
 async function svgToPng(svg: string): Promise<Blob> {
   const img = new Image();
@@ -64,7 +70,8 @@ async function svgToPng(svg: string): Promise<Blob> {
   }
 }
 import { docToHtml, docToMarkdown } from "./markdown";
-import { withDatabases } from "../database/embedded";
+import { databaseChanged, withDatabases } from "../database/embedded";
+import { historyOf } from "../database/history";
 import { SaveIndicator } from "./SaveIndicator";
 import { FocusCount } from "../outline/FocusCount";
 import { isFullWidth, useFullWidth } from "../../stores/fullWidth";
@@ -76,16 +83,21 @@ const IMAGE_EXTENSIONS = ["png", "jpg", "jpeg", "gif", "webp", "avif"];
 
 const safeFileName = (s: string) => s.replace(/[<>:"/\\|?*\u0000-\u001f]/g, "_").trim() || "page";
 
-export function PageView({ id }: { id: string }) {
+/** `pane` : volet de droite quand deux pages sont ouvertes. */
+export function PageView({ id, pane = "main" }: { id: string; pane?: Pane }) {
+  const root = useRef<HTMLDivElement>(null);
+  /** Les raccourcis vont à la page où se trouve le clavier. */
+  const active = useApp((s) => !sideShown(s) || s.pane === pane);
   const { pages, upsertPage, openPage, createPage, fail, toast, unlocked, setUnlocked, focusMode } = useApp();
   const page = pages.find((p) => p.id === id);
   const isLockedPage = !!page?.isLocked;
-  const locked = isLockedPage && !unlocked.has(id);
+  const locked = !!page && !isOpen(page, unlocked);
+  const lockId = page ? lockKey(page) : id;
   const aiOpen = useAi((s) => !!s.open[id]);
   const toggleAi = () => useAi.getState().toggle(id);
   const [editorState, setEditor] = useState<CoreEditor | null>(null);
   // L'instance réellement montée (en mode strict React peut en créer une seconde).
-  const mounted = (document.querySelector(".editor .ProseMirror") as (HTMLElement & { editor?: CoreEditor }) | null)?.editor;
+  const mounted = (root.current?.querySelector(".editor .ProseMirror") as (HTMLElement & { editor?: CoreEditor }) | null | undefined)?.editor;
   const editor = mounted && !mounted.isDestroyed ? mounted : editorState;
   const readOnly = useReadOnly((s) => s.ids.includes(id));
   const toggleReadOnly = useReadOnly((s) => s.toggle);
@@ -124,6 +136,8 @@ export function PageView({ id }: { id: string }) {
   const [propRequest, setPropRequest] = useState<(PropRequest & { pageId: string }) | null>(null);
   const hasCategories = useCategories((s) => (s.byType.page[id] ?? []).length > 0);
   const [emojiOpen, setEmojiOpen] = useState(false);
+  const [coverOpen, setCoverOpen] = useState(false);
+  const titleRule = usePrefs((s) => s.appearance.titleRule);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const titleRef = useRef<HTMLTextAreaElement>(null);
   const editorRef = useRef<CoreEditor | null>(null);
@@ -138,6 +152,8 @@ export function PageView({ id }: { id: string }) {
     setTitle(useApp.getState().pages.find((p) => p.id === id)?.title ?? "");
     if (locked) return;
     const opening = openContent(id, async () => {
+      // Page quittée puis rouverte aussitôt : ses dernières frappes sont peut-être encore en route.
+      await flush(id).catch(() => {});
       const c = await api.pageGetContent(id);
       // Dernières frappes que le coffre n'a pas encore acceptées : elles passent avant.
       const mine = unsavedDoc(id);
@@ -160,22 +176,32 @@ export function PageView({ id }: { id: string }) {
   }, [reload, id, fail, locked, isLockedPage]);
 
   const openFind = (mode: "find" | "replace") => {
-    const dbSearch = document.querySelector<HTMLInputElement>(".db-search");
+    const dbSearch = root.current?.querySelector<HTMLInputElement>(".db-search");
     if (page?.kind === "database" && dbSearch && mode === "find") {
       // Base de données : « Rechercher dans la page » va dans la recherche rapide de la vue.
       dbSearch.focus();
       dbSearch.select();
       return;
     }
-    if (!document.querySelector(".editor .ProseMirror")) return false;
+    if (!root.current?.querySelector(".editor .ProseMirror")) return false;
     setFind(mode);
   };
-  useShortcuts({
-    ai: toggleAi,
-    outline: () => toggleOutline(),
-    find: () => openFind("find"),
-    replace: () => openFind("replace"),
-  });
+  useShortcuts(
+    active
+      ? {
+          ai: toggleAi,
+          outline: () => toggleOutline(),
+          find: () => openFind("find"),
+          replace: () => openFind("replace"),
+        }
+      : {},
+  );
+  // Onglet rouvert : on reprend là où on l'avait laissé, une fois le contenu en place.
+  useEffect(() => {
+    if (!content || pane !== "main") return;
+    const top = takeScroll(id);
+    if (top) requestAnimationFrame(() => root.current?.closest(".main")?.scrollTo({ top }));
+  }, [content, id, pane]);
 
   // Activité sur une page déverrouillée : repousse le reverrouillage automatique.
   useEffect(() => {
@@ -187,7 +213,7 @@ export function PageView({ id }: { id: string }) {
       last = now;
       api
         .lockTouch(id)
-        .then((open) => !open && setUnlocked(id, false))
+        .then((open) => !open && setUnlocked(lockId, false))
         .catch(() => {});
     };
     window.addEventListener("keydown", onActivity);
@@ -196,7 +222,7 @@ export function PageView({ id }: { id: string }) {
       window.removeEventListener("keydown", onActivity);
       window.removeEventListener("pointerdown", onActivity);
     };
-  }, [id, isLockedPage, locked, setUnlocked]);
+  }, [id, lockId, isLockedPage, locked, setUnlocked]);
 
   useEffect(() => {
     const el = titleRef.current;
@@ -226,12 +252,15 @@ export function PageView({ id }: { id: string }) {
     api.pageSetIcon(id, icon).then(upsertPage).catch(fail);
   };
 
-  const pickCover = async () => {
-    const f = await open({ title: tl("Image de couverture"), filters: [{ name: "Images", extensions: IMAGE_EXTENSIONS }] });
-    if (typeof f !== "string") return;
+  const pickCover = () => setCoverOpen(true);
+  /** Couverture fournie par Carnet, ou image choisie sur l'ordinateur (`null`). */
+  const setCover = async (native: File | null) => {
+    setCoverOpen(false);
+    const f = native ?? (await open({ title: tl("Image de couverture"), filters: [{ name: "Images", extensions: IMAGE_EXTENSIONS }] }));
+    if (!f || Array.isArray(f)) return;
     try {
       await flush(id);
-      const info = await api.fileImportPath(f);
+      const info = typeof f === "string" ? await api.fileImportPath(f) : await api.fileImportBytes(f);
       upsertPage(await api.pageSetCover(id, info.id));
     } catch (e) {
       fail(e);
@@ -254,7 +283,7 @@ export function PageView({ id }: { id: string }) {
     try {
       const md = `# ${displayTitle(page)}\n\n${docToMarkdown(await withDatabases(doc))}\n`;
       const n = await api.markdownExport(md, dest);
-      toast(n ? tl("Exporté avec {0} image(s) dans assets/", n) : tl("Page exportée en Markdown"));
+      toast(n ? tl("Exporté avec {0} fichier(s) dans assets/", n) : tl("Page exportée en Markdown"));
     } catch (e) {
       fail(e);
     }
@@ -270,8 +299,26 @@ export function PageView({ id }: { id: string }) {
     });
     if (!dest) return;
     try {
-      await api.exportWrite(dest, buildHtml(displayTitle(page), await inlineImages(docToHtml(await withDatabases(ed.getJSON())))));
+      await api.exportWrite(dest, buildHtml(displayTitle(page), await inlineImages(docToHtml(await withDatabases(ed.getJSON(), true)))));
       toast(tl("Page exportée en HTML : elle s'ouvre dans n'importe quel navigateur"));
+    } catch (e) {
+      fail(e);
+    }
+  };
+
+  const exportWord = async () => {
+    const ed = editor && !editor.isDestroyed ? editor : editorRef.current;
+    if (!ed || ed.isDestroyed) return;
+    const dest = await save({
+      title: tl("Exporter en Word"),
+      defaultPath: `${safeFileName(displayTitle(page))}.docx`,
+      filters: [{ name: tl("Document Word"), extensions: ["docx"] }],
+    });
+    if (!dest) return;
+    try {
+      const { buildDocx, wordImages } = await import("../office/docx");
+      await api.zipWrite(dest, buildDocx(displayTitle(page), await wordImages(await inlineImages(docToHtml(await withDatabases(ed.getJSON(), true))))));
+      toast(tl("Page exportée en Word"));
     } catch (e) {
       fail(e);
     }
@@ -371,7 +418,10 @@ export function PageView({ id }: { id: string }) {
     }
   };
 
-  const canvas = page.kind === "drawing" || page.kind === "mindmap";
+  const code = page.kind === "code";
+  // Dossier de l'ordinateur : le coffre n'en garde que le nom, il n'y a rien à verrouiller, copier ou comparer.
+  const linked = code && typeof (content?.data as { link?: unknown } | undefined)?.link === "string";
+  const canvas = page.kind === "drawing" || page.kind === "mindmap" || code;
   const full = !canvas && isFullWidth(widthChoices, page);
   const folder = page.kind === "folder";
   const isDoc = page.kind === "document" && !locked;
@@ -388,18 +438,36 @@ export function PageView({ id }: { id: string }) {
         { icon: "tag", label: tl("Ajouter une catégorie…"), onClick: () => askProp("category") },
         ...(page.isLocked ? [] : [{ icon: "list" as const, label: tl("Ajouter une propriété…"), onClick: () => askProp("property") }]),
       ];
-  const items: MenuItem[] = folder
+  // Dans un dossier ou une base verrouillés, c'est leur verrou qui se retire.
+  const release: MenuItem[] = inLockedBox(pages, page.parentId) ? [] : [{ icon: "unlock", label: tl("Retirer le verrou…"), onClick: () => setLockDialog("disable") }];
+  const lockItems: MenuItem[] = page.isLocked
+    ? [
+        {
+          icon: "lock",
+          label: tl("Reverrouiller maintenant"),
+          onClick: async () => {
+            await (page.sharedLock ? flushAll() : flush(id));
+            await api.lockLock(id).catch(fail);
+            setUnlocked(lockId, false);
+          },
+        },
+        { icon: "key", label: page.sharedLock ? tl("Changer le mot de passe commun…") : tl("Changer le mot de passe…"), onClick: () => setLockDialog("change") },
+        ...release,
+      ]
+    : page.isTemplate || linked
+      ? []
+      : [{ icon: "lock", label: tl("Verrouiller avec un mot de passe…"), onClick: () => setLockDialog("enable") }];
+  const items: MenuItem[] = locked
+    ? release
+    : folder
     ? [
         { icon: "page", label: tl("Nouvelle page dans le dossier"), onClick: () => createPage(id) },
         { icon: "folder", label: tl("Nouveau sous-dossier"), onClick: () => createPage(id, "folder") },
+        ...lockItems,
         ...propItems,
       ]
-    : locked
-    ? [
-        { icon: "unlock", label: tl("Retirer le verrou…"), onClick: () => setLockDialog("disable") },
-      ]
     : [
-    ...(!page.isLocked && page.kind !== "database"
+    ...(!page.isLocked && !linked
       ? [{ icon: "history" as const, label: tl("Historique des versions…"), onClick: () => setHistoryOpen(true) }]
       : []),
     ...(!page.isLocked
@@ -407,7 +475,7 @@ export function PageView({ id }: { id: string }) {
           { icon: "move" as const, label: tl("Déplacer vers…"), onClick: () => askMove(id) },
           { icon: "link" as const, label: tl("Copier le lien vers la page"), onClick: () => void copyLink() },
           { icon: "graph" as const, label: tl("Voir dans le graphe"), onClick: () => flush(id).then(() => useApp.getState().setView({ kind: "graph", focus: id })) },
-          { icon: "copy" as const, label: tl("Dupliquer"), onClick: () => void duplicatePage(id) },
+          ...(linked ? [] : [{ icon: "copy" as const, label: tl("Dupliquer"), onClick: () => void duplicatePage(id) }]),
         ]
       : []),
     ...(page.kind === "document"
@@ -423,10 +491,13 @@ export function PageView({ id }: { id: string }) {
           { icon: "copy" as const, label: tl("Copier en Markdown"), onClick: () => void copyMarkdown() },
           { icon: "upload" as const, label: tl("Exporter en Markdown…"), onClick: exportMarkdown },
           { icon: "code" as const, label: tl("Exporter en HTML…"), onClick: () => void exportHtml() },
+          { icon: "page" as const, label: tl("Exporter en Word…"), onClick: () => void exportWord() },
         ]
       : []),
     ...(page.kind === "mindmap" ? [{ icon: "upload" as const, label: tl("Exporter en liste Markdown…"), onClick: exportMindmapMarkdown }] : []),
-    ...(canvas
+    ...(code
+      ? []
+      : canvas
       ? [
           { icon: "image" as const, label: tl("Exporter en PNG…"), onClick: () => exportImage("png") },
           { icon: "image" as const, label: tl("Exporter en SVG…"), onClick: () => exportImage("svg") },
@@ -434,24 +505,8 @@ export function PageView({ id }: { id: string }) {
       : [{ icon: "printer" as const, label: tl("Exporter en PDF / imprimer…"), onClick: () => window.print() }]),
     ...(page.kind === "document" ? [{ icon: "mindmap" as const, label: tl("Créer une carte mentale depuis cette page"), onClick: convert }] : []),
     ...(page.kind === "mindmap" ? [{ icon: "list" as const, label: tl("Créer une page liste depuis cette carte"), onClick: convert }] : []),
-    ...(page.isLocked
-      ? [
-          {
-            icon: "lock" as const,
-            label: tl("Reverrouiller maintenant"),
-            onClick: async () => {
-              await flush(id);
-              await api.lockLock(id).catch(fail);
-              setUnlocked(id, false);
-            },
-          },
-          { icon: "key" as const, label: tl("Changer le mot de passe…"), onClick: () => setLockDialog("change") },
-          { icon: "unlock" as const, label: tl("Retirer le verrou…"), onClick: () => setLockDialog("disable") },
-        ]
-      : page.kind !== "database" && !page.isTemplate
-        ? [{ icon: "lock" as const, label: tl("Verrouiller avec un mot de passe…"), onClick: () => setLockDialog("enable") }]
-        : []),
-    ...(page.isLocked ? [] : [{
+    ...lockItems,
+    ...(page.isLocked || linked ? [] : [{
       icon: "template" as const,
       label: page.isTemplate ? tl("Ne plus utiliser comme modèle") : tl("Utiliser comme modèle"),
       onClick: () =>
@@ -475,12 +530,12 @@ export function PageView({ id }: { id: string }) {
   const shiftDay = (n: number) => journalDay && void openJournal(new Date(journalDay.getFullYear(), journalDay.getMonth(), journalDay.getDate() + n));
 
   return (
-    <div className={`page${canvas ? tl(" canvas-page") : ""}${aiOpen ? " ai-open" : ""}`}>
+    <div ref={root} className={`page${canvas ? tl(" canvas-page") : ""}${aiOpen ? " ai-open" : ""}`}>
       <header className="page-topbar">
         <nav className="crumbs">
           {page.isTemplate && <span className="badge">{tl("Modèle")}</span>}
           {page.isLocked && (
-            <span className="badge locked" title={locked ? tl("Page verrouillée") : tl("Page chiffrée, déverrouillée pour cette session")}>
+            <span className="badge locked" title={locked ? tl("Verrouillé") : tl("Chiffré, déverrouillé pour cette session")}>
               <Icon name="lock" size={12} />
               {locked ? tl("Verrouillée") : tl("Chiffrée")}
             </span>
@@ -519,7 +574,7 @@ export function PageView({ id }: { id: string }) {
           )}
           {isDoc && (
             <button
-              className={`icon-btn${outlineOpen ? " on" : ""}`}
+              className={`icon-btn outline-toggle${outlineOpen ? " on" : ""}`}
               title={withShortcut(tl("Sommaire et statistiques"), "outline")}
               onClick={() => toggleOutline()}
             >
@@ -540,6 +595,11 @@ export function PageView({ id }: { id: string }) {
           {!folder && (
             <button className={`icon-btn${aiOpen ? " on" : ""}`} title={withShortcut(tl("Assistant IA"), "ai")} onClick={toggleAi}>
               <Icon name="sparkle" size={17} />
+            </button>
+          )}
+          {pane === "side" && (
+            <button className="icon-btn side-close" title={withShortcut(tl("Fermer la page de droite"), "closeTab")} aria-label={tl("Fermer la page de droite")} onClick={() => useApp.getState().closeSide()}>
+              <Icon name="close" size={16} />
             </button>
           )}
           <button
@@ -621,6 +681,7 @@ export function PageView({ id }: { id: string }) {
         </div>
         {page.kind === "document" && !locked && <RowProperties key={`rp-${id}`} pageId={id} />}
         {!page.isTemplate && <PageProps key={`pp-${id}`} page={page} locked={locked || page.isLocked} request={propRequest?.pageId === id ? propRequest : null} onRequest={(r) => setPropRequest(r && { ...r, pageId: id })} />}
+        {isDoc && titleRule && <hr className="title-rule" />}
         {journalDay && !locked && <DayAgenda day={journalDay} />}
         {journalDay && isDoc && !readOnly && editor && <CarryOver pageId={id} day={journalDay} editor={editor} />}
         {locked ? (
@@ -636,6 +697,22 @@ export function PageView({ id }: { id: string }) {
             </Suspense>
           ) : (
             <div className="drawing loading" />
+          )
+        ) : code ? (
+          content ? (
+            <Suspense fallback={<div className="code-view loading" />}>
+              <CodeView
+                key={`${id}-${reload}`}
+                pageId={id}
+                initial={content.data}
+                onReload={() => {
+                  setContent(null);
+                  setReload((r) => r + 1);
+                }}
+              />
+            </Suspense>
+          ) : (
+            <div className="code-view loading" />
           )
         ) : page.kind === "mindmap" ? (
           content ? (
@@ -673,9 +750,17 @@ export function PageView({ id }: { id: string }) {
         />
       )}
       {focusMode && isDoc && <FocusCount editor={editor} pageId={id} />}
-      {outlineOpen && isDoc && !aiOpen && <Outline key={`ol-${id}`} editor={editor} onClose={() => toggleOutline(false)} />}
+      {outlineOpen && isDoc && !aiOpen && <Outline key={`ol-${id}`} editor={editor} pageId={id} onClose={() => toggleOutline(false)} />}
       {aiOpen && !folder && <AiPanel key={id} page={page} editor={editor ?? editorRef.current} onClose={toggleAi} />}
-      {historyOpen && <HistoryDialog page={page} onClose={() => setHistoryOpen(false)} onRestored={() => setReload((r) => r + 1)} />}
+      {coverOpen && <CoverPicker onPick={(f) => void setCover(f)} onClose={() => setCoverOpen(false)} />}
+      {historyOpen && <HistoryDialog page={page} onClose={() => setHistoryOpen(false)} onRestored={() => {
+            // L'ancien contenu ne doit pas reparaître un instant : ce qui s'y trouve serait pris pour l'état actuel.
+            setContent(null);
+            setReload((r) => r + 1);
+            if (page.kind !== "database") return;
+            historyOf(id).clear();
+            void useApp.getState().refreshPages().then(() => databaseChanged(id, () => {}));
+          }} />}
       {lockDialog === "enable" && <EnableLockDialog page={page} onClose={() => setLockDialog(null)} />}
       {lockDialog === "change" && <ChangePasswordDialog page={page} onClose={() => setLockDialog(null)} />}
       {lockDialog === "disable" && <DisableLockDialog page={page} onClose={() => setLockDialog(null)} />}

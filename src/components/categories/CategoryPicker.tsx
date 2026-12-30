@@ -93,7 +93,7 @@ export function CategoryPicker({
         <CategoryChip key={c.id} c={c} onRemove={disabled ? undefined : () => toggle(c.id)} />
       ))}
       {!disabled && (
-        <button type="button" className="ghost-action cat-add" onClick={open}>
+        <button type="button" className="ghost-action cat-add" title={selected.length ? t("Ajouter une catégorie") : undefined} aria-label={selected.length ? t("Ajouter une catégorie") : undefined} onClick={open}>
           <Icon name="plus" size={12} /> {selected.length ? "" : label}
         </button>
       )}

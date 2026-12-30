@@ -46,7 +46,7 @@ export function readEdit({ attrs: a, body }: Tag): PageEdit | null {
 }
 
 /** Blocs sans équivalent Markdown : les réécrire les perdrait. Même liste que `page_blocks.rs`. */
-const PROTECTED = new Set(["image", "fileBlock", "pdfBlock", "databaseBlock", "embed", "details", "tableOfContents", "columns"]);
+const PROTECTED = new Set(["image", "fileBlock", "pdfBlock", "databaseBlock", "canvasBlock", "embed", "details", "tableOfContents", "columns"]);
 
 function isProtected(node: PMNode): boolean {
   let found = PROTECTED.has(node.type.name);
@@ -62,7 +62,7 @@ function isProtected(node: PMNode): boolean {
  * (image, contenu intégré) ou viserait un fichier : une adresse web devient un simple lien.
  */
 export function withoutRemote(n: JSONContent): JSONContent[] {
-  if (n.type && ["image", "fileBlock", "pdfBlock", "databaseBlock", "embed"].includes(n.type)) {
+  if (n.type && ["image", "fileBlock", "pdfBlock", "databaseBlock", "canvasBlock", "embed"].includes(n.type)) {
     const url = String(n.attrs?.src ?? n.attrs?.url ?? "");
     if (!/^https?:/i.test(url)) return [];
     return [{ type: "paragraph", content: [{ type: "text", text: url, marks: [{ type: "link", attrs: { href: url } }] }] }];

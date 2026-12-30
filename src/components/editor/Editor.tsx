@@ -39,12 +39,12 @@ const IN_COLUMN: NestedOptions = {
   rules: [{ id: "inColumn", evaluate: ({ parent }) => (parent?.type.name === "column" ? 0 : 1000) }],
 };
 
-async function pickImage(editor: CoreEditor) {
+async function pickImage(pageId: string, editor: CoreEditor) {
   const { fail } = useApp.getState();
   const picked = await open({ multiple: true, title: tl("Insérer une image"), filters: [{ name: "Images", extensions: IMAGE_EXTENSIONS }] });
   for (const p of Array.isArray(picked) ? picked : picked ? [picked] : []) {
     try {
-      const info = await importPath(p);
+      const info = await importPath(pageId, p);
       insertImageNode(editor.view, info.id, p.split(/[\\/]/).pop() ?? null);
     } catch (e) {
       fail(e);
@@ -52,12 +52,12 @@ async function pickImage(editor: CoreEditor) {
   }
 }
 
-async function pickFile(editor: CoreEditor) {
+async function pickFile(pageId: string, editor: CoreEditor) {
   const { fail } = useApp.getState();
   const picked = await open({ multiple: true, title: tl("Joindre un fichier") });
   for (const p of Array.isArray(picked) ? picked : picked ? [picked] : []) {
     try {
-      const info = await importPath(p);
+      const info = await importPath(pageId, p);
       const name = p.split(/[\\/]/).pop() ?? "fichier";
       const type = isPdf(name, info.mime) ? "pdfBlock" : "fileBlock";
       editor.chain().focus().insertContent({ type, attrs: { fileId: info.id, name, size: info.size } }).run();
@@ -100,8 +100,8 @@ export function Editor({ pageId, initial, onReady }: { pageId: string; initial: 
   const hooks: EditorHooks = useMemo(
     () => ({
       pageId,
-      pickImage,
-      pickFile,
+      pickImage: (ed) => void pickImage(pageId, ed),
+      pickFile: (ed) => void pickFile(pageId, ed),
       newSubpage: async (ed) => {
         const { fail, toast, upsertPage, refreshPages } = useApp.getState();
         const title = await askText({ title: tl("Nouvelle sous-page"), label: tl("Titre"), placeholder: tl("Sans titre"), confirmLabel: tl("Créer") });
@@ -159,7 +159,7 @@ export function Editor({ pageId, initial, onReady }: { pageId: string; initial: 
           // Avec du texte à côté (copie depuis un tableur, Word…), seules les images comptent.
           const files = event.clipboardData?.types.some((x) => x.startsWith("text/")) ? all.filter(isImageFile) : all;
           if (files.length) {
-            void insertFiles(view, files, undefined, fail);
+            void insertFiles(pageId, view, files, undefined, fail);
             return true;
           }
           // Markdown collé en texte brut (depuis un éditeur, ChatGPT, GitHub…) : on le met en forme.
@@ -198,7 +198,7 @@ export function Editor({ pageId, initial, onReady }: { pageId: string; initial: 
           const files = Array.from(event.dataTransfer?.files ?? []);
           if (!files.length) return false;
           event.preventDefault();
-          void insertFiles(view, files, view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos, fail);
+          void insertFiles(pageId, view, files, view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos, fail);
           return true;
         },
       },

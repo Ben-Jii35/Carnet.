@@ -13,6 +13,7 @@ import { BlockTarget } from "./BlockActions";
 import { Callout } from "./Callout";
 import { CodeBlock } from "./CodeBlock";
 import { Column, Columns, PageDocument } from "./Columns";
+import { CanvasBlock } from "./CanvasBlock";
 import { DatabaseBlock } from "./DatabaseBlock";
 import { Embed } from "./Embed";
 import { FileBlock } from "./FileBlock";
@@ -69,6 +70,7 @@ export function buildExtensions(hooks?: EditorHooks) {
     FileBlock,
     PdfBlock,
     DatabaseBlock.configure({ parentId: hooks?.pageId ?? null }),
+    CanvasBlock.configure({ parentId: hooks?.pageId ?? null }),
     Embed,
     PageLink,
     TableOfContents,
@@ -93,7 +95,9 @@ export function buildExtensions(hooks?: EditorHooks) {
         if (node.type.name === "heading") return t("Titre");
         if (node.type.name === "detailsSummary") return t("Titre du bloc dépliable");
         // Colonne étroite : un texte court, qui tient sur une ligne.
-        if (editor.state.doc.resolve(pos).node(1)?.type.name === "columns") return t("Écris, ou « / »");
+        // Pendant une annulation, `pos` vient du document qui arrive : il peut dépasser l'actuel, plus court.
+        const { doc } = editor.state;
+        if (pos <= doc.content.size && doc.resolve(pos).node(1)?.type.name === "columns") return t("Écris, ou « / »");
         return t("Écris, ou tape « / » pour insérer un bloc…");
       },
     }),

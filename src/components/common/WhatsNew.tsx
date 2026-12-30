@@ -5,17 +5,18 @@ import { Modal } from "./Modal";
 import { t } from "../../i18n";
 
 /** À changer à chaque lot de nouveautés qui mérite d'être montré. */
-const NEWS_ID = "2026-12-v15";
+const NEWS_ID = "2026-12-v1.6.0";
 const KEY = "carnet.newsSeen";
 
 const NEWS: { title: string; text: string }[] = [
-  { title: t("L'assistant IA fait plus"), text: t("Un seul champ : « Cette page », « Tout le carnet » ou « Nouvelle page ». Il modifie aussi les bases, les dessins et les cartes mentales, et Ctrl Z annule tout.") },
-  { title: t("Une base dans une page"), text: t("« / » puis « Base de données » : la base s'affiche au milieu de ton texte, avec la vue de ton choix.") },
-  { title: t("Kanban plus pratique"), text: t("Le « … » d'une colonne change sa couleur, son nom ou sa place. Clic droit sur une fiche pour la renommer, la dupliquer ou la déplacer.") },
-  { title: t("Menu d'un bloc"), text: t("Clique sur les points à gauche d'un bloc pour le transformer, le copier, le dupliquer, le déplacer ou le supprimer.") },
-  { title: t("Répétitions sur mesure"), text: t("Tous les 3 jours, un mardi et un jeudi sur deux… pour les tâches et les événements, avec un dernier jour si tu veux.") },
-  { title: t("Rappels des événements"), text: t("10 minutes, une heure ou la veille, au choix pour chaque événement.") },
-  { title: t("Fichiers et recherche"), text: t("Glisse n'importe quel fichier dans une page. Ctrl K trouve aussi les tâches et les événements.") },
+  { title: t("Onglets et deux pages côte à côte"), text: t("Clic droit sur une page → « Ouvrir à côté » ou « Ouvrir dans un nouvel onglet » (Ctrl T). Les onglets n'apparaissent qu'à partir de deux pages.") },
+  { title: t("Un seul mot de passe"), text: t("Le mot de passe commun ouvre tout ce que tu verrouilles : pages, bases et dossiers entiers.") },
+  { title: t("Bases de données"), text: t("Collage depuis Excel, saisie au clavier, vue Chronologie, relations dans les deux sens, totaux, fichiers dans les colonnes et modèles de fiche.") },
+  { title: t("Excel et Word"), text: t("Importe un classeur Excel, exporte une vue en Excel ou une page en Word.") },
+  { title: t("Dates des bases dans le calendrier"), text: t("À activer avec le bouton « Dates de mes bases », à droite du calendrier.") },
+  { title: t("Noter en un instant"), text: t("Le raccourci global ouvre une petite fenêtre, sans quitter ce que tu fais. Carnet peut aussi démarrer avec l'ordinateur (Paramètres).") },
+  { title: t("Dossier de code de ton ordinateur"), text: t("« + » puis « Dossier de code de l'ordinateur… » : tu modifies les vrais fichiers, sur place.") },
+  { title: t("Historique plus clair"), text: t("« Voir ce qui a changé depuis » montre les différences, et les bases ont maintenant leur historique.") },
 ];
 
 const useNews = create<{ open: boolean }>(() => ({ open: false }));

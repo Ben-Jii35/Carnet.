@@ -2,9 +2,12 @@ import { ColorDots } from "../common/ColorDots";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type PointerEvent } from "react";
 import { api } from "../../api";
-import type { Calendar, Occurrence, Task } from "../../api/types";
+import type { Calendar, Occurrence, Property, Task } from "../../api/types";
 import { useAgenda } from "../../stores/agenda";
 import { useApp } from "../../stores/app";
+import { agendaRange, dbDatesChoice, moveRowDate, setDbDates, useDbDates } from "../../stores/dbDates";
+import { refreshSubscriptions } from "../../stores/subscriptions";
+import { displayTitle } from "../../stores/tree";
 import { ContextMenu, type MenuItem } from "../common/ContextMenu";
 import { Icon } from "../common/Icon";
 import { Confirm } from "../common/Modal";
@@ -35,7 +38,6 @@ import { t as tl } from "../../i18n";
 
 const HOUR_PX = 44;
 const DRAG = "application/x-carnet-agenda";
-const REFRESH_AFTER_MS = 60 * 60 * 1000;
 
 type Mode = "month" | "week" | "day";
 interface Item {
@@ -130,6 +132,7 @@ function Chip({ it, onOpen, compact }: { it: Item; onOpen: (it: Item) => void; c
       {...opens(it, onOpen)}
     >
       {!o.allDay && <span className="cal-dot" />}
+      {o.row && <Icon name="table" size={11} />}
       <span className="cal-chip-title">
         {!o.allDay && !compact && <span className="cal-time">{timeLabel(it.start)} </span>}
         {o.title}
@@ -572,6 +575,7 @@ function CalendarsPanel({ open: shown, showTasks, setShowTasks }: { open: boolea
       <label className="check cal-tasks-toggle">
         <input type="checkbox" checked={showTasks} onChange={(e) => setShowTasks(e.target.checked)} /> {tl("Afficher les tâches")}
       </label>
+      <DatabaseDates />
       <div className="cal-side-actions">
         <button
           className="side-btn"
@@ -619,8 +623,40 @@ function CalendarsPanel({ open: shown, showTasks, setShowTasks }: { open: boolea
   );
 }
 
+/** Interrupteur « Dates de mes bases », coupé par défaut, et les colonnes à montrer. */
+function DatabaseDates() {
+  useDbDates((s) => s.choice);
+  const { on, hidden } = dbDatesChoice();
+  const pages = useApp((s) => s.pages);
+  const [columns, setColumns] = useState<Property[] | null>(null);
+  useEffect(() => {
+    if (on) api.dbDateColumns().then(setColumns).catch(useApp.getState().fail);
+  }, [on]);
+  return (
+    <>
+      <label className="check cal-bases-toggle" title={tl("Montre les dates de tes bases dans le calendrier, l'accueil et les rappels")}>
+        <input type="checkbox" checked={on} onChange={(e) => setDbDates({ on: e.target.checked })} /> {tl("Dates de mes bases")}
+      </label>
+      {on && columns?.length === 0 && <p className="muted small cal-base">{tl("Aucune base n'a de colonne de date.")}</p>}
+      {on &&
+        columns?.map((c) => (
+          <label key={c.id} className="check small cal-base">
+            <input
+              type="checkbox"
+              checked={!hidden.includes(c.id)}
+              onChange={(e) => setDbDates({ hidden: e.target.checked ? hidden.filter((x) => x !== c.id) : [...hidden, c.id] })}
+            />
+            <span>
+              {displayTitle(pages.find((p) => p.id === c.databaseId))} · {c.name}
+            </span>
+          </label>
+        ))}
+    </>
+  );
+}
+
 export function CalendarView() {
-  const { calendars, tasks, eventsVersion, loadCalendars, loadTasks, updateTask, bumpEvents } = useAgenda();
+  const { calendars, tasks, eventsVersion, loadCalendars, loadTasks, updateTask } = useAgenda();
   const { fail } = useApp();
   const [mode, setMode] = useState<Mode>(() => (localStorage.getItem("carnet.calMode") as Mode) || "month");
   const [anchor, setAnchor] = useState(() => startOfDay(new Date()));
@@ -659,24 +695,12 @@ export function CalendarView() {
 
   useEffect(() => {
     loadTasks();
-    loadCalendars().then(() => {
-      // Abonnements anciens : actualisés en arrière-plan à l'ouverture.
-      const stale = useAgenda
-        .getState()
-        .calendars.filter((c) => c.source === "subscription" && (!c.refreshedAt || Date.now() - c.refreshedAt > REFRESH_AFTER_MS));
-      Promise.all(stale.map((c) => api.icsRefresh(c.id).catch(() => null))).then((r) => {
-        if (r.some(Boolean)) {
-          loadCalendars();
-          bumpEvents();
-        }
-      });
-    });
+    void loadCalendars().then(refreshSubscriptions);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     let alive = true;
-    api
-      .agendaRange(toDateStr(from), toDateStr(to))
+    agendaRange(toDateStr(from), toDateStr(to))
       .then((r) => alive && setOccs(r))
       .catch(fail);
     return () => {
@@ -695,7 +719,7 @@ export function CalendarView() {
       if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
       const t = e.target as HTMLElement | null;
       if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
-      if (document.querySelector(".modal-backdrop, .menu")) return;
+      if (document.querySelector(".modal-backdrop, .menu") || (e.key !== "Escape" && useApp.getState().pane === "side")) return;
       const k = e.key.toLowerCase();
       if (e.key === "Escape" && sideOpen) setSideOpen(false);
       else if (e.key === "ArrowLeft") move(-1);
@@ -719,6 +743,7 @@ export function CalendarView() {
 
   const openItem = (it: Item) => {
     if (it.task) setTaskOpen(it.task.id);
+    else if (it.occ!.row) useApp.getState().openPage(it.occ!.pageId!);
     else setDialog({ mode: "edit", eventId: it.occ!.eventId, occurrence: it.occ!.start });
   };
 
@@ -752,6 +777,7 @@ export function CalendarView() {
       }
       const o = occs.find((x) => x.eventId === data.event && x.start === data.start);
       if (!o || (minutes !== null && o.allDay)) return; // une journée entière ne se pose pas sur une heure
+      if (o.row) return await moveRowDate(o, toDateStr(day));
       const s = parseLocal(o.start);
       const ns = new Date(day);
       if (minutes !== null) ns.setMinutes(minutes);

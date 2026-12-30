@@ -4,6 +4,7 @@ import { plural, t } from "../../i18n";
 import { Icon } from "../common/Icon";
 import { Popover, usePopover } from "../common/Popover";
 import { Cell } from "./Cells";
+import { isComputed } from "./logic";
 import { bulkValues, commonValue } from "./selection";
 
 interface Props {
@@ -19,7 +20,7 @@ interface Props {
 /** Actions sur les lignes cochées : changer une propriété, mettre à la corbeille. */
 export function SelectionBar({ db, rows, titles, onValues, onPropertyChange, onTrash, onClear }: Props) {
   const pop = usePopover();
-  const editable = db.properties.filter((p) => p.type !== "formula");
+  const editable = db.properties.filter((p) => !isComputed(p) && p.type !== "file");
   return (
     <div className="selection-bar" role="toolbar" aria-label={t("Lignes sélectionnées")}>
       <strong>{plural(rows.length, "{0} sélectionnée", "{0} sélectionnées")}</strong>

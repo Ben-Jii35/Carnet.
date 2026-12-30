@@ -1,7 +1,9 @@
 import { withShortcut } from "../../stores/shortcutKeys";
 import type { Database, DbView, Filter, Sort, ViewConfig } from "../../api/types";
+import { Icon } from "../common/Icon";
 import { Popover, usePopover } from "../common/Popover";
-import { filterOps, groupable, PERIODS, TITLE, valueType } from "./logic";
+import { filterOps, groupable, PERIODS, splittable, TITLE, valueType } from "./logic";
+import { CHART_LABELS, chartGroup, chartKind, chartMeasure, chartMeasures, type ChartKind } from "./chart";
 import { t as tl } from "../../i18n";
 
 const propName = (db: Database, id: string) => (id === TITLE ? tl("Nom") : db.properties.find((p) => p.id === id)?.name ?? "?");
@@ -73,8 +75,8 @@ function FilterRow({ db, f, onChange, onRemove }: { db: Database; f: Filter; onC
 }
 
 export function Toolbar({
-  db, view, onConfig, onNewRow, query, onQuery, embedded,
-}: { db: Database; view: DbView; onConfig: (c: ViewConfig) => void; onNewRow: () => void; query: string; onQuery: (q: string) => void; embedded?: boolean }) {
+  db, view, titles, onConfig, onChart, onNewRow, onNewEnd, onTemplates, query, onQuery, embedded,
+}: { db: Database; view: DbView; titles: Map<string, string>; onConfig: (c: ViewConfig) => void; onChart: (kind: ChartKind) => void; onNewRow: () => void; onNewEnd: () => void; onTemplates: () => void; query: string; onQuery: (q: string) => void; embedded?: boolean }) {
   const cfg = view.config;
   const filters = cfg.filters ?? [];
   const sorts = cfg.sorts ?? [];
@@ -82,7 +84,9 @@ export function Toolbar({
   const sp = usePopover();
   const gp = usePopover();
   const pp = usePopover();
-  const groupOpts = groupable(db);
+  const isChart = view.type === "chart";
+  const groupOpts = view.type === "board" ? groupable(db) : splittable(db, titles);
+  const groupedBy = isChart ? chartGroup(db, cfg, titles)?.id : cfg.groupBy;
   const dateProps = db.properties.filter((p) => p.type === "date");
 
   return (
@@ -93,11 +97,67 @@ export function Toolbar({
       <button className={`tool-btn${sorts.length ? " on" : ""}`} onClick={sp.open}>
         {tl("Trier")}{sorts.length ? ` · ${sorts.length}` : ""}
       </button>
-      {(view.type === "board" || view.type === "table" || view.type === "list") && (
-        <button className={`tool-btn${cfg.groupBy ? " on" : ""}`} onClick={gp.open}>
-          {view.type === "board" ? tl("Colonnes") : tl("Grouper")}
-          {cfg.groupBy ? ` · ${propName(db, cfg.groupBy)}` : ""}
+      {(view.type === "board" || view.type === "table" || view.type === "list" || isChart) && (
+        <button className={`tool-btn${groupedBy ? " on" : ""}`} onClick={gp.open}>
+          {view.type === "board" ? tl("Colonnes") : isChart ? tl("Découper") : tl("Grouper")}
+          {groupedBy ? ` · ${propName(db, groupedBy)}` : ""}
         </button>
+      )}
+      {isChart && (
+        <>
+          <select
+            className="tool-select"
+            aria-label={tl("Valeur du diagramme")}
+            value={chartMeasure(db, cfg, titles)?.id ?? ""}
+            onChange={(e) => onConfig({ ...cfg, measure: e.target.value || null })}
+          >
+            <option value="">{tl("Nombre de lignes")}</option>
+            {chartMeasures(db, titles).map((p) => (
+              <option key={p.id} value={p.id}>
+                {tl("Somme de {0}", p.name)}
+              </option>
+            ))}
+          </select>
+          <div className="segmented chart-kinds" role="group" aria-label={tl("Forme du diagramme")}>
+            {(Object.keys(CHART_LABELS) as ChartKind[]).map((k) => (
+              <button key={k} className={chartKind(cfg) === k ? "on" : ""} aria-pressed={chartKind(cfg) === k} onClick={() => chartKind(cfg) !== k && onChart(k)}>
+                {CHART_LABELS[k]}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      {view.type === "timeline" && dateProps.length > 0 && (
+        <>
+          <select className="tool-select" aria-label={tl("Date de début")} value={cfg.dateProperty ?? dateProps[0].id} onChange={(e) => onConfig({ ...cfg, dateProperty: e.target.value })}>
+            {dateProps.map((p) => (
+              <option key={p.id} value={p.id}>
+                {tl("Début : {0}", p.name)}
+              </option>
+            ))}
+          </select>
+          <select
+            className="tool-select"
+            aria-label={tl("Date de fin")}
+            value={dateProps.some((p) => p.id === cfg.endProperty) ? cfg.endProperty! : ""}
+            onChange={(e) => (e.target.value === "+" ? onNewEnd() : onConfig({ ...cfg, endProperty: e.target.value || null }))}
+          >
+            <option value="">{tl("Sans date de fin")}</option>
+            {dateProps
+              .filter((p) => p.id !== (cfg.dateProperty ?? dateProps[0].id))
+              .map((p) => (
+                <option key={p.id} value={p.id}>
+                  {tl("Fin : {0}", p.name)}
+                </option>
+              ))}
+            <option value="+">{tl("Ajouter une colonne « Fin »")}</option>
+          </select>
+          <select className="tool-select" aria-label={tl("Échelle")} value={cfg.scale ?? "week"} onChange={(e) => onConfig({ ...cfg, scale: e.target.value as ViewConfig["scale"] })}>
+            <option value="day">{tl("Jours")}</option>
+            <option value="week">{tl("Semaines")}</option>
+            <option value="month">{tl("Mois")}</option>
+          </select>
+        </>
       )}
       {view.type === "calendar" && (
         <select
@@ -113,9 +173,11 @@ export function Toolbar({
           ))}
         </select>
       )}
-      <button className="tool-btn" onClick={pp.open}>
-        {tl("Propriétés")}
-      </button>
+      {!isChart && (
+        <button className="tool-btn" onClick={pp.open}>
+          {tl("Propriétés")}
+        </button>
+      )}
       <span className="grow" />
       <input
         className="db-search"
@@ -129,6 +191,11 @@ export function Toolbar({
       <button className="btn small primary" onClick={onNewRow}>
         {tl("Nouvelle ligne")}
       </button>
+      {!!db.templates?.length && !db.page.isLocked && (
+        <button className="btn small primary new-from" title={tl("Nouvelle fiche depuis un modèle")} aria-label={tl("Nouvelle fiche depuis un modèle")} onClick={onTemplates}>
+          <Icon name="chevronDown" size={14} />
+        </button>
+      )}
 
       {fp.anchor && (
         <Popover anchor={fp.anchor} onClose={fp.close} width={480}>
@@ -182,14 +249,14 @@ export function Toolbar({
       {gp.anchor && (
         <Popover anchor={gp.anchor} onClose={gp.close} width={240}>
           <div className="picker">
-            {view.type !== "board" && (
+            {view.type !== "board" && !isChart && (
               <button className={`picker-row${!cfg.groupBy ? " on" : ""}`} onClick={() => onConfig({ ...cfg, groupBy: null })}>
                 {tl("Aucun groupe")}
               </button>
             )}
             {groupOpts.length === 0 && <p className="muted small pad">{tl("Ajoute une propriété Sélection pour grouper.")}</p>}
             {groupOpts.map((p) => (
-              <button key={p.id} className={`picker-row${cfg.groupBy === p.id ? " on" : ""}`} onClick={() => onConfig({ ...cfg, groupBy: p.id })}>
+              <button key={p.id} className={`picker-row${groupedBy === p.id ? " on" : ""}`} onClick={() => onConfig({ ...cfg, groupBy: p.id })}>
                 {p.name}
               </button>
             ))}

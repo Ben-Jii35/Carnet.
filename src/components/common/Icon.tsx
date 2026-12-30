@@ -22,9 +22,15 @@ const PATHS = {
   template: "M4 4h16v6H4zM4 14h7v6H4zM15 14h5v6h-5z",
   lock: "M7 11V7a5 5 0 0 1 10 0v4M5 11h14v10H5z",
   sparkle: "M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6",
+  timeline: "M4 6h9M8 12h10M12 18h8",
   table: "M3 5h18v14H3zM3 10h18M3 15h18M9 5v14M15 5v14",
   pen: "M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5Z",
   mindmap: "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6ZM5 4a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm14 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4ZM5 16a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm14 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4ZM6.6 7.2l3 3M17.4 7.2l-3 3M6.6 16.8l3-3M17.4 16.8l-3-3",
+  folderCode: "M10 10.5 7.800 13l2.200 2.500M14 10.5l2.200 2.500L14 15.5M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z",
+  folderPlus: "M12 10v6M9 13h6M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z",
+  filePlus: "M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Zm0 0v5h5M12 11.5v6M9 14.5h6",
+  tablet: "M6 3h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM11 18h2",
+  external: "M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4",
   folder: "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z",
   tasks: "M4 5h4v4H4zM4 15h4v4H4zM11 7h9M11 17h9M5 7l1 1 2-2",
   calendar: "M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Zm-2 5h18M8 3v4M16 3v4",
@@ -124,7 +130,7 @@ export const isIconName = (s: string | null | undefined): s is IconName => !!s &
 
 /** Icône par défaut d'un type de page. */
 export function kindIcon(kind: string): IconName {
-  return kind === "database" ? "table" : kind === "drawing" ? "pen" : kind === "mindmap" ? "mindmap" : kind === "folder" ? "folder" : "page";
+  return kind === "database" ? "table" : kind === "drawing" ? "pen" : kind === "mindmap" ? "mindmap" : kind === "code" ? "folderCode" : kind === "folder" ? "folder" : "page";
 }
 
 export function Icon({ name, size = 16, className }: { name: IconName; size?: number; className?: string }) {

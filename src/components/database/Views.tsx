@@ -2,7 +2,7 @@ import { InlinePageIcon, PageIcon } from "../common/PageIcon";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { fileUrl } from "../../api";
 import type { Database, DbView, Property, PropertyType, Row, ViewConfig } from "../../api/types";
-import { useApp } from "../../stores/app";
+import { inActivePane, useApp } from "../../stores/app";
 import { displayTitle } from "../../stores/tree";
 import { ContextMenu, type MenuItem } from "../common/ContextMenu";
 import { Icon } from "../common/Icon";
@@ -10,7 +10,9 @@ import { Popover, usePopover } from "../common/Popover";
 import { askText } from "../common/prompt";
 import { Cell } from "./Cells";
 import { ChoiceEditor } from "./Choices";
-import { groupRows, moveKey, newChoice, orderGroups, scalar, TITLE, TYPE_LABELS, withChoice, type Group } from "./logic";
+import { isImage } from "./Files";
+import { gridEvents } from "./grid";
+import { ADDABLE, cellText, filesOf, groupable, groupRows, isComputed, moveKey, newChoice, orderGroups, scalar, TITLE, TYPE_LABELS, UNGROUPED, withChoice, type Group } from "./logic";
 import { isOtherBlock, isTyping } from "./history";
 import { PropertyMenu } from "./PropertyMenu";
 import { SelectionBar } from "./SelectionBar";
@@ -35,29 +37,61 @@ export interface ViewProps {
   saveProperty: (p: Property, undoText?: string) => void;
   deleteProperty: (id: string) => void;
   addProperty: (type: PropertyType) => void;
+  /** Place une colonne juste avant ou juste après une autre. */
+  moveProperty: (id: string, target: string, after: boolean) => void;
   /** Propriété tout juste créée : ses réglages s'ouvrent. */
   newProperty: string | null;
   onPropertyOpened: () => void;
   addRow: (values?: Record<string, unknown>) => void;
+  /** Plusieurs colonnes d'une ligne en une seule étape. */
+  setRowValues: (row: Row, values: Record<string, unknown>) => void;
+  /** Garde la fiche comme modèle pour les suivantes. */
+  saveTemplate: (row: Row) => void;
   renameRow: (row: Row, title: string) => void;
+  /** Ligne tout juste créée, dont on tape le nom sur place. */
+  naming: string | null;
+  onNamed: (title: string) => void;
+  /** Cellules collées à partir d'une ligne et d'une colonne ; `order` : les lignes affichées. */
+  pasteCells: (rowId: string, column: string, cells: string[][], order: string[]) => void;
 }
 
-function RowTitle({ row, onRename }: { row: Row; onRename: (t: string) => void }) {
+/** Nom d'une ligne tapé sur place. Échap garde l'ancien. */
+function TitleInput({ initial, onDone, fresh }: { initial: string; onDone: (title: string) => void; fresh?: boolean }) {
+  const cancelled = useRef(false);
+  return (
+    <input
+      className={`cell-input${fresh ? " naming" : ""}`}
+      autoFocus
+      defaultValue={initial}
+      placeholder={fresh ? tl("Nom") : undefined}
+      aria-label={fresh ? tl("Nom de la nouvelle ligne") : tl("Nom")}
+      draggable={false}
+      onClick={(e) => e.stopPropagation()}
+      onBlur={(e) => onDone(cancelled.current ? initial : e.target.value)}
+      onKeyDown={(e) => {
+        if (e.key !== "Enter" && e.key !== "Escape") return;
+        cancelled.current = e.key === "Escape";
+        const input = e.target as HTMLInputElement;
+        (input.closest<HTMLElement>("td[data-cell]") ?? { focus: () => input.blur() }).focus({ preventScroll: true });
+      }}
+    />
+  );
+}
+
+/** Nom d'une fiche dans une carte ou une liste, ou son champ si elle vient d'être créée. */
+export const CardTitle = ({ r, props }: { r: Row; props: ViewProps }) => (props.naming === r.page.id ? <TitleInput fresh initial={r.page.title} onDone={props.onNamed} /> : <>{displayTitle(r.page)}</>);
+
+function RowTitle({ row, props }: { row: Row; props: ViewProps }) {
   const openPage = useApp((s) => s.openPage);
   const [editing, setEditing] = useState(false);
+  if (props.naming === row.page.id) return <TitleInput fresh initial={row.page.title} onDone={props.onNamed} />;
   if (editing)
     return (
-      <input
-        className="cell-input"
-        autoFocus
-        defaultValue={row.page.title}
-        onBlur={(e) => {
+      <TitleInput
+        initial={row.page.title}
+        onDone={(title) => {
           setEditing(false);
-          if (e.target.value !== row.page.title) onRename(e.target.value);
-        }}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") (e.target as HTMLInputElement).blur();
-          if (e.key === "Escape") setEditing(false);
+          if (title !== row.page.title) props.renameRow(row, title);
         }}
       />
     );
@@ -75,7 +109,7 @@ function RowTitle({ row, onRename }: { row: Row; onRename: (t: string) => void }
 }
 
 /** Menu d'une ligne (clic droit ou « … »), le même dans toutes les vues. `extra` : actions propres à la vue. */
-function useRowMenu(props: ViewProps, extra: (row: Row) => MenuItem[] = () => []) {
+export function useRowMenu(props: ViewProps, extra: (row: Row) => MenuItem[] = () => []) {
   const openPage = useApp((s) => s.openPage);
   const [menu, setMenu] = useState<{ x: number; y: number; id: string; alignRight?: boolean } | null>(null);
   const close = useCallback(() => setMenu(null), []);
@@ -91,7 +125,12 @@ function useRowMenu(props: ViewProps, extra: (row: Row) => MenuItem[] = () => []
       },
     },
     ...extra(r),
-    ...(r.page.isLocked ? [] : [{ icon: "copy" as const, label: tl("Dupliquer"), onClick: () => props.duplicateRow(r) }]),
+    ...(r.page.isLocked
+      ? []
+      : [
+          { icon: "copy" as const, label: tl("Dupliquer"), onClick: () => props.duplicateRow(r) },
+          { icon: "template" as const, label: tl("Garder comme modèle de fiche"), onClick: () => props.saveTemplate(r) },
+        ]),
     { icon: "trash", label: tl("Mettre à la corbeille"), danger: true, onClick: () => props.trashRows([r]) },
   ];
   return {
@@ -177,6 +216,8 @@ function ColumnResizer({ name, width, onDrag, onCommit, onReset }: {
   );
 }
 
+const PROPERTY_DRAG = "text/x-carnet-property";
+
 function HeaderCell({ p, props, style, resizer }: { p: Property; props: ViewProps; style?: CSSProperties; resizer: ReactNode }) {
   const pop = usePopover();
   const button = useRef<HTMLButtonElement>(null);
@@ -187,11 +228,64 @@ function HeaderCell({ p, props, style, resizer }: { p: Property; props: ViewProp
     pop.open({ currentTarget: button.current });
     props.onPropertyOpened();
   }, [isNew]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [drop, setDrop] = useState<"before" | "after" | null>(null);
+  const { config } = props.view;
+  const sorted = config.sorts?.find((s) => s.propertyId === p.id)?.direction;
+  const at = props.visible.indexOf(p);
+  /** Cette colonne trie en premier ; les autres tris départagent. */
+  const sort = (direction: "asc" | "desc") => {
+    const others = (config.sorts ?? []).filter((s) => s.propertyId !== p.id);
+    props.saveConfig({ ...config, sorts: sorted === direction ? others : [{ propertyId: p.id, direction }, ...others] });
+  };
+  const act = (run: () => void) => () => {
+    pop.close();
+    run();
+  };
+  const move = (dir: -1 | 1) => props.moveProperty(p.id, props.visible[at + dir].id, dir > 0);
+  const actions: MenuItem[] = [
+    { icon: "arrowUp", label: sorted === "asc" ? tl("Ne plus trier") : tl("Trier, croissant"), onClick: act(() => sort("asc")) },
+    { icon: "arrowDown", label: sorted === "desc" ? tl("Ne plus trier") : tl("Trier, décroissant"), onClick: act(() => sort("desc")) },
+    ...(at > 0 ? [{ icon: "arrowLeft" as const, label: tl("Vers la gauche"), onClick: act(() => move(-1)) }] : []),
+    ...(at < props.visible.length - 1 ? [{ icon: "arrowRight" as const, label: tl("Vers la droite"), onClick: act(() => move(1)) }] : []),
+    { icon: "eyeOff", label: tl("Masquer dans la vue"), onClick: act(() => props.saveConfig({ ...config, hidden: [...(config.hidden ?? []), p.id] })) },
+  ];
+  const side = (e: DragEvent<HTMLElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    return e.clientX > r.left + r.width / 2 ? "after" : "before";
+  };
   return (
-    <th data-col={p.id} style={style}>
+    <th
+      data-col={p.id}
+      style={style}
+      className={drop ? `drop-${drop}` : undefined}
+      aria-sort={sorted && (sorted === "asc" ? "ascending" : "descending")}
+      onDragOver={(e) => {
+        if (!e.dataTransfer.types.includes(PROPERTY_DRAG)) return;
+        e.preventDefault();
+        setDrop(side(e));
+      }}
+      onDragLeave={() => setDrop(null)}
+      onDrop={(e) => {
+        setDrop(null);
+        const id = e.dataTransfer.getData(PROPERTY_DRAG);
+        // Une colonne d'une autre base affichée dans la même page ne vient pas ici.
+        if (id && id !== p.id && props.visible.some((x) => x.id === id)) props.moveProperty(id, p.id, side(e) === "after");
+      }}
+    >
       {resizer}
-      <button ref={button} className="th-btn" onClick={pop.open} title={TYPE_LABELS[p.type]}>
+      <button
+        ref={button}
+        className="th-btn"
+        onClick={pop.open}
+        title={tl("{0} · glisser pour déplacer", TYPE_LABELS[p.type])}
+        draggable
+        onDragStart={(e) => {
+          e.dataTransfer.setData(PROPERTY_DRAG, p.id);
+          e.dataTransfer.effectAllowed = "move";
+        }}
+      >
         {p.name}
+        {sorted && <Icon name={sorted === "asc" ? "arrowUp" : "arrowDown"} size={12} />}
       </button>
       {pop.anchor && (
         <Popover anchor={pop.anchor} onClose={pop.close} width={p.type === "formula" ? 380 : 300}>
@@ -199,6 +293,7 @@ function HeaderCell({ p, props, style, resizer }: { p: Property; props: ViewProp
             db={props.db}
             prop={p}
             titles={props.titles}
+            actions={actions}
             onSave={props.saveProperty}
             onDelete={() => {
               pop.close();
@@ -224,8 +319,8 @@ function TableBody({ rows, props, selection }: { rows: Row[]; props: ViewProps; 
       large={props.rows.length > LARGE}
       columns={props.visible.length + 2}
       render={(r) => (
-        <tr key={r.page.id} className={selection.ids.has(r.page.id) ? "selected" : undefined} onContextMenu={selection.onContextMenu(r)}>
-          <td className="title-cell">
+        <tr key={r.page.id} data-row={r.page.id} className={selection.ids.has(r.page.id) ? "selected" : undefined} onContextMenu={selection.onContextMenu(r)}>
+          <td className="title-cell" data-cell={TITLE} tabIndex={-1}>
             <div className="title-line">
               <input
                 type="checkbox"
@@ -235,11 +330,11 @@ function TableBody({ rows, props, selection }: { rows: Row[]; props: ViewProps; 
                 onMouseDown={(e) => e.shiftKey && e.preventDefault()} // pas de texte surligné
                 onChange={(e) => selection.toggle(r.page.id, (e.nativeEvent as globalThis.MouseEvent).shiftKey)}
               />
-              <RowTitle row={r} onRename={(t) => props.renameRow(r, t)} />
+              <RowTitle row={r} props={props} />
             </div>
           </td>
           {props.visible.map((p) => (
-            <td key={p.id} className={`col-${p.type}`}>
+            <td key={p.id} className={`col-${p.type}`} data-cell={p.id} tabIndex={-1}>
               <Cell db={props.db} prop={p} row={r} titles={props.titles} onChange={(v) => props.setValue(r, p, v)} onPropertyChange={props.saveProperty} />
             </td>
           ))}
@@ -298,7 +393,7 @@ function AddProperty({ onAdd }: { onAdd: (type: PropertyType) => void }) {
       {pop.anchor && (
         <Popover anchor={pop.anchor} onClose={pop.close} width={220}>
           <div className="picker">
-            {(Object.keys(TYPE_LABELS) as PropertyType[]).map((type) => (
+            {ADDABLE.map((type) => (
               <button
                 key={type}
                 className="picker-row"
@@ -365,7 +460,7 @@ function TotalCell({ p, props }: { p: Property; props: ViewProps }) {
 }
 
 export function TableView(props: ViewProps) {
-  const groups: Group[] = props.view.config.groupBy ? groupRows(props.db, props.rows, props.view.config.groupBy) : [{ key: "*", label: "", rows: props.rows }];
+  const { groups, closed, toggle: toggleGroup } = useGroups(props);
   const { config } = props.view;
 
   // Largeurs : automatiques tant qu'aucune n'est réglée. Au premier geste, on fige celles affichées.
@@ -397,11 +492,12 @@ export function TableView(props: ViewProps) {
   const cellStyle = (id: string): CSSProperties | undefined => (widths ? { width: widthOf(id) } : undefined);
   const total = [TITLE, ...props.visible.map((p) => p.id)].reduce((sum, id) => sum + widthOf(id), 0);
 
-  // Sélection : seules les lignes affichées comptent (un filtre peut en cacher).
+  // Sélection : seules les lignes affichées comptent (un filtre ou un groupe replié peut en cacher).
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
   const anchor = useRef<string | null>(null);
-  const order = [...new Set(groups.flatMap((g) => g.rows.map((r) => r.page.id)))];
-  const selected = props.rows.filter((r) => checked.has(r.page.id));
+  const order = [...new Set(groups.flatMap((g) => (closed.has(g.key) ? [] : g.rows.map((r) => r.page.id))))];
+  const visible = new Set(order);
+  const selected = props.rows.filter((r) => checked.has(r.page.id) && visible.has(r.page.id));
   const rowMenu = useRowMenu(props);
   const selection: Selection = {
     onContextMenu: rowMenu.onContextMenu,
@@ -418,7 +514,7 @@ export function TableView(props: ViewProps) {
   };
   const keys = useRef<(e: KeyboardEvent) => void>(() => {});
   keys.current = (e) => {
-    if (!selected.length || e.defaultPrevented || isTyping(e.target) || isOtherBlock(e.target, table.current) || document.querySelector(".modal, .popover, .menu")) return;
+    if (!selected.length || e.defaultPrevented || isTyping(e.target) || isOtherBlock(e.target, table.current) || !inActivePane(table.current) || document.querySelector(".modal, .popover, .menu")) return;
     if (e.key === "Escape") clear();
     else if (e.key === "Delete") trash();
   };
@@ -429,10 +525,24 @@ export function TableView(props: ViewProps) {
     return () => window.removeEventListener("keydown", onKey, true);
   }, []);
 
+  const cell = (rowId: string, column: string) => ({ row: props.rows.find((r) => r.page.id === rowId), prop: props.visible.find((p) => p.id === column) });
+  const grid = gridEvents({
+    selecting: selected.length > 0,
+    text: (rowId, column) => {
+      const { row, prop } = cell(rowId, column);
+      return !row ? "" : prop ? cellText(props.db, row, prop, props.titles) : displayTitle(row.page);
+    },
+    clear: (rowId, column) => {
+      const { row, prop } = cell(rowId, column);
+      if (row && prop && !isComputed(prop)) props.setValue(row, prop, null);
+    },
+    paste: (rowId, column, cells) => props.pasteCells(rowId, column, cells, order),
+  });
+
   return (
     <div className="db-table-area">
       <div className="db-table-wrap">
-        <table ref={table} className={`db-table${widths ? " sized" : ""}${selected.length ? " selecting" : ""}`} style={widths && { width: total + 36 }}>
+        <table {...grid} ref={table} className={`db-table${widths ? " sized" : ""}${selected.length ? " selecting" : ""}`} style={widths && { width: total + 36 }}>
           <thead>
             <tr>
               <th className="title-cell" data-col={TITLE} style={cellStyle(TITLE)}>
@@ -442,12 +552,12 @@ export function TableView(props: ViewProps) {
                     type="checkbox"
                     className="row-check"
                     aria-label={tl("Tout sélectionner")}
-                    disabled={!props.rows.length}
-                    checked={props.rows.length > 0 && selected.length === props.rows.length}
+                    disabled={!order.length}
+                    checked={order.length > 0 && selected.length === order.length}
                     ref={(el) => {
-                      if (el) el.indeterminate = selected.length > 0 && selected.length < props.rows.length;
+                      if (el) el.indeterminate = selected.length > 0 && selected.length < order.length;
                     }}
-                    onChange={() => setChecked(selected.length === props.rows.length ? new Set() : new Set(order))}
+                    onChange={() => setChecked(selected.length === order.length ? new Set() : new Set(order))}
                   />
                   {tl("Nom")}
                 </div>
@@ -460,7 +570,7 @@ export function TableView(props: ViewProps) {
           </thead>
           {!widths && <ColumnSizer props={props} />}
           {groups.map((g) => (
-            <GroupRows key={g.key} g={g} props={props} selection={selection} grouped={groups.length > 1 || g.key !== "*"} />
+            <GroupRows key={g.key} g={g} props={props} selection={selection} grouped={g.key !== UNGROUPED} closed={closed.has(g.key)} onToggle={() => toggleGroup(g.key)} />
           ))}
           <tfoot>
             <tr>
@@ -484,7 +594,47 @@ export function TableView(props: ViewProps) {
   );
 }
 
-function GroupRows({ g, props, selection, grouped }: { g: Group; props: ViewProps; selection: Selection; grouped: boolean }) {
+/** Groupes d'un tableau ou d'une liste, et ceux qui sont repliés (le temps de l'affichage). */
+function useGroups(props: ViewProps) {
+  const { db, rows, titles, view } = props;
+  const by = view.config.groupBy;
+  const groups = useMemo(() => groupRows(db, rows, by, titles), [db, rows, by, titles]);
+  const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
+  useEffect(() => setClosed(new Set()), [by]);
+  const toggle = (key: string) =>
+    setClosed((s) => {
+      const next = new Set(s);
+      if (!next.delete(key)) next.add(key);
+      return next;
+    });
+  return { groups, closed, toggle };
+}
+
+/** Titre d'un groupe : le replie, et ajoute une ligne qui en fait partie. */
+function GroupHead({ g, props, closed, onToggle }: { g: Group; props: ViewProps; closed: boolean; onToggle: () => void }) {
+  const prop = groupable(props.db).find((p) => p.id === props.view.config.groupBy);
+  return (
+    <div className="group-head">
+      <button className="group-toggle" aria-expanded={!closed} onClick={onToggle}>
+        <Icon name={closed ? "chevronRight" : "chevronDown"} size={14} />
+        {g.color ? <span className={`tag tag-${g.color}`}>{g.label}</span> : <strong>{g.label}</strong>}
+        <span className="muted small">{g.rows.length}</span>
+      </button>
+      {prop && (
+        <button
+          className="icon-btn small group-add"
+          title={tl("Nouvelle ligne dans « {0} »", g.label)}
+          aria-label={tl("Nouvelle ligne dans « {0} »", g.label)}
+          onClick={() => props.addRow({ [prop.id]: prop.type === "checkbox" ? g.key === "true" : !g.key ? null : prop.type === "multi_select" ? [g.key] : g.key })}
+        >
+          <Icon name="plus" size={14} />
+        </button>
+      )}
+    </div>
+  );
+}
+
+function GroupRows({ g, props, selection, grouped, closed, onToggle }: { g: Group; props: ViewProps; selection: Selection; grouped: boolean; closed: boolean; onToggle: () => void }) {
   if (!grouped) return <TableBody rows={g.rows} props={props} selection={selection} />;
   if (!g.rows.length && g.key === "") return null;
   return (
@@ -492,12 +642,11 @@ function GroupRows({ g, props, selection, grouped }: { g: Group; props: ViewProp
       <tbody>
         <tr className="group-row">
           <td colSpan={props.visible.length + 2}>
-            {g.color ? <span className={`tag tag-${g.color}`}>{g.label}</span> : <strong>{g.label}</strong>}
-            <span className="muted small"> {g.rows.length}</span>
+            <GroupHead g={g} props={props} closed={closed} onToggle={onToggle} />
           </td>
         </tr>
       </tbody>
-      <TableBody rows={g.rows} props={props} selection={selection} />
+      {!closed && <TableBody rows={g.rows} props={props} selection={selection} />}
       {props.visible.some((p) => chosenTotal(props, p)) && (
         <tbody>
           <tr className="subtotal-row">
@@ -548,7 +697,8 @@ const COLUMN_DRAG = "text/x-carnet-column";
 
 export function BoardView(props: ViewProps) {
   const { config } = props.view;
-  const prop = props.db.properties.find((p) => p.id === config.groupBy);
+  // Une propriété devenue date ou texte ne fait plus de colonnes : y déposer une fiche abîmerait sa valeur.
+  const prop = groupable(props.db).find((p) => p.id === config.groupBy);
   const [over, setOver] = useState<string | null>(null);
   const [dragged, setDragged] = useState<string | null>(null);
   const [slot, setSlot] = useState<{ key: string; after: boolean } | null>(null);
@@ -701,7 +851,7 @@ export function BoardView(props: ViewProps) {
               >
                 <div className="card-title">
                   <InlinePageIcon icon={r.page.icon} />
-                  {displayTitle(r.page)}
+                  <CardTitle r={r} props={props} />
                 </div>
                 {rowMenu.more(r)}
                 <CardProps r={r} props={props} skip={prop.id} />
@@ -731,20 +881,31 @@ export function BoardView(props: ViewProps) {
 export function ListView(props: ViewProps) {
   const openPage = useApp((s) => s.openPage);
   const rowMenu = useRowMenu(props);
+  const { groups, closed, toggle } = useGroups(props);
+  const line = (r: Row) => (
+    <div key={r.page.id} className="db-list-row" onClick={() => openPage(r.page.id)} onContextMenu={rowMenu.onContextMenu(r)}>
+      <span className="card-title">
+        <InlinePageIcon icon={r.page.icon} />
+        <CardTitle r={r} props={props} />
+      </span>
+      <CardProps r={r} props={props} skip={props.view.config.groupBy ?? undefined} />
+      {rowMenu.more(r)}
+    </div>
+  );
   return (
     <div className="db-list">
-      <Growing rows={props.rows}>
-        {(r) => (
-          <div key={r.page.id} className="db-list-row" onClick={() => openPage(r.page.id)} onContextMenu={rowMenu.onContextMenu(r)}>
-            <span className="card-title">
-              <InlinePageIcon icon={r.page.icon} />
-              {displayTitle(r.page)}
-            </span>
-            <CardProps r={r} props={props} />
-            {rowMenu.more(r)}
+      {groups.map((g) =>
+        g.key === UNGROUPED ? (
+          <Growing key={g.key} rows={g.rows}>
+            {line}
+          </Growing>
+        ) : g.rows.length || g.key ? (
+          <div key={g.key} className="db-list-group">
+            <GroupHead g={g} props={props} closed={closed.has(g.key)} onToggle={() => toggle(g.key)} />
+            {!closed.has(g.key) && <Growing rows={g.rows}>{line}</Growing>}
           </div>
-        )}
-      </Growing>
+        ) : null,
+      )}
       <button className="db-add-row" onClick={() => props.addRow()}>
         {tl("+ Nouvelle ligne")}
       </button>
@@ -752,6 +913,10 @@ export function ListView(props: ViewProps) {
     </div>
   );
 }
+
+/** Couverture de la fiche, sinon la première image d'une colonne affichée. */
+const coverOf = (r: Row, props: ViewProps): string | undefined =>
+  r.page.coverFile ?? props.visible.filter((p) => p.type === "file").flatMap((p) => filesOf(r.values[p.id])).find(isImage)?.fileId;
 
 export function GalleryView(props: ViewProps) {
   const openPage = useApp((s) => s.openPage);
@@ -762,9 +927,11 @@ export function GalleryView(props: ViewProps) {
         {(r) => (
           <div key={r.page.id} className="gallery-card" onClick={() => openPage(r.page.id)} onContextMenu={rowMenu.onContextMenu(r)}>
             {rowMenu.more(r)}
-            <div className="gallery-cover">{r.page.coverFile ? <img src={fileUrl(r.page.coverFile)} alt="" /> : <span><PageIcon icon={r.page.icon} size={36} /></span>}</div>
+            <div className="gallery-cover">{coverOf(r, props) ? <img src={fileUrl(coverOf(r, props)!)} alt="" /> : <span><PageIcon icon={r.page.icon} size={36} /></span>}</div>
             <div className="gallery-body">
-              <div className="card-title">{displayTitle(r.page)}</div>
+              <div className="card-title">
+                <CardTitle r={r} props={props} />
+              </div>
               <CardProps r={r} props={props} />
             </div>
           </div>

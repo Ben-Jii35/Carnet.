@@ -4,7 +4,7 @@ import { create } from "zustand";
 import { api } from "../../api";
 import type { PageMeta } from "../../api/types";
 import { useApp } from "../../stores/app";
-import { createFromTemplate, createTemplate } from "../../stores/templates";
+import { createFromTemplate, createTemplate, pageTemplates } from "../../stores/templates";
 import { displayTitle } from "../../stores/tree";
 import { flush } from "../editor/autosave";
 import { previewLines } from "../home/format";
@@ -12,23 +12,31 @@ import { Icon, kindIcon } from "./Icon";
 import { Modal } from "./Modal";
 import { t as tl } from "../../i18n";
 
-const usePicker = create<{ open: boolean }>(() => ({ open: false }));
+interface Picker {
+  open: boolean;
+  parentId: string | null;
+  /** Modèles de fiche de la base `parentId`, et quoi faire de celui qui est choisi. */
+  onRow?: (template: PageMeta) => void;
+}
+const usePicker = create<Picker>(() => ({ open: false, parentId: null }));
 
-export const openTemplatePicker = () => usePicker.setState({ open: true });
+/** `parentId` : le dossier qui recevra la page. */
+export const openTemplatePicker = (parentId: string | null = null) => usePicker.setState({ open: true, parentId, onRow: undefined });
+export const openRowTemplates = (databaseId: string, onRow: (template: PageMeta) => void) => usePicker.setState({ open: true, parentId: databaseId, onRow });
 const close = () => usePicker.setState({ open: false });
 
 /** Choix d'un modèle parmi ceux de l'utilisateur (Carnet n'en fournit aucun). */
 export function TemplatePickerHost() {
-  const open = usePicker((s) => s.open);
+  const { open, onRow, parentId } = usePicker();
   const pages = useApp((s) => s.pages);
   if (!open) return null;
-  const templates = pages.filter((p) => p.isTemplate && p.trashedAt === null);
+  const templates = onRow ? pages.filter((p) => p.isTemplate && p.trashedAt === null && p.parentId === parentId) : pageTemplates(pages);
   const add = () => {
     close();
     void createTemplate();
   };
   return (
-    <Modal title={tl("Nouvelle page depuis un modèle")} onClose={close}>
+    <Modal title={onRow ? tl("Nouvelle fiche depuis un modèle") : tl("Nouvelle page depuis un modèle")} onClose={close}>
       {templates.length === 0 ? (
         <div className="tpl-empty">
           <div className="tpl-art" aria-hidden="true">
@@ -40,10 +48,12 @@ export function TemplatePickerHost() {
           </div>
           <h3>{tl("Aucun modèle pour l'instant")}</h3>
           <p>{tl("Prépare une page une fois, réutilise-la autant que tu veux.")}</p>
-          <button className="btn primary" onClick={add}>
-            <Icon name="plus" size={15} /> {tl("Créer un modèle")}
-          </button>
-          <p className="small">{tl("Ou depuis une page existante : menu de la page → « Utiliser comme modèle ».")}</p>
+          {!onRow && (
+            <button className="btn primary" onClick={add}>
+              <Icon name="plus" size={15} /> {tl("Créer un modèle")}
+            </button>
+          )}
+          <p className="small">{onRow ? tl("Clic droit sur une fiche → « Garder comme modèle de fiche ».") : tl("Ou depuis une page existante : menu de la page → « Utiliser comme modèle ».")}</p>
         </div>
       ) : (
         <>
@@ -51,10 +61,12 @@ export function TemplatePickerHost() {
             {templates.map((t) => (
               <TemplateCard key={t.id} page={t} />
             ))}
-            <button className="tpl-new" onClick={add}>
-              <Icon name="plus" size={20} />
-              {tl("Nouveau modèle")}
-            </button>
+            {!onRow && (
+              <button className="tpl-new" onClick={add}>
+                <Icon name="plus" size={20} />
+                {tl("Nouveau modèle")}
+              </button>
+            )}
           </div>
           <p className="muted small tpl-vars">
             {tl("Dans tes modèles,")} <code>{"{{date}}"}</code>, <code>{"{{jour}}"}</code>, <code>{"{{heure}}"}</code> {tl("et")} <code>{"{{semaine}}"}</code> {tl("sont remplacés à la création.")}
@@ -96,7 +108,9 @@ function TemplateCard({ page }: { page: PageMeta }) {
         className="tpl-use"
         onClick={() => {
           close();
-          void createFromTemplate(page);
+          const { onRow, parentId } = usePicker.getState();
+          if (onRow) onRow(page);
+          else void createFromTemplate(page, parentId);
         }}
       >
         <span className="tpl-sheet" aria-hidden="true">

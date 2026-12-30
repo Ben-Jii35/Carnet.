@@ -166,7 +166,7 @@ export default function DrawingView({
       // Nouvelles images : copiées dans le coffre (dédupliquées par empreinte).
       for (const [id, f] of Object.entries(files as Record<string, { dataURL?: string; mimeType?: string; created?: number }>)) {
         if (stored.current[id] || uploading.current.has(id) || !f.dataURL) continue;
-        const job = importFile(dataUrlToFile(f.dataURL, "dessin"))
+        const job = importFile(pageId, dataUrlToFile(f.dataURL, "dessin"))
           .then((info) => {
             stored.current[id] = { vaultFileId: info.id, mimeType: f.mimeType ?? info.mime, created: f.created };
             save(300);

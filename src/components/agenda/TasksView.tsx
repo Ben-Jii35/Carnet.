@@ -6,10 +6,12 @@ import { useApp } from "../../stores/app";
 import { displayTitle } from "../../stores/tree";
 import { PageCheckboxes } from "./PageCheckboxes";
 import { Icon } from "../common/Icon";
+import { PagePicker } from "../common/PagePicker";
 import { useCategories } from "../../stores/categories";
 import { CategoryChips, CategoryIcon, CategoryPicker } from "../categories/CategoryPicker";
 import { addDays, dueLabel, GROUP_LABELS, hasTime, nextMonday, parseQuickTask, rescheduleDue, taskGroup, toDateStr, type TaskGroup } from "./dates";
 import { RepeatField } from "./RepeatField";
+import { TaskNotes } from "./TaskNotes";
 import { repeatLabel } from "./repeat";
 import { ContextMenu, type MenuItem } from "../common/ContextMenu";
 import { t as tl } from "../../i18n";
@@ -57,7 +59,7 @@ export function taskMenuItems(task: Task): MenuItem[] {
         void useAgenda
           .getState()
           .createTask({ title: task.title, notes: task.notes, done: false, priority: task.priority, due: task.due, pageId: task.pageId, parentId: task.parentId, rrule: task.rrule ?? null })
-          .then((t) => t && useApp.getState().toast(tl("Tâche dupliquée"))),
+          .then((t) => t && useApp.getState().toast(task.notesLocked ? tl("Tâche dupliquée, sans ses notes verrouillées") : tl("Tâche dupliquée"))),
     },
     ...(task.pageId && useApp.getState().pages.some((p) => p.id === task.pageId && p.trashedAt === null)
       ? [{ icon: "page" as const, label: tl("Ouvrir la page liée"), onClick: () => useApp.getState().openPage(task.pageId!) }]
@@ -96,6 +98,11 @@ function TaskRow({ task, selected, onSelect, sub }: { task: Task; selected: bool
             <Icon name="tasks" size={12} /> {children.filter((c) => c.done).length}/{children.length}
           </span>
         )}
+        {task.notesLocked && (
+          <span className="task-repeat" title={tl("Notes verrouillées")}>
+            <Icon name="lock" size={12} />
+          </span>
+        )}
         {task.rrule && (
           <span className="task-repeat" title={repeatLabel(task.rrule)}>
             <Icon name="repeat" size={12} />
@@ -128,20 +135,15 @@ function TaskRow({ task, selected, onSelect, sub }: { task: Task; selected: bool
 
 export function TaskDetail({ task, onClose }: { task: Task; onClose: () => void }) {
   const { updateTask, deleteTask } = useAgenda();
-  const { pages, openPage } = useApp();
+  const openPage = useApp((s) => s.openPage);
   const [title, setTitle] = useState(task.title);
-  const [notes, setNotes] = useState(task.notes);
   useEffect(() => {
     setTitle(task.title);
-    setNotes(task.notes);
   }, [task.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const date = task.due ? task.due.slice(0, 10) : "";
   const time = task.due && hasTime(task.due) ? task.due.slice(11, 16) : "";
   const setDue = (d: string, t: string) => updateTask(task.id, { due: d ? (t ? `${d}T${t}:00` : d) : null });
-  const choices = pages
-    .filter((p) => p.trashedAt === null && p.kind !== "folder")
-    .sort((a, b) => displayTitle(a).localeCompare(displayTitle(b), "fr"));
 
   return (
     <aside className="side-panel task-detail">
@@ -163,7 +165,7 @@ export function TaskDetail({ task, onClose }: { task: Task; onClose: () => void 
       />
       <div className="form-grid">
         <label htmlFor="task-date">{tl("Échéance")}</label>
-        <div className="row wrap">
+        <div className="row task-when">
           <input id="task-date" type="date" className="input" value={date} onChange={(e) => setDue(e.target.value, time)} />
           <input type="time" className="input" value={time} disabled={!date} aria-label={tl("Heure")} onChange={(e) => setDue(date, e.target.value)} />
         </div>
@@ -190,14 +192,7 @@ export function TaskDetail({ task, onClose }: { task: Task; onClose: () => void 
         <CategoryPicker itemType="task" itemId={task.id} label={tl("Ajouter")} />
         <label htmlFor="task-page">{tl("Page liée")}</label>
         <div className="row">
-          <select id="task-page" className="input grow" value={task.pageId ?? ""} onChange={(e) => updateTask(task.id, { pageId: e.target.value || null })}>
-            <option value="">{tl("Aucune")}</option>
-            {choices.map((p) => (
-              <option key={p.id} value={p.id}>
-                {displayTitle(p)}
-              </option>
-            ))}
-          </select>
+          <PagePicker id="task-page" value={task.pageId} onChange={(pageId) => updateTask(task.id, { pageId })} />
           {task.pageId && (
             <button className="icon-btn" title={tl("Ouvrir la page")} onClick={() => openPage(task.pageId!)}>
               <Icon name="link" size={14} />
@@ -206,14 +201,7 @@ export function TaskDetail({ task, onClose }: { task: Task; onClose: () => void 
         </div>
       </div>
       {!task.parentId && <Subtasks parent={task} />}
-      <textarea
-        className="input notes"
-        placeholder={tl("Notes")}
-        value={notes}
-        rows={6}
-        onChange={(e) => setNotes(e.target.value)}
-        onBlur={() => notes !== task.notes && updateTask(task.id, { notes })}
-      />
+      <TaskNotes key={task.id} task={task} />
       <div className="row end">
         <button
           className="btn ghost danger-text"
@@ -281,10 +269,10 @@ export function pastedTaskLines(text: string): string[] {
     .filter(Boolean);
 }
 
-export function QuickAdd({ due, pageId, autoFocus, categoryId }: { due?: string; pageId?: string; autoFocus?: boolean; categoryId?: string }) {
+export function QuickAdd({ due, pageId, autoFocus, categoryId, initial = "" }: { due?: string; pageId?: string; autoFocus?: boolean; categoryId?: string; initial?: string }) {
   const createTask = useAgenda((s) => s.createTask);
   const setItem = useCategories((s) => s.setItem);
-  const [text, setText] = useState("");
+  const [text, setText] = useState(initial);
   const parsed = useMemo(() => parseQuickTask(text), [text]);
   const submit = async () => {
     if (!parsed.title) return;
@@ -330,12 +318,19 @@ export function QuickAdd({ due, pageId, autoFocus, categoryId }: { due?: string;
   );
 }
 
+/** Exemples d'une liste vide : un clic remplit le champ, Entrée ajoute la tâche. */
+const EXAMPLES = [tl("Appeler Léa demain 14h"), tl("Sport tous les lundis"), tl("Rendre le dossier vendredi !!")];
+
 export function TasksView() {
   const { tasks: allTasks, loadTasks } = useAgenda();
   const { categories, byType } = useCategories();
   const [filter, setFilter] = useState<string | null>(null);
   const tasks = filter ? allTasks.filter((t) => (byType.task[t.id] ?? []).includes(filter)) : allTasks;
   const [tab, setTab] = useState<"todo" | "done">("todo");
+  /** Tâches de l'onglet par catégorie. Le filtre n'est proposé que s'il y a de quoi filtrer. */
+  const inTab = allTasks.filter((t) => t.done === (tab === "done") && !(t.parentId && allTasks.some((p) => p.id === t.parentId)));
+  const filters = categories.map((c) => ({ c, n: inTab.filter((t) => (byType.task[t.id] ?? []).includes(c.id)).length })).filter(({ c, n }) => n > 0 || c.id === filter);
+  const [example, setExample] = useState("");
   const [showAll, setShowAll] = useState(() => localStorage.getItem(SHOW_ALL_KEY) === "1");
   const [boxCount, setBoxCount] = useState(0);
   // Les cases des pages n'ont pas de catégorie : elles sortent de la liste dès qu'on filtre.
@@ -375,7 +370,10 @@ export function TasksView() {
   const todo = tasks.filter((t) => !t.done && !isChild(t));
   const done = tasks.filter((t) => t.done && !isChild(t)).sort((a, b) => (b.completedAt ?? 0) - (a.completedAt ?? 0));
   const groups = GROUP_ORDER.map((g) => ({ g, items: todo.filter((t) => taskGroup(t.due) === g) })).filter((x) => x.items.length);
-  const sel = tasks.find((t) => t.id === selected);
+  // Le panneau suit la liste affichée : une tâche terminée n'y reste pas ouverte sous « À faire », ni l'inverse.
+  const picked = tasks.find((t) => t.id === selected);
+  const parent = picked?.parentId ? allTasks.find((t) => t.id === picked.parentId) : undefined;
+  const sel = picked && (parent ?? picked).done === (tab === "done") ? picked : undefined;
 
   // Clavier : ↑ ↓ pour parcourir, Espace pour cocher, Suppr pour supprimer, Échap pour fermer le détail.
   const visible = tab === "todo" ? groups.flatMap(({ items }) => items.flatMap((t) => [t, ...childrenOf(t.id, false)])) : done;
@@ -383,7 +381,7 @@ export function TasksView() {
   visibleRef.current = visible;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented || document.querySelector(".modal-backdrop, .menu")) return;
+      if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented || useApp.getState().pane === "side" || document.querySelector(".modal-backdrop, .menu")) return;
       const t = e.target as HTMLElement | null;
       const inQuickAdd = t?.classList.contains("quick-input") && !(t as HTMLInputElement).value;
       if (t && !inQuickAdd && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
@@ -420,6 +418,19 @@ export function TasksView() {
     await loadTasks();
   };
 
+  const filterChips = filters.length > 0 && (
+    <div className="cat-filter" role="group" aria-label={tl("Filtrer par catégorie")}>
+      <button className={`chip${filter === null ? " on" : ""}`} aria-pressed={filter === null} onClick={() => setFilter(null)}>
+        {tl("Toutes")} <span className="count">{inTab.length}</span>
+      </button>
+      {filters.map(({ c, n }) => (
+        <button key={c.id} className={`chip${filter === c.id ? " on" : ""}`} aria-pressed={filter === c.id} onClick={() => setFilter(filter === c.id ? null : c.id)}>
+          <CategoryIcon c={c} size={13} /> {c.name} <span className="count">{n}</span>
+        </button>
+      ))}
+    </div>
+  );
+
   return (
     <div className={`agenda-page${sel ? " with-panel" : ""}`}>
       <header className="page-topbar">
@@ -439,37 +450,43 @@ export function TasksView() {
             </button>
           </div>
         </div>
-        {categories.length > 0 && (
-          <div className="cat-filter">
-            <button className={`chip${filter === null ? " on" : ""}`} onClick={() => setFilter(null)}>
-              {tl("Toutes")}
-            </button>
-            {categories.filter((c) => c.tasks > 0 || c.id === filter).map((c) => (
-              <button key={c.id} className={`chip${filter === c.id ? " on" : ""}`} onClick={() => setFilter(filter === c.id ? null : c.id)}>
-                <CategoryIcon c={c} size={13} /> {c.name}
-              </button>
-            ))}
-          </div>
-        )}
         {tab === "todo" ? (
           <>
-            <QuickAdd autoFocus categoryId={filter ?? undefined} />
-            {!filter && (
-              <label className="switch-row" title={tl("Ajoute les cases à cocher écrites dans tes pages")}>
-                {tl("Afficher toutes les tâches")}
-                <input
-                  type="checkbox"
-                  role="switch"
-                  className="switch"
-                  checked={showAll}
-                  onChange={(e) => {
-                    localStorage.setItem(SHOW_ALL_KEY, e.target.checked ? "1" : "0");
-                    setShowAll(e.target.checked);
-                  }}
-                />
-              </label>
+            <QuickAdd key={example} initial={example} autoFocus categoryId={filter ?? undefined} />
+            <div className="task-bar">
+              {filterChips}
+              {!filter && (
+                <label className="switch-row" title={tl("Ajoute les cases à cocher écrites dans tes pages")}>
+                  {tl("Avec les cases de mes pages")}
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    className="switch"
+                    checked={showAll}
+                    onChange={(e) => {
+                      localStorage.setItem(SHOW_ALL_KEY, e.target.checked ? "1" : "0");
+                      setShowAll(e.target.checked);
+                    }}
+                  />
+                </label>
+              )}
+            </div>
+            {groups.length === 0 && !(withBoxes && boxCount > 0) && (
+              <div className="empty-state tasks-empty">
+                <span className="empty-mark">
+                  <Icon name="check" size={22} />
+                </span>
+                <strong>{tl("Rien à faire pour l'instant.")}</strong>
+                <p>{tl("Écris une tâche au-dessus. La date, la répétition et la priorité se comprennent toutes seules :")}</p>
+                <div className="row wrap">
+                  {EXAMPLES.map((x) => (
+                    <button key={x} className="chip" onClick={() => setExample(x)}>
+                      {x}
+                    </button>
+                  ))}
+                </div>
+              </div>
             )}
-            {groups.length === 0 && !(withBoxes && boxCount > 0) && <p className="muted pad">{tl("Rien à faire pour l'instant.")}</p>}
             {groups.map(({ g, items }) => (
               <section key={g} className="task-group">
                 <h4 className={`side-heading${g === "overdue" ? " late" : ""}`}>
@@ -494,13 +511,17 @@ export function TasksView() {
           </>
         ) : (
           <>
-            {done.length === 0 ? (
-              <p className="muted pad">{tl("Aucune tâche terminée.")}</p>
-            ) : (
-              <div className="row end">
-                <button className="btn ghost small" onClick={clearDone}>
+            <div className="task-bar">
+              {filterChips}
+              {done.length > 0 && !filter && (
+                <button className="btn ghost small task-clear" onClick={clearDone}>
                   {tl("Supprimer les tâches terminées")}
                 </button>
+              )}
+            </div>
+            {done.length === 0 && (
+              <div className="empty-state tasks-empty">
+                <strong>{tl("Aucune tâche terminée.")}</strong>
               </div>
             )}
             {done.map((t) => (

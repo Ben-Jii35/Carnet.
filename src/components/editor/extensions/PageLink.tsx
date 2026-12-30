@@ -6,7 +6,9 @@ import type { SuggestionKeyDownProps, SuggestionOptions, SuggestionProps } from 
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { api } from "../../../api";
-import { useApp } from "../../../stores/app";
+import { onScreen, useApp } from "../../../stores/app";
+import { openElsewhere } from "../../tabs/openElsewhere";
+import { liveEditor } from "../livePages";
 import { displayTitle } from "../../../stores/tree";
 import { Icon } from "../../common/Icon";
 import { ContextMenu, type MenuItem } from "../../common/ContextMenu";
@@ -209,7 +211,7 @@ function PageLinkView({ node, editor, getPos }: ReactNodeViewProps) {
     editor.chain().focus().insertContentAt({ from: pos, to: pos + node.nodeSize }, text).run();
   };
   const menuItems: MenuItem[] = [
-    ...(gone ? [] : [{ icon: "page" as const, label: t("Ouvrir la page"), onClick: () => openPage(pageId) }]),
+    ...(gone ? [] : [{ icon: "page" as const, label: t("Ouvrir la page"), onClick: () => openPage(pageId) }, ...openElsewhere(pageId)]),
     ...(page && !gone
       ? [
           {
@@ -234,15 +236,19 @@ function PageLinkView({ node, editor, getPos }: ReactNodeViewProps) {
           setHover(null);
           if (gone) return;
           const anchor = node.attrs.anchor as string | null;
-          const v = useApp.getState().view;
-          if (anchor && v.kind === "page" && v.id === pageId) {
-            // Lien vers un titre de la même page : on y va directement.
-            const ed = (document.querySelector(".editor .ProseMirror") as (HTMLElement & { editor?: Editor }) | null)?.editor;
-            if (ed && !ed.isDestroyed) scrollToHeading(ed, anchor);
+          // Lien vers un titre d'une page à l'écran, celle-ci ou celle d'à côté : on y va directement.
+          const ed = anchor && onScreen(pageId) ? liveEditor(pageId) : null;
+          if (ed) {
+            scrollToHeading(ed, anchor!);
             return;
           }
           if (anchor) setPendingAnchor(pageId, anchor);
           openPage(pageId);
+        }}
+        onAuxClick={(e) => {
+          if (e.button !== 1 || gone) return;
+          e.preventDefault();
+          useApp.getState().openTab({ kind: "page", id: pageId }, true);
         }}
         onMouseEnter={(e) => {
           if (gone) return;

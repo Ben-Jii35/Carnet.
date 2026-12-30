@@ -5,11 +5,11 @@ import { isPdf } from "./extensions/PdfBlock";
 import { isImageFile } from "./extensions/VaultImage";
 
 /** Importe les fichiers et les insère dans l'ordre à `pos`, ou à la sélection. */
-export async function insertFiles(view: EditorView, files: File[], pos: number | undefined, onError: (e: unknown) => void) {
+export async function insertFiles(pageId: string, view: EditorView, files: File[], pos: number | undefined, onError: (e: unknown) => void) {
   let at = pos;
   for (const f of files) {
     try {
-      const info = await importFile(f);
+      const info = await importFile(pageId, f);
       if (view.isDestroyed) return;
       const { image, pdfBlock, fileBlock } = view.state.schema.nodes;
       const attrs = { fileId: info.id, name: f.name, size: info.size };

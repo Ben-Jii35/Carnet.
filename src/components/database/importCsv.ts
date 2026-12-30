@@ -35,19 +35,22 @@ export async function databaseFromRows(parentId: string | null, name: string, ro
   return { page: db.page, rows: created, columns: [head[0] ?? "", ...cols.map((c) => c.name)] };
 }
 
-/** Choisit un fichier CSV et en fait une base de données. */
+/** Choisit un fichier Excel ou CSV et en fait une base de données : une par feuille, dans un dossier s'il y en a plusieurs. */
 export async function importCsv(parentId: string | null = null) {
   const app = useApp.getState();
-  const path = await open({ title: t("Importer un CSV"), multiple: false, directory: false, filters: [{ name: "CSV", extensions: ["csv", "tsv", "txt"] }] });
+  const path = await open({ title: t("Importer un tableau Excel ou CSV"), multiple: false, directory: false, filters: [{ name: t("Tableau"), extensions: ["xlsx", "xlsm", "csv", "tsv", "txt"] }] });
   if (typeof path !== "string") return;
   try {
-    const rows = parseCsv(await api.textFileRead(path));
-    if (rows.length < 2) return app.toast(t("Ce fichier ne contient pas de lignes à importer"), "error");
-    const name = path.split(/[\\/]/).pop()!.replace(/\.(csv|tsv|txt)$/i, "") || t("Import CSV");
-    const db = await databaseFromRows(parentId, name, rows);
+    const name = path.split(/[\\/]/).pop()!.replace(/\.(xls[xm]|csv|tsv|txt)$/i, "") || t("Import CSV");
+    const sheets = (/\.xls[xm]$/i.test(path) ? await api.xlsxRead(path) : [{ name, rows: parseCsv(await api.textFileRead(path)) }]).filter((s) => s.rows.length > 1);
+    if (!sheets.length) return app.toast(t("Ce fichier ne contient pas de lignes à importer"), "error");
+    const one = sheets.length === 1;
+    const folder = one ? null : await api.pageCreate(parentId, name, "folder");
+    let last = "";
+    for (const s of sheets) last = (await databaseFromRows(folder?.id ?? parentId, one ? name : s.name, s.rows)).page.id;
     await app.refreshPages();
-    app.openPage(db.page.id);
-    const n = rows.length - 1;
+    app.openPage(folder?.id ?? last);
+    const n = sheets.reduce((sum, s) => sum + s.rows.length - 1, 0);
     app.toast(t("{0} ligne{1} importée{2}", n, n > 1 ? "s" : "", n > 1 ? "s" : ""));
   } catch (e) {
     app.fail(e);

@@ -3,17 +3,20 @@ import type { Choice, Database, Property, PropertyType } from "../../api/types";
 import { useApp } from "../../stores/app";
 import { displayTitle } from "../../stores/tree";
 import { FormulaEditor } from "./FormulaEditor";
+import type { MenuItem } from "../common/ContextMenu";
+import { Icon } from "../common/Icon";
 import { Popover } from "../common/Popover";
 import { ChoiceColors } from "./Choices";
-import { newChoice, TYPE_LABELS } from "./logic";
+import { defaultRollup } from "./links";
+import { ReverseToggle, RollupSettings } from "./LinkSettings";
+import { ADDABLE, newChoice, TYPE_LABELS } from "./logic";
 import { t as tl } from "../../i18n";
 
-const TYPES = Object.keys(TYPE_LABELS) as PropertyType[];
 
-/** Réglages d'une propriété : nom, type, options, suppression. */
+/** Réglages d'une propriété : nom, type, options, suppression. `actions` : ce qui ne touche que la vue (tri, place, masquage). */
 export function PropertyMenu({
-  db, prop, titles, onSave, onDelete,
-}: { db: Database; prop: Property; titles: Map<string, string>; onSave: (p: Property) => void; onDelete: () => void }) {
+  db, prop, titles, actions, onSave, onDelete,
+}: { db: Database; prop: Property; titles: Map<string, string>; actions: MenuItem[]; onSave: (p: Property) => void; onDelete: () => void }) {
   const pages = useApp((s) => s.pages);
   const [name, setName] = useState(prop.name);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -29,6 +32,7 @@ export function PropertyMenu({
       <input
         className="picker-input"
         value={name}
+        aria-label={tl("Nom de la propriété")}
         autoFocus
         onFocus={(e) => e.target.select()}
         onChange={(e) => setName(e.target.value)}
@@ -38,8 +42,12 @@ export function PropertyMenu({
       <div className="prop-menu-row">
         <label className="field compact">
           <span>{tl("Type")}</span>
-          <select value={prop.type} onChange={(e) => save({ type: e.target.value as PropertyType })}>
-            {TYPES.map((t) => (
+          <select
+            value={prop.type}
+            disabled={prop.type === "reverse"}
+            onChange={(e) => save({ type: e.target.value as PropertyType, ...(e.target.value === "rollup" && { options: defaultRollup(db) }) })}
+          >
+            {(prop.type === "reverse" ? [prop.type] : ADDABLE).map((t) => (
               <option key={t} value={t}>
                 {TYPE_LABELS[t]}
               </option>
@@ -60,6 +68,13 @@ export function PropertyMenu({
           </label>
         )}
       </div>
+      <div className="prop-actions">
+        {actions.map((a) => (
+          <button key={a.label} className="tool-btn" onClick={a.onClick}>
+            <Icon name={a.icon} size={14} /> {a.label}
+          </button>
+        ))}
+      </div>
       {prop.type === "relation" && (
         <label className="field compact">
           <span>{tl("Base liée")}</span>
@@ -76,6 +91,9 @@ export function PropertyMenu({
           </select>
         </label>
       )}
+      {prop.type === "relation" && <ReverseToggle db={db} prop={prop} />}
+      {prop.type === "reverse" && <p className="muted small">{tl("Suit la relation de « {0} » : modifier un côté met l'autre à jour.", displayTitle(pages.find((p) => p.id === prop.options.databaseId)))}</p>}
+      {prop.type === "rollup" && <RollupSettings db={db} prop={prop} titles={titles} onSave={(options) => save({ options })} />}
       {prop.type === "formula" && (
         <FormulaEditor db={db} prop={prop} titles={titles} onSave={(expression) => save({ options: { ...prop.options, expression } })} />
       )}

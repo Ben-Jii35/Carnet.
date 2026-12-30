@@ -27,6 +27,7 @@ import {
   type TextSize,
 } from "../../stores/prefs";
 import { quitApp } from "../../stores/background";
+import { pageTemplates } from "../../stores/templates";
 import { RELEASES_URL, useUpdates } from "../../stores/updates";
 import { removeWord } from "../../stores/spell";
 import { testReminder } from "../../stores/reminders";
@@ -40,7 +41,9 @@ import { CategoriesSettings } from "../categories/CategoriesSettings";
 import { flushAll } from "../editor/autosave";
 import { BackupPagesDialog } from "./BackupPages";
 import { exportVault } from "../../stores/vaultExport";
+import { NOTES_LOCK } from "../../stores/locks";
 import { openImportDialog } from "../common/ImportDialog";
+import { NoteLock } from "./NoteLock";
 import { getJournalTemplate, setJournalTemplate } from "../../stores/journal";
 import { shortcutLabel, withShortcut } from "../../stores/shortcutKeys";
 import { ShortcutsSettings } from "./ShortcutsSettings";
@@ -211,9 +214,14 @@ const SECTIONS: Section[] = [
     label: tl("Pages verrouillées"),
     icon: "lock",
     group: "Coffre",
-    description: tl("Chiffrement des pages et reverrouillage automatique."),
-    keywords: tl("securite mot de passe verrou chiffrement"),
-    Component: SecuritySection,
+    description: tl("Mot de passe commun, chiffrement, reverrouillage automatique."),
+    keywords: tl("securite mot de passe verrou chiffrement notes taches"),
+    Component: () => (
+      <>
+        <SecuritySection />
+        <NoteLock />
+      </>
+    ),
   },
   {
     id: "ai",
@@ -246,7 +254,7 @@ const SECTIONS: Section[] = [
 ];
 
 function Writing() {
-  const { typography, setTypography, globalShortcut, setGlobalShortcut, spellcheck, setSpellcheck, typewriter, setTypewriter } = usePrefs();
+  const { typography, setTypography, globalShortcut, setGlobalShortcut, globalOpens, setGlobalOpens, spellcheck, setSpellcheck, typewriter, setTypewriter } = usePrefs();
   return (
     <>
     <section className="card">
@@ -275,8 +283,20 @@ function Writing() {
         <input type="checkbox" checked={globalShortcut} onChange={(e) => setGlobalShortcut(e.target.checked)} />
         {tl("Raccourci global")} <kbd>{shortcutLabel("global") ?? tl("Aucun")}</kbd>
       </label>
+      {globalShortcut && (
+        <div className="segmented" role="group" aria-label={tl("Ce que le raccourci ouvre")}>
+          <button className={globalOpens === "capture" ? "on" : ""} aria-pressed={globalOpens === "capture"} onClick={() => setGlobalOpens("capture")}>
+            {tl("Une petite fenêtre")}
+          </button>
+          <button className={globalOpens === "app" ? "on" : ""} aria-pressed={globalOpens === "app"} onClick={() => setGlobalOpens("app")}>
+            {tl("Carnet en entier")}
+          </button>
+        </div>
+      )}
       <p className="muted small">
-        {tl("Depuis n'importe quelle application, fait apparaître Carnet avec la palette ouverte : tape une note, une tâche ou une page, puis Entrée. Carnet doit être lancé.")}{" "}
+        {globalOpens === "app"
+          ? tl("Depuis n'importe quelle application, fait apparaître Carnet avec la palette ouverte : tape une note, une tâche ou une page, puis Entrée. Carnet doit être lancé.")
+          : tl("Depuis n'importe quelle application, ouvre un champ pour noter une tâche, un événement ou une idée, sans quitter ce que tu fais. Carnet doit être lancé.")}{" "}
         {tl("Le raccourci se change dans Raccourcis clavier.")}
       </p>
     </section>
@@ -344,7 +364,12 @@ function SpellDictionaries() {
 }
 
 function Startup() {
-  const { startView, setStartView } = usePrefs();
+  const { startView, setStartView, keepRunning } = usePrefs();
+  // Windows peut aussi le couper de son côté : c'est lui qui dit ce qu'il en est.
+  const [auto, setAuto] = useState<boolean | null>(null);
+  useEffect(() => {
+    api.autostartGet().then(setAuto).catch(() => setAuto(null));
+  }, []);
   return (
     <section className="card">
       <h3>{tl("Au démarrage")}</h3>
@@ -360,6 +385,19 @@ function Startup() {
         </button>
       </div>
       <p className="muted small">{tl("S'applique aussi quand tu changes de coffre.")}</p>
+      {auto !== null && (
+        <>
+          <label className="check">
+            <input type="checkbox" checked={auto} onChange={(e) => api.autostartSet(e.target.checked).then(setAuto).catch(useApp.getState().fail)} />
+            {tl("Lancer Carnet au démarrage de l'ordinateur")}
+          </label>
+          <p className="muted small">
+            {keepRunning
+              ? tl("Il attend près de l'horloge, sans ouvrir de fenêtre : tes rappels sonnent dès l'allumage.")
+              : tl("Sa fenêtre s'ouvre à chaque démarrage de l'ordinateur.")}
+          </p>
+        </>
+      )}
     </section>
   );
 }
@@ -440,7 +478,7 @@ function RemindersSettings() {
 
 function JournalSettings() {
   const pages = useApp((s) => s.pages);
-  const templates = pages.filter((p) => p.isTemplate && p.trashedAt === null && p.kind === "document" && !p.isLocked);
+  const templates = pageTemplates(pages).filter((p) => p.kind === "document" && !p.isLocked);
   const [tpl, setTpl] = useState(() => getJournalTemplate() ?? "");
   return (
     <section className="card">
@@ -646,6 +684,7 @@ function VaultStats() {
       [tl("Dossiers"), n("folder")],
       [tl("Bases de données"), n("database")],
       [tl("Dessins et cartes"), n("drawing") + n("mindmap")],
+      [tl("Dossiers de code"), n("code")],
       [tl("Tâches terminées"), `${done} / ${tasks.length}`],
       [tl("Favoris"), alive.filter((p) => p.isFavorite).length],
       [tl("Première page"), new Date(oldest).toLocaleDateString(locale(), { month: "short", year: "numeric" })],
@@ -751,6 +790,15 @@ function Appearance() {
             ["mono", tl("Machine à écrire")],
           ]}
         />
+        <span>{tl("Ligne sous le titre")}</span>
+        <Seg<"on" | "off">
+          value={a.titleRule ? "on" : "off"}
+          onChange={(v) => setAppearance({ titleRule: v === "on" })}
+          options={[
+            ["on", tl("Affichée")],
+            ["off", tl("Masquée")],
+          ]}
+        />
       </div>
     </section>
   );
@@ -827,13 +875,13 @@ function PortabilitySection() {
     <section className="card">
       <h3>{tl("Exporter et importer")}</h3>
       <p className="muted small">
-        {tl("Tes notes restent à toi : exporte tout le coffre (pages en Markdown, bases en CSV, dessins en SVG, images et arborescence comprises), ou importe un dossier depuis Notion (archive .zip), Obsidian ou un autre outil. Les pages verrouillées ne sont jamais exportées en clair.")}
+        {tl("Tes notes restent à toi : exporte tout le coffre (pages en Markdown, bases en CSV, dessins en SVG, dossiers de code tels quels, images et arborescence comprises), ou importe un dossier depuis Notion (archive .zip), Obsidian ou un autre outil. Les pages verrouillées ne sont jamais exportées en clair.")}
       </p>
       <div className="row wrap">
         <button className="btn" disabled={busy} onClick={run(exportVault)}>
           <Icon name="download" size={14} /> {tl("Exporter tout le coffre…")}
         </button>
-        <button className="btn" disabled={busy} onClick={openImportDialog}>
+        <button className="btn" disabled={busy} onClick={() => openImportDialog()}>
           <Icon name="upload" size={14} /> {tl("Importer (Notion, Obsidian, Markdown)…")}
         </button>
       </div>
@@ -1020,6 +1068,7 @@ function BackupSection() {
 function SecuritySection() {
   const { vault, unlocked, relockAll, fail } = useApp();
   if (!vault) return null;
+  const openPages = [...unlocked].filter((id) => id !== NOTES_LOCK).length;
   const minutes = vault.settings.security?.autoLockMinutes ?? 10;
   const save = (autoLockMinutes: number) =>
     api
@@ -1035,6 +1084,7 @@ function SecuritySection() {
           type="number"
           min={0}
           className="narrow"
+          aria-label={tl("Reverrouiller après (minutes)")}
           value={minutes}
           onChange={(e) => save(Math.max(0, Math.round(Number(e.target.value) || 0)))}
         />
@@ -1046,7 +1096,8 @@ function SecuritySection() {
           {tl("Tout reverrouiller maintenant")}
         </button>
         <span className="muted small">
-          {unlocked.size === 0 ? tl("Aucune page déverrouillée.") : tl("{0} page(s) déverrouillée(s) pour cette session.", unlocked.size)}
+          {openPages === 0 ? tl("Aucune page déverrouillée.") : tl("{0} page(s) déverrouillée(s) pour cette session.", openPages)}
+          {unlocked.has(NOTES_LOCK) && ` ${tl("Mot de passe commun entré.")}`}
         </span>
       </div>
       <p className="muted small">

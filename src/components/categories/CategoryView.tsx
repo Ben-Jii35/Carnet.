@@ -22,6 +22,7 @@ const KIND_LABELS: Record<PageKind, string> = {
   database: tl("Base de données"),
   drawing: tl("Dessin"),
   mindmap: tl("Carte mentale"),
+  code: tl("Dossier de code"),
   folder: tl("Dossier"),
 };
 

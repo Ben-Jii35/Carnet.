@@ -1,5 +1,5 @@
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { api } from "../../api";
 import type { Choice, Database, Property, Row } from "../../api/types";
 import { useApp } from "../../stores/app";
@@ -7,6 +7,8 @@ import { displayTitle } from "../../stores/tree";
 import { Popover, usePopover } from "../common/Popover";
 import { Icon } from "../common/Icon";
 import { ChoiceEditor } from "./Choices";
+import { FileChips, FilePicker } from "./Files";
+import { linkedIds, rollupResult } from "./links";
 import { formatScalar, formulaResult, newChoice, scalar, withChoice } from "./logic";
 import { t } from "../../i18n";
 
@@ -33,7 +35,10 @@ export function Cell(props: CellProps) {
   const { prop, row, db, titles, onChange } = props;
   const raw = row.values[prop.id];
   const [editing, setEditing] = useState(false);
+  const cancelled = useRef(false);
   const pop = usePopover();
+  /** Cellule d'où le clavier a ouvert la liste : il y revient à la fermeture. */
+  const back = useRef<HTMLElement | null>(null);
 
   switch (prop.type) {
     case "checkbox":
@@ -56,23 +61,39 @@ export function Cell(props: CellProps) {
         );
       return <span className={`cell-text formula${typeof r.value === "number" ? " muted-num" : ""}`}>{formatScalar(prop, r.value)}</span>;
     }
+    case "rollup":
+      return <span className="cell-text formula muted-num">{rollupResult(db, row, prop, titles).text}</span>;
+    case "created":
+    case "modified":
+      return <span className="cell-text formula">{formatScalar(prop, scalar(db, row, prop, titles))}</span>;
     case "select":
     case "multi_select":
     case "relation":
+    case "reverse":
+    case "file":
       return (
         <>
           <button
             className="cell-btn"
             onClick={(e) => {
               e.stopPropagation();
+              const at = document.activeElement as HTMLElement | null;
+              back.current = at?.dataset?.cell ? at : null;
               pop.open(e);
             }}
           >
             <CellChips {...props} />
           </button>
           {pop.anchor && (
-            <Popover anchor={pop.anchor} onClose={pop.close} width={260}>
-              {prop.type === "relation" ? <RelationPicker {...props} /> : <ChoicePicker {...props} />}
+            <Popover
+              anchor={pop.anchor}
+              onClose={() => {
+                pop.close();
+                back.current?.focus({ preventScroll: true });
+              }}
+              width={260}
+            >
+              {prop.type === "relation" || prop.type === "reverse" ? <RelationPicker {...props} /> : prop.type === "file" ? <FilePicker raw={raw} onChange={onChange} /> : <ChoicePicker {...props} />}
             </Popover>
           )}
         </>
@@ -94,10 +115,16 @@ export function Cell(props: CellProps) {
         step="any"
         defaultValue={raw === undefined || raw === null ? "" : String(raw)}
         onClick={(e) => e.stopPropagation()}
-        onBlur={(e) => commit(e.target.value)}
+        onBlur={(e) => (cancelled.current ? setEditing(false) : commit(e.target.value))}
         onKeyDown={(e) => {
-          if (e.key === "Enter") commit((e.target as HTMLInputElement).value);
-          if (e.key === "Escape") setEditing(false);
+          if (e.key !== "Enter" && e.key !== "Escape") return;
+          const input = e.target as HTMLInputElement;
+          cancelled.current = e.key === "Escape";
+          // Dans un tableau, le clavier reste sur la cellule : les flèches passent aux voisines.
+          const td = input.closest<HTMLElement>("td[data-cell]");
+          if (td) td.focus({ preventScroll: true });
+          else if (e.key === "Enter") commit(input.value);
+          else setEditing(false);
         }}
       />
     );
@@ -108,6 +135,7 @@ export function Cell(props: CellProps) {
       className={`cell-text${prop.type === "number" ? " num" : ""}`}
       onClick={(e) => {
         e.stopPropagation();
+        cancelled.current = false;
         setEditing(true);
       }}
     >
@@ -129,11 +157,12 @@ export function Cell(props: CellProps) {
   );
 }
 
-function CellChips({ prop, row, titles, emptyLabel }: CellProps) {
+function CellChips({ db, prop, row, titles, emptyLabel }: CellProps) {
   const raw = row.values[prop.id];
-  const ids = Array.isArray(raw) ? raw : raw ? [raw] : [];
+  if (prop.type === "file") return <FileChips raw={raw} empty={emptyLabel ?? t("Vide")} />;
+  const ids = prop.type === "reverse" ? linkedIds(db, row, prop) : Array.isArray(raw) ? raw : raw ? [raw] : [];
   if (!ids.length) return <span className="placeholder">{emptyLabel ?? t("Vide")}</span>;
-  if (prop.type === "relation")
+  if (prop.type === "relation" || prop.type === "reverse")
     return (
       <span className="chips">
         {ids.map((id) => (
@@ -236,14 +265,13 @@ function ChoicePicker({ prop, row, onChange, onPropertyChange }: CellProps) {
   );
 }
 
-function RelationPicker({ prop, row, onChange }: CellProps) {
+function RelationPicker({ db, prop, row, onChange }: CellProps) {
   const pages = useApp((s) => s.pages);
   const [q, setQ] = useState("");
-  const raw = row.values[prop.id];
-  const selected = new Set(Array.isArray(raw) ? raw.map(String) : []);
+  const selected = new Set(linkedIds(db, row, prop));
   if (!prop.options.databaseId) return <p className="muted small pad">{t("Choisis la base liée dans les réglages de la propriété.")}</p>;
   const candidates = pages
-    .filter((p) => p.parentId === prop.options.databaseId && p.trashedAt === null)
+    .filter((p) => p.parentId === prop.options.databaseId && p.trashedAt === null && !p.isTemplate)
     .filter((p) => displayTitle(p).toLowerCase().includes(q.toLowerCase()));
   const toggle = (id: string) => {
     const next = selected.has(id) ? [...selected].filter((x) => x !== id) : [...selected, id];
